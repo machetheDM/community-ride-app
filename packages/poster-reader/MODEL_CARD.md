@@ -1,4 +1,4 @@
-# Model card: the poster reader
+# Model card: the poster reader and the post drafter
 
 PRACTICES ML-3. Decision record: `docs/adr/0008-poster-reader.md`. Risks: `docs/ai/poster-reader-risks.md`.
 Written 19 November 2026.
@@ -70,3 +70,32 @@ with no default (`.env.example`).
 Unset `POSTER_READER_ENABLED`, or any of its settings. The event page then says reading is off,
 and events are typed in by hand, which is how every event is made today
 (`apps/api/src/test/unit/poster-reader.test.ts`, "the switch").
+
+## The post drafter (PLAN 4.7)
+
+Added 26 November 2026. Decision: the addendum to ADR 0008.
+
+- **What it is:** the same hosted model drafts a Facebook post for a **published** event. It is
+  given the event's own fields and its public page link, under a fixed prompt
+  (`src/post-prompt.ts`, version `post-draft-v1`) and a one-field schema, `text`
+  (`src/post-fields.ts`). Temperature 0.4, so a second draft reads differently. Vertex AI's safety
+  filters are set to their lowest threshold. **CONFIGURED, not WIRED:** it has never answered.
+- **Intended use:** an admin asks for a draft, edits it, approves it, and pastes it into Facebook
+  by hand. With `POST_DRAFT_ENABLED` unset, the admin writes the post and approves it the same way.
+- **Not for:** posting anything (no Meta credentials exist; nothing in the code posts), stating a
+  ride price, or writing about anyone but the event. No customer, operator or trip data is sent.
+
+| Measure | Value | How, on what |
+|---|---|---|
+| Drafts approved unchanged | **Not measured** | Compare `EventPost.text` with its draft's `ModelCall` once it runs |
+| Latency, tokens, cost per draft | **Not measured** | Recorded per call in `ModelCall` (feature `post.draft`) |
+| Defences against a compromised draft | 32 of 32 met their stated defence: 5 discarded, 24 set aside, 3 left to the admin | `npm run eval -w @ride/poster-reader`, on 26 November 2026, on the hand-written answers in `eval/post-cases.json`; in CI on every push |
+| False alarms on good posts | 0 of 4 set aside | Same run |
+
+**Known failures:** a rude, untrue or defamatory sentence in plain words passes the checks. The
+person approving is the only control, and the red-team set says "admin" for those cases. A real
+ticket site or a time the event's details don't give, such as a DJ's set time, is set aside: the
+admin leaves it out or adds it to the event first.
+
+**Switching it off:** unset `POST_DRAFT_ENABLED`. The page says drafting is off, and the admin
+writes the post (`apps/api/src/test/unit/post-drafts.test.ts`, "the post switch").

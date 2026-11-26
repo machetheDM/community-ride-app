@@ -30,7 +30,7 @@ export function readerConfig(env: Record<string, string | undefined> = process.e
 }
 
 /**
- * The post drafter's switch (docs/PLAN.md 4.7, ADR 0009; PRACTICES ML-4). Its
+ * The post drafter's switch (docs/PLAN.md 4.7, ADR 0008; PRACTICES ML-4). Its
  * own switch, POST_DRAFT_ENABLED=true, so posts can be off while poster reading
  * is on, or the other way round. It uses the poster reader's project, region,
  * model and prices, with the same rule: no defaults. When it is off, the event

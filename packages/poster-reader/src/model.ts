@@ -28,7 +28,7 @@ export interface PosterModel {
   answer(image: Uint8Array, mimeType: string, today: string): Promise<ModelAnswer>;
 }
 
-/** Drafts a Facebook post from an event's own details (docs/PLAN.md 4.7, ADR 0009). */
+/** Drafts a Facebook post from an event's own details (docs/PLAN.md 4.7, ADR 0008). */
 export interface PostModel {
   readonly name: string;
   draftPost(input: PostInput, today: string): Promise<ModelAnswer>;

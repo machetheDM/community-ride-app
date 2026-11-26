@@ -1,6 +1,6 @@
 /**
  * One drafted post: ask the model, check the answer, and describe the call
- * (docs/PLAN.md 4.7, ADR 0009; PRACTICES ML-7). The same shape as readPoster:
+ * (docs/PLAN.md 4.7, ADR 0008; PRACTICES ML-7). The same shape as readPoster:
  * the caller stores `call` whatever happened, in `ModelCall` with feature
  * "post.draft", and shows `result` to an admin, who edits and approves it.
  *

@@ -1,6 +1,6 @@
 /**
  * Checks a drafted Facebook post before an admin sees it, and checks it again,
- * as the admin left it, before it can be approved (docs/PLAN.md 4.7, ADR 0009).
+ * as the admin left it, before it can be approved (docs/PLAN.md 4.7, ADR 0008).
  *
  * Assume the model was talked round by something in the event's details. What
  * it can still do is limited here:

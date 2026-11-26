@@ -1,5 +1,5 @@
 /**
- * What the post drafter may say, and nothing else (docs/PLAN.md 4.7, ADR 0009).
+ * What the post drafter may say, and nothing else (docs/PLAN.md 4.7, ADR 0008).
  *
  * One field: the post's text. There is no field for a recipient, a page to post
  * to, a time to post at, a price or anything to do, so a model talked into
