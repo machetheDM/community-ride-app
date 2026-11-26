@@ -67,6 +67,9 @@ real personal data.
 - The poster reader's schema has no status, price or action field, and a reading never
   publishes an event or sets its venue (ADR 0008). Do not add one. Its accuracy is never claimed
   without answers recorded from a live run; until then the evaluation says it is not measured.
+- Nothing posts to Facebook from code, and the post drafter's schema has one field, `text`
+  (ADR 0008 addendum). A person approves every post, and the admin's own text goes through the
+  same checker as a draft. Do not add a Graph API call or let approved text skip `postProblems`.
 
 ---
 
@@ -84,7 +87,7 @@ real personal data.
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only |
 | Push | `packages/push-service` | — | Expo and FCM |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
-| Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/`, model card beside it |
+| Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/`, model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
 | Infrastructure | `infra/gcp` | — | Terraform, **never applied** |
 | ML | `scripts/train_eta_model.py` | — | Waits for 200 trips |
 
@@ -116,7 +119,8 @@ real personal data.
   queries on one pg connection (pg warns, and v9 will refuse).
 - **The poster reader's prompt and schema carry a version** (`PROMPT_VERSION`,
   `packages/poster-reader/src/fields.ts`). Change either and bump it: answers recorded for the
-  old version stop counting, and accuracy needs a new live run.
+  old version stop counting, and accuracy needs a new live run. The post drafter's are
+  `POST_PROMPT_VERSION` in `src/post-fields.ts`, the same rule.
 - Next.js 16 differs from older versions: read `node_modules/next/dist/docs/` before using
   an unfamiliar API.
 
@@ -169,7 +173,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   per-call records and a day's cost (4.5), the synthetic and red-team set (4.1) with its
   evaluation in CI (4.6), the model card and NIST AI 600-1 table (4.8, in part). Not measured:
   the model's accuracy and cost (needs a GCP project) and the manual baseline (4.2, needs a
-  person). Left: the Facebook post draft (4.7), the AICM and SP 800-218A tables.
+  person). The Facebook post draft (4.7) is built on `claude/phase-4-post-drafts-724b73`:
+  drafted, checked, edited and approved by a person (`EventPost`), copied by hand, never posted
+  from code. Left: the AICM and SP 800-218A tables.
 - Decisions are in `docs/adr/` (0001 to 0008). Threat model: 73 rows DONE, 8 OPEN, 2 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
