@@ -62,6 +62,10 @@ real personal data.
 - `POST /api/rides` never accepts a price from the client.
 - An OTP request in production with no SMS provider answers 503; it never pretends a code
   was sent.
+- Terraform never receives a secret value or a database password; values go to Secret Manager
+  with `gcloud` (`docs/deploy.md` step 6). The poster reader's Vertex AI region has no default:
+  it decides where posters are processed (POPIA s72) and is the owner's to choose.
+- The database has no public IP (ADR 0009). Do not add one to reach it from a laptop or CI.
 - No model is trained below its data threshold (`scripts/train_eta_model.py` refuses under
   200 trips).
 - The poster reader's schema has no status, price or action field, and a reading never
@@ -85,7 +89,10 @@ real personal data.
 | Push | `packages/push-service` | — | Expo and FCM |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
 | Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/`, model card beside it |
-| Infrastructure | `infra/gcp` | — | Terraform, **never applied** |
+| Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
+| Infrastructure | `infra/gcp` | — | Terraform, **never applied**: Cloud Run (API, portal, migration job), Cloud SQL on a private network (ADR 0009), WIF, secrets, budget, uptime alert |
+| Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED, never run; inert until the repository variables are set. Runbook: `docs/deploy.md` |
+| Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last is the migration job (Prisma CLI and migrations only) |
 | ML | `scripts/train_eta_model.py` | — | Waits for 200 trips |
 
 ## Conventions
@@ -101,7 +108,11 @@ real personal data.
 - **Tests that need Postgres use a throwaway Docker container on 127.0.0.1** and refuse any
   other host. The root `.env` points at a real Supabase database: never migrate, seed or test
   against it.
-- **CI:** `ci.yml` (lint, type-check, test, build, Terraform validate, image build) and
+- **Deploy:** `deploy.yml` deploys by digest only, from `main` only, after a signature check,
+  with migrations run first as a Cloud Run job. Migrations must be safe for the code already
+  running: a roll-back moves traffic, it never undoes a migration. Terraform ignores the image
+  and traffic of the services after creation, because the workflow owns them.
+- **CI:** `ci.yml` (lint, type-check, test, build, Terraform validate, the three image builds) and
   `security.yml` (Gitleaks full history, the npm audit gate, Checkov, CodeQL). Every action
   is pinned to a commit and the API image to a digest. Accepted advisories live in
   `security/audit-exceptions.json` with an expiry; accepted Checkov findings are skipped
@@ -142,6 +153,15 @@ real personal data.
   `next-env.d.ts`. Run in parallel, the type-check failed on half-written route types
   (seen after `/admin` was removed). `turbo.json` makes each package's `build` wait for
   its own `typecheck`.
+- Google's `@google-cloud/opentelemetry-cloud-trace-exporter` is deprecated (archived after 30
+  October 2026). `packages/telemetry` sends standard OTLP to `telemetry.googleapis.com` with a
+  token per export; the runtime role is `roles/telemetry.tracesWriter`, not `cloudtrace.agent`.
+- PowerShell 5.1 appends a newline to text piped into a native command, so
+  `"x" | gcloud secrets versions add` stores `x` plus a newline. `docs/deploy.md` writes the value
+  to a temporary file without one.
+- Checkov flags a VPC with no firewall (CKV2_GCP_18) and Postgres without `log_duration`
+  (CKV2_GCP_13); both are set in `infra/gcp`. Run Checkov 3.4.3, CI's version, before pushing
+  Terraform.
 - `python -I` hides the user site-packages, where Pillow is installed on the owner's machine.
   `packages/poster-reader/eval/make_posters.py` reads only the repository's own files, so it
   runs with plain `python`.
@@ -170,7 +190,11 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   evaluation in CI (4.6), the model card and NIST AI 600-1 table (4.8, in part). Not measured:
   the model's accuracy and cost (needs a GCP project) and the manual baseline (4.2, needs a
   person). Left: the Facebook post draft (4.7), the AICM and SP 800-218A tables.
-- Decisions are in `docs/adr/` (0001 to 0008). Threat model: 73 rows DONE, 8 OPEN, 2 PLANNED.
+- Phase 5 written on `claude/phase-5-gcp-deploy-046bb0` (26 November 2026): ADR 0009 (5.2),
+  the deploy workflow (5.3), Terraform for the portal, migration job, Cloud SQL, tracing,
+  Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. None of it applied
+  or run. Left: 5.1, and the owner's 5.4 to 5.6 and Vertex AI region.
+- Decisions are in `docs/adr/` (0001 to 0009). Threat model: 73 rows DONE, 8 OPEN, 2 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Nothing deployed. No GCP project. No real users or data.
@@ -183,3 +207,6 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
 - Area, expected numbers and the SMS provider: the owner's to supply.
+- The apps and the migration job do not yet verify Cloud SQL's server certificate (ADR 0009);
+  one database user serves all three (IN-4).
+- The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).

@@ -284,7 +284,8 @@ an event. **Gemini on Vertex AI** keeps it on GCP and closes the "Vertex AI: abs
 | 4.8 | Model card; NIST AI 600-1 risk table; MITRE ATLAS techniques; CSA AICM mapping; SP 800-218A tasks | Files in `docs/` | ML-3, ML-8, SEC-7, SEC-5, DSO-8 |
 
 Which Vertex AI region serves Gemini closest to South Africa is to be checked, and the
-data-residency choice written down.
+data-residency choice written down. Checked 26 November 2026: Google's list showed no Gemini model
+in `africa-south1`, so the choice is the owner's (`docs/deploy.md` step 9).
 
 ### Phase 5: run it on GCP (3 to 5 days; the owner applies)
 
@@ -296,6 +297,25 @@ data-residency choice written down.
 | 5.4 | The owner runs `terraform plan`, reviews it, applies; plan output and first bill kept | §2b GCP rows move from Written to Running | DSO-5, §5 item 1 |
 | 5.5 | Uptime check with an alert to a phone; audit logs; Security Command Center | An alert seen arriving | SEC-4 |
 | 5.6 | Backups and a timed restore drill against a stated target | A dated note with the measured time | ALL-3 |
+
+**Progress (26 November 2026, branch `claude/phase-5-gcp-deploy-046bb0`).** Written as far as it
+goes without a GCP project; nothing applied, nothing deployed. The runbook is
+[`docs/deploy.md`](deploy.md).
+
+- 5.2 done: [ADR 0009](adr/0009-cloud-sql-private-ip.md), Cloud SQL in `africa-south1` with no
+  public IP, about $10 to $16 a month (estimate, sources in the record).
+- 5.3 CONFIGURED, never run: `.github/workflows/deploy.yml` builds three images, pushes by
+  digest, makes an SBOM, signs keylessly, verifies the signatures, runs migrations as a Cloud Run
+  job, smoke-tests candidate revisions, checks their digest against the build, moves traffic and
+  rolls back on failure. It does nothing until the owner sets the repository variables.
+- Terraform added for the portal's Cloud Run service, the migration job, the private network,
+  Cloud SQL, Cloud Trace, the poster reader's single Vertex AI permission and the uptime alert.
+  Checkov 3.4.3 passes it locally (62 passed, 0 failed, 6 skipped with reasons), and the three Dockerfiles.
+- Spans go to Cloud Trace over OTLP when `CLOUD_TRACE_ENABLED=true` (`packages/telemetry`);
+  off everywhere else, and tested.
+- Left for the owner: 5.4 (apply, keep the plan and first bill), 5.5 (the alert seen arriving,
+  audit logs, Security Command Center), 5.6 (the restore drill), the Vertex AI region with its
+  POPIA s72 ground. Left to build: 5.1, the five architecture documents.
 
 ### Phase 6: pilot with one venue and one complex (real users)
 
