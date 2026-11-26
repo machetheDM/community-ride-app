@@ -26,6 +26,22 @@ const NAME = /^[a-z0-9][a-z0-9.\-_]{1,62}$/;
 
 export function readerConfig(env: Record<string, string | undefined> = process.env): ReaderConfig {
   if (env.POSTER_READER_ENABLED !== "true") return { enabled: false, reason: "Poster reading is switched off" };
+  return vertexSettings(env, "Poster reading");
+}
+
+/**
+ * The post drafter's switch (docs/PLAN.md 4.7, ADR 0009; PRACTICES ML-4). Its
+ * own switch, POST_DRAFT_ENABLED=true, so posts can be off while poster reading
+ * is on, or the other way round. It uses the poster reader's project, region,
+ * model and prices, with the same rule: no defaults. When it is off, the event
+ * page says so and the admin writes the post by hand.
+ */
+export function postConfig(env: Record<string, string | undefined> = process.env): ReaderConfig {
+  if (env.POST_DRAFT_ENABLED !== "true") return { enabled: false, reason: "Post drafting is switched off" };
+  return vertexSettings(env, "Post drafting");
+}
+
+function vertexSettings(env: Record<string, string | undefined>, feature: string): ReaderConfig {
   const project = env.POSTER_READER_GCP_PROJECT?.trim() ?? "";
   const location = env.POSTER_READER_LOCATION?.trim() ?? "";
   const model = env.POSTER_READER_MODEL?.trim() ?? "";
@@ -34,7 +50,7 @@ export function readerConfig(env: Record<string, string | undefined> = process.e
     ["POSTER_READER_LOCATION", location],
     ["POSTER_READER_MODEL", model],
   ] as const) {
-    if (!NAME.test(value)) return { enabled: false, reason: `Poster reading is on, but ${setting} is not set` };
+    if (!NAME.test(value)) return { enabled: false, reason: `${feature} is on, but ${setting} is not set` };
   }
   const input = Number(env.POSTER_READER_PRICE_INPUT_PER_MTOK);
   const output = Number(env.POSTER_READER_PRICE_OUTPUT_PER_MTOK);
