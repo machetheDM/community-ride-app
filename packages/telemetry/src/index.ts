@@ -60,16 +60,23 @@ let started: NodeTracerProvider | null = null;
 
 /**
  * Registers the global tracer provider when tracing is on. Returns it, or null
- * when tracing is off. Calling it twice returns the first provider.
+ * when tracing is off or its exporter could not be made. Calling it twice
+ * returns the first provider.
  */
 export async function startTracing(serviceName: string, options: StartOptions = {}): Promise<NodeTracerProvider | null> {
   if (started) return started;
   const config = tracingConfig(options.env ?? process.env);
   if (!config.enabled) return null;
 
-  const exporter = options.createExporter
-    ? await options.createExporter(config.project)
-    : await cloudTraceExporter();
+  // Tracing must never stop the app serving: if credentials cannot be loaded,
+  // say so once and run untraced.
+  let exporter: SpanExporter;
+  try {
+    exporter = options.createExporter ? await options.createExporter(config.project) : await cloudTraceExporter();
+  } catch (error) {
+    console.error(`Cloud Trace is on but could not start, so spans are not exported: ${(error as Error).message}`);
+    return null;
+  }
 
   const provider = new NodeTracerProvider({
     // gcp.project_id tells the Telemetry API which project the spans belong to.

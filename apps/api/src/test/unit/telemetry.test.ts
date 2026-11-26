@@ -77,6 +77,20 @@ describe("startTracing", () => {
     expect(spans[0].resource.attributes["service.name"]).toBe("community-ride-api");
   });
 
+  it("runs untraced, rather than failing to start, when the exporter cannot be made", async () => {
+    const quiet = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const provider = await startTracing("community-ride-api", {
+      env: ON,
+      createExporter: () => {
+        throw new Error("Could not load the default credentials");
+      },
+    });
+    expect(provider).toBeNull();
+    expect(quiet).toHaveBeenCalledTimes(1);
+    expect(trace.getTracer("test").startSpan("nothing").isRecording()).toBe(false);
+    quiet.mockRestore();
+  });
+
   it("samples nothing at a ratio of 0", async () => {
     const exporter = new InMemorySpanExporter();
     const provider = await startTracing("community-ride-api", {

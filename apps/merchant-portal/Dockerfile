@@ -35,7 +35,11 @@ RUN npm ci
 FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS builder
 WORKDIR /repo
 
-COPY --from=deps /repo/node_modules ./node_modules
+# The whole deps tree, not only the root node_modules: npm nests some packages
+# under the workspace that needs them (the portal's @types/react-dom sits in
+# apps/merchant-portal/node_modules), and the type-check in `next build` fails
+# without them. .dockerignore keeps the host's node_modules out of `COPY . .`.
+COPY --from=deps /repo ./
 COPY . .
 
 RUN npx prisma generate --schema=packages/db/prisma/schema.prisma
