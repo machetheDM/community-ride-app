@@ -48,3 +48,28 @@ output "budget_amount_usd" {
   description = "Monthly spending alert threshold"
   value       = var.monthly_budget_usd
 }
+
+output "portal_url" {
+  description = "Public URL of the merchant portal. Empty until an image is deployed."
+  value       = var.portal_image != "" ? google_cloud_run_v2_service.portal[0].uri : ""
+}
+
+output "migrator_service_account" {
+  description = "Runtime identity of the migration job"
+  value       = google_service_account.migrator.email
+}
+
+output "cloud_sql_instance" {
+  description = "Cloud SQL instance name, for creating database users with gcloud (docs/deploy.md step 6). Empty until cloud_sql_enabled."
+  value       = var.cloud_sql_enabled ? google_sql_database_instance.main[0].name : ""
+}
+
+output "cloud_sql_private_ip" {
+  description = "The database's private address, for the connection strings in Secret Manager. Reachable only from the private network."
+  value       = var.cloud_sql_enabled ? google_sql_database_instance.main[0].private_ip_address : ""
+}
+
+output "poster_reader_enabled" {
+  description = "Whether the poster reader's settings and its model permission were created"
+  value       = local.poster_reader_on
+}
