@@ -71,6 +71,9 @@ real personal data.
 - The poster reader's schema has no status, price or action field, and a reading never
   publishes an event or sets its venue (ADR 0008). Do not add one. Its accuracy is never claimed
   without answers recorded from a live run; until then the evaluation says it is not measured.
+- Nothing posts to Facebook from code, and the post drafter's schema has one field, `text`
+  (ADR 0008 addendum). A person approves every post, and the admin's own text goes through the
+  same checker as a draft. Do not add a Graph API call or let approved text skip `postProblems`.
 
 ---
 
@@ -88,7 +91,7 @@ real personal data.
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only |
 | Push | `packages/push-service` | — | Expo and FCM |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
-| Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/`, model card beside it |
+| Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/`, model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
 | Infrastructure | `infra/gcp` | — | Terraform, **never applied**: Cloud Run (API, portal, migration job), Cloud SQL on a private network (ADR 0009), WIF, secrets, budget, uptime alert |
 | Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED, never run; inert until the repository variables are set. Runbook: `docs/deploy.md` |
@@ -127,7 +130,8 @@ real personal data.
   queries on one pg connection (pg warns, and v9 will refuse).
 - **The poster reader's prompt and schema carry a version** (`PROMPT_VERSION`,
   `packages/poster-reader/src/fields.ts`). Change either and bump it: answers recorded for the
-  old version stop counting, and accuracy needs a new live run.
+  old version stop counting, and accuracy needs a new live run. The post drafter's are
+  `POST_PROMPT_VERSION` in `src/post-fields.ts`, the same rule.
 - Next.js 16 differs from older versions: read `node_modules/next/dist/docs/` before using
   an unfamiliar API.
 
@@ -185,16 +189,18 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   counter, operator documents, the fee ledger and pause limit, check-in, share links
   (`apps/api/src/app/t`), and the event and group-trip screens in both apps. Left: seeing it
   on a phone, and a report button (threat model PL-4).
-- Phase 4 started on `feat/phase-4-poster-reader`: the poster reader (4.3), its switch (4.4),
+- Phase 4 on `main` (#25, #28): the poster reader (4.3), its switch (4.4),
   per-call records and a day's cost (4.5), the synthetic and red-team set (4.1) with its
   evaluation in CI (4.6), the model card and NIST AI 600-1 table (4.8, in part). Not measured:
   the model's accuracy and cost (needs a GCP project) and the manual baseline (4.2, needs a
-  person). Left: the Facebook post draft (4.7), the AICM and SP 800-218A tables.
-- Phase 5 written on `claude/phase-5-gcp-deploy-046bb0` (26 November 2026): ADR 0009 (5.2),
+  person). The Facebook post draft (4.7) is built:
+  drafted, checked, edited and approved by a person (`EventPost`), copied by hand, never posted
+  from code. Left: the AICM and SP 800-218A tables.
+- Phase 5 written (26 November 2026, #29): ADR 0009 (5.2),
   the deploy workflow (5.3), Terraform for the portal, migration job, Cloud SQL, tracing,
   Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. None of it applied
   or run. Left: 5.1, and the owner's 5.4 to 5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0009). Threat model: 73 rows DONE, 8 OPEN, 2 PLANNED.
+- Decisions are in `docs/adr/` (0001 to 0009). Threat model: 75 rows DONE, 9 OPEN, 1 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Nothing deployed. No GCP project. No real users or data.
