@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { addSecurityHeaders, applyCors, parseAllowedOrigins } from "@/lib/security";
-import { defaultLimiter, authLimiter } from "@/lib/rate-limit";
+import { defaultLimiter, authLimiter, refreshLimiter } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/client-ip";
 import { logger } from "@/lib/logger";
 
@@ -15,6 +15,7 @@ import { logger } from "@/lib/logger";
  */
 
 const OTP_ROUTES = new Set(["/api/auth/request-otp", "/api/auth/verify-otp"]);
+const SESSION_ROUTES = new Set(["/api/auth/refresh", "/api/auth/logout"]);
 
 // Read once per process: an origin list does not change without a redeploy.
 const allowedOrigins = parseAllowedOrigins(process.env.CORS_ALLOWED_ORIGINS);
@@ -38,6 +39,7 @@ export function proxy(req: NextRequest) {
     // the caller wrote, and keying on it gave a fresh bucket per request.
     const ip = getClientIp(req);
     if (OTP_ROUTES.has(path)) authLimiter.hit(ip);
+    else if (SESSION_ROUTES.has(path)) refreshLimiter.hit(ip);
     else defaultLimiter.hit(ip);
   } catch {
     const response = NextResponse.json(

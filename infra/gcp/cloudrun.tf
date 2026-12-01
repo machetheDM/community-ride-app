@@ -120,6 +120,7 @@ resource "google_cloud_run_v2_service" "api" {
           OTP_HASH_KEY                  = "otp-hash-key"
           FIELD_ENCRYPTION_KEY          = "field-encryption-key"
           BLIND_INDEX_KEY               = "blind-index-key"
+          REFRESH_TOKEN_HASH_KEY        = "refresh-token-hash-key"
         }
         content {
           name = env.key

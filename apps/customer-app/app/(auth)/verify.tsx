@@ -64,7 +64,11 @@ export default function VerifyScreen() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Verification failed");
 
-      await signIn(data.token, data.user);
+      // A server from before ADR 0010 sends no refresh token; refuse to half sign in.
+      if (!data.data?.token || !data.data?.refreshToken || !data.data?.user) {
+        throw new Error("Sign-in failed. Please try again.");
+      }
+      await signIn({ token: data.data.token, refreshToken: data.data.refreshToken, user: data.data.user });
       router.replace("/(tabs)");
     } catch (err: unknown) {
       Alert.alert("Invalid Code", err instanceof Error ? err.message : "Try again");

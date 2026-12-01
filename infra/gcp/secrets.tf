@@ -32,6 +32,8 @@ locals {
     "otp-hash-key",
     "field-encryption-key",
     "blind-index-key",
+    # ADR 0010: keys the stored hash of each mobile refresh token.
+    "refresh-token-hash-key",
   ]
 
   # One list per workload, so no secret is readable by a service that has no use
@@ -45,6 +47,7 @@ locals {
     "otp-hash-key",
     "field-encryption-key",
     "blind-index-key",
+    "refresh-token-hash-key",
   ]
   # The portal signs merchants in (the shared OTP table, so the shared OTP key)
   # and keeps its own session. It verifies no mobile token, so it no longer reads

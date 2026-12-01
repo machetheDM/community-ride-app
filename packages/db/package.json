@@ -17,6 +17,7 @@
     "./lifecycle": "./src/lifecycle.ts",
     "./otp": "./src/otp.ts",
     "./session": "./src/session.ts",
+    "./refresh": "./src/refresh.ts",
     "./dispatch": "./src/dispatch.ts",
     "./trips": "./src/trips.ts",
     "./poster": "./src/poster.ts"

@@ -111,10 +111,10 @@ model User {
   pushToken    String? @map("fcmToken")
   pushProvider String  @default("expo") // expo | fcm
 
-  // Copied into every token at sign-in and compared on every request. Bumping it
-  // signs the user out everywhere at once: after a role change, a suspension, or
-  // a stolen phone. Without it a 30-day token outlives every decision made about
-  // the account it belongs to.
+  // Copied into every access token, portal session and refresh-token family at
+  // sign-in, and compared on every request and every refresh. Bumping it signs the
+  // user out everywhere at once: after a role change, a suspension, or a stolen
+  // phone (ADR 0010).
   tokenVersion Int @default(0)
 
   createdAt DateTime @default(now())
@@ -133,6 +133,7 @@ model User {
   tripRequests      TripRequest[]
   operatorDocuments OperatorDocument[]
   ledgerEntries     LedgerEntry[]
+  refreshFamilies   RefreshTokenFamily[]
 
   @@schema("ride")
 }
@@ -607,6 +608,58 @@ model OtpCode {
   createdAt DateTime @default(now())
 
   @@index([phone, createdAt])
+  @@schema("ride")
+}
+
+// ─────────────────────────────────────────────
+// Mobile sign-in sessions (ADR 0010, threat model AU-4)
+// ─────────────────────────────────────────────
+
+enum RefreshRevokeReason {
+  SIGN_OUT // the user signed out on this device
+  SIGN_OUT_EVERYWHERE // the user, or the portal on their behalf, ended every session
+  REUSE // a refresh token already exchanged was presented again
+  INACTIVE // the account was suspended
+  VERSION // the user's tokenVersion moved on since this family began
+
+  @@schema("ride")
+}
+
+// One signed-in device: the chain of refresh tokens that began at one OTP
+// sign-in. Revoking the family signs that device out, and a reused token revokes
+// the whole family, because the server cannot tell which holder is genuine.
+model RefreshTokenFamily {
+  id            String               @id @default(cuid())
+  userId        String
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // `User.tokenVersion` when the family began. A refresh is refused once they differ.
+  tokenVersion  Int
+  createdAt     DateTime             @default(now())
+  // Absolute: 90 days after sign-in, however often it is refreshed.
+  expiresAt     DateTime
+  lastUsedAt    DateTime             @default(now())
+  revokedAt     DateTime?
+  revokedReason RefreshRevokeReason?
+  tokens        RefreshToken[]
+
+  @@index([userId, revokedAt])
+  @@schema("ride")
+}
+
+model RefreshToken {
+  id        String             @id @default(cuid())
+  familyId  String
+  family    RefreshTokenFamily @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  // HMAC-SHA256 of the token under REFRESH_TOKEN_HASH_KEY; the token itself is
+  // never stored. 256 random bits, so the key guards a stolen table, not a guess.
+  tokenHash String             @unique
+  createdAt DateTime           @default(now())
+  // Idle limit: 30 days after this token was issued, never past the family's end.
+  expiresAt DateTime
+  // Set when it is exchanged for the next one. Presenting it again is reuse.
+  usedAt    DateTime?
+
+  @@index([familyId])
   @@schema("ride")
 }
 

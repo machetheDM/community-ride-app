@@ -8,6 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
+import { authFetch } from "@/lib/session";
 
 const STATUS_TABS = [
   { key: "ALL", label: "All" },
@@ -58,8 +59,7 @@ export default function OrdersScreen() {
     try {
       const tabKey = STATUS_TABS[activeTab].key;
       const params = tabKey !== "ALL" ? `?status=${tabKey.split(",")[0]}` : "";
-      const res = await fetch(`${API_URL}/api/orders${params}`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const res = await authFetch(`${API_URL}/api/orders${params}`, {
       });
       const json = await res.json();
       if (json.success) {

@@ -1,23 +1,32 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import * as SecureStore from "expo-secure-store";
+import {
+  endSession,
+  endSessionEverywhere,
+  loadSession,
+  startSession,
+  subscribe,
+  type AuthUser,
+  type Session,
+} from "@/lib/session";
 
-const TOKEN_KEY = "driver_auth_token";
-const USER_KEY = "driver_auth_user";
+export type { AuthUser, Session } from "@/lib/session";
 
-export interface AuthUser {
-  id: string;
-  name: string;
-  phone: string;
-  role: string;
-  avatar: string | null;
-}
-
+/**
+ * The session as React sees it. The tokens themselves, the refresh and secure
+ * storage live in `lib/session.ts` (ADR 0010); this mirrors them into state so
+ * screens re-render, and so the navigation guard returns to sign-in the moment a
+ * refresh is refused.
+ */
 interface AuthContextValue {
   user: AuthUser | null;
+  /** The current access token. Requests go through `authFetch`, which always sends the newest one. */
   token: string | null;
   isLoading: boolean;
-  signIn: (token: string, user: AuthUser) => Promise<void>;
+  signIn: (session: Session) => Promise<void>;
+  /** Signs out on this phone. Works offline. */
   signOut: () => Promise<void>;
+  /** Signs out on every device. False when the server could not be reached; the user stays signed in. */
+  signOutEverywhere: () => Promise<boolean>;
   updateUser: (partial: Partial<AuthUser>) => void;
 }
 
@@ -29,46 +38,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    const unsubscribe = subscribe((session) => {
+      setToken(session?.token ?? null);
+      setUser(session?.user ?? null);
+    });
     (async () => {
       try {
-        const [storedToken, storedUser] = await Promise.all([
-          SecureStore.getItemAsync(TOKEN_KEY),
-          SecureStore.getItemAsync(USER_KEY),
-        ]);
-        if (storedToken && storedUser) {
-          setToken(storedToken);
-          setUser(JSON.parse(storedUser));
-        }
+        const session = await loadSession();
+        setToken(session?.token ?? null);
+        setUser(session?.user ?? null);
       } finally {
         setIsLoading(false);
       }
     })();
+    return unsubscribe;
   }, []);
-
-  const signIn = async (newToken: string, newUser: AuthUser) => {
-    await Promise.all([
-      SecureStore.setItemAsync(TOKEN_KEY, newToken),
-      SecureStore.setItemAsync(USER_KEY, JSON.stringify(newUser)),
-    ]);
-    setToken(newToken);
-    setUser(newUser);
-  };
-
-  const signOut = async () => {
-    await Promise.all([
-      SecureStore.deleteItemAsync(TOKEN_KEY),
-      SecureStore.deleteItemAsync(USER_KEY),
-    ]);
-    setToken(null);
-    setUser(null);
-  };
 
   const updateUser = (partial: Partial<AuthUser>) => {
     setUser((prev) => (prev ? { ...prev, ...partial } : prev));
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, signIn, signOut, updateUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isLoading,
+        signIn: startSession,
+        signOut: endSession,
+        signOutEverywhere: endSessionEverywhere,
+        updateUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

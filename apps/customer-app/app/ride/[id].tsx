@@ -10,6 +10,7 @@ import { RouteMap } from "@ride/maps-service/native";
 import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
+import { authFetch } from "@/lib/session";
 
 const STAGES = ["REQUESTED", "ACCEPTED", "DRIVER_ARRIVED", "IN_PROGRESS", "COMPLETED"];
 
@@ -68,8 +69,7 @@ export default function RideDetailScreen() {
     try {
       // With the token: since November 2026 a ride is readable only by its parties
       // and an admin, and this read without one was answered with 401.
-      const res = await fetch(`${API_URL}/api/rides/${id}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      const res = await authFetch(`${API_URL}/api/rides/${id}`, {
       });
       const json = await res.json();
       if (json.success) setRide(json.data);
@@ -123,9 +123,9 @@ export default function RideDetailScreen() {
         onPress: async () => {
           setCancelling(true);
           try {
-            await fetch(`${API_URL}/api/rides/${id}`, {
+            await authFetch(`${API_URL}/api/rides/${id}`, {
               method: "PATCH",
-              headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+              headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ status: "CANCELLED", cancelReason: "Cancelled by customer" }),
             });
             await fetchRide();

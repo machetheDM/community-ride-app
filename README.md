@@ -104,6 +104,10 @@ and refuses to save a model that fails to beat the Google Maps baseline.
   fallback, raises rather than silently signing forgeable tokens.
 - **CSPRNG one-time passwords** — OTPs come from `crypto.randomInt`, not
   `Math.random()`.
+- **Short sessions, revocable** — mobile access tokens last 15 minutes; refresh tokens
+  are opaque, stored only as a keyed hash, rotated on every use, and revoked on sign-out,
+  sign-out-everywhere, suspension or reuse ([ADR 0010](docs/adr/0010-short-access-tokens-rotating-refresh-tokens.md)).
+  The apps keep them in `expo-secure-store` and refresh once on a 401. Not yet run on a phone.
 - **Bounded pagination** — non-numeric `?page` / `?pageSize` fall back to
   defaults instead of reaching the database as `NaN`.
 - **Process-local rate limiting** — the limiter is an in-memory fixed window,
@@ -266,9 +270,13 @@ accepts a price from the client.
 ### `apps/api` — REST API
 - `POST /api/auth/request-otp` — request a 6-digit code (South African mobiles; capped per
   phone; 503 in production until an SMS provider is configured, never a false "sent")
-- `POST /api/auth/verify-otp` — verify the code and receive a JWT (five wrong guesses burn a
-  code; repeated failures lock the phone out)
-- `POST /api/auth/logout-all` — revoke every token issued to the caller
+- `POST /api/auth/verify-otp` — verify the code and receive a 15-minute access token and a
+  refresh token (five wrong guesses burn a code; repeated failures lock the phone out)
+- `POST /api/auth/refresh` — exchange the refresh token for a new pair; each refresh token
+  works once, and presenting a used one signs out every device in that sign-in (ADR 0010)
+- `POST /api/auth/logout` — sign out this device (revokes its refresh tokens)
+- `POST /api/auth/logout-all` — sign out everywhere: every access token, refresh token and
+  portal session the caller holds
 - `GET /api/stores` — list approved stores with search & filters
 - `GET /api/rides` — the caller's own rides (a customer's, or a driver's assigned ones)
 - `GET`, `PATCH /api/rides/[id]` — read or move a ride; only its parties, one checked

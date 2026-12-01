@@ -9,6 +9,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AddressAutocomplete } from "@ride/maps-service/native";
 import { API_URL } from "@/constants/api";
+import { authFetch } from "@/lib/session";
 import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 
@@ -113,9 +114,9 @@ export default function StoreDetailScreen() {
     if (!store) return;
     setPlacing(true);
     try {
-      const res = await fetch(`${API_URL}/api/orders`, {
+      const res = await authFetch(`${API_URL}/api/orders`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           storeId: store.id,
           items: Object.values(cart).map((c) => ({ productId: c.product.id, quantity: c.qty })),

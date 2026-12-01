@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { recordAudit } from "@ride/db";
+import { signOutEverywhere } from "@ride/db/refresh";
 import { prisma } from "@/lib/prisma";
 import { requireActiveUser } from "@/lib/auth";
 import { getClientIp } from "@/lib/client-ip";
@@ -10,20 +11,16 @@ import { withErrorHandler } from "@/lib/handler";
  * Signs the caller out on every device: for a lost phone, or a token the user
  * thinks was copied.
  *
- * Tokens are stateless and live 30 days, so there is nothing to delete. Every
- * token carries the `tokenVersion` it was issued under, and `requireActiveUser`
- * compares it with the database on each request; incrementing the column makes
- * every token issued so far, this one included, fail that comparison. It also ends
- * the user's merchant-portal sessions, which carry the same version.
+ * In one transaction it increments `User.tokenVersion` and revokes every live
+ * refresh-token family (`@ride/db/refresh`). The bump ends every access token at
+ * its next request, because `requireActiveUser` compares the version on each
+ * one, and ends the user's merchant-portal sessions, which carry it too. The
+ * revoked families mean no device can mint a new access token afterwards.
  */
 export const POST = withErrorHandler(async (req: NextRequest) => {
   const caller = await requireActiveUser(req);
 
-  const updated = await prisma.user.update({
-    where: { id: caller.userId },
-    data: { tokenVersion: { increment: 1 } },
-    select: { tokenVersion: true },
-  });
+  const { tokenVersion, familiesRevoked } = await signOutEverywhere(prisma, caller.userId);
 
   await recordAudit(prisma, {
     actorUserId: caller.userId,
@@ -32,7 +29,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     entityType: "User",
     entityId: caller.userId,
     ip: getClientIp(req),
-    detail: { channel: "api", tokenVersion: updated.tokenVersion },
+    detail: { channel: "api", tokenVersion, familiesRevoked },
   });
 
   return ok({ message: "Signed out on every device" });
