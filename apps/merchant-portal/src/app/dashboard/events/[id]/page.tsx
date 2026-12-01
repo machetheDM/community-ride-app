@@ -10,11 +10,15 @@ import { Badge } from "@/components/ui/Badge";
 import { ActionForm } from "@/components/ActionForm";
 import { recordSpend, uploadPoster } from "@/lib/event-actions";
 import { SPEND_CHANNELS } from "@/lib/event-forms";
-import { readerConfig } from "@ride/poster-reader";
+import { postConfig, readerConfig } from "@ride/poster-reader";
 import { readingRefusal, storedProposal, storedSetAside } from "@/lib/poster-reading";
 import { countReadsToday } from "@/lib/poster-reads";
+import { detailsHash, draftRefusal, eventPageUrl, facebookLink, postInputFor, publicBase, storedDraft } from "@/lib/post-drafts";
+import { countDraftsToday } from "@/lib/post-draft-counts";
+import { storedSetAside as storedPostSetAside } from "@/lib/poster-reading";
 import { EventStatusButtons } from "./EventStatusButtons";
 import { PosterReading, type ReadingView } from "./PosterReading";
+import { PostDraft, type ApprovedView, type DraftView } from "./PostDraft";
 import { sast } from "../page";
 
 const FIELD_LABELS = [
@@ -27,9 +31,6 @@ const FIELD_LABELS = [
 ] as const;
 
 export const dynamic = "force-dynamic";
-
-/** Where the public event pages are served (the API app). */
-const PUBLIC_BASE = process.env.PUBLIC_EVENTS_URL ?? "http://localhost:3000";
 
 const rand = (n: number) => `R ${n.toFixed(2)}`;
 
@@ -135,9 +136,78 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       }
     : null;
 
-  const pageUrl = `${PUBLIC_BASE}/e/${event.slug}`;
+  const pageUrl = eventPageUrl(publicBase(), event.slug);
+
+  // The Facebook post (Phase 4.7): the latest draft, the latest approval, and
+  // whether either was made from the details the event has now.
+  const postInput = postInputFor(
+    {
+      title: event.title,
+      startsAt: event.startsAt,
+      endsAt: event.endsAt,
+      venueName: event.venue.name,
+      ticketInfo: event.ticketInfo,
+      description: event.description,
+    },
+    pageUrl
+  );
+  const details = detailsHash(postInput);
+  const [latestDraft, latestPost, draftsToday] = await Promise.all([
+    prisma.modelCall.findFirst({
+      where: { eventId: id, feature: "post.draft" },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        outcome: true,
+        model: true,
+        promptVersion: true,
+        latencyMs: true,
+        inputTokens: true,
+        outputTokens: true,
+        costUsd: true,
+        problem: true,
+        proposal: true,
+        setAside: true,
+        inputSha256: true,
+        createdAt: true,
+      },
+    }),
+    prisma.eventPost.findFirst({
+      where: { eventId: id },
+      orderBy: { approvedAt: "desc" },
+      select: { text: true, approvedAt: true, modelCallId: true, detailsSha256: true },
+    }),
+    countDraftsToday(id),
+  ]);
+  const draft: DraftView | null = latestDraft
+    ? {
+        id: latestDraft.id,
+        outcome: latestDraft.outcome,
+        model: latestDraft.model,
+        promptVersion: latestDraft.promptVersion,
+        latencyMs: latestDraft.latencyMs,
+        inputTokens: latestDraft.inputTokens,
+        outputTokens: latestDraft.outputTokens,
+        costUsd: latestDraft.costUsd === null ? null : latestDraft.costUsd.toString(),
+        problem: latestDraft.problem,
+        text: latestDraft.outcome === "OK" ? storedDraft(latestDraft.proposal) : null,
+        setAside: storedPostSetAside(latestDraft.setAside).map((s) => ({ reason: s.reason, excerpt: s.excerpt ?? "" })),
+        stale: latestDraft.inputSha256 !== details,
+        createdAt: sast(latestDraft.createdAt),
+      }
+    : null;
+  const approved: ApprovedView | null = latestPost
+    ? {
+        text: latestPost.text,
+        approvedAt: sast(latestPost.approvedAt),
+        fromDraft: latestPost.modelCallId !== null,
+        stale: latestPost.detailsSha256 !== details,
+      }
+    : null;
+  const postRefusal = draftRefusal(postConfig(), event, draftsToday);
+
   const shareLinks = [
-    { label: "Facebook post", url: `${pageUrl}?src=fb` },
+    { label: "Facebook post", url: facebookLink(pageUrl) },
     { label: "WhatsApp", url: `${pageUrl}?src=wa` },
     { label: "SMS", url: `${pageUrl}?src=sms` },
     { label: "QR on a printed poster", url: `${pageUrl}?src=poster` },
@@ -220,6 +290,23 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           is right. It never publishes.
         </p>
         <PosterReading key={reading?.id ?? "none"} eventId={event.id} isDraft={event.status === "DRAFT"} refusal={refusal} reading={reading} />
+      </Card>
+
+      <Card>
+        <h2 className="text-sm font-semibold text-slate-100 mb-1">The Facebook post</h2>
+        <p className="text-xs text-slate-500 mb-4">
+          A language model (Gemini on Vertex AI) may draft it from the event&apos;s own details. You edit and approve it, then
+          paste it into Facebook yourself. Nothing here posts.
+        </p>
+        <PostDraft
+          key={draft?.id ?? "none"}
+          eventId={event.id}
+          published={event.status === "PUBLISHED"}
+          refusal={postRefusal}
+          draft={draft}
+          approved={approved}
+          link={facebookLink(pageUrl)}
+        />
       </Card>
 
       <Card>

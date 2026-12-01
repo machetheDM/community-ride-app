@@ -19,7 +19,8 @@
     "./session": "./src/session.ts",
     "./dispatch": "./src/dispatch.ts",
     "./trips": "./src/trips.ts",
-    "./poster": "./src/poster.ts"
+    "./poster": "./src/poster.ts",
+    "./event-posts": "./src/event-posts.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
