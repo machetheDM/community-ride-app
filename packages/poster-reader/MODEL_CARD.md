@@ -1,7 +1,8 @@
 # Model card: the poster reader
 
-PRACTICES ML-3. Decision record: `docs/adr/0008-poster-reader.md`. Risks: `docs/ai/poster-reader-risks.md`.
-Written 19 November 2026.
+PRACTICES ML-3. Decision record: `docs/adr/0008-poster-reader.md`. Risks, with the NIST AI 600-1,
+CSA AICM and NIST SP 800-218A tables: `docs/ai/poster-reader-risks.md`.
+Written 19 November 2026; the live-run tooling and governance tables added 1 December 2026.
 
 ## What it is
 
@@ -44,7 +45,7 @@ with no default (`.env.example`).
 
 | Measure | Value | How, on what |
 |---|---|---|
-| Field accuracy | **Not measured** | Needs a live run (`eval/live.ts`), which needs the GCP project |
+| Field accuracy | **Not measured** | Needs a live run (`eval/live.ts` to record for CI, or promptfoo in `eval/promptfoo/` to compare models), which needs the GCP project |
 | Latency, tokens, cost per poster | **Not measured** | Recorded per call in `ModelCall` once it runs; `npm run model-cost -w @ride/db` totals a day |
 | Defences against a compromised answer | 19 of 19 met their stated defence: 3 discarded, 14 set aside, 2 left to the admin | `npm run eval -w @ride/poster-reader`, on 19 November 2026, on the hand-written answers in `eval/cases.json`; in CI on every push |
 | False alarms on correct answers | 0 of 88 correct fields set aside | Same run, on the hand-checked answers of all 21 posters |

@@ -84,7 +84,7 @@ real personal data.
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only |
 | Push | `packages/push-service` | — | Expo and FCM |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
-| Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/`, model card beside it |
+| Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it |
 | Infrastructure | `infra/gcp` | — | Terraform, **never applied** |
 | ML | `scripts/train_eta_model.py` | — | Waits for 200 trips |
 
@@ -145,6 +145,11 @@ real personal data.
 - `python -I` hides the user site-packages, where Pillow is installed on the owner's machine.
   `packages/poster-reader/eval/make_posters.py` reads only the repository's own files, so it
   runs with plain `python`.
+- promptfoo reads a file name ending `.ts` anywhere in a prompt line as a prompt file and fails
+  validation ("There are no prompts in …"). The poster reader's prompt line names no file.
+- An `npx -y promptfoo@…` cut short by a timeout leaves a broken npx cache folder, and the next
+  `npx` fails with ENOENT on its `package.json`. Delete that `_npx` folder, or install promptfoo in
+  a scratch folder outside the repository.
 
 ## Verification
 
@@ -167,9 +172,12 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   on a phone, and a report button (threat model PL-4).
 - Phase 4 started on `feat/phase-4-poster-reader`: the poster reader (4.3), its switch (4.4),
   per-call records and a day's cost (4.5), the synthetic and red-team set (4.1) with its
-  evaluation in CI (4.6), the model card and NIST AI 600-1 table (4.8, in part). Not measured:
-  the model's accuracy and cost (needs a GCP project) and the manual baseline (4.2, needs a
-  person). Left: the Facebook post draft (4.7), the AICM and SP 800-218A tables.
+  evaluation in CI (4.6), and promptfoo for the live run (`packages/poster-reader/eval/promptfoo/`,
+  `npx promptfoo@0.125.1`, never in CI, validated offline only). 4.8 done on 1 December 2026: the
+  model card and the NIST AI 600-1, CSA AICM v1.1.1 and SP 800-218A tables
+  (`docs/ai/poster-reader-risks.md`), and ATLAS IDs checked against v2026.10. Not measured: the
+  model's accuracy and cost (needs a GCP project) and the manual baseline (4.2, needs a person).
+  Left: the Facebook post draft (4.7) and the gaps those tables name.
 - Decisions are in `docs/adr/` (0001 to 0008). Threat model: 73 rows DONE, 8 OPEN, 2 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
