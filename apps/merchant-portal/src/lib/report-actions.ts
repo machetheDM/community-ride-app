@@ -9,7 +9,7 @@ import type { FormState } from "./event-actions";
 import { parseHoldForm, parseResolveForm } from "./report-forms";
 
 /**
- * The admin's actions on reports (threat model PL-4, ADR 0009). Each re-checks
+ * The admin's actions on reports (threat model PL-4, ADR 0011). Each re-checks
  * the admin session, refuses an admin acting on a report they filed or one
  * about themselves (nothing approves itself), writes conditionally on the
  * state it read, and records the audit row in the same transaction.

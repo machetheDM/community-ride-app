@@ -1,4 +1,4 @@
-# 0009. A report never pauses an operator by itself; an admin's hold does
+# 0011. A report never pauses an operator by itself; an admin's hold does
 
 - Status: Accepted
 - Decided: 1 December 2026, for threat model row PL-4.

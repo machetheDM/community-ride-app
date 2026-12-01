@@ -65,7 +65,7 @@ real personal data.
 - No model is trained below its data threshold (`scripts/train_eta_model.py` refuses under
   200 trips).
 - Filing a report never pauses the reported operator; only an admin's hold on the report does
-  (`pauseRefusal`, ADR 0009). Do not add an automatic pause: it hands the PL-4 adversary a switch.
+  (`pauseRefusal`, ADR 0011). Do not add an automatic pause: it hands the PL-4 adversary a switch.
 - The plate reaches passengers and the share link only from `PLATE_WINDOW_HOURS` before
   departure (`vehicleNearDeparture`). A reporter sees "received" or "reviewed", never the outcome.
 - The poster reader's schema has no status, price or action field, and a reading never
@@ -169,7 +169,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Phase 3 built: public event pages (`apps/api/src/app/e`), offers, pooling, accept and
   counter, operator documents, the fee ledger and pause limit, check-in, share links
   (`apps/api/src/app/t`), and the event and group-trip screens in both apps. Reports and the
-  plate window (threat model PL-4, ADR 0009): `apps/api/src/lib/reports.ts`, migration
+  plate window (threat model PL-4, ADR 0011): `apps/api/src/lib/reports.ts`, migration
   `6_trip_reports`, `/dashboard/reports`, a `report` screen in both apps. Left: seeing it on a
   phone.
 - Phase 4 started on `feat/phase-4-poster-reader`: the poster reader (4.3), its switch (4.4),
@@ -177,7 +177,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   evaluation in CI (4.6), the model card and NIST AI 600-1 table (4.8, in part). Not measured:
   the model's accuracy and cost (needs a GCP project) and the manual baseline (4.2, needs a
   person). Left: the Facebook post draft (4.7), the AICM and SP 800-218A tables.
-- Decisions are in `docs/adr/` (0001 to 0009). Threat model: 73 rows DONE, 8 OPEN, 2 PLANNED.
+- Decisions are in `docs/adr/` (0001 to 0008 here, and 0011 for reports; 0009 and 0010 come from other branches). Threat model: 73 rows DONE, 8 OPEN, 2 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Nothing deployed. No GCP project. No real users or data.

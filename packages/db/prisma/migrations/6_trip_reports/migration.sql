@@ -1,4 +1,4 @@
--- Trip reports (threat model PL-4, ADR 0009): a participant reports another on a
+-- Trip reports (threat model PL-4, ADR 0011): a participant reports another on a
 -- group trip or a ride; an admin resolves it, and may hold the reported operator.
 -- The note is stored encrypted by the application (packages/db/src/crypto.ts).
 

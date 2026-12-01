@@ -1,5 +1,5 @@
 /**
- * Pure parsers for the admin's report forms (threat model PL-4, ADR 0009):
+ * Pure parsers for the admin's report forms (threat model PL-4, ADR 0011):
  * resolving a report, and holding or releasing the reported operator. No
  * database import, so each is unit-tested on its own.
  */

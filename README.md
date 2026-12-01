@@ -311,7 +311,7 @@ accepts a price from the client.
   departure), never who is on board
 - `POST /api/trip-requests/[id]/report`, `POST /api/rides/[id]/report` — a participant reports
   the other side of a seat or a ride (category and note); who may is read from the database,
-  one per trip, five a day; admins resolve them at `/dashboard/reports` (threat model PL-4, ADR 0009)
+  one per trip, five a day; admins resolve them at `/dashboard/reports` (threat model PL-4, ADR 0011)
 - `GET /api/reports/mine` — my reports: received or reviewed, never the outcome
 - `GET`, `POST /api/operators/me/documents`, `GET /api/operators/me/statement` — documents
   (numbers encrypted, last four shown) and fees owed, derived from the ledger

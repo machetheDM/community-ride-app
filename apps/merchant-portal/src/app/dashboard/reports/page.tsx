@@ -40,7 +40,7 @@ function readNote(noteEnc: string): string {
 }
 
 /**
- * Reports between trip participants (threat model PL-4, ADR 0009): open ones
+ * Reports between trip participants (threat model PL-4, ADR 0011): open ones
  * first, then the last 50 closed. ADMIN only, and every view is audited: the
  * notes are personal information, and an allegation of an offence is special
  * personal information under POPIA. Shown here are names and roles, the trip,

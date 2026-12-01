@@ -985,7 +985,7 @@ model ModelCall {
   @@schema("ride")
 }
 
-// ─── Reports (threat model PL-4, ADR 0009) ───────────────────
+// ─── Reports (threat model PL-4, ADR 0011) ───────────────────
 
 enum ReportSide {
   /// A passenger (group trip) or ride customer reporting the operator.
@@ -1023,7 +1023,7 @@ enum ReportStatus {
 /// (through the passenger's request) or a ride. Personal information under
 /// POPIA, and an allegation of an offence is special personal information
 /// (section 26), so the note is stored encrypted and only an admin reads it.
-/// Filing never pauses anyone; an admin may hold the operator (ADR 0009).
+/// Filing never pauses anyone; an admin may hold the operator (ADR 0011).
 model TripReport {
   id             String         @id @default(cuid())
   reporterUserId String

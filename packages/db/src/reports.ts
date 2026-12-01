@@ -1,5 +1,5 @@
 /**
- * Reports and the plate window (threat model PL-4, ADR 0009). Pure: no database
+ * Reports and the plate window (threat model PL-4, ADR 0011). Pure: no database
  * import, so the API's unit tests check every rule directly.
  */
 

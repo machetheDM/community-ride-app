@@ -14,7 +14,7 @@ import { ConcealedRecordError, ConflictError, NotFoundError, RateLimitError, Val
 import type { Viewer } from "@/lib/policy";
 
 /**
- * Reports (threat model PL-4, ADR 0009): a participant on a trip reports
+ * Reports (threat model PL-4, ADR 0011): a participant on a trip reports
  * another. Who may report whom is read from the database on every call, never
  * from the body: the body carries a category and a note, nothing that names a
  * person. A passenger reports the operator of a trip they were booked on; an

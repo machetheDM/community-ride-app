@@ -325,7 +325,7 @@ export async function owedBy(tx: Tx, userId: string): Promise<number> {
 /**
  * Why an operator may take no new ride, delivery or trip right now, or null:
  * fees owed over the limit (PLAN.md 3.8), or an admin's hold over a report
- * (ADR 0009). A report on its own never pauses anyone; only an admin's hold does.
+ * (ADR 0011). A report on its own never pauses anyone; only an admin's hold does.
  */
 export async function pauseRefusal(tx: Tx, userId: string): Promise<string | null> {
   const owed = owedRefusal(await owedBy(tx, userId));
