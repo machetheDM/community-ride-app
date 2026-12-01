@@ -301,12 +301,18 @@ accepts a price from the client.
 - `POST /api/events/[slug]/trip-requests` — a passenger offers a price per seat; below the
   server's floor is refused, and requests from one pickup point pool into trips of up to 15
 - `GET /api/trip-requests`, `POST …/[id]/cancel`, `POST …/[id]/respond` — my trips, with the
-  operator, plate, boarding code and share link once booked; answer a counter-offer
+  operator and vehicle, boarding code and share link once booked, and the plate from two hours
+  before departure; answer a counter-offer
 - `GET /api/group-trips/available`, `GET /api/group-trips/mine` — offers for an operator whose
   four documents an admin has verified and who owes under R500; nothing for anyone else
 - `POST /api/group-trips/[id]/accept | counter | check-in | complete` — first acceptance wins
   (one 200, one 409); one counter per trip; boarding by code; completion records the fee
-- `GET /api/trips/share/[token]` — share-my-trip: the vehicle and plate, never who is on board
+- `GET /api/trips/share/[token]` — share-my-trip: the vehicle (plate from two hours before
+  departure), never who is on board
+- `POST /api/trip-requests/[id]/report`, `POST /api/rides/[id]/report` — a participant reports
+  the other side of a seat or a ride (category and note); who may is read from the database,
+  one per trip, five a day; admins resolve them at `/dashboard/reports` (threat model PL-4, ADR 0009)
+- `GET /api/reports/mine` — my reports: received or reviewed, never the outcome
 - `GET`, `POST /api/operators/me/documents`, `GET /api/operators/me/statement` — documents
   (numbers encrypted, last four shown) and fees owed, derived from the ledger
 

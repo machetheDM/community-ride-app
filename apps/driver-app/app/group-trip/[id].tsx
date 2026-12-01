@@ -6,6 +6,9 @@ import { useAuth } from "@/context/AuthContext";
 import { api, openNavigation } from "@/lib/request";
 import { sastDateTime, type OperatorTrip } from "@/lib/group-trips";
 
+/** A passenger in these states was booked on this trip, so they can be reported (threat model PL-4). */
+const REPORTABLE = ["BOOKED", "BOARDED", "COMPLETED", "NO_SHOW"];
+
 const PASSENGER_STATUS: Record<string, string> = {
   WAITING: "Agreed",
   CONFIRMING: "Deciding",
@@ -136,7 +139,19 @@ export default function GroupTripScreen() {
             <Text style={styles.value}>
               {p.firstName} · {p.seats} seat{p.seats === 1 ? "" : "s"} · R{p.pricePerSeat}
             </Text>
-            <Text style={[styles.muted, p.status === "BOARDED" && { color: "#22c55e" }]}>{PASSENGER_STATUS[p.status] ?? p.status}</Text>
+            <View style={{ alignItems: "flex-end" }}>
+              <Text style={[styles.muted, p.status === "BOARDED" && { color: "#22c55e" }]}>{PASSENGER_STATUS[p.status] ?? p.status}</Text>
+              {REPORTABLE.includes(p.status) && (
+                <TouchableOpacity
+                  onPress={() =>
+                    router.push({ pathname: "/report", params: { kind: "trip", id: p.id, side: "OPERATOR", about: p.firstName } } as never)
+                  }
+                  accessibilityLabel={`Report ${p.firstName}`}
+                >
+                  <Text style={{ color: "#fca5a5", fontSize: 12, marginTop: 4 }}>Report</Text>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
         ))}
       </View>

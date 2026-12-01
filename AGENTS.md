@@ -64,6 +64,10 @@ real personal data.
   was sent.
 - No model is trained below its data threshold (`scripts/train_eta_model.py` refuses under
   200 trips).
+- Filing a report never pauses the reported operator; only an admin's hold on the report does
+  (`pauseRefusal`, ADR 0009). Do not add an automatic pause: it hands the PL-4 adversary a switch.
+- The plate reaches passengers and the share link only from `PLATE_WINDOW_HOURS` before
+  departure (`vehicleNearDeparture`). A reporter sees "received" or "reviewed", never the outcome.
 - The poster reader's schema has no status, price or action field, and a reading never
   publishes an event or sets its venue (ADR 0008). Do not add one. Its accuracy is never claimed
   without answers recorded from a live run; until then the evaluation says it is not measured.
@@ -81,6 +85,7 @@ real personal data.
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations` |
 | Shared crypto and audit | `packages/db/src/{crypto,audit}.ts` | — | `@ride/db/crypto`, `recordAudit` |
+| Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only |
 | Push | `packages/push-service` | — | Expo and FCM |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
@@ -163,14 +168,16 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   a phone yet; the icon and splash artwork were never in the repo.
 - Phase 3 built: public event pages (`apps/api/src/app/e`), offers, pooling, accept and
   counter, operator documents, the fee ledger and pause limit, check-in, share links
-  (`apps/api/src/app/t`), and the event and group-trip screens in both apps. Left: seeing it
-  on a phone, and a report button (threat model PL-4).
+  (`apps/api/src/app/t`), and the event and group-trip screens in both apps. Reports and the
+  plate window (threat model PL-4, ADR 0009): `apps/api/src/lib/reports.ts`, migration
+  `6_trip_reports`, `/dashboard/reports`, a `report` screen in both apps. Left: seeing it on a
+  phone.
 - Phase 4 started on `feat/phase-4-poster-reader`: the poster reader (4.3), its switch (4.4),
   per-call records and a day's cost (4.5), the synthetic and red-team set (4.1) with its
   evaluation in CI (4.6), the model card and NIST AI 600-1 table (4.8, in part). Not measured:
   the model's accuracy and cost (needs a GCP project) and the manual baseline (4.2, needs a
   person). Left: the Facebook post draft (4.7), the AICM and SP 800-218A tables.
-- Decisions are in `docs/adr/` (0001 to 0008). Threat model: 73 rows DONE, 8 OPEN, 2 PLANNED.
+- Decisions are in `docs/adr/` (0001 to 0009). Threat model: 73 rows DONE, 8 OPEN, 2 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Nothing deployed. No GCP project. No real users or data.

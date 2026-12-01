@@ -15,11 +15,16 @@ export interface MyTrip {
   counter: { pricePerSeat: number; expiresAt: string } | null;
   operator: {
     firstName: string;
-    vehicle: { make: string; model: string; color: string; licensePlate: string } | null;
+    /** The plate is null until `plateShownFrom`, two hours before departure (threat model PL-4). */
+    vehicle: { make: string; model: string; color: string; licensePlate: string | null } | null;
+    plateShownFrom: string;
   } | null;
   checkInCode: string | null;
   sharePath: string | null;
 }
+
+/** A request in these states was on a booked trip, so its operator can be reported. */
+export const REPORTABLE_TRIP_STATUSES = ["BOOKED", "BOARDED", "COMPLETED", "NO_SHOW"];
 
 export const TRIP_STATUS: Record<string, { label: string; color: string }> = {
   WAITING: { label: "Waiting for an operator", color: "#f59e0b" },

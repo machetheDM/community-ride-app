@@ -19,6 +19,7 @@ import {
   MapPinned,
   CalendarDays,
   BadgeCheck,
+  Flag,
 } from "lucide-react";
 import { signOut, signOutEverywhere } from "@/lib/actions";
 import type { NavIcon, NavSections } from "@/lib/access";
@@ -34,6 +35,7 @@ const icons: Record<NavIcon, React.ElementType> = {
   venues: MapPinned,
   events: CalendarDays,
   operators: BadgeCheck,
+  reports: Flag,
   drivers: Car,
   riders: Bike,
   users: Users,

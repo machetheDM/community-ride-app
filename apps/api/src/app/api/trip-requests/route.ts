@@ -18,5 +18,5 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     orderBy: { createdAt: "desc" },
     take: 50,
   });
-  return ok(requests.map(presentMyRequest));
+  return ok(requests.map((r) => presentMyRequest(r)));
 });

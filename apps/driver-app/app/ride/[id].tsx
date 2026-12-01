@@ -219,6 +219,17 @@ export default function DriverRideScreen() {
               </TouchableOpacity>
             ) : null}
           </View>
+          <TouchableOpacity
+            onPress={() =>
+              router.push({
+                pathname: "/report",
+                params: { kind: "ride", id: ride.id, side: "OPERATOR", about: ride.customer.name.split(" ")[0] },
+              } as never)
+            }
+            style={{ marginTop: 12 }}
+          >
+            <Text style={{ color: "#fca5a5", fontWeight: "600" }}>Report the customer</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Route */}

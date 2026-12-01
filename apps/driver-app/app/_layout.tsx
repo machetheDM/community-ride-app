@@ -63,6 +63,15 @@ function AppStack() {
           headerTintColor: "#f8fafc",
         }}
       />
+      <Stack.Screen
+        name="report"
+        options={{
+          headerShown: true,
+          headerTitle: "Report",
+          headerStyle: { backgroundColor: "#0f172a" },
+          headerTintColor: "#f8fafc",
+        }}
+      />
     </Stack>
   );
 }
