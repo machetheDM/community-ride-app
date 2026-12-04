@@ -1,4 +1,5 @@
 import { API_URL } from "@/constants/api";
+import { authFetch } from "@/lib/session";
 
 export interface ApiResult<T> {
   ok: boolean;
@@ -21,11 +22,13 @@ export async function api<T>(
   init: { method?: string; body?: unknown } = {}
 ): Promise<ApiResult<T>> {
   try {
-    const res = await fetch(`${API_URL}${path}`, {
+    // Signed in: `authFetch` sends the newest access token, whatever `token` the
+    // screen captured, and renews it once on a 401 (ADR 0010).
+    const send = token ? authFetch : fetch;
+    const res = await send(`${API_URL}${path}`, {
       method: init.method ?? "GET",
       headers: {
         ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
     });

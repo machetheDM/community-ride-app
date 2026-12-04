@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as Location from "expo-location";
 import { API_URL } from "@/constants/api";
+import { authFetch } from "@/lib/session";
 
 /** Why position reporting is not running, for the screen to say so. */
 export type PositionState = "off" | "asking" | "reporting" | "denied" | "unavailable";
@@ -28,9 +29,12 @@ export function useReportPosition(path: "/api/drivers/me" | "/api/riders/me", to
   const [state, setState] = useState<PositionState>("off");
   const [position, setPosition] = useState<{ lat: number; lng: number } | null>(null);
   const lastSent = useRef(0);
+  // Signed in or not, not which token: it changes every fifteen minutes (ADR 0010),
+  // and `authFetch` always sends the current one.
+  const signedIn = token !== null;
 
   useEffect(() => {
-    if (!enabled || !token) {
+    if (!enabled || !signedIn) {
       setState("off");
       return;
     }
@@ -44,9 +48,9 @@ export function useReportPosition(path: "/api/drivers/me" | "/api/riders/me", to
       if (now - lastSent.current < 10_000) return;
       lastSent.current = now;
       try {
-        await fetch(`${API_URL}${path}`, {
+        await authFetch(`${API_URL}${path}`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ currentLat: lat, currentLng: lng }),
         });
       } catch {
@@ -85,7 +89,7 @@ export function useReportPosition(path: "/api/drivers/me" | "/api/riders/me", to
       cancelled = true;
       subscription?.remove();
     };
-  }, [path, token, enabled]);
+  }, [path, signedIn, enabled]);
 
   return { state, position };
 }

@@ -6,7 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "expo-router";
 
 export default function DriverProfileScreen() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, signOutEverywhere } = useAuth();
   const router = useRouter();
 
   const confirmSignOut = () => {
@@ -16,11 +16,28 @@ export default function DriverProfileScreen() {
     ]);
   };
 
+  // For a lost or stolen phone: ends every sign-in, here and on other devices (ADR 0010).
+  const confirmSignOutEverywhere = () => {
+    Alert.alert("Sign out on all devices?", "Every phone signed in to this account will need to verify the number again.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Sign out everywhere",
+        style: "destructive",
+        onPress: async () => {
+          if (!(await signOutEverywhere())) {
+            Alert.alert("Could not sign out everywhere", "Check your signal and try again. You are still signed in.");
+          }
+        },
+      },
+    ]);
+  };
+
   const menuItems = [
     { icon: "car-outline", label: "My Vehicle", color: "#22c55e", onPress: () => {} },
     { icon: "document-text-outline", label: "Documents and fees", color: "#3b82f6", onPress: () => router.push("/operator" as never) },
     { icon: "notifications-outline", label: "Notifications", color: "#f97316", onPress: () => {} },
     { icon: "help-circle-outline", label: "Help & Support", color: "#6b7280", onPress: () => {} },
+    { icon: "phone-portrait-outline", label: "Sign out on all devices", color: "#ef4444", onPress: confirmSignOutEverywhere },
     { icon: "log-out-outline", label: "Sign Out", color: "#ef4444", onPress: confirmSignOut },
   ];
 

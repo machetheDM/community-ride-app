@@ -2,9 +2,9 @@
 
 **Date:** 4 November 2026 · **Commit audited:** `4fe55a7` (`main`) · **Owner:** the repository owner (`machetheDM`)
 
-**Status, updated 1 December 2026 for the Facebook post draft (4.7) and Phase 5 (written, not applied):**
-75 rows DONE, 9 OPEN (AU-4, RD-13, IN-4 and PL-4 reduced but not closed; PU-2; IN-11, low; AI-5,
-AI-6 and AI-8), 1 PLANNED (PL-10). Rows IN-14 and IN-15 were added for Phase 5; GT-1, GT-2 and
+**Status, updated 4 December 2026 for mobile token refresh (AU-4), the Facebook post draft (4.7) and Phase 5 (written, not applied):**
+76 rows DONE, 8 OPEN (RD-13, IN-4 and PL-4 reduced but not closed; PU-2; IN-11, low; AI-5, AI-6 and
+AI-8), 1 PLANNED (PL-10). Rows IN-14 and IN-15 were added for Phase 5; GT-1, GT-2 and
 EV-1 for Phase 3. Each DONE
 row cites the commit that closed it. Line numbers in the Evidence column still refer to
 `4fe55a7`, where the hole was found.
@@ -156,11 +156,11 @@ consumption). "Hole n" is the row in PLAN.md §2. Paths under `app/api/` are in 
 | AU-1 | Sign-in | S | Guess a 6-digit code and sign in as anyone: codes in plain text, no attempt limit, and the limiter keys on the first `X-Forwarded-For` entry, which the caller writes (hole 10) | API2 | `app/api/auth/verify-otp/route.ts:13-16`; `apps/api/src/lib/rate-limit.ts:42-45`; no attempt column in `schema.prisma:490-501` | Hash codes; five attempts per code; lockout per phone; key the limit on the address Cloud Run's front end appends | DONE (`9c23a01`, `459c76e`, `7cd6ee8`) |
 | AU-2 | Sign-in | S | Request many codes, then guess. Each request adds a live code and verify accepts any of them, so 50 requests make each guess 50 times likelier | API2 | `app/api/auth/request-otp/route.ts:21` never voids older codes; `verify-otp/route.ts:13-16` | A new code voids earlier ones; count attempts per phone, not per code | DONE (`9c23a01`) |
 | AU-3 | Sign-in | D | SMS-bomb a victim, or pump SMS to premium foreign numbers once a provider is wired: no per-phone send cap, and any country code passes | API4, API6 | `request-otp/route.ts:15-21`; `apps/api/src/lib/validate.ts:47-57` | `+27` numbers only; per-phone and per-day send caps; provider geo-permissions; spend alert | DONE (`9c23a01`): send caps, South African mobiles only |
-| AU-4 | Sign-in | S, E | A stolen phone's token, a suspended user or a demoted admin keeps access for 30 days: the role is inside the token, nothing revokes it, and `isActive` is never checked | API2, API5 | `apps/api/src/lib/auth.ts:6`, `:8-12`, `:58-62`; `verify-otp/route.ts:22-27`; `schema.prisma:93` | Short access token plus a revocable refresh token; read role and `isActive` from the database per request (cheap at this scale) | OPEN, reduced: suspension and revocation apply on every request (`d7b4f1e`, `7cd6ee8`); the 30-day lifetime remains |
+| AU-4 | Sign-in | S, E | A stolen phone's token, a suspended user or a demoted admin keeps access for 30 days: the role is inside the token, nothing revokes it, and `isActive` is never checked | API2, API5 | `apps/api/src/lib/auth.ts:6`, `:8-12`, `:58-62`; `verify-otp/route.ts:22-27`; `schema.prisma:93` | Short access token plus a revocable refresh token; read role and `isActive` from the database per request (cheap at this scale) | DONE (`d7b4f1e`, `7cd6ee8`, `3af3c6b`): 15-minute access tokens (`apps/api/src/lib/auth.ts`, `typ` and `maxAge` checked); opaque refresh tokens kept only as a keyed hash, rotated on every use, a reused one revoking its family, revoked on sign-out, sign-out-everywhere and suspension (`packages/db/src/refresh.ts`, `/api/auth/refresh`, `/api/auth/logout`); old 30-day tokens refused, so everyone signs in once more (ADR 0010). Proved by `auth-refresh.int.test.ts`. The apps' refresh (`apps/*/lib/session.ts`) type-checks but has not run on a phone |
 | AU-5 | Sign-in | S | Algorithm confusion: `jwt.verify` has no pinned algorithm. jsonwebtoken 9 already refuses `none` and limits a string secret to HMAC, so this is hardening | API2 | `auth.ts:52`; `jsonwebtoken ^9` in `apps/api/package.json` | `algorithms: ["HS256"]`, plus issuer and audience | DONE (`dc6b019`) |
 | AU-6 | Sign-in | S | Forged tokens because production starts without a secret, or with the published development fallback | API8 | `auth.ts:25-39` fails closed in production | — | DONE |
 | AU-7 | Sign-in | S | Predictable codes, or the code returned in a production response | API2 | CSPRNG `randomInt` (`request-otp/route.ts:9-13`); code echoed only when `NODE_ENV=development` (`:28`), and the image sets `production` (`apps/api/Dockerfile:62`) | — | DONE |
-| AU-8 | Sign-in | I | Token read from app storage on a shared phone | API2 | `expo-secure-store` in both apps (`apps/customer-app/context/AuthContext.tsx:50`, `apps/driver-app/context/AuthContext.tsx:50`) | — | DONE |
+| AU-8 | Sign-in | I | Token read from app storage on a shared phone | API2 | `expo-secure-store` in both apps, now for the access token, the refresh token and the user (`apps/customer-app/lib/session.ts`, `apps/driver-app/lib/session.ts`; ADR 0010) | — | DONE |
 
 ### 5.2 Rides, operators and Maps
 

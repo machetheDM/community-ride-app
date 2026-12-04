@@ -83,7 +83,7 @@ gcloud secrets versions add firebase-service-account --data-file=./firebase-sa.j
 
 # Phase 1 secrets. Each is generated once and never seen again; the apps refuse to
 # start in production if one is missing, short, or the published dev fallback.
-for s in portal-session-secret otp-hash-key field-encryption-key blind-index-key; do
+for s in portal-session-secret otp-hash-key field-encryption-key blind-index-key refresh-token-hash-key; do
   printf '%s' "$(openssl rand -base64 48)" | gcloud secrets versions add "$s" --data-file=-
 done
 ```

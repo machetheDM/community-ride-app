@@ -6,6 +6,7 @@ import { useLocalSearchParams } from "expo-router";
 import { RouteMap } from "@ride/maps-service/native";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
+import { authFetch } from "@/lib/session";
 
 /** The order as its customer sees it (GET /api/orders/{id}). */
 interface CustomerOrder {
@@ -82,8 +83,7 @@ export default function OrderScreen() {
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`${API_URL}/api/orders/${id}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      const res = await authFetch(`${API_URL}/api/orders/${id}`, {
       });
       const json = await res.json();
       if (json.success) setOrder(json.data);
@@ -116,9 +116,9 @@ export default function OrderScreen() {
         onPress: async () => {
           setCancelling(true);
           try {
-            const res = await fetch(`${API_URL}/api/orders/${id}/status`, {
+            const res = await authFetch(`${API_URL}/api/orders/${id}/status`, {
               method: "PATCH",
-              headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+              headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ status: "CANCELLED" }),
             });
             const json = await res.json();

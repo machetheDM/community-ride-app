@@ -10,6 +10,7 @@ import { RouteMap } from "@ride/maps-service/native";
 import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
+import { authFetch } from "@/lib/session";
 
 // Maps the current status to the next action a driver can take.
 const NEXT_ACTION: Record<string, { label: string; next: string } | null> = {
@@ -80,13 +81,12 @@ export default function DriverRideScreen() {
   const [polyline, setPolyline] = useState<string | null>(null);
   const routeFetchedFor = useRef<string | null>(null);
 
-  const authHeaders = token ? { Authorization: `Bearer ${token}` } : undefined;
 
   const fetchRide = useCallback(async () => {
     try {
       // With the token: since November 2026 a ride is readable only by its parties
       // and an admin, and this read without one was answered with 401.
-      const res = await fetch(`${API_URL}/api/rides/${id}`, { headers: authHeaders });
+      const res = await authFetch(`${API_URL}/api/rides/${id}`);
       const json = await res.json();
       if (json.success) setRide(json.data);
     } finally {
@@ -122,9 +122,9 @@ export default function DriverRideScreen() {
       const body: Record<string, unknown> = { status: action.next };
       // No fare is sent on completion: the server sets it, and a price from the
       // app was how a trip could be completed at R0.
-      const res = await fetch(`${API_URL}/api/rides/${id}`, {
+      const res = await authFetch(`${API_URL}/api/rides/${id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", ...authHeaders },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
       const json = await res.json();

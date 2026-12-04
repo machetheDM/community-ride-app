@@ -3,7 +3,28 @@ import { NextRequest } from "next/server";
 import { AuthenticationError, AuthorizationError } from "./errors";
 
 const DEV_FALLBACK_SECRET = "dev-secret-change-in-production";
-const TOKEN_TTL = "30d";
+
+/**
+ * Fifteen minutes (ADR 0010, threat model AU-4).
+ *
+ * Suspension and sign-out-everywhere do not wait for it: `requireActiveUser`
+ * reads `isActive` and `tokenVersion` from the database on every request. What
+ * the lifetime bounds is the one thing that check cannot see: an access token
+ * copied off a phone or out of a log, used while the user's own session carries
+ * on, and a single-device sign-out, which revokes the refresh family but leaves
+ * that device's last access token alive until it expires. Fifteen minutes keeps
+ * that window short while an active phone refreshes about four times an hour,
+ * one small request each, which a 2G connection can afford.
+ */
+export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
+
+/**
+ * Every access token says what it is. Tokens issued before ADR 0010 have no
+ * `typ` and lived 30 days; they are refused, so the switch signs everyone in
+ * again once rather than honouring a month-long token (nothing was deployed, so
+ * that costs no real user anything).
+ */
+export const ACCESS_TOKEN_TYPE = "access";
 
 /**
  * Pinned on both sides of every token (threat model AU-5).
@@ -22,12 +43,13 @@ export const JWT_AUDIENCE = "community-ride-apps";
 export interface AuthPayload {
   userId: string;
   phone: string;
+  /** A hint for the app's screens only. Decisions use the role `requireActiveUser` reads. */
   role: string;
   /**
    * `User.tokenVersion` at sign-in. `requireActiveUser` compares it with the
    * database on every request, so bumping the column (sign out everywhere, a
-   * suspension) revokes every earlier token. Optional because tokens issued
-   * before it existed lack it; they count as version 0.
+   * suspension) revokes every earlier token. Optional when signing; written as
+   * 0 when absent.
    */
   tokenVersion?: number;
 }
@@ -60,7 +82,8 @@ export function getJwtSecret(): string {
 }
 
 export function signAuthToken(payload: AuthPayload): string {
-  const claims: AuthPayload = {
+  const claims = {
+    typ: ACCESS_TOKEN_TYPE,
     userId: payload.userId,
     phone: payload.phone,
     role: payload.role,
@@ -68,7 +91,7 @@ export function signAuthToken(payload: AuthPayload): string {
   };
   return jwt.sign(claims, getJwtSecret(), {
     algorithm: JWT_ALGORITHM,
-    expiresIn: TOKEN_TTL,
+    expiresIn: ACCESS_TOKEN_TTL_SECONDS,
     issuer: JWT_ISSUER,
     audience: JWT_AUDIENCE,
   });
@@ -86,6 +109,9 @@ export function getAuthUser(req: NextRequest): AuthPayload | null {
       algorithms: [JWT_ALGORITHM],
       issuer: JWT_ISSUER,
       audience: JWT_AUDIENCE,
+      // Measured from `iat`, whatever `exp` claims: a token signed with a longer
+      // lifetime (a pre-0010 token, or a signing bug) still dies at fifteen minutes.
+      maxAge: ACCESS_TOKEN_TTL_SECONDS,
     });
   } catch {
     return null;
@@ -93,6 +119,7 @@ export function getAuthUser(req: NextRequest): AuthPayload | null {
   // A genuine signature over the wrong shape is still not a sign-in.
   if (typeof decoded !== "object" || decoded === null) return null;
   const claims = decoded as Record<string, unknown>;
+  if (claims.typ !== ACCESS_TOKEN_TYPE) return null;
   if (typeof claims.userId !== "string" || claims.userId.length === 0) return null;
   if (claims.tokenVersion !== undefined && !Number.isInteger(claims.tokenVersion)) return null;
   return decoded as AuthPayload;
@@ -129,9 +156,9 @@ export type UserRoleName = "CUSTOMER" | "DRIVER" | "RIDER" | "MERCHANT" | "ADMIN
  * Verifies the token, then checks the account is still active and the token has
  * not been revoked, and returns the role from the database.
  *
- * The token's own role claim is never trusted for a decision: a token lives 30
- * days, and a driver suspended this morning must not keep accepting rides until
- * it expires. Use this, not `requireAuth`, in every route that reads or changes
+ * The token's own role claim is never trusted for a decision: a driver suspended
+ * this morning must not accept even one more ride on the fifteen minutes a token
+ * has left. Use this, not `requireAuth`, in every route that reads or changes
  * someone's data. One indexed primary-key read per request is the cost.
  */
 export async function requireActiveUser(req: NextRequest, ...roles: UserRoleName[]): Promise<ActiveUser> {
