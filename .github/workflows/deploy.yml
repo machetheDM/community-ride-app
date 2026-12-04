@@ -1,0 +1,414 @@
+name: Deploy
+
+# Build, sign and deploy the API, the portal and the migration job to Cloud Run
+# (docs/PLAN.md 5.3, docs/deploy.md). CONFIGURED, never run: no GCP project exists.
+#
+# Does nothing until the owner sets the repository variables (docs/deploy.md
+# step 7). A push to main with them unset ends in a notice and a green run; a
+# manual run with them unset fails and names what is missing. No secret is used
+# anywhere: GitHub's OIDC token is exchanged through Workload Identity Federation
+# for a short-lived token (infra/gcp/iam.tf), and only main may make the exchange.
+#
+# Order, and what stops it:
+#   1. preflight  the variables are present and well formed, and the ref is main
+#   2. build      three images pushed by digest, an SBOM for each, a keyless
+#                 signature and the SBOM attested (sigstore, DSO-7)
+#   3. deploy     (environment "production", so a required reviewer can gate it)
+#                 signatures verified; migrations run as a Cloud Run job; each
+#                 service gets a no-traffic candidate revision, smoke-tested on
+#                 its own URL, its digest checked against the build; then all
+#                 traffic moves, the live URL is smoke-tested, and a failure
+#                 there moves traffic back to the revisions that served before.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_migrations:
+        description: "Run prisma migrate deploy before the new revisions (leave on unless you know why not)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# One deploy at a time, and never cancel one half-way through a migration.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  API_SERVICE: community-ride-api
+  PORTAL_SERVICE: community-ride-portal
+  MIGRATE_JOB: community-ride-migrate
+
+jobs:
+  preflight:
+    name: Is deploying configured?
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Check the repository variables
+        id: check
+        # Every value reaches the script through env, never by ${{ }} inside it,
+        # so a variable's text cannot become shell.
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          DEPLOY_ENABLED: ${{ vars.DEPLOY_ENABLED }}
+          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ vars.GCP_REGION }}
+          GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+        run: |
+          stop() {
+            # A push with deploying not set up is the normal state of this
+            # repository today: say so and pass. A manual run asked to deploy.
+            if [ "$EVENT" = "push" ]; then
+              echo "::notice title=Deploy skipped::$1"
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error title=Deploy is not configured::$1"
+            exit 1
+          }
+
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error title=Wrong branch::Deploys run from main only (got $REF). Workload Identity Federation would refuse this branch anyway (infra/gcp/iam.tf)."
+            exit 1
+          fi
+
+          missing=()
+          for name in GCP_PROJECT_ID GCP_REGION GCP_WORKLOAD_IDENTITY_PROVIDER GCP_SERVICE_ACCOUNT; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            stop "Repository variables not set: ${missing[*]}. See docs/deploy.md step 7."
+          fi
+
+          [[ "$GCP_PROJECT_ID" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] \
+            || stop "GCP_PROJECT_ID is not a project id."
+          [[ "$GCP_REGION" =~ ^[a-z]+-[a-z]+[0-9]+$ ]] \
+            || stop "GCP_REGION is not a region (for example africa-south1)."
+          [[ "$GCP_WORKLOAD_IDENTITY_PROVIDER" =~ ^projects/[0-9]+/locations/global/workloadIdentityPools/[a-z0-9-]+/providers/[a-z0-9-]+$ ]] \
+            || stop "GCP_WORKLOAD_IDENTITY_PROVIDER is not a provider name (terraform output workload_identity_provider)."
+          [[ "$GCP_SERVICE_ACCOUNT" == *"@${GCP_PROJECT_ID}.iam.gserviceaccount.com" ]] \
+            || stop "GCP_SERVICE_ACCOUNT is not a service account in $GCP_PROJECT_ID (terraform output deployer_service_account)."
+
+          if [ "$EVENT" = "push" ] && [ "$DEPLOY_ENABLED" != "true" ]; then
+            stop "DEPLOY_ENABLED is not \"true\", so pushes to main do not deploy. Run this workflow by hand, or set it (docs/deploy.md step 11)."
+          fi
+
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build, push by digest, SBOM and sign
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # One token, two uses: the exchange with Google (WIF) and the keyless
+      # signing certificate from Sigstore's Fulcio.
+      id-token: write
+    env:
+      # The repository Terraform creates (infra/gcp/cloudrun.tf).
+      REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/community-ride
+    outputs:
+      api: ${{ steps.digests.outputs.api }}
+      portal: ${{ steps.digests.outputs.portal }}
+      migrate: ${{ steps.digests.outputs.migrate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Let Docker push to Artifact Registry
+        env:
+          GCP_REGION: ${{ vars.GCP_REGION }}
+        run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # provenance and sbom off in buildx: either turns the push into an index of
+      # manifests, and then the digest Cloud Run records for a revision is not
+      # the digest built here. The SBOM is made below and attached by cosign.
+      - name: Build and push the API
+        id: api
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ env.REGISTRY }}/api:${{ github.sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build and push the portal
+        id: portal
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/merchant-portal/Dockerfile
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ env.REGISTRY }}/portal:${{ github.sha }}
+          cache-from: type=gha,scope=portal
+          cache-to: type=gha,mode=max,scope=portal
+
+      - name: Build and push the migration job
+        id: migrate
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: packages/db/Dockerfile
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ env.REGISTRY }}/migrate:${{ github.sha }}
+          cache-from: type=gha,scope=migrate
+          cache-to: type=gha,mode=max,scope=migrate
+
+      - name: Record the digests
+        id: digests
+        env:
+          API: ${{ steps.api.outputs.digest }}
+          PORTAL: ${{ steps.portal.outputs.digest }}
+          MIGRATE: ${{ steps.migrate.outputs.digest }}
+        run: |
+          for d in "$API" "$PORTAL" "$MIGRATE"; do
+            [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::A build returned no digest ($d)"; exit 1; }
+          done
+          {
+            echo "api=$REGISTRY/api@$API"
+            echo "portal=$REGISTRY/portal@$PORTAL"
+            echo "migrate=$REGISTRY/migrate@$MIGRATE"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Install Syft
+        id: syft
+        uses: anchore/sbom-action/download-syft@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+
+      - name: SBOM, signature and attestation for each image
+        env:
+          IMAGES: ${{ steps.digests.outputs.api }} ${{ steps.digests.outputs.portal }} ${{ steps.digests.outputs.migrate }}
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: |
+          mkdir -p sbom
+          for image in $IMAGES; do
+            name=$(basename "${image%@*}")
+            "$SYFT" "$image" -o "spdx-json=sbom/${name}.spdx.json"
+            # Keyless: the certificate names this workflow on main, and the
+            # signature is recorded in Sigstore's public transparency log.
+            cosign sign --yes "$image"
+            cosign attest --yes --type spdxjson --predicate "sbom/${name}.spdx.json" "$image"
+          done
+
+      - name: Keep the SBOMs with the run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ github.sha }}
+          path: sbom/
+          retention-days: 90
+
+  deploy:
+    name: Migrate, deploy, smoke-test, roll back on failure
+    needs: [preflight, build]
+    runs-on: ubuntu-latest
+    # Create this environment with a required reviewer (docs/deploy.md step 7)
+    # and every deploy waits for a person.
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      API_IMAGE: ${{ needs.build.outputs.api }}
+      PORTAL_IMAGE: ${{ needs.build.outputs.portal }}
+      MIGRATE_IMAGE: ${{ needs.build.outputs.migrate }}
+      RUN_MIGRATIONS: ${{ github.event_name == 'push' || inputs.run_migrations }}
+    steps:
+      # A revision tag becomes part of a host name (tag---service-…run.app), so
+      # it is short, and it must start with a letter.
+      - name: Name the candidate tag
+        run: echo "CANDIDATE=c-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+
+      - name: Verify each image was signed by this workflow on main
+        env:
+          IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/deploy.yml@refs/heads/main
+        run: |
+          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+          for image in "$API_IMAGE" "$PORTAL_IMAGE" "$MIGRATE_IMAGE"; do
+            cosign verify --certificate-identity "$IDENTITY" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              "$image" > /dev/null
+            echo "signed: $image"
+          done
+
+      # On the very first run nothing exists yet: Terraform creates the services
+      # and the job once it is given these digests (docs/deploy.md step 8).
+      - name: Do the services exist yet?
+        id: exists
+        run: |
+          have() { gcloud run "$@" --region "$GCP_REGION" --format='value(metadata.name)' > /dev/null 2>&1; }
+          if have services describe "$API_SERVICE" && have services describe "$PORTAL_SERVICE"; then
+            echo "services=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "services=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### First deploy: the images are pushed, the services do not exist yet"
+              echo
+              echo "Put these in \`infra/gcp/terraform.tfvars\`, run \`terraform apply\`, then run this workflow again:"
+              echo
+              echo '```hcl'
+              echo "api_image     = \"$API_IMAGE\""
+              echo "portal_image  = \"$PORTAL_IMAGE\""
+              echo "migrate_image = \"$MIGRATE_IMAGE\""
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=Nothing deployed::The services do not exist yet. The image digests are in the run summary (docs/deploy.md step 8)."
+          fi
+          if have jobs describe "$MIGRATE_JOB"; then
+            echo "job=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "job=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Guarded: it runs before any service gets new code, it never retries
+      # (max_retries = 0 in Terraform), and a failure stops the deploy with the
+      # old revisions still serving. Migrations must be backward-compatible with
+      # the code already running (docs/deploy.md, "Roll back").
+      - name: Run migrations (prisma migrate deploy, as a Cloud Run job)
+        if: steps.exists.outputs.services == 'true' && env.RUN_MIGRATIONS == 'true'
+        env:
+          JOB_EXISTS: ${{ steps.exists.outputs.job }}
+        run: |
+          if [ "$JOB_EXISTS" != "true" ]; then
+            echo "::error title=No migration job::$MIGRATE_JOB does not exist: set cloud_sql_enabled and migrate_image in terraform.tfvars and apply, or run with run_migrations off (docs/deploy.md step 8)."
+            exit 1
+          fi
+          gcloud run jobs update "$MIGRATE_JOB" --region "$GCP_REGION" --image "$MIGRATE_IMAGE" --quiet
+          gcloud run jobs execute "$MIGRATE_JOB" --region "$GCP_REGION" --wait
+
+      - name: Note which revisions serve now (for roll-back)
+        if: steps.exists.outputs.services == 'true'
+        id: before
+        run: |
+          serving() {
+            gcloud run services describe "$1" --region "$GCP_REGION" --format=json \
+              | jq -r '[.status.traffic[] | select(.percent > 0)] | max_by(.percent) | .revisionName'
+          }
+          echo "api=$(serving "$API_SERVICE")" >> "$GITHUB_OUTPUT"
+          echo "portal=$(serving "$PORTAL_SERVICE")" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy candidate revisions with no traffic
+        if: steps.exists.outputs.services == 'true'
+        run: |
+          gcloud run deploy "$API_SERVICE" --region "$GCP_REGION" --image "$API_IMAGE" --no-traffic --tag "$CANDIDATE" --quiet
+          gcloud run deploy "$PORTAL_SERVICE" --region "$GCP_REGION" --image "$PORTAL_IMAGE" --no-traffic --tag "$CANDIDATE" --quiet
+
+      - name: Smoke-test the candidates and check their digests
+        if: steps.exists.outputs.services == 'true'
+        run: |
+          candidate() {
+            gcloud run services describe "$1" --region "$GCP_REGION" --format=json \
+              | jq -r --arg t "$CANDIDATE" ".status.traffic[] | select(.tag == \$t) | .$2"
+          }
+          check_digest() {
+            local revision built deployed
+            revision=$(candidate "$1" revisionName)
+            built="${2##*@}"
+            deployed=$(gcloud run revisions describe "$revision" --region "$GCP_REGION" --format='value(status.imageDigest)')
+            deployed="${deployed##*@}"
+            if [ "$deployed" != "$built" ]; then
+              echo "::error title=Digest mismatch::$1 revision $revision runs $deployed, the build produced $built"
+              exit 1
+            fi
+            echo "$1: deployed digest equals built digest ($built)"
+          }
+          check_digest "$API_SERVICE" "$API_IMAGE"
+          check_digest "$PORTAL_SERVICE" "$PORTAL_IMAGE"
+
+          api_url=$(candidate "$API_SERVICE" url)
+          portal_url=$(candidate "$PORTAL_SERVICE" url)
+          # /api/health answers 200 with status ok only when the database answers
+          # (apps/api/src/app/api/health/route.ts).
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 \
+            "$api_url/api/health" | jq -e '.status == "ok"'
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 \
+            --output /dev/null "$portal_url/login"
+
+      - name: Move all traffic to the new revisions
+        if: steps.exists.outputs.services == 'true'
+        id: promote
+        run: |
+          gcloud run services update-traffic "$API_SERVICE" --region "$GCP_REGION" --to-latest --quiet
+          gcloud run services update-traffic "$PORTAL_SERVICE" --region "$GCP_REGION" --to-latest --quiet
+
+      - name: Smoke-test the live URLs
+        if: steps.exists.outputs.services == 'true'
+        run: |
+          url() { gcloud run services describe "$1" --region "$GCP_REGION" --format='value(status.url)'; }
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 \
+            "$(url "$API_SERVICE")/api/health" | jq -e '.status == "ok"'
+          curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 \
+            --output /dev/null "$(url "$PORTAL_SERVICE")/login"
+
+      - name: Roll back to the revisions that served before
+        if: failure() && steps.promote.outcome != 'skipped' && steps.before.outputs.api != ''
+        env:
+          API_BEFORE: ${{ steps.before.outputs.api }}
+          PORTAL_BEFORE: ${{ steps.before.outputs.portal }}
+        run: |
+          gcloud run services update-traffic "$API_SERVICE" --region "$GCP_REGION" --to-revisions "$API_BEFORE=100" --quiet
+          gcloud run services update-traffic "$PORTAL_SERVICE" --region "$GCP_REGION" --to-revisions "$PORTAL_BEFORE=100" --quiet
+          echo "::error title=Rolled back::Traffic is back on $API_BEFORE and $PORTAL_BEFORE. A migration that ran is NOT undone (docs/deploy.md, Roll back)."
+
+      - name: Remove the candidate tags
+        if: always() && steps.exists.outputs.services == 'true'
+        run: |
+          for s in "$API_SERVICE" "$PORTAL_SERVICE"; do
+            gcloud run services update-traffic "$s" --region "$GCP_REGION" --remove-tags "$CANDIDATE" --quiet || true
+          done
+
+      - name: Summary
+        if: success() && steps.exists.outputs.services == 'true'
+        run: |
+          {
+            echo "### Deployed $GITHUB_SHA"
+            echo
+            echo "| Workload | Image (by digest) |"
+            echo "|---|---|"
+            echo "| API | \`$API_IMAGE\` |"
+            echo "| Portal | \`$PORTAL_IMAGE\` |"
+            echo "| Migrations | \`$MIGRATE_IMAGE\` (ran: $RUN_MIGRATIONS) |"
+          } >> "$GITHUB_STEP_SUMMARY"

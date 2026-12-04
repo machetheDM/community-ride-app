@@ -122,3 +122,89 @@ variable "api_image" {
   type        = string
   default     = ""
 }
+
+variable "cloud_sql_enabled" {
+  description = "Create the Cloud SQL instance (ADR 0009). Off by default: it bills by the hour from creation, so it is switched on deliberately after the budget exists."
+  type        = bool
+  default     = false
+}
+
+variable "cloud_sql_tier" {
+  description = "Cloud SQL machine tier. db-f1-micro is shared-core with no SLA; move to a dedicated tier before the pilot carries real trips."
+  type        = string
+  default     = "db-f1-micro"
+}
+
+variable "run_subnet_cidr" {
+  description = "Subnet for Cloud Run Direct VPC egress. Must not overlap the Private Service Access range."
+  type        = string
+  default     = "10.10.0.0/24"
+}
+
+variable "portal_image" {
+  description = "Fully-qualified container image for the merchant portal, by digest. Set after the deploy workflow's first push."
+  type        = string
+  default     = ""
+}
+
+variable "migrate_image" {
+  description = "Fully-qualified container image for the migration job, by digest. The job is created only when this is set and cloud_sql_enabled is true."
+  type        = string
+  default     = ""
+}
+
+variable "portal_max_instances" {
+  description = "Maximum portal instances. A handful of merchants and admins; two is plenty."
+  type        = number
+  default     = 2
+}
+
+variable "public_events_url" {
+  description = "Public base URL of the event pages (the API service's URL or its custom domain). Empty leaves the setting out."
+  type        = string
+  default     = ""
+}
+
+variable "cors_allowed_origins" {
+  description = "Comma-separated browser origins the API answers (the portal's URL). Empty leaves the setting out."
+  type        = string
+  default     = ""
+}
+
+variable "cloud_trace_enabled" {
+  description = "Send OpenTelemetry spans from the API and portal to Cloud Trace."
+  type        = bool
+  default     = true
+}
+
+variable "cloud_trace_sample_ratio" {
+  description = "Share of requests traced. 2.5 million spans a month are free per billing account (docs/deploy.md)."
+  type        = number
+  default     = 0.2
+
+  validation {
+    condition     = var.cloud_trace_sample_ratio >= 0 && var.cloud_trace_sample_ratio <= 1
+    error_message = "cloud_trace_sample_ratio is a fraction between 0 and 1."
+  }
+}
+
+# The poster reader's region is an open decision (ADR 0008, ADR 0009, docs/deploy.md
+# step 9). No default: a guessed region would decide where posters are processed
+# (POPIA s72) without anyone choosing it.
+variable "poster_reader_location" {
+  description = "Vertex AI location for the poster reader, e.g. a European region or \"global\". Empty keeps the reader off."
+  type        = string
+  default     = ""
+}
+
+variable "poster_reader_model" {
+  description = "Gemini model id for the poster reader. Empty keeps the reader off."
+  type        = string
+  default     = ""
+}
+
+variable "alert_email" {
+  description = "Email address the uptime alert goes to. Empty creates no uptime check or alert. Not a secret, but kept in terraform.tfvars, which is gitignored."
+  type        = string
+  default     = ""
+}

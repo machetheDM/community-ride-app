@@ -35,6 +35,12 @@ resource "google_service_account" "portal" {
   description  = "Reads analytics for the dashboard. Read-only on BigQuery by design."
 }
 
+resource "google_service_account" "migrator" {
+  account_id   = "community-ride-migrator"
+  display_name = "Community Ride migration job (Cloud Run job runtime)"
+  description  = "Runs prisma migrate deploy against the private database. Reads one secret. No key is ever issued for this account."
+}
+
 resource "google_service_account" "deployer" {
   account_id   = "community-ride-deployer"
   display_name = "GitHub Actions deployer"
@@ -155,10 +161,17 @@ resource "google_artifact_registry_repository_iam_member" "deployer_writer" {
   member     = "serviceAccount:${google_service_account.deployer.email}"
 }
 
-# Deploy revisions.
-resource "google_project_iam_member" "deployer_run_admin" {
+/**
+ * Deploy revisions, move traffic, update and run the migration job.
+ *
+ * `run.developer`, not `run.admin` (changed in Phase 5): the difference is IAM
+ * policy on Cloud Run resources. Who may invoke a service is set here, in
+ * Terraform (cloudrun.tf), so CI has no reason to change it, and a compromised
+ * workflow cannot make a private service public or hand itself `run.invoker`.
+ */
+resource "google_project_iam_member" "deployer_run_developer" {
   project = var.project_id
-  role    = "roles/run.admin"
+  role    = "roles/run.developer"
   member  = "serviceAccount:${google_service_account.deployer.email}"
 }
 
@@ -179,4 +192,71 @@ resource "google_service_account_iam_member" "deployer_uses_portal_sa" {
   service_account_id = google_service_account.portal.name
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${google_service_account.deployer.email}"
+}
+
+resource "google_service_account_iam_member" "deployer_uses_migrator_sa" {
+  service_account_id = google_service_account.migrator.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.deployer.email}"
+}
+
+# ─── Tracing ──────────────────────────────────────────────────
+
+/**
+ * The two web workloads write spans to Cloud Trace over OTLP (packages/telemetry).
+ *
+ * The roles Google's guide lists for the Telemetry API endpoint ("Migrate from
+ * the Trace exporter to the OTLP endpoint", updated 23 November 2026):
+ * `telemetry.tracesWriter` writes spans and cannot read or delete them;
+ * `serviceusage.serviceUsageConsumer` lets the call be counted against this
+ * project. Neither has a scope narrower than the project.
+ */
+resource "google_project_iam_member" "trace_writer" {
+  for_each = {
+    api    = google_service_account.api.email
+    portal = google_service_account.portal.email
+  }
+  project = var.project_id
+  role    = "roles/telemetry.tracesWriter"
+  member  = "serviceAccount:${each.value}"
+}
+
+resource "google_project_iam_member" "trace_usage" {
+  for_each = {
+    api    = google_service_account.api.email
+    portal = google_service_account.portal.email
+  }
+  project = var.project_id
+  role    = "roles/serviceusage.serviceUsageConsumer"
+  member  = "serviceAccount:${each.value}"
+}
+
+# ─── Vertex AI, for the poster reader ─────────────────────────
+
+/**
+ * One permission: call a model.
+ *
+ * The predefined `roles/aiplatform.user` also creates endpoints, datasets,
+ * training jobs and notebooks, any of which bills. The poster reader only sends
+ * `generateContent` to a Google publisher model, which needs
+ * `aiplatform.endpoints.predict` and nothing more. Publisher models are not
+ * resources IAM can be granted on, so the grant is on the project, and only to
+ * the portal (the API never reads a poster). Created only when the reader is
+ * configured.
+ */
+resource "google_project_iam_custom_role" "model_caller" {
+  count = local.poster_reader_on ? 1 : 0
+
+  role_id     = "communityRideModelCaller"
+  title       = "Community Ride model caller"
+  description = "Call a Vertex AI model and nothing else. For the poster reader (ADR 0008)."
+  permissions = ["aiplatform.endpoints.predict"]
+}
+
+resource "google_project_iam_member" "portal_model_caller" {
+  count = local.poster_reader_on ? 1 : 0
+
+  project = var.project_id
+  role    = google_project_iam_custom_role.model_caller[0].id
+  member  = "serviceAccount:${google_service_account.portal.email}"
 }

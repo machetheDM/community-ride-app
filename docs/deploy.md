@@ -1,0 +1,377 @@
+# Deploying to Google Cloud: the owner's runbook
+
+**State: nothing here has been run.** No GCP project exists, nothing is deployed, and no bill has
+been paid. Every command below is run by the owner, in PowerShell, with the owner's own
+credentials. No assistant runs them or sees a credential.
+
+This is `docs/PLAN.md` Phase 5. Claims are tagged (PRACTICES ALL-1):
+
+| Tag | Meaning |
+|---|---|
+| **CONFIGURED** | Written and checked by CI (`terraform validate`, Checkov, the image builds), never applied |
+| **DOCS ONLY** | A step written here; nothing in the repository enforces it |
+| **PLANNED** | Named, not yet written |
+
+| Piece | State | Proof |
+|---|---|---|
+| Cloud Run: API, portal, migration job | CONFIGURED | `infra/gcp/cloudrun.tf` |
+| Cloud SQL, private IP only (ADR 0009) | CONFIGURED | `infra/gcp/database.tf`, `network.tf` |
+| Secret Manager containers, names only | CONFIGURED | `infra/gcp/secrets.tf` |
+| Workload Identity Federation, main only | CONFIGURED | `infra/gcp/iam.tf` |
+| Least-privilege accounts (API, portal, migrator, deployer) | CONFIGURED | `infra/gcp/iam.tf` |
+| Vertex AI call permission for the portal only | CONFIGURED, created only when the region is chosen | `iam.tf`, `google_project_iam_custom_role.model_caller` |
+| Spans to Cloud Trace | CONFIGURED; tests prove it is off by default | `packages/telemetry`, `apps/api/src/test/unit/telemetry.test.ts` |
+| Budget alert | CONFIGURED | `infra/gcp/main.tf` |
+| Uptime check with an email alert (5.5) | CONFIGURED, created when `alert_email` is set | `infra/gcp/monitoring.tf` |
+| Deploy workflow: digest, SBOM, keyless signature, smoke test, roll-back (5.3) | CONFIGURED, never run | `.github/workflows/deploy.yml` |
+| The owner's apply, plan output and first bill (5.4) | DOCS ONLY | this file |
+| Audit logs for data reads; Security Command Center (5.5) | DOCS ONLY | step 12 |
+| Timed restore drill (5.6) | PLANNED | step 13 |
+| The five architecture documents (5.1) | PLANNED | — |
+
+## Costs, estimated
+
+Read from Google's pricing pages on **26 November 2026**. Estimates, not bills: confirm in the
+pricing calculator for `africa-south1` before each step that bills.
+
+| Service | Expected at pilot volume | Source and figure |
+|---|---|---|
+| Cloud SQL `db-f1-micro`, 10 GiB SSD, backups | **$10 to $16 a month** from the hour it is created | ADR 0009 has the breakdown and both sources |
+| Cloud Run (API and portal, scale to zero) | $0 | cloud.google.com/run/pricing: 180,000 vCPU-seconds, 360,000 GiB-seconds and 2 million requests free a month per billing account; `africa-south1` is Tier 1 |
+| Artifact Registry | under $1 a month | cloud.google.com/artifact-registry/pricing: 0.5 GiB free, then $0.000136986 per GiB-hour (about $0.10 per GiB-month). Ten builds of three images kept, about 5 GiB |
+| Secret Manager | about $0.25 a month | cloud.google.com/secret-manager/pricing: 6 active versions and 10,000 accesses free a month, then $0.000082192 per version-hour (about $0.06 a month). Ten secrets |
+| Cloud Trace | $0 | cloud.google.com/products/observability/pricing: first 2.5 million spans a month per billing account free, then $0.20 a million |
+| Uptime check | $0 | same page: 1 million executions a month per project free. This check makes about 26,000 (3 regions, every 5 minutes) |
+| Alerting policy | $0 now | same page: Google will charge $0.35 a month per metric in a policy from no sooner than 1 September 2027 |
+| Vertex AI (poster reader) | not measured | depends on the model and region chosen in step 9; each call's tokens and cost are recorded (`ModelCall`) |
+| **Total** | **about $11 to $18 a month** with Cloud SQL on; under $2 without | — |
+
+The $25 budget alert (`monthly_budget_usd`) is an alert, not a cap. GCP has no hard spending limit.
+
+---
+
+## 1. Create the project and link billing
+
+```powershell
+gcloud auth login
+gcloud projects create community-ride-prod --name="Community Ride"
+gcloud config set project community-ride-prod
+gcloud billing accounts list
+```
+
+```powershell
+gcloud billing projects link community-ride-prod --billing-account=BILLING_ACCOUNT_ID
+```
+
+Note the project **number** (the budget needs it, and it is not the id):
+
+```powershell
+gcloud projects describe community-ride-prod --format="value(projectNumber)"
+```
+
+## 2. Credentials for Terraform, and the APIs it needs to start
+
+Terraform uses your own login through Application Default Credentials. No key file.
+
+```powershell
+gcloud auth application-default login
+gcloud auth application-default set-quota-project community-ride-prod
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com cloudbilling.googleapis.com billingbudgets.googleapis.com
+```
+
+Terraform enables every other API itself (`main.tf`, `google_project_service.required`).
+
+## 3. A bucket for Terraform state
+
+Versioned, so a bad apply can be undone. State holds resource metadata, never a secret value.
+
+```powershell
+gcloud storage buckets create gs://community-ride-tfstate --location=africa-south1 --uniform-bucket-level-access --public-access-prevention
+gcloud storage buckets update gs://community-ride-tfstate --versioning
+```
+
+Create `infra/gcp/backend.tf` (CI's `terraform init -backend=false` ignores it):
+
+```hcl
+terraform {
+  backend "gcs" {
+    bucket = "community-ride-tfstate"
+    prefix = "infra/gcp"
+  }
+}
+```
+
+## 4. First apply: nothing that bills by the hour
+
+```powershell
+Set-Location infra/gcp
+Copy-Item terraform.tfvars.example terraform.tfvars
+notepad terraform.tfvars
+```
+
+Fill in `project_id`, `project_number`, `billing_account_id`, the GitHub ids, and
+`alert_email`. Leave every `*_image` empty and `cloud_sql_enabled = false`.
+
+```powershell
+terraform init
+terraform plan -out=first.tfplan
+```
+
+**Read the plan.** It should show the budget, APIs, four service accounts, the WIF pool, the
+network, secret containers, BigQuery and Artifact Registry, and no Cloud Run service or Cloud SQL
+instance. Keep the plan text outside the repository (PLAN 5.4):
+
+```powershell
+terraform show -no-color first.tfplan | Out-File -Encoding utf8 $HOME\community-ride-first-plan.txt
+terraform apply first.tfplan
+```
+
+Check the budget exists before going on:
+
+```powershell
+gcloud billing budgets list --billing-account=BILLING_ACCOUNT_ID
+```
+
+## 5. Turn on Cloud SQL (this starts billing, about $10 to $16 a month)
+
+Set `cloud_sql_enabled = true` in `terraform.tfvars`, then:
+
+```powershell
+terraform plan -out=sql.tfplan
+terraform apply sql.tfplan
+```
+
+Creating the instance takes ten minutes or more. Confirm it has a private address only:
+
+```powershell
+gcloud sql instances describe community-ride-pg --format="value(ipAddresses)"
+```
+
+The output should list one address with type `PRIVATE`.
+
+## 6. Secret values: added out of band, never through Terraform
+
+A value passed to Terraform lands in state in plaintext. Each value goes straight into Secret
+Manager. PowerShell 5.1 adds a newline to anything piped into `gcloud`, and that newline becomes part
+of the secret, so this helper writes the value to a temporary file without one and deletes it:
+
+```powershell
+function New-RandomHex([int]$Bytes = 32) {
+  $b = New-Object byte[] $Bytes
+  [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+  -join ($b | ForEach-Object { $_.ToString("x2") })
+}
+
+function Set-SecretValue([string]$Name, [string]$Value) {
+  $tmp = [IO.Path]::GetTempFileName()
+  try {
+    [IO.File]::WriteAllText($tmp, $Value)
+    gcloud secrets versions add $Name --data-file=$tmp
+  } finally {
+    Remove-Item $tmp -Force
+  }
+}
+```
+
+The database user and its two connection strings (ADR 0009). Hex, so the password needs no
+URL-encoding:
+
+```powershell
+$dbPassword = New-RandomHex 24
+gcloud sql users create ride --instance=community-ride-pg --password=$dbPassword
+$dbHost = terraform output -raw cloud_sql_private_ip
+Set-SecretValue database-url "postgresql://ride:$dbPassword@${dbHost}:5432/community_ride?sslmode=no-verify"
+Set-SecretValue database-migrate-url "postgresql://ride:$dbPassword@${dbHost}:5432/community_ride?sslmode=require&sslaccept=accept_invalid_certs"
+Remove-Variable dbPassword
+```
+
+The two strings differ because the apps' driver (`pg`) and Prisma's migration engine read `sslmode`
+differently. Both encrypt; neither yet checks the server's certificate (ADR 0009, open item).
+**Confirm on the first deploy** that the migration job and `/api/health` connect with them.
+
+The keys the apps generate nothing for. Each is made once and never seen again:
+
+```powershell
+foreach ($s in "jwt-secret", "analytics-hash-salt", "portal-session-secret", "otp-hash-key", "field-encryption-key", "blind-index-key") {
+  Set-SecretValue $s (New-RandomHex 48)
+}
+```
+
+The Maps server key (create it first, `infra/gcp/README.md` step 5) and the Firebase key (threat
+model PU-2, to be removed):
+
+```powershell
+Set-SecretValue google-maps-server-key (Read-Host "Maps server key")
+gcloud secrets versions add firebase-service-account --data-file=.\firebase-sa.json
+Remove-Item .\firebase-sa.json
+```
+
+`Read-Host` keeps the key out of your PowerShell history.
+
+## 7. GitHub: variables, not secrets, and a reviewer
+
+Neither value below is a secret: the provider accepts tokens from this repository's `main` only.
+
+```powershell
+$wif = terraform output -raw workload_identity_provider
+$sa = terraform output -raw deployer_service_account
+gh variable set GCP_PROJECT_ID --body community-ride-prod
+gh variable set GCP_REGION --body africa-south1
+gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --body $wif
+gh variable set GCP_SERVICE_ACCOUNT --body $sa
+```
+
+Create the `production` environment with yourself as required reviewer, so every deploy waits for
+you. In the browser: **Settings → Environments → New environment → production → Required
+reviewers**, and under **Deployment branches** allow `main` only.
+
+Leave `DEPLOY_ENABLED` unset for now: pushes to `main` then skip the deploy with a notice.
+
+## 8. First deploy: push the images, then let Terraform create the services
+
+```powershell
+gh workflow run deploy.yml --ref main
+gh run watch
+```
+
+The run builds, signs and pushes the three images, finds no services, and ends with their
+digests in the run summary. Copy them into `terraform.tfvars`:
+
+```hcl
+api_image     = "africa-south1-docker.pkg.dev/community-ride-prod/community-ride/api@sha256:…"
+portal_image  = "africa-south1-docker.pkg.dev/community-ride-prod/community-ride/portal@sha256:…"
+migrate_image = "africa-south1-docker.pkg.dev/community-ride-prod/community-ride/migrate@sha256:…"
+```
+
+```powershell
+terraform plan -out=services.tfplan
+terraform apply services.tfplan
+```
+
+Run the first migration by hand, then deploy through the workflow from now on:
+
+```powershell
+gcloud run jobs execute community-ride-migrate --region africa-south1 --wait
+gh workflow run deploy.yml --ref main
+gh run watch
+```
+
+The workflow's summary says "deployed digest equals built digest" for each service: that is PLAN
+5.3's check. Keep the run link.
+
+## 9. The poster reader's region: your decision, and POPIA s72
+
+The reader stays **off** until you choose. On 26 November 2026 Google's Gemini locations page
+(docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations) listed no Gemini model in
+`africa-south1`. So every choice sends posters outside South Africa:
+
+| Option | Where posters go | Note |
+|---|---|---|
+| A European region, e.g. `europe-west4` | That region | Check the model is listed there on the day you choose |
+| `global` | Wherever Google routes the call | Google's page says not to use it where data residency is required |
+
+POPIA s72 allows a transfer outside South Africa when, among other grounds, the recipient is bound
+by law or contract to protection comparable to POPIA, or the person consents. A poster usually
+names a venue and an organiser's phone number. Write the decision down: which region, which s72
+ground, and the date, as a line in `docs/adr/0008-poster-reader.md` and in threat model row AI-6.
+Then:
+
+```hcl
+poster_reader_location = "europe-west4"   # your choice
+poster_reader_model    = "gemini-…"       # a model listed for that region
+```
+
+```powershell
+terraform apply
+```
+
+This adds the reader's settings to the portal and a role with one permission
+(`aiplatform.endpoints.predict`) for the portal's account only. Accuracy stays "not measured" until
+a live run (`npm run eval:live -w @ride/poster-reader`) is recorded.
+
+## 10. Point the apps at each other
+
+```powershell
+$api = terraform output -raw api_url
+$portal = terraform output -raw portal_url
+```
+
+Set `public_events_url = $api` and `cors_allowed_origins = $portal` in `terraform.tfvars`, then
+`terraform apply`. Check that the trusted-proxy setting is right (AGENTS.md, Open): send one
+request and read the logged `X-Forwarded-For` once.
+
+## 11. Deploy on every push to main
+
+Only once a manual deploy has worked:
+
+```powershell
+gh variable set DEPLOY_ENABLED --body true
+```
+
+Each push to `main` then builds and waits for your approval in the `production` environment.
+
+## 12. Audit logs and Security Command Center (5.5, DOCS ONLY)
+
+Admin activity is logged by default. Data-access logs for Secret Manager and Cloud SQL are off by
+default; turn them on in **IAM & Admin → Audit Logs** for *Secret Manager API* and *Cloud SQL
+Admin API* (Data Read). They bill as Cloud Logging ingestion above 50 GiB a project a month.
+
+Security Command Center is activated at an organisation. A project made from a personal account
+has none; whether the free tier can be turned on for this project is to be confirmed in the
+console. Write down what you find.
+
+The uptime alert (`monitoring.tf`) emails `alert_email`. PLAN 5.5's check is an alert seen
+arriving. To see one on purpose, close the API to the internet for fifteen minutes, then open it
+again:
+
+```powershell
+gcloud run services update community-ride-api --region africa-south1 --ingress internal
+```
+
+```powershell
+gcloud run services update community-ride-api --region africa-south1 --ingress all
+```
+
+Note the time the email arrived. Add the Google Cloud app on your phone as a second channel.
+
+## 13. Backups and the restore drill (5.6, PLANNED)
+
+Backups run daily with point-in-time recovery (`database.tf`). The drill: restore to a new instance,
+time it, and write the time down against a target (suggested: back within 2 hours, losing at most
+5 minutes).
+
+```powershell
+gcloud sql backups list --instance=community-ride-pg
+gcloud sql instances clone community-ride-pg community-ride-pg-drill --point-in-time=2026-12-01T10:00:00Z
+gcloud sql instances delete community-ride-pg-drill
+```
+
+The clone bills by the hour while it exists: delete it when the drill ends.
+
+---
+
+## Roll back
+
+The workflow rolls back by itself if the live smoke test fails after traffic moves. By hand:
+
+```powershell
+gcloud run revisions list --service community-ride-api --region africa-south1
+gcloud run services update-traffic community-ride-api --region africa-south1 --to-revisions REVISION_NAME=100
+```
+
+Same for `community-ride-portal`. Moving traffic is instant and does not rebuild anything.
+
+**A migration is not undone by a roll-back.** The old revision runs against the new schema, so
+every migration must be safe for the code already running: add columns and tables first, remove
+them only in a later release once nothing reads them. A migration that cannot be made that way
+needs a written plan before it is merged.
+
+## Tearing down
+
+```powershell
+terraform destroy
+```
+
+Cloud SQL has deletion protection in both Terraform and the API, and the BigQuery tables have
+`deletion_protection = true`, so trip history and the ledger survive a destroy until removed on
+purpose.

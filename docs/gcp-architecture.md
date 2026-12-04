@@ -1,7 +1,10 @@
 # GCP architecture
 
 **Status: written, not applied. No GCP project has been created and no resource has been
-provisioned.** The application code degrades cleanly without any of it — see
+provisioned.** Phase 5 (26 November 2026) added the portal's service, the migration job, Cloud SQL
+on a private network ([ADR 0009](adr/0009-cloud-sql-private-ip.md)), Cloud Trace and the deploy
+workflow. The diagram shows the database; the network, job and tracing are in `infra/gcp`. The runbook is
+[`deploy.md`](deploy.md). The application code degrades cleanly without any of it — see
 [What works without GCP](#what-works-without-gcp).
 
 ## Overview
@@ -27,7 +30,7 @@ graph TB
     end
 
     subgraph data["Data"]
-        PG[("PostgreSQL<br/>Supabase<br/><i>operational</i>")]
+        PG[("Cloud SQL Postgres<br/>private IP only<br/><i>operational</i>")]
         BQ[("BigQuery<br/>ride_analytics<br/><i>analytical</i>")]
     end
 

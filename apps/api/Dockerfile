@@ -2,9 +2,9 @@
 #
 # Production image for the API, targeting Cloud Run.
 #
-# Built from the REPOSITORY ROOT, not from apps/api — the app imports four
-# workspace packages (@ride/db, @ride/maps-service, @ride/push-service,
-# @ride/analytics) as raw TypeScript, so the build context has to include them:
+# Built from the REPOSITORY ROOT, not from apps/api — the app imports workspace
+# packages (@ride/db, @ride/maps-service, @ride/push-service, @ride/analytics,
+# @ride/telemetry) as raw TypeScript, so the build context has to include them:
 #
 #   docker build -f apps/api/Dockerfile -t community-ride-api .
 #
@@ -36,6 +36,8 @@ COPY packages/types/package.json ./packages/types/
 COPY packages/maps-service/package.json ./packages/maps-service/
 COPY packages/push-service/package.json ./packages/push-service/
 COPY packages/analytics/package.json ./packages/analytics/
+COPY packages/poster-reader/package.json ./packages/poster-reader/
+COPY packages/telemetry/package.json ./packages/telemetry/
 
 # `npm ci` rather than `install`: the lockfile is the contract, and a resolution
 # that drifts between local and image is exactly the class of bug that only shows
