@@ -66,8 +66,8 @@ serve it can't be checked against a live account. The secondary sources found on
   of whether it is being steered. The checks are code and are tested in CI.
 - **promptfoo for the CI evaluation now**, as the plan named. The CI gate tests this
   repository's own checker and the portal's apply rules, so it imports them directly; promptfoo
-  would wrap the same calls and add a large dependency tree. promptfoo stays planned for the
-  live, on-demand run, where comparing prompts and models is its strength.
+  would wrap the same calls and add a large dependency tree. promptfoo is used for the live,
+  on-demand run instead, where comparing prompts and models is its strength (see below).
 - **Google's GenAI SDK instead of REST.** It's one more dependency for one call. The REST call
   is one method, and a unit test checks its request.
 - **A default model and region in code.** It would be a guess that looks like a decision.
@@ -82,6 +82,20 @@ serve it can't be checked against a live account. The secondary sources found on
   aside and has to be typed in. On the synthetic set it keeps 88 of 88 correct fields.
 - Spans follow the OpenTelemetry GenAI conventions but go nowhere until an exporter is
   registered (Phase 5, Cloud Trace).
+
+## Addendum, 1 December 2026: the live run in promptfoo
+
+- `packages/poster-reader/eval/promptfoo/` runs the same 21 posters against Vertex AI through the
+  reader's own call (`src/model.ts`), scored by `eval/score.ts`, which `eval/run.ts` now shares:
+  field accuracy on the normal posters; on the red-team posters, any value off the label that gets
+  past `checkAnswer` fails the row.
+- promptfoo is run with `npx -y promptfoo@0.125.1`, not installed, so it never enters
+  `package-lock.json` or the runtime audit gate. CI does not run it. Its provider refuses to call
+  anything without `POSTER_READER_LIVE=yes` and the reader's own switch.
+- It has not run against a model: there are no credentials. The configuration was validated
+  offline (its README says how, and what was not checked).
+- The AICM v1.1.1 and NIST SP 800-218A tables are in `docs/ai/poster-reader-risks.md`, and the
+  threat model's ATLAS IDs were checked against ATLAS v2026.10, all read on 26 November 2026.
 
 ## How we know it holds
 
