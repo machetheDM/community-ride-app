@@ -1,6 +1,7 @@
 import { z, ZodSchema, ZodError } from "zod";
 import { NextRequest } from "next/server";
 import { DELIVERY_STATUSES, ORDER_STATUSES, RIDE_STATUSES } from "@ride/db/lifecycle";
+import { REPORT_CATEGORIES, REPORT_NOTE_MAX, REPORT_NOTE_MIN } from "@ride/db/reports";
 import { ValidationError } from "./errors";
 
 export async function parseBody<T>(req: NextRequest, schema: ZodSchema<T>): Promise<T> {
@@ -288,4 +289,19 @@ export const operatorDocumentSchema = z.object({
   kind: z.enum(["DRIVING_PERMIT", "OPERATING_LICENCE", "VEHICLE_LICENCE", "INSURANCE"]),
   reference: z.string().trim().min(4, "Enter the document number").max(40),
   expiresOn: z.coerce.date().optional(),
+});
+
+// ── Reports (threat model PL-4) ──
+
+/**
+ * A report: a category and a short note. Which categories a side may use is
+ * checked in `fileReport`, once the database has said which side the caller is on.
+ */
+export const reportSchema = z.object({
+  category: z.enum(REPORT_CATEGORIES),
+  note: z
+    .string()
+    .trim()
+    .min(REPORT_NOTE_MIN, "Say in a sentence what happened")
+    .max(REPORT_NOTE_MAX, `At most ${REPORT_NOTE_MAX} characters; the team reviewing it will ask for more`),
 });

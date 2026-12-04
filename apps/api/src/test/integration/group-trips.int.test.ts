@@ -286,7 +286,8 @@ describe("PLAN.md 3.8 and 3.9: boarding, completion, the ledger and sharing", ()
     const mineNow = (await myList(passengers[0])).find((r) => r.id === requestIds[0]) as Record<string, unknown>;
     const code = mineNow.checkInCode as string;
     expect(code).toMatch(/^\d{4}$/);
-    expect((mineNow.operator as { vehicle: { licensePlate: string } }).vehicle.licensePlate).toMatch(/^TEST/);
+    // A week before departure: the vehicle, but not yet its plate (threat model PL-4; reports.int.test.ts).
+    expect((mineNow.operator as { vehicle: { licensePlate: string | null } }).vehicle.licensePlate).toBeNull();
 
     const wrong = code === "0000" ? "0001" : "0000";
     const otherCode = ((await myList(passengers[1]))[0].checkInCode as string) ?? "";
@@ -330,7 +331,7 @@ describe("PLAN.md 3.8 and 3.9: boarding, completion, the ledger and sharing", ()
     const res = await call(share, request("GET", path), { token });
 
     expect(res.status).toBe(200);
-    expect(JSON.stringify(data(res).operator)).toContain("TEST");
+    expect(JSON.stringify(data(res).operator)).toContain("Testbus");
     expect(res.text).not.toContain(passengers[0].name);
     expect(res.text).not.toContain(passengers[0].phone);
 

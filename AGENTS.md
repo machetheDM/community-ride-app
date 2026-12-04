@@ -72,6 +72,10 @@ real personal data.
 - The database has no public IP (ADR 0009). Do not add one to reach it from a laptop or CI.
 - No model is trained below its data threshold (`scripts/train_eta_model.py` refuses under
   200 trips).
+- Filing a report never pauses the reported operator; only an admin's hold on the report does
+  (`pauseRefusal`, ADR 0011). Do not add an automatic pause: it hands the PL-4 adversary a switch.
+- The plate reaches passengers and the share link only from `PLATE_WINDOW_HOURS` before
+  departure (`vehicleNearDeparture`). A reporter sees "received" or "reviewed", never the outcome.
 - The poster reader's schema has no status, price or action field, and a reading never
   publishes an event or sets its venue (ADR 0008). Do not add one. Its accuracy is never claimed
   without answers recorded from a live run; until then the evaluation says it is not measured.
@@ -96,6 +100,7 @@ real personal data.
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations` |
 | Shared crypto and audit | `packages/db/src/{crypto,audit}.ts` | — | `@ride/db/crypto`, `recordAudit` |
 | Mobile sessions | `packages/db/src/refresh.ts`, `apps/*/lib/session.ts` | — | 15-minute access token, rotating refresh token kept as a keyed hash (ADR 0010) |
+| Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only |
 | Push | `packages/push-service` | — | Expo and FCM |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
@@ -200,8 +205,10 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   a phone yet; the icon and splash artwork were never in the repo.
 - Phase 3 built: public event pages (`apps/api/src/app/e`), offers, pooling, accept and
   counter, operator documents, the fee ledger and pause limit, check-in, share links
-  (`apps/api/src/app/t`), and the event and group-trip screens in both apps. Left: seeing it
-  on a phone, and a report button (threat model PL-4).
+  (`apps/api/src/app/t`), and the event and group-trip screens in both apps. Reports and the
+  plate window (threat model PL-4, ADR 0011): `apps/api/src/lib/reports.ts`, migration
+  `6_trip_reports`, `/dashboard/reports`, a `report` screen in both apps. Left: seeing it on a
+  phone.
 - Phase 4 on `main` (#25, #28): the poster reader (4.3), its switch (4.4),
   per-call records and a day's cost (4.5), the synthetic and red-team set (4.1) with its
   evaluation in CI (4.6), and promptfoo for the live run (`packages/poster-reader/eval/promptfoo/`,
@@ -216,8 +223,8 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   the deploy workflow (5.3), Terraform for the portal, migration job, Cloud SQL, tracing,
   Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. None of it applied
   or run. Left: 5.1, and the owner's 5.4 to 5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0010; 0011 comes from the trip-reports branch). Threat
-  model: 76 rows DONE, 8 OPEN, 1 PLANNED.
+- Decisions are in `docs/adr/` (0001 to 0011). Threat model: 77 rows DONE, 7 OPEN, 1
+  PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Nothing deployed. No GCP project. No real users or data.
