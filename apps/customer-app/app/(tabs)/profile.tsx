@@ -11,16 +11,33 @@ const MENU_ITEMS = [
   { icon: "notifications-outline", label: "Notifications", color: "#f97316" },
   { icon: "shield-checkmark-outline", label: "Privacy & Security", color: "#06b6d4" },
   { icon: "help-circle-outline", label: "Help & Support", color: "#6b7280" },
+  { icon: "phone-portrait-outline", label: "Sign out on all devices", color: "#ef4444" },
   { icon: "log-out-outline", label: "Sign Out", color: "#ef4444" },
 ];
 
 export default function ProfileScreen() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, signOutEverywhere } = useAuth();
 
   const handleSignOut = () => {
     Alert.alert("Sign Out", "Are you sure you want to sign out?", [
       { text: "Cancel", style: "cancel" },
       { text: "Sign Out", style: "destructive", onPress: signOut },
+    ]);
+  };
+
+  // For a lost or stolen phone: ends every sign-in, here and on other devices (ADR 0010).
+  const confirmSignOutEverywhere = () => {
+    Alert.alert("Sign out on all devices?", "Every phone signed in to this account will need to verify the number again.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Sign out everywhere",
+        style: "destructive",
+        onPress: async () => {
+          if (!(await signOutEverywhere())) {
+            Alert.alert("Could not sign out everywhere", "Check your signal and try again. You are still signed in.");
+          }
+        },
+      },
     ]);
   };
 
@@ -51,12 +68,18 @@ export default function ProfileScreen() {
               key={item.label}
               style={styles.menuItem}
               activeOpacity={0.7}
-              onPress={item.label === "Sign Out" ? handleSignOut : undefined}
+              onPress={
+                item.label === "Sign Out"
+                  ? handleSignOut
+                  : item.label === "Sign out on all devices"
+                    ? confirmSignOutEverywhere
+                    : undefined
+              }
             >
               <View style={[styles.menuIcon, { backgroundColor: item.color + "20" }]}>
                 <Ionicons name={item.icon as never} size={20} color={item.color} />
               </View>
-              <Text style={[styles.menuLabel, item.label === "Sign Out" && { color: "#ef4444" }]}>
+              <Text style={[styles.menuLabel, item.color === "#ef4444" && { color: "#ef4444" }]}>
                 {item.label}
               </Text>
               <Ionicons name="chevron-forward" size={16} color="#334155" />

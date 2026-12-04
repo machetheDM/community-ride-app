@@ -1,6 +1,8 @@
 /**
- * An in-memory stand-in for the Prisma client: the OTP table, users and the
- * audit log, and nothing else.
+ * An in-memory stand-in for the Prisma client: the OTP table, users, the audit
+ * log and the refresh-token families a sign-in starts, and nothing else. The
+ * refresh-token rules themselves (rotation, reuse) are tested against Postgres in
+ * the integration suite, where the conditional writes are real.
  *
  * It understands only the filters the code under test uses and throws on any
  * other, so a query that changes shape fails a test loudly instead of matching
@@ -29,6 +31,16 @@ export interface FakeUser {
   isVerified: boolean;
   tokenVersion: number;
   merchantProfile: { id: string } | null;
+}
+
+export interface FakeRefreshFamily {
+  id: string;
+  userId: string;
+  tokenVersion: number;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  revokedReason: string | null;
+  tokens: Array<{ tokenHash: string; expiresAt: Date }>;
 }
 
 type Where = Record<string, unknown>;
@@ -92,6 +104,7 @@ export function createFakeDb() {
     otps: [] as FakeOtpRow[],
     users: [] as FakeUser[],
     audits: [] as Array<Record<string, unknown>>,
+    families: [] as FakeRefreshFamily[],
     /** Every `where` passed to `otpCode.findFirst`, for asserting what a lookup was keyed on. */
     otpLookups: [] as Where[],
   };
@@ -103,6 +116,7 @@ export function createFakeDb() {
       state.otps.length = 0;
       state.users.length = 0;
       state.audits.length = 0;
+      state.families.length = 0;
       state.otpLookups.length = 0;
     },
 
@@ -186,6 +200,48 @@ export function createFakeDb() {
         if (!row) throw new Error("fake db: user to update not found");
         apply(row as unknown as Record<string, unknown>, args.data);
         return pick(row as unknown as Record<string, unknown>, args.select) as never;
+      },
+    },
+
+    /** Interactive transactions run against the same state; nothing here rolls back. */
+    async $transaction<T>(fn: (tx: never) => Promise<T>): Promise<T> {
+      return fn(db as never);
+    },
+
+    refreshTokenFamily: {
+      async create(args: {
+        data: {
+          userId: string;
+          tokenVersion: number;
+          expiresAt: Date;
+          tokens: { create: { tokenHash: string; expiresAt: Date } };
+        };
+        select?: Record<string, boolean>;
+      }) {
+        const row: FakeRefreshFamily = {
+          id: nextId("family"),
+          userId: args.data.userId,
+          tokenVersion: args.data.tokenVersion,
+          expiresAt: args.data.expiresAt,
+          revokedAt: null,
+          revokedReason: null,
+          tokens: [{ tokenHash: args.data.tokens.create.tokenHash, expiresAt: args.data.tokens.create.expiresAt }],
+        };
+        state.families.push(row);
+        return pick(row as unknown as Record<string, unknown>, args.select) as never;
+      },
+      async updateMany(args: { where: Where; data: Data }) {
+        for (const key of Object.keys(args.where)) {
+          if (!["id", "userId", "revokedAt"].includes(key)) throw new Error(`fake db: unsupported family filter ${key}`);
+        }
+        let count = 0;
+        for (const row of state.families) {
+          if (matches(row as unknown as Record<string, unknown>, args.where)) {
+            apply(row as unknown as Record<string, unknown>, args.data);
+            count++;
+          }
+        }
+        return { count };
       },
     },
 

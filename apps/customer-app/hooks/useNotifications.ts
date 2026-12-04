@@ -4,6 +4,7 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { useRouter } from "expo-router";
 import { API_URL } from "@/constants/api";
+import { authFetch } from "@/lib/session";
 
 Notifications.setNotificationHandler({
   // expo-notifications 0.31 (SDK 53) split the deprecated `shouldShowAlert` into
@@ -21,15 +22,19 @@ export function useNotifications(token: string | null) {
   const notificationListener = useRef<Notifications.EventSubscription | null>(null);
   const responseListener = useRef<Notifications.EventSubscription | null>(null);
 
+  // Whether someone is signed in, not which token: the token changes every fifteen
+  // minutes (ADR 0010), and re-registering on each refresh would be wasted requests.
+  const signedIn = token !== null;
+
   useEffect(() => {
-    if (!token) return;
+    if (!signedIn) return;
 
     registerForPushNotificationsAsync().then(async (pushToken) => {
       if (!pushToken) return;
       try {
-        await fetch(`${API_URL}/api/users/push-token`, {
+        await authFetch(`${API_URL}/api/users/push-token`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ token: pushToken }),
         });
       } catch {
@@ -50,7 +55,7 @@ export function useNotifications(token: string | null) {
       notificationListener.current?.remove();
       responseListener.current?.remove();
     };
-  }, [token]);
+  }, [signedIn]);
 }
 
 async function registerForPushNotificationsAsync(): Promise<string | null> {

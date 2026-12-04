@@ -9,7 +9,8 @@ import { otpVerifyPhoneLimiter } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/client-ip";
 import { ok, unauthorized } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
-import { signAuthToken } from "@/lib/auth";
+import { issueRefreshFamily } from "@ride/db/refresh";
+import { ACCESS_TOKEN_TTL_SECONDS, signAuthToken } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 
 /**
@@ -68,6 +69,8 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     role: user.role,
     tokenVersion: user.tokenVersion,
   });
+  // One family per sign-in, so this phone can be signed out on its own (ADR 0010).
+  const refresh = await issueRefreshFamily(prisma, { id: user.id, tokenVersion: user.tokenVersion });
 
   await recordAudit(prisma, {
     actorUserId: user.id,
@@ -76,12 +79,14 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     entityType: "User",
     entityId: user.id,
     ip,
-    detail: { channel: "api" },
+    detail: { channel: "api", familyId: refresh.familyId },
   });
   logger.info(`User ${user.id} verified via OTP`);
 
   return ok({
     token,
+    refreshToken: refresh.token,
+    expiresIn: ACCESS_TOKEN_TTL_SECONDS,
     user: { id: user.id, name: user.name, phone: user.phone, role: user.role, avatar: user.avatar },
   });
 });

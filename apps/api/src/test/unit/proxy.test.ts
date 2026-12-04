@@ -57,4 +57,12 @@ describe("proxy", () => {
     expect(statuses.slice(0, 10).every((s) => s !== 429)).toBe(true);
     expect(statuses[10]).toBe(429);
   });
+
+  it("limits refresh and sign-out in their own bucket, which never spends the sign-in allowance (ADR 0010)", () => {
+    const post = (path: string) => proxy(request(path, { method: "POST" })).status;
+    const refreshes = Array.from({ length: 31 }, (_, i) => post(i % 2 ? "/api/auth/refresh" : "/api/auth/logout"));
+    expect(refreshes.slice(0, 30).every((s) => s !== 429)).toBe(true);
+    expect(refreshes[30]).toBe(429);
+    expect(post("/api/auth/verify-otp")).not.toBe(429);
+  });
 });

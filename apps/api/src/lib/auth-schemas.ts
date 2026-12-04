@@ -27,6 +27,15 @@ export const otpRequestSchema = z.object({
   phone: saMobileSchema,
 });
 
+/**
+ * A refresh token as the apps send it back. Only the length is bounded here; the
+ * shape is checked by `@ride/db/refresh`, which answers a malformed token exactly
+ * as it answers an unknown one.
+ */
+export const refreshTokenSchema = z.object({
+  refreshToken: z.string({ error: "Sign in again" }).min(1, "Sign in again").max(128, "Sign in again"),
+});
+
 export const otpVerifySchema = z.object({
   phone: saMobileSchema,
   code: z.string({ error: "Enter the 6-digit code" }).regex(/^\d{6}$/, "Enter the 6-digit code"),

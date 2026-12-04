@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, jest } from "@j
 import { NextRequest, NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { issueOtp, type SmsTransport } from "@ride/db/otp";
+import { hashRefreshToken } from "@ride/db/refresh";
 import { signAuthToken } from "@/lib/auth";
 import { __resetRateLimitStore } from "@/lib/rate-limit";
 import { sharedFakeDb as db } from "./fakes/fake-db";
@@ -134,7 +135,23 @@ describe("POST /api/auth/verify-otp", () => {
       issuer: "community-ride-api",
       audience: "community-ride-apps",
     });
-    expect(claims).toMatchObject({ tokenVersion: 2 });
+    expect(claims).toMatchObject({ tokenVersion: 2, typ: "access" });
+  });
+
+  it("issues a 15-minute access token and an opaque refresh token kept only as a keyed hash", async () => {
+    const user = db.addUser({ phone: PHONE, tokenVersion: 1 });
+    const res = await verify({ phone: PHONE, code: await codeFor() });
+    const { token, refreshToken, expiresIn } = (await res.json()).data;
+    expect(expiresIn).toBe(900);
+    const claims = jwt.decode(token) as { iat: number; exp: number };
+    expect(claims.exp - claims.iat).toBe(900);
+
+    expect(refreshToken).toMatch(/^rt1_[A-Za-z0-9_-]{43}$/);
+    expect(db.state.families).toHaveLength(1);
+    const [family] = db.state.families;
+    expect(family).toMatchObject({ userId: user.id, tokenVersion: 1, revokedAt: null });
+    expect(family.tokens[0].tokenHash).toBe(hashRefreshToken(refreshToken));
+    expect(JSON.stringify(db.state)).not.toContain(refreshToken);
   });
 
   it("makes six guesses and is locked out: after five wrong ones, the right code is refused", async () => {
@@ -164,7 +181,8 @@ describe("POST /api/auth/verify-otp", () => {
     db.addUser({ phone: PHONE, isActive: false });
     const res = await verify({ phone: PHONE, code: await codeFor() });
     expect(res.status).toBe(403);
-    expect(JSON.stringify(await res.json())).not.toMatch(/token/);
+    expect(JSON.stringify(await res.json())).not.toMatch(/token/i);
+    expect(db.state.families).toHaveLength(0);
   });
 
   it("records a failed guess in the audit trail without the code or the guess", async () => {
@@ -191,11 +209,15 @@ describe("POST /api/auth/logout-all", () => {
   const callWith = (token?: string) =>
     logoutAll(post("/api/auth/logout-all", {}, token ? { authorization: `Bearer ${token}` } : {}), ctx);
 
-  it("bumps the token version, so every token issued before stops working", async () => {
+  it("bumps the token version and revokes every refresh family, so every token issued before stops working", async () => {
     const user = db.addUser({ phone: PHONE, tokenVersion: 0 });
+    await verify({ phone: PHONE, code: await codeFor() });
+    await verify({ phone: PHONE, code: await codeFor() });
+    expect(db.state.families).toHaveLength(2);
     const token = signAuthToken({ userId: user.id, phone: PHONE, role: user.role, tokenVersion: 0 });
     expect((await callWith(token)).status).toBe(200);
     expect(db.state.users[0].tokenVersion).toBe(1);
+    expect(db.state.families.map((f) => f.revokedReason)).toEqual(["SIGN_OUT_EVERYWHERE", "SIGN_OUT_EVERYWHERE"]);
     expect((await callWith(token)).status).toBe(401);
     expect(db.state.audits.map((a) => a.action)).toContain("auth.logout_all");
   });
