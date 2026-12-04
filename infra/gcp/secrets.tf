@@ -34,6 +34,10 @@ locals {
     "blind-index-key",
     # ADR 0010: keys the stored hash of each mobile refresh token.
     "refresh-token-hash-key",
+    # Phase 5 (ADR 0009). The migration job's connection string, readable by that
+    # job alone. The same user as database-url until the apps get a smaller role
+    # (threat model IN-4); then only this secret's value changes.
+    "database-migrate-url",
   ]
 
   # One list per workload, so no secret is readable by a service that has no use
@@ -57,6 +61,10 @@ locals {
     "database-url",
     "portal-session-secret",
     "otp-hash-key",
+  ]
+  # The migration job reads its own connection string and nothing else.
+  migrator_secret_ids = [
+    "database-migrate-url",
   ]
 }
 
@@ -107,4 +115,12 @@ resource "google_secret_manager_secret_iam_member" "portal_access" {
   secret_id = google_secret_manager_secret.runtime[each.value].id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.portal.email}"
+}
+
+# The migration job (cloudrun.tf) reads only the schema owner's connection string.
+resource "google_secret_manager_secret_iam_member" "migrator_access" {
+  for_each  = toset(local.migrator_secret_ids)
+  secret_id = google_secret_manager_secret.runtime[each.value].id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.migrator.email}"
 }

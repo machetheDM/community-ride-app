@@ -48,7 +48,12 @@ const MAX_DAYS_AHEAD = 400;
 const INVISIBLE = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F​-‏‪-‮⁠-⁤⁦-⁩﻿]/g;
 
 export function clean(value: string): string {
-  return value.normalize("NFKC").replace(INVISIBLE, "").replace(/\s+/g, " ").trim();
+  return stripInvisible(value).replace(/\s+/g, " ").trim();
+}
+
+/** NFKC and no invisible characters, but line breaks kept: a post is written in lines (post-check.ts). */
+export function stripInvisible(value: string): string {
+  return value.normalize("NFKC").replace(INVISIBLE, "");
 }
 
 /**

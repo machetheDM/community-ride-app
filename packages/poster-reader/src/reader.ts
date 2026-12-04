@@ -19,7 +19,7 @@ import { ModelError, type PosterModel } from "./model";
 export type CallOutcome = "OK" | "INVALID" | "ERROR";
 
 export interface CallRecord {
-  feature: "poster.read";
+  feature: "poster.read" | "post.draft";
   model: string;
   promptVersion: string;
   latencyMs: number;

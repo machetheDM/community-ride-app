@@ -81,8 +81,9 @@ jobs:
       # so a reviewer sees the decision next to the resource it is about.
       - name: Terraform
         run: checkov --directory infra/gcp --framework terraform --compact
-      - name: Dockerfile
-        run: checkov --file apps/api/Dockerfile --framework dockerfile --compact
+      - name: Dockerfiles
+        run: |
+          checkov --framework dockerfile --compact             --file apps/api/Dockerfile             --file apps/merchant-portal/Dockerfile             --file packages/db/Dockerfile
 
   codeql:
     name: "SAST: CodeQL"

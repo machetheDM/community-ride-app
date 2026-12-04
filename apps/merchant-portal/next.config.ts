@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 
 const isDev = process.env.NODE_ENV === "development";
 
@@ -56,7 +57,16 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**.supabase.co" }],
   },
-  serverExternalPackages: ["@prisma/client"],
+  // The trace exporter and its auth client stay outside the bundle and resolve
+  // credentials at runtime (src/instrumentation.ts loads them only when tracing
+  // is on).
+  serverExternalPackages: ["@prisma/client", "@opentelemetry/exporter-trace-otlp-proto", "google-auth-library"],
+  // Standalone output for the Cloud Run image (apps/merchant-portal/Dockerfile):
+  // a server with only the traced dependencies. Tracing starts at the monorepo
+  // root, or the workspace packages this app imports as TypeScript are left out
+  // and the image crashes on its first request (docs/cloud-run-deployment.md).
+  output: "standalone",
+  outputFileTracingRoot: path.join(__dirname, "../../"),
   experimental: {
     serverActions: {
       // Up from the 1 MB default for the event poster upload (2 MB poster plus the

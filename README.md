@@ -59,15 +59,19 @@ community-ride-app/
 
 ## Google Cloud
 
-Five GCP services, in varying states of readiness — the distinction is stated, not blurred:
+GCP services, in varying states of readiness — the distinction is stated, not blurred. Every
+"Code" tick is CONFIGURED in the PRACTICES ALL-1 sense: written and checked in CI, never applied.
 
 | Service | Code | Provisioned |
 |---|---|---|
 | Maps Platform | ✅ | ❌ |
 | Firebase Cloud Messaging | ✅ | ❌ |
 | BigQuery | ✅ | ❌ |
-| Cloud Run | ✅ Dockerfile + Terraform | ❌ |
-| Vertex AI | Documented, **deliberately deferred** | ❌ |
+| Cloud Run (API, portal, migration job) | ✅ Dockerfiles + Terraform + deploy workflow | ❌ |
+| Cloud SQL, private IP only ([ADR 0009](docs/adr/0009-cloud-sql-private-ip.md)) | ✅ Terraform | ❌ |
+| Cloud Trace (OpenTelemetry over OTLP) | ✅ `packages/telemetry`, off unless configured | ❌ |
+| Vertex AI (Gemini, the poster reader) | ✅ code and a one-permission role; region not chosen | ❌ |
+| Vertex AI (ETA model) | Documented, **deliberately deferred** | ❌ |
 
 **No GCP project exists and nothing has been provisioned.** The app runs without any of it: no Maps
 key means `/api/maps/*` returns 503 and everything else works; no Firebase credentials means Expo
@@ -83,7 +87,9 @@ and refuses to save a model that fails to beat the Google Maps baseline.
 - [`docs/maps-platform-cost-estimate.md`](docs/maps-platform-cost-estimate.md) — cost model, and why the $200 credit no longer exists
 - [`docs/cloud-run-deployment.md`](docs/cloud-run-deployment.md) — image, cold starts, when to raise `min_instances`
 - [`docs/vertex-ai-eta-model.md`](docs/vertex-ai-eta-model.md) — model design and the deferral
-- [`infra/gcp/README.md`](infra/gcp/README.md) — ordered provisioning steps
+- [`docs/deploy.md`](docs/deploy.md) — the owner's runbook: PowerShell commands in order, costs with sources, roll-back
+- [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) — build, SBOM, keyless signature, deploy by digest through Workload Identity Federation, smoke test, roll-back; inert until the repository variables are set
+- [`infra/gcp/README.md`](infra/gcp/README.md) — earlier provisioning notes and the Maps key setup
 
 ## Key Production Practices
 

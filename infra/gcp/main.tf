@@ -62,6 +62,10 @@ resource "google_project_service" "required" {
     "billingbudgets.googleapis.com",
     "iamcredentials.googleapis.com",
     "sts.googleapis.com",
+    # Private Cloud SQL (ADR 0009) and the network Cloud Run reaches it on.
+    "sqladmin.googleapis.com",
+    "compute.googleapis.com",
+    "servicenetworking.googleapis.com",
     # Maps and Places are billed per request; see docs/maps-platform-cost-estimate.md
     "routes.googleapis.com",
     "places.googleapis.com",
@@ -71,6 +75,11 @@ resource "google_project_service" "required" {
     # Enabled now so the ETA model can be trained later without a config change.
     # Enabling a service costs nothing; only using it does.
     "aiplatform.googleapis.com",
+    # Spans from the API and the portal (packages/telemetry), and the uptime
+    # check with its alert (monitoring.tf).
+    "cloudtrace.googleapis.com",
+    "telemetry.googleapis.com",
+    "monitoring.googleapis.com",
   ])
 
   service            = each.value

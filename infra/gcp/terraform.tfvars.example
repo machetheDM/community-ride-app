@@ -25,9 +25,36 @@ github_repository_owner_id = "67542841"
 # current volume is $0.
 monthly_budget_usd = 25
 
-# Empty on the first apply — Cloud Run is skipped until an image exists.
-# Set after pushing to Artifact Registry (README.md step 7), then apply again.
-api_image = ""
+# Empty on the first apply — Cloud Run is skipped until an image exists. The
+# deploy workflow's first run pushes all three and prints their digests; paste
+# them here and apply again (docs/deploy.md step 8). Always by digest
+# (…/api@sha256:…), never by tag.
+api_image     = ""
+portal_image  = ""
+migrate_image = ""
+
+# Off until you decide to pay for it (ADR 0009): about $10 to $16 a month for
+# db-f1-micro with 10 GiB, estimated 26 November 2026 (docs/deploy.md).
+cloud_sql_enabled = false
+cloud_sql_tier    = "db-f1-micro"
+
+# Filled from the outputs after the services exist (docs/deploy.md step 10).
+public_events_url    = "" # terraform output -raw api_url
+cors_allowed_origins = "" # terraform output -raw portal_url
+
+# Where the uptime alert goes. Empty creates no uptime check.
+alert_email = ""
+
+# Spans to Cloud Trace. 2.5 million spans a month are free per billing account.
+cloud_trace_enabled      = true
+cloud_trace_sample_ratio = 0.2
+
+# The poster reader stays OFF while either is empty. The region is YOUR decision
+# (docs/deploy.md step 9): Google's list showed no Gemini model in
+# africa-south1 on 26 November 2026, so posters would be processed outside South
+# Africa (POPIA s72). Do not fill these in until that is written down.
+poster_reader_location = ""
+poster_reader_model    = ""
 
 # 0 during the growth phase: idle costs nothing, at the price of a cold start on
 # the first request after a quiet period. Raise to 1 once traffic is consistent

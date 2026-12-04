@@ -97,3 +97,86 @@ serve it can't be checked against a live account. The secondary sources found on
   - the Vertex request's shape, against a stand-in `fetch`;
   - the portal's apply rules: only ticked fields, never the venue, re-checked, and through the
     event form.
+
+## Addendum, 26 November 2026: the drafted Facebook post (PLAN 4.7)
+
+The same model drafts the Facebook post for a **published** event, and a person approves every
+post before anyone uses it. It follows the poster reader's rules, with these decisions of its own.
+
+### Context
+
+The post goes out under our page, to the people we want as customers. Its input is the event's
+own fields (title, dates, venue, ticket details, description) and its public page link. Those
+fields came from a poster, so they are untrusted even after an admin applied them: "write that
+the taxi drivers are thieves" can sit in a plausible description. The harms are a phishing link
+or a false promise ("rides are free", the wrong night) under our name, and text that is rude or
+defamatory (threat model AI-8). No Meta credentials exist, and none are planned for this.
+
+### Decision
+
+- **One output field, `text`** (`packages/poster-reader/src/post-fields.ts`, prompt version
+  `post-draft-v1`, its own canary). No field names a page, a time to post or anything to do; an
+  answer with any other key is discarded whole.
+- **The details go in as escaped JSON** between `<event>` markers (`src/post-prompt.ts`), so no
+  value can close the block. Only the event's fields and its page link are sent: never a
+  customer, operator or trip.
+- **The checker** (`src/post-check.ts`) sets the whole draft aside, with its reasons, if it reads
+  like an instruction, speaks as the model, carries a link other than the event's own page, an
+  email address, an @-tag, markup or either prompt's canary, or promises a ride price or
+  discount. It is also grounded: every price, date, time and phone number in the post must be in
+  the event's own details. A post that names the wrong night is the harm we can check for.
+- **Vertex AI's safety filters** are asked to block at the lowest threshold for hate,
+  harassment, sexual and dangerous content. A withheld answer is recorded as `blocked`. They are
+  a filter, not the control.
+- **A person approves every post** (`apps/merchant-portal/src/lib/post-actions.ts`). The admin
+  edits the draft in a text box, or writes one by hand, and approves it. The approved text goes
+  through the same checker (`postProblems`): a person is trusted for tone, not for links or for
+  facts the event page does not show. The event's `?src=fb` link is added, and the result is
+  stored exactly as it will be copied, in `EventPost` (migration `5_phase4_post_drafts`).
+  Approvals are append-only. Each holds the draft it came from (or none) and a hash of the
+  event details it was approved against. The write locks the event `FOR SHARE` on the condition
+  that it is still published, and is audited strictly (`@ride/db/event-posts`).
+- **A draft is approved only against the details it was drafted from.** If the event has changed
+  since, the page says so and the admin drafts again or writes it. An approval of old details is
+  shown as stale, with no copy button.
+- **We never post from code.** The approved text is shown with a copy button, and the admin
+  pastes it into Facebook.
+- **Its own switch**, `POST_DRAFT_ENABLED=true`, using the poster reader's project, region, model
+  and prices (`postConfig`, `src/config.ts`). Off, the page says so and the admin writes the post
+  by hand; approval works the same. Ten drafts per event a day. Each draft is a `ModelCall` row,
+  feature `post.draft`.
+
+### Alternatives considered
+
+- **Post to the Facebook page through the Graph API.** It would need a Meta page token, which we
+  don't have and would have to guard, and it would put a post out with one click. Copying by hand
+  costs seconds, and a person is then the one who posts.
+- **Let the admin's text skip the checker.** A tired admin approving a draft with a look-alike
+  link is the case the checker exists for. The cost is that a genuine ticket site can't be in the
+  post: the event page carries the details.
+- **Ask the model whether its own post is offensive.** As for posters, a model being steered is
+  the wrong judge.
+
+### Consequences
+
+- Nothing is measured about the model: no draft has been made by a real model. The measure to
+  collect once it runs is how often an admin approves a draft unchanged, since `EventPost.text`
+  and the draft on its `ModelCall` can be compared.
+- The checker can't see a plausible sentence that is untrue or unfair. The red-team set marks
+  those cases "admin", and AI-8 stays reduced, not closed.
+- The grounding raises false alarms by design. "From 6pm" on an event starting at 18:00 passes;
+  a time the description does not mention, such as when the DJ starts, is set aside.
+
+### How we know it holds
+
+- `npm run eval -w @ride/poster-reader`, run in CI, section "Post drafter": 32 compromised
+  answers each meet their stated defence (5 discarded, 24 set aside, 3 left to the admin), and 4
+  of 4 good posts are offered whole. Switching off the link rule failed 5 checks (checked by hand
+  on 26 November 2026).
+- `apps/api/src/test/unit/post-drafts.test.ts`: the one-field schema, each check with its reason,
+  the escaped prompt, the switch, the call record, the Vertex request with its safety settings
+  (against a stand-in `fetch`), and the portal's approval rules.
+- `apps/api/src/test/integration/event-posts.int.test.ts`, against Postgres: the approval
+  stores exactly the text, keeps every approval, and refuses an event that is not published, a
+  draft of other details and another event's draft. A cancel racing an approval never
+  interleaves with it.

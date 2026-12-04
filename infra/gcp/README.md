@@ -5,6 +5,11 @@ up, written so each cost-incurring action is a deliberate decision rather than a
 
 Read [`docs/gcp-architecture.md`](../../docs/gcp-architecture.md) first.
 
+**The runbook is now [`docs/deploy.md`](../../docs/deploy.md)** (Phase 5): the owner's PowerShell
+commands in order, with costs and the Cloud SQL, deploy-workflow and poster-reader steps. The bash
+steps below are the earlier notes; where they differ, `docs/deploy.md` wins. Step 5 (the Maps
+keys) is still the place for those.
+
 ## Before you start
 
 You will need the `gcloud` CLI, Terraform ≥ 1.9, and a billing account. Every command below is run
@@ -153,8 +158,9 @@ its own and only this repository's workflows can exchange a token).
 - **Pub/Sub between the API and BigQuery.** Direct streaming is simpler and sufficient at this
   volume. Pub/Sub becomes worthwhile when write volume justifies buffering, and the analytics
   package's interface does not change if it is added.
-- **A production database.** Postgres stays on Supabase. Moving to Cloud SQL is a separate decision
-  with its own cost profile and no current benefit.
+- ~~A production database.~~ Decided in Phase 5: Cloud SQL in `africa-south1` with no public
+  address ([ADR 0009](../../docs/adr/0009-cloud-sql-private-ip.md), `database.tf`), off until
+  `cloud_sql_enabled = true`.
 
 ## Tearing down
 

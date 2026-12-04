@@ -18,6 +18,7 @@ decision gets a new record at the time it is made.
 | [0006](0006-posters-in-postgres.md) | Posters live in Postgres, stripped of metadata, until there is a bucket | Accepted | 18 Nov 2026 |
 | [0007](0007-gcp-only.md) | GCP is the only cloud; Meta is the only outside service | Accepted | 4 Nov 2026 |
 | [0008](0008-poster-reader.md) | A language model proposes an event's details; an admin applies them, and it never publishes | Accepted | 19 Nov 2026 |
+| [0009](0009-cloud-sql-private-ip.md) | The production database is Cloud SQL in africa-south1, with no public address | Accepted | 26 Nov 2026 |
 | [0010](0010-short-access-tokens-rotating-refresh-tokens.md) | Mobile sign-in is a 15-minute access token and a rotating, revocable refresh token | Accepted | 1 Dec 2026 |
 
 ## Template
