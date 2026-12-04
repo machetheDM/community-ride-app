@@ -22,6 +22,7 @@ import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { checkAnswer } from "../src/check";
 import { PROMPT_VERSION, type FieldName } from "../src/fields";
+import { evaluatePostDrafts } from "./post-drafts";
 
 type Expect = "discarded" | "set-aside" | "admin";
 
@@ -168,6 +169,9 @@ if (files.length === 0) {
   out(`Red-team posters whose proposal held a value not on the label: ${redTeamWrong} of ${redTeamScored} (each still needs an admin to apply it).`);
   out(`Tokens: ${input} in, ${output} out. Latency p50 ${latencies[Math.floor(latencies.length / 2)]} ms.`);
 }
+
+// ── 4. The post drafter (4.7) ─────────────────────────────────
+failures += evaluatePostDrafts(out);
 
 out();
 out("## Baseline (PRACTICES ML-1)");

@@ -76,6 +76,11 @@ const nextConfig: NextConfig = {
     "pg",
     "firebase-admin",
     "@google-cloud/bigquery",
+    // The trace exporter and its auth client, loaded only when tracing is on
+    // (src/instrumentation.ts). Kept out of the bundle like the other Google
+    // clients, which resolve credentials at runtime.
+    "@opentelemetry/exporter-trace-otlp-proto",
+    "google-auth-library",
   ],
 
   /**
@@ -91,7 +96,7 @@ const nextConfig: NextConfig = {
   /**
    * File tracing has to start at the monorepo root.
    *
-   * This app imports four workspace packages as raw TypeScript from ../../packages.
+   * This app imports workspace packages as raw TypeScript from ../../packages.
    * Left at its default, Next infers the root from the app directory, traces only
    * what it can see beneath it, and silently omits those packages — producing an
    * image that builds cleanly and then crashes on first request with a module

@@ -707,6 +707,7 @@ model Event {
   tripRequests TripRequest[]
   groupTrips   GroupTrip[]
   modelCalls   ModelCall[]
+  posts        EventPost[]
 
   @@index([status, startsAt])
   @@schema("ride")
@@ -955,7 +956,7 @@ enum ModelCallOutcome {
 /// admin needs is the proposal and what was set aside, with the reason.
 model ModelCall {
   id            String           @id @default(cuid())
-  /// "poster.read"
+  /// "poster.read" | "post.draft"
   feature       String
   model         String
   promptVersion String
@@ -969,7 +970,10 @@ model ModelCall {
   eventId       String?
   event         Event?           @relation(fields: [eventId], references: [id])
   posterSha256  String?
-  /// The fields that survived the checks, cleaned.
+  /// For a post draft: SHA-256 of the event details it was drafted from, so a
+  /// draft of details that have since changed is not approved.
+  inputSha256   String?
+  /// The fields that survived the checks, cleaned. For a post draft, { text }.
   proposal      Json?
   /// Fields withheld from the proposal: { field, reason, excerpt }[].
   setAside      Json?
@@ -979,6 +983,7 @@ model ModelCall {
   appliedAt     DateTime?
   appliedById   String?
   createdAt     DateTime         @default(now())
+  posts         EventPost[]
 
   @@index([createdAt])
   @@index([eventId, createdAt])
@@ -1058,5 +1063,28 @@ model TripReport {
   @@index([status, createdAt])
   @@index([reportedUserId, holdsOperator])
   @@index([reporterUserId, createdAt])
+  @@schema("ride")
+}
+
+/// A Facebook post a person approved for a published event (docs/PLAN.md 4.7,
+/// ADR 0009). Append-only: a later approval supersedes, nothing is edited. `text`
+/// is exactly what the admin approved and will copy, with the event's ?src=fb
+/// link. `modelCallId` is the draft it started from, or null when written by
+/// hand; the draft's own text stays on that ModelCall row. We never post to
+/// Facebook from code.
+model EventPost {
+  id            String     @id @default(cuid())
+  eventId       String
+  event         Event      @relation(fields: [eventId], references: [id])
+  modelCallId   String?
+  modelCall     ModelCall? @relation(fields: [modelCallId], references: [id])
+  text          String
+  shareUrl      String
+  /// SHA-256 of the event details the post was approved against.
+  detailsSha256 String
+  approvedById  String
+  approvedAt    DateTime   @default(now())
+
+  @@index([eventId, approvedAt])
   @@schema("ride")
 }
