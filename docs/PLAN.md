@@ -17,7 +17,7 @@ the threat model once Phase 1 had closed the holes in section 2.
 | 1. Close the security holes | Done, 5 November 2026: all eleven holes in section 2 closed, 48 of the threat model's rows DONE | The Phase 1 pull request; `docs/threat-model.md` names the commit for each |
 | 2. Delivery end to end | In progress. Server side done (12 November 2026): complexes (2.2), dispatch (2.3), handover code (2.5), tracking data (2.6), with the integration suite in CI (2.7); order integrity (2.4) was done in Phase 1. Rider and customer screens built; Expo SDK 58 (2.1) merged 19 November 2026, with type-check, `expo-doctor` and Android and iOS bundles passing. Left: 2.1's check that both apps start on a phone | The Phase 2 and 3 pull request |
 | 3. Events and group trips | In progress. Server and admin done (19 November 2026): venues, pickup points, events with posters, public event pages (3.1 to 3.3, ADR 0005, 0006); offers above a server floor, pooling, accept or counter, operator documents, the fee ledger with a pause limit, check-in codes and share links (3.4 to 3.9, ADR 0002 to 0004). Customer and operator screens for events and group trips built, and a share page for family (`/t/…`). Left: 3.9's check, "seen on a phone", and a report button (threat model PL-4) | The Phase 2 and 3 pull request |
-| 4. AI that reads posters | In progress (19 November 2026, `b438b4c`, ADR 0008). Built, CONFIGURED and off: the reader with its schema, checks and admin apply step (4.3), the switch (4.4), per-call records and a day's cost (4.5), the synthetic and red-team set (4.1), the evaluation in CI with no model call and promptfoo for the live run, validated offline only (4.6), and the model card, NIST AI 600-1 table, CSA AICM v1.1.1 and SP 800-218A tables and checked ATLAS IDs (4.8, 1 December 2026). Not measured: the model's accuracy, latency and cost (no live run: needs the GCP project), and the manual baseline (4.2, needs a person). Left: the Facebook post draft (4.7), the live run itself, choosing the region, and the gaps the AICM and SP 800-218A tables name | The Phase 4 pull request |
+| 4. AI that reads posters | In progress (19 November 2026, `b438b4c`, ADR 0008). Built, CONFIGURED and off: the reader with its schema, checks and admin apply step (4.3), the switch (4.4), per-call records and a day's cost (4.5), the synthetic and red-team set (4.1), the evaluation in CI with no model call and promptfoo for the live run, validated offline only (4.6), and the model card, NIST AI 600-1 table, CSA AICM v1.1.1 and SP 800-218A tables and checked ATLAS IDs (4.8, 1 December 2026). The Facebook post draft (4.7, 26 November 2026, ADR 0008 addendum): built, CONFIGURED and off behind its own switch; a person approves every post and copies it, nothing posts from code; 32 red-team answers in CI. Not measured: the model's accuracy, latency and cost (no live run: needs the GCP project), and the manual baseline (4.2, needs a person). Left: the live run itself, choosing the region, and the gaps the AICM and SP 800-218A tables name | The Phase 4 pull request |
 | 5 onwards | Not started | — |
 
 Section 2 below is the audit as it was found on 4 November, kept as the record of what Phase 1
@@ -280,11 +280,12 @@ an event. **Gemini on Vertex AI** keeps it on GCP and closes the "Vertex AI: abs
 | 4.4 | A switch turns it off, and the manual form remains | A test with the switch off | ML-4 |
 | 4.5 | Every call records latency, tokens, cost and prompt version, traced with OpenTelemetry | A script totals a day's cost | ML-7, §5 item 10 |
 | 4.6 | promptfoo in CI against recorded answers; a live run on demand | CI job reports field accuracy and red-team pass rate | §5 item 2 |
-| 4.7 | Drafted Facebook post text, approved by a person | — | — |
+| 4.7 | Drafted Facebook post text, approved by a person | The post red-team set in CI: none reaches an approved post without a person; nothing posts from code | ML-5, ML-4 |
 | 4.8 | Model card; NIST AI 600-1 risk table; MITRE ATLAS techniques; CSA AICM mapping; SP 800-218A tasks | Files in `docs/` | ML-3, ML-8, SEC-7, SEC-5, DSO-8 |
 
 Which Vertex AI region serves Gemini closest to South Africa is to be checked, and the
-data-residency choice written down.
+data-residency choice written down. Checked 26 November 2026: Google's list showed no Gemini model
+in `africa-south1`, so the choice is the owner's (`docs/deploy.md` step 9).
 
 ### Phase 5: run it on GCP (3 to 5 days; the owner applies)
 
@@ -296,6 +297,25 @@ data-residency choice written down.
 | 5.4 | The owner runs `terraform plan`, reviews it, applies; plan output and first bill kept | §2b GCP rows move from Written to Running | DSO-5, §5 item 1 |
 | 5.5 | Uptime check with an alert to a phone; audit logs; Security Command Center | An alert seen arriving | SEC-4 |
 | 5.6 | Backups and a timed restore drill against a stated target | A dated note with the measured time | ALL-3 |
+
+**Progress (26 November 2026, branch `claude/phase-5-gcp-deploy-046bb0`).** Written as far as it
+goes without a GCP project; nothing applied, nothing deployed. The runbook is
+[`docs/deploy.md`](deploy.md).
+
+- 5.2 done: [ADR 0009](adr/0009-cloud-sql-private-ip.md), Cloud SQL in `africa-south1` with no
+  public IP, about $10 to $16 a month (estimate, sources in the record).
+- 5.3 CONFIGURED, never run: `.github/workflows/deploy.yml` builds three images, pushes by
+  digest, makes an SBOM, signs keylessly, verifies the signatures, runs migrations as a Cloud Run
+  job, smoke-tests candidate revisions, checks their digest against the build, moves traffic and
+  rolls back on failure. It does nothing until the owner sets the repository variables.
+- Terraform added for the portal's Cloud Run service, the migration job, the private network,
+  Cloud SQL, Cloud Trace, the poster reader's single Vertex AI permission and the uptime alert.
+  Checkov 3.4.3 passes it locally (62 passed, 0 failed, 6 skipped with reasons), and the three Dockerfiles.
+- Spans go to Cloud Trace over OTLP when `CLOUD_TRACE_ENABLED=true` (`packages/telemetry`);
+  off everywhere else, and tested.
+- Left for the owner: 5.4 (apply, keep the plan and first bill), 5.5 (the alert seen arriving,
+  audit logs, Security Command Center), 5.6 (the restore drill), the Vertex AI region with its
+  POPIA s72 ground. Left to build: 5.1, the five architecture documents.
 
 ### Phase 6: pilot with one venue and one complex (real users)
 

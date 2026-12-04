@@ -11,6 +11,8 @@
 import { GoogleAuth } from "google-auth-library";
 import { RESPONSE_SCHEMA } from "./fields";
 import { SYSTEM_INSTRUCTION, userInstruction } from "./prompt";
+import { POST_RESPONSE_SCHEMA, type PostInput } from "./post-fields";
+import { POST_SYSTEM_INSTRUCTION, postUserInstruction } from "./post-prompt";
 
 export interface ModelAnswer {
   /** The model's text, expected to be JSON; check.ts decides what is used. */
@@ -24,6 +26,12 @@ export interface ModelAnswer {
 export interface PosterModel {
   readonly name: string;
   answer(image: Uint8Array, mimeType: string, today: string): Promise<ModelAnswer>;
+}
+
+/** Drafts a Facebook post from an event's own details (docs/PLAN.md 4.7, ADR 0008). */
+export interface PostModel {
+  readonly name: string;
+  draftPost(input: PostInput, today: string): Promise<ModelAnswer>;
 }
 
 export class ModelError extends Error {
@@ -41,7 +49,26 @@ type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 const MAX_OUTPUT_TOKENS = 1024;
 const TIMEOUT_MS = 30_000;
 
-export class VertexGemini implements PosterModel {
+/**
+ * A post goes out under our page, so Vertex AI's own safety filters are asked to
+ * withhold even a low-probability hateful, harassing, sexual or dangerous text
+ * (threat model AI-8). They are a filter, not the control: a person approves
+ * every post. CONFIGURED: checked in the request by a unit test, never sent.
+ */
+export const POST_SAFETY_SETTINGS = [
+  "HARM_CATEGORY_HATE_SPEECH",
+  "HARM_CATEGORY_HARASSMENT",
+  "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+  "HARM_CATEGORY_DANGEROUS_CONTENT",
+].map((category) => ({ category, threshold: "BLOCK_LOW_AND_ABOVE" }));
+
+/** A post should read a little differently when an admin asks for another; a poster read should not. */
+const POST_TEMPERATURE = 0.4;
+
+/** Finish reasons that mean Vertex AI withheld the answer, rather than ran out of room. */
+const WITHHELD = new Set(["SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION"]);
+
+export class VertexGemini implements PosterModel, PostModel {
   readonly name: string;
   private readonly getToken: () => Promise<string>;
   private readonly fetchImpl: FetchLike;
@@ -71,8 +98,7 @@ export class VertexGemini implements PosterModel {
   }
 
   async answer(image: Uint8Array, mimeType: string, today: string): Promise<ModelAnswer> {
-    const token = await this.getToken();
-    const body = {
+    return this.generate({
       systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
       contents: [
         {
@@ -89,8 +115,26 @@ export class VertexGemini implements PosterModel {
         responseMimeType: "application/json",
         responseSchema: RESPONSE_SCHEMA,
       },
-    };
+    });
+  }
 
+  async draftPost(input: PostInput, today: string): Promise<ModelAnswer> {
+    return this.generate({
+      systemInstruction: { parts: [{ text: POST_SYSTEM_INSTRUCTION }] },
+      contents: [{ role: "user", parts: [{ text: postUserInstruction(input, today) }] }],
+      generationConfig: {
+        temperature: POST_TEMPERATURE,
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
+        responseMimeType: "application/json",
+        responseSchema: POST_RESPONSE_SCHEMA,
+      },
+      safetySettings: POST_SAFETY_SETTINGS,
+    });
+  }
+
+  /** One generateContent call: no retries, a timeout, and every failure named. */
+  private async generate(body: object): Promise<ModelAnswer> {
+    const token = await this.getToken();
     let res: Response;
     try {
       res = await this.fetchImpl(this.endpoint(), {
@@ -114,9 +158,11 @@ export class VertexGemini implements PosterModel {
     const usage = json.usageMetadata;
     const inputTokens = usage?.promptTokenCount ?? null;
     const outputTokens = usage ? (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0) : null;
-    if (json.promptFeedback?.blockReason) throw new ModelError(`The model refused the poster (${json.promptFeedback.blockReason})`, "blocked");
+    if (json.promptFeedback?.blockReason) throw new ModelError(`The model refused the request (${json.promptFeedback.blockReason})`, "blocked");
     const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
-    if (!text) throw new ModelError(`The model gave no answer (${json.candidates?.[0]?.finishReason ?? "no reason given"})`, "empty");
+    const finish = json.candidates?.[0]?.finishReason;
+    if (!text && finish && WITHHELD.has(finish)) throw new ModelError(`The model withheld its answer (${finish})`, "blocked");
+    if (!text) throw new ModelError(`The model gave no answer (${finish ?? "no reason given"})`, "empty");
     return { text, inputTokens, outputTokens, model: json.modelVersion ?? this.settings.model };
   }
 }
