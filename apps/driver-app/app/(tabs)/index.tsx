@@ -8,6 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
+import { authFetch } from "@/lib/session";
 import { RiderHome } from "@/components/RiderHome";
 import { positionMessage, useReportPosition } from "@/hooks/useReportPosition";
 
@@ -67,8 +68,6 @@ function DriverDashboard() {
   const [toggling, setToggling] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const authHeaders = token ? { Authorization: `Bearer ${token}` } : undefined;
-
   // Without a reported position the API cannot say how far a pickup is, and the
   // customer never gets the "driver arriving" alert. The app never sent one.
   const { state: positionState } = useReportPosition("/api/drivers/me", token, Boolean(driver?.isOnline));
@@ -77,7 +76,7 @@ function DriverDashboard() {
   const fetchDriver = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await fetch(`${API_URL}/api/drivers/me`, { headers: authHeaders });
+      const res = await authFetch(`${API_URL}/api/drivers/me`);
       const json = await res.json();
       if (json.success) setDriver(json.data);
     } catch {
@@ -89,7 +88,7 @@ function DriverDashboard() {
     if (!token) return;
     try {
       // Active ride this driver is already handling
-      const activeRes = await fetch(`${API_URL}/api/rides?active=true`, { headers: authHeaders });
+      const activeRes = await authFetch(`${API_URL}/api/rides?active=true`);
       const activeJson = await activeRes.json();
       const mine: ActiveRide[] = (activeJson.data?.items ?? []).filter(
         (r: ActiveRide) => r.status !== "REQUESTED"
@@ -97,7 +96,7 @@ function DriverDashboard() {
       setActiveRide(mine[0] ?? null);
 
       // Available unassigned requests
-      const res = await fetch(`${API_URL}/api/rides/available`, { headers: authHeaders });
+      const res = await authFetch(`${API_URL}/api/rides/available`);
       const json = await res.json();
       if (json.success) setRides(json.data);
     } catch {
@@ -125,9 +124,9 @@ function DriverDashboard() {
     setToggling(true);
     setDriver({ ...driver, isOnline: value });
     try {
-      await fetch(`${API_URL}/api/drivers/me`, {
+      await authFetch(`${API_URL}/api/drivers/me`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", ...authHeaders },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isOnline: value }),
       });
       if (value) fetchRides();
@@ -140,9 +139,9 @@ function DriverDashboard() {
 
   const acceptRide = async (rideId: string) => {
     try {
-      const res = await fetch(`${API_URL}/api/rides/${rideId}`, {
+      const res = await authFetch(`${API_URL}/api/rides/${rideId}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", ...authHeaders },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "ACCEPTED" }),
       });
       const json = await res.json();

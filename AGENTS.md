@@ -50,7 +50,11 @@ evidence (a test that fails the build, a measured number, a written decision).
    tracking pixel or customer list goes to Meta without consent.
 7. **Authorisation is checked on every request, from the database.** Use
    `requireActiveUser(req, ...roles)` (`apps/api/src/lib/auth.ts`), never the token's role
-   claim. Every state change is a conditional write on the expected current state.
+   claim. Every state change is a conditional write on the expected current state. In the
+   apps, every authenticated request goes through `authFetch` (`lib/session.ts`), never a
+   hand-written `Authorization` header: it sends the newest token and refreshes once on a 401.
+   "Sign out everywhere" is `signOutEverywhere` in `@ride/db/refresh`, never a bare
+   `tokenVersion` bump.
 
 **Stop and ask the owner before:** creating anything billable; any action needing a
 credential (GCP, SMS provider, Meta, payment provider); merging to `main`; anything touching
@@ -74,6 +78,9 @@ real personal data.
 - Nothing posts to Facebook from code, and the post drafter's schema has one field, `text`
   (ADR 0008 addendum). A person approves every post, and the admin's own text goes through the
   same checker as a draft. Do not add a Graph API call or let approved text skip `postProblems`.
+- An access token without `typ: "access"`, or older than 15 minutes, is refused: no fallback
+  for the old 30-day tokens. A refresh token presented a second time revokes its whole family,
+  with no grace window until `auth.refresh.reuse` rows show one is needed (ADR 0010).
 
 ---
 
@@ -88,6 +95,7 @@ real personal data.
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations` |
 | Shared crypto and audit | `packages/db/src/{crypto,audit}.ts` | — | `@ride/db/crypto`, `recordAudit` |
+| Mobile sessions | `packages/db/src/refresh.ts`, `apps/*/lib/session.ts` | — | 15-minute access token, rotating refresh token kept as a keyed hash (ADR 0010) |
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only |
 | Push | `packages/push-service` | — | Expo and FCM |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
@@ -200,7 +208,8 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   the deploy workflow (5.3), Terraform for the portal, migration job, Cloud SQL, tracing,
   Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. None of it applied
   or run. Left: 5.1, and the owner's 5.4 to 5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0009). Threat model: 75 rows DONE, 9 OPEN, 1 PLANNED.
+- Decisions are in `docs/adr/` (0001 to 0010; 0011 comes from the trip-reports branch). Threat
+  model: 76 rows DONE, 8 OPEN, 1 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Nothing deployed. No GCP project. No real users or data.
@@ -208,8 +217,10 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 ## Open
 
 - FCM still uses a downloaded service-account key (threat model PU-2).
-- Mobile tokens last 30 days with no refresh (AU-4); the portal's CSP allows inline scripts
-  until a nonce is set per request; one database credential is shared by API and portal (IN-4).
+- The portal's CSP allows inline scripts until a nonce is set per request; one database
+  credential is shared by API and portal (IN-4).
+- Used refresh tokens and dead families are never pruned yet; a scheduled delete past
+  `expiresAt` belongs with Phase 5 (ADR 0010).
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
 - Area, expected numbers and the SMS provider: the owner's to supply.

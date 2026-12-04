@@ -11,6 +11,7 @@ import type { Address } from "@ride/maps-service/client";
 import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
+import { authFetch } from "@/lib/session";
 
 const VEHICLES = [
   { type: "SEDAN",   label: "Sedan",   icon: "car-outline",       seats: 4 },
@@ -84,11 +85,10 @@ export default function BookRideScreen() {
 
       try {
         const [quoteRes, route] = await Promise.all([
-          fetch(`${API_URL}/api/rides/quote`, {
+          authFetch(`${API_URL}/api/rides/quote`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`,
             },
             body: JSON.stringify({
               origin: { lat: from.lat, lng: from.lng },
@@ -136,9 +136,9 @@ export default function BookRideScreen() {
       // No fareEstimate in this payload — the server prices the ride from the
       // routed distance and PricingConfig. A client-supplied price is a
       // client-controlled price.
-      const res = await fetch(`${API_URL}/api/rides`, {
+      const res = await authFetch(`${API_URL}/api/rides`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           pickupAddress: pickup.formatted || pickupText.trim(),
           pickupLat: pickup.lat,

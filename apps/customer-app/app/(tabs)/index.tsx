@@ -8,6 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
+import { authFetch } from "@/lib/session";
 
 const QUICK_ACTIONS = [
   { id: "ride",     label: "Book a Ride", icon: "car",        color: "#f59e0b", bg: "#f59e0b20", route: "/ride/book" },
@@ -49,8 +50,7 @@ export default function HomeScreen() {
   const fetchActiveRide = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await fetch(`${API_URL}/api/rides?active=true`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const res = await authFetch(`${API_URL}/api/rides?active=true`, {
       });
       const json = await res.json();
       const rides: ActiveRide[] = json.data?.items ?? [];

@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from "@jest/globals";
 import { NextRequest } from "next/server";
 import jwt from "jsonwebtoken";
-import { getJwtSecret, signAuthToken, getAuthUser, requireAuth, requireRole } from "@/lib/auth";
+import { ACCESS_TOKEN_TTL_SECONDS, getJwtSecret, signAuthToken, getAuthUser, requireAuth, requireRole } from "@/lib/auth";
 import { AuthenticationError, AuthorizationError } from "@/lib/errors";
 
 const env = process.env as Record<string, string | undefined>;
@@ -88,7 +88,8 @@ describe("getAuthUser", () => {
 
 describe("token algorithm, issuer and audience", () => {
   const SECRET = "pinning-secret";
-  const claims = { userId: "u1", phone: "+27810000001", role: "ADMIN" };
+  // Valid in every way but the one each test changes, so each refusal has one cause.
+  const claims = { typ: "access", userId: "u1", phone: "+27810000001", role: "ADMIN", tokenVersion: 0 };
   const ours = { issuer: "community-ride-api", audience: "community-ride-apps" };
 
   /** A JWT with whatever header the caller likes, signed (or not) by hand. */
@@ -142,8 +143,44 @@ describe("token algorithm, issuer and audience", () => {
 
   it("refuses a genuine token whose payload names no user", () => {
     env.JWT_SECRET = SECRET;
-    const anonymous = jwt.sign({ role: "ADMIN" }, SECRET, { algorithm: "HS256", ...ours });
+    const anonymous = jwt.sign({ typ: "access", role: "ADMIN" }, SECRET, { algorithm: "HS256", ...ours });
     expect(getAuthUser(bearer(anonymous))).toBeNull();
+  });
+
+  it("accepts the hand-made control token, so the refusals above have the cause they name", () => {
+    env.JWT_SECRET = SECRET;
+    const control = jwt.sign(claims, SECRET, { algorithm: "HS256", expiresIn: 900, ...ours });
+    expect(getAuthUser(bearer(control))).toMatchObject({ userId: "u1" });
+  });
+});
+
+describe("access token lifetime (ADR 0010, threat model AU-4)", () => {
+  const SECRET = "lifetime-secret";
+  const ours = { algorithm: "HS256" as const, issuer: "community-ride-api", audience: "community-ride-apps" };
+  const claims = { typ: "access", userId: "u1", phone: "+27810000001", role: "CUSTOMER", tokenVersion: 0 };
+
+  it("signs tokens that expire fifteen minutes after issue", () => {
+    env.JWT_SECRET = SECRET;
+    const decoded = jwt.decode(signAuthToken(claims)) as { iat: number; exp: number; typ: string };
+    expect(decoded.exp - decoded.iat).toBe(ACCESS_TOKEN_TTL_SECONDS);
+    expect(ACCESS_TOKEN_TTL_SECONDS).toBe(900);
+    expect(decoded.typ).toBe("access");
+  });
+
+  it("refuses a token issued more than fifteen minutes ago, even when its exp says it is still valid", () => {
+    env.JWT_SECRET = SECRET;
+    const now = Math.floor(Date.now() / 1000);
+    const longLived = jwt.sign({ ...claims, iat: now - 16 * 60 }, SECRET, { ...ours, expiresIn: "30d" });
+    expect(getAuthUser(bearer(longLived))).toBeNull();
+  });
+
+  it("refuses a 30-day token of the shape issued before refresh tokens existed", () => {
+    env.JWT_SECRET = SECRET;
+    const legacy = jwt.sign({ userId: "u1", phone: "+27810000001", role: "CUSTOMER", tokenVersion: 0 }, SECRET, {
+      ...ours,
+      expiresIn: "30d",
+    });
+    expect(getAuthUser(bearer(legacy))).toBeNull();
   });
 });
 

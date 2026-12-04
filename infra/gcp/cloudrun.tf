@@ -100,6 +100,9 @@ locals {
     OTP_HASH_KEY                  = "otp-hash-key"
     FIELD_ENCRYPTION_KEY          = "field-encryption-key"
     BLIND_INDEX_KEY               = "blind-index-key"
+    # ADR 0010: keys the stored hash of each mobile refresh token. The portal's
+    # sign-out-everywhere revokes by user and family id, so it does not read it.
+    REFRESH_TOKEN_HASH_KEY = "refresh-token-hash-key"
   }
   portal_secret_env = {
     DATABASE_URL          = "database-url"

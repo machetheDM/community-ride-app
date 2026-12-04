@@ -121,6 +121,15 @@ export const otpSendPhoneLimiter = rateLimit({ windowMs: 15 * 60_000, maxRequest
 export const otpVerifyPhoneLimiter = rateLimit({ windowMs: 15 * 60_000, maxRequests: 15 });
 
 /**
+ * Refresh and sign-out, per address (ADR 0010). Separate from `authLimiter` so a
+ * phone refreshing every fifteen minutes never eats into the sign-in allowance.
+ * Generous, because many phones share one carrier address in South Africa, and a
+ * refusal here costs nothing: the apps sign out only when the server refuses the
+ * token itself (401 or 403), never on a 429.
+ */
+export const refreshLimiter = rateLimit({ windowMs: 60_000, maxRequests: 30 });
+
+/**
  * Limiters for the Google Maps proxy routes.
  *
  * These exist for cost, not abuse: each call through them consumes billable Maps

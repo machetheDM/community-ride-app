@@ -6,6 +6,7 @@ import { recordAuditStrict } from "@ride/db";
 import { canTransitionOrder, type OrderStatus } from "@ride/db/lifecycle";
 import { deliveryJobPush, pushTokensOfRidersNear } from "@ride/db/dispatch";
 import { issueOtp, maskPhone, normaliseSaMobile, smsTransportFromEnv, verifyOtp } from "@ride/db/otp";
+import { signOutEverywhere as signOutEverywhereInDb } from "@ride/db/refresh";
 import { prisma } from "./prisma";
 import { endSession, sessionFor, startSession } from "./session";
 import { auditPortal, requestIp } from "./audit";
@@ -133,13 +134,14 @@ export async function signOut() {
 }
 
 /**
- * Ends every session this user has: the portal's on every browser, and the
- * mobile apps' tokens too, which carry the same `tokenVersion`.
+ * Ends every session this user has: the portal's on every browser, the mobile
+ * apps' access tokens (which carry the same `tokenVersion`), and every mobile
+ * refresh-token family, so no phone can mint a new token afterwards (ADR 0010).
  */
 export async function signOutEverywhere() {
   const session = await sessionFor("any");
   if (session) {
-    await prisma.user.update({ where: { id: session.userId }, data: { tokenVersion: { increment: 1 } } });
+    await signOutEverywhereInDb(prisma, session.userId);
     await auditPortal({
       actorUserId: session.userId,
       actorRole: session.role,
