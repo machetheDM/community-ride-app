@@ -12,6 +12,7 @@ import {
   tripTotals,
   type PoolMember,
 } from "@ride/db/trips";
+import { heldRefusal, plateShownFrom, plateVisible } from "@ride/db/reports";
 import { AuthorizationError, NotFoundError } from "@/lib/errors";
 import { haversineKm } from "@/lib/geo";
 import { logger } from "@/lib/logger";
@@ -287,6 +288,7 @@ export async function operatorStanding(tx: Tx, driver: { id: string; userId: str
     select: { kind: true, status: true, expiresOn: true },
   });
   const ledger = await tx.ledgerEntry.findMany({ where: { operatorUserId: driver.userId }, select: { kind: true, amount: true } });
+  const holds = await tx.tripReport.count({ where: { reportedUserId: driver.userId, holdsOperator: true } });
   const owed = owedBalance(ledger);
   const missing = missingDocuments(documents, now);
   const seats = row?.vehicle ? seatsOf(row.vehicle) : 0;
@@ -297,7 +299,7 @@ export async function operatorStanding(tx: Tx, driver: { id: string; userId: str
   else if (!row.vehicle.isApproved) refusal = "Your vehicle has not been approved yet";
   else if (missing.length > 0) refusal = `These documents still need an admin's check: ${missing.join(", ")}`;
   else if (seats < 1) refusal = "Your vehicle carries no passengers";
-  else refusal = owedRefusal(owed);
+  else refusal = owedRefusal(owed) ?? heldRefusal(holds);
 
   return { refusal, seats, owed, missing };
 }
@@ -318,6 +320,32 @@ export async function lockOperator(tx: Tx, driverId: string): Promise<void> {
 export async function owedBy(tx: Tx, userId: string): Promise<number> {
   const rows = await tx.ledgerEntry.findMany({ where: { operatorUserId: userId }, select: { kind: true, amount: true } });
   return owedBalance(rows);
+}
+
+/**
+ * Why an operator may take no new ride, delivery or trip right now, or null:
+ * fees owed over the limit (PLAN.md 3.8), or an admin's hold over a report
+ * (ADR 0011). A report on its own never pauses anyone; only an admin's hold does.
+ */
+export async function pauseRefusal(tx: Tx, userId: string): Promise<string | null> {
+  const owed = owedRefusal(await owedBy(tx, userId));
+  if (owed) return owed;
+  return heldRefusal(await tx.tripReport.count({ where: { reportedUserId: userId, holdsOperator: true } }));
+}
+
+/**
+ * The vehicle as a passenger or a share link sees it: make, model and colour
+ * from booking, the plate only from PLATE_WINDOW_HOURS before departure
+ * (threat model PL-4). Booking can be days ahead, and a plate is what lets
+ * someone who joined a trip to watch an operator find them.
+ */
+export function vehicleNearDeparture(
+  vehicle: { make: string; model: string; color: string; licensePlate: string } | null,
+  departAt: Date,
+  now: Date
+) {
+  if (!vehicle) return null;
+  return { make: vehicle.make, model: vehicle.model, color: vehicle.color, licensePlate: plateVisible(departAt, now) ? vehicle.licensePlate : null };
 }
 
 // ─── What each party sees ─────────────────────────────────────
@@ -415,11 +443,13 @@ export type MyRequestRecord = Prisma.TripRequestGetPayload<{ select: typeof myRe
 const SHOWS_OPERATOR = ["BOOKED", "BOARDED", "COMPLETED", "NO_SHOW"];
 
 /**
- * A passenger's own request. The operator and vehicle appear once the trip is
- * booked, so the passenger knows which car to get into; the boarding code only
- * while it can still be used; the counter only while it is being asked.
+ * A passenger's own request. The operator's first name and the vehicle appear
+ * once the trip is booked; the plate from two hours before it leaves
+ * (`vehicleNearDeparture`, PL-4), with the time it will appear until then; the
+ * boarding code only while it can still be used; the counter only while it is
+ * being asked.
  */
-export function presentMyRequest(r: MyRequestRecord) {
+export function presentMyRequest(r: MyRequestRecord, now: Date = new Date()) {
   const booked = SHOWS_OPERATOR.includes(r.status) && r.groupTrip?.driver;
   return {
     id: r.id,
@@ -440,7 +470,8 @@ export function presentMyRequest(r: MyRequestRecord) {
       booked && r.groupTrip?.driver
         ? {
             firstName: firstName(r.groupTrip.driver.user.name),
-            vehicle: r.groupTrip.driver.vehicle,
+            vehicle: vehicleNearDeparture(r.groupTrip.driver.vehicle, r.groupTrip.departAt, now),
+            plateShownFrom: plateShownFrom(r.groupTrip.departAt),
           }
         : null,
     checkInCode: r.status === "BOOKED" && r.checkInCodeEnc ? decryptField(r.checkInCodeEnc) : null,
@@ -458,10 +489,11 @@ export const SHARE_LINK_HOURS_AFTER = 12;
  * The trip behind a share token (PLAN.md 3.9), or null. The token is 160 bits
  * and looked up by its keyed hash, so the database never holds a usable link.
  * It shows the event, the pickup point, when it leaves, the operator's first
- * name and the vehicle with its plate: no passenger names, no phone numbers, no
- * live position. It stops working 12 hours after the trip completes.
+ * name and the vehicle, with its plate from two hours before departure (the
+ * same rule as the passenger's own screen, PL-4): no passenger names, no phone
+ * numbers, no live position. It stops working 12 hours after the trip completes.
  */
-export async function loadSharedTrip(token: string) {
+export async function loadSharedTrip(token: string, now: Date = new Date()) {
   if (!/^[0-9a-f]{40}$/.test(token)) return null;
   const trip = await prisma.groupTrip.findUnique({
     where: { shareTokenHash: shareTokenHash(token) },
@@ -480,7 +512,7 @@ export async function loadSharedTrip(token: string) {
       },
     },
   });
-  const expired = trip?.completedAt && Date.now() - trip.completedAt.getTime() > SHARE_LINK_HOURS_AFTER * 3_600_000;
+  const expired = trip?.completedAt && now.getTime() - trip.completedAt.getTime() > SHARE_LINK_HOURS_AFTER * 3_600_000;
   if (!trip || !trip.driver || !["BOOKED", "COMPLETED"].includes(trip.status) || expired) return null;
   return {
     status: trip.status,
@@ -489,7 +521,11 @@ export async function loadSharedTrip(token: string) {
     event: trip.event.title,
     venue: trip.event.venue.name,
     pickupPoint: trip.pickupPoint,
-    operator: { firstName: firstName(trip.driver.user.name), vehicle: trip.driver.vehicle },
+    operator: {
+      firstName: firstName(trip.driver.user.name),
+      vehicle: vehicleNearDeparture(trip.driver.vehicle, trip.departAt, now),
+      plateShownFrom: plateShownFrom(trip.departAt),
+    },
   };
 }
 

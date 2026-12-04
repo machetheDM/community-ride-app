@@ -1,19 +1,22 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { api, sastDateTime } from "@/lib/request";
-import { TRIP_STATUS, type MyTrip } from "@/lib/trips";
+import { REPORTABLE_TRIP_STATUSES, TRIP_STATUS, type MyTrip } from "@/lib/trips";
 
 /**
  * One group trip from the passenger's side (docs/PLAN.md 3.6 and 3.9): where it
- * stands, a counter-offer to answer, and once booked the vehicle, its plate,
- * the boarding code and a link to send to family.
+ * stands, a counter-offer to answer, and once booked the vehicle, the boarding
+ * code and a link to send to family. The plate comes from the server only from
+ * two hours before departure (threat model PL-4); until then the screen says
+ * when it will appear. Once booked, the operator can be reported.
  */
 export default function TripScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
   const { token } = useAuth();
   const [trip, setTrip] = useState<MyTrip | null>(null);
   const [loading, setLoading] = useState(true);
@@ -60,7 +63,8 @@ export default function TripScreen() {
       message:
         `I'm taking a group trip to ${trip.event.title}, leaving ${trip.departAt ? sastDateTime(trip.departAt) : "soon"} ` +
         `from ${trip.pickupPoint.name}` +
-        (v ? ` in a ${v.color} ${v.make} ${v.model}, plate ${v.licensePlate}` : "") +
+        (v ? ` in a ${v.color} ${v.make} ${v.model}` : "") +
+        (v?.licensePlate ? `, plate ${v.licensePlate}` : "") +
         `. Details: ${API_URL}${trip.sharePath}`,
     });
   };
@@ -129,8 +133,17 @@ export default function TripScreen() {
               <Text style={styles.muted}>
                 {v.color} {v.make} {v.model}
               </Text>
-              <Text style={styles.plate}>{v.licensePlate}</Text>
-              <Text style={styles.muted}>Only get into the vehicle with this plate.</Text>
+              {v.licensePlate ? (
+                <>
+                  <Text style={styles.plate}>{v.licensePlate}</Text>
+                  <Text style={styles.muted}>Only get into the vehicle with this plate.</Text>
+                </>
+              ) : (
+                <Text style={styles.note}>
+                  The plate appears here from {sastDateTime(trip.operator.plateShownFrom)}, two hours before the trip leaves.
+                  Check it before you get in.
+                </Text>
+              )}
             </>
           )}
         </View>
@@ -150,6 +163,20 @@ export default function TripScreen() {
         <TouchableOpacity style={styles.ghost} onPress={share}>
           <Ionicons name="share-social" size={18} color="#f59e0b" />
           <Text style={styles.ghostText}>Send the trip details to family</Text>
+        </TouchableOpacity>
+      )}
+
+      {trip.operator && REPORTABLE_TRIP_STATUSES.includes(trip.status) && (
+        <TouchableOpacity
+          onPress={() =>
+            router.push({
+              pathname: "/report",
+              params: { kind: "trip", id: trip.id, side: "PASSENGER", about: trip.operator?.firstName ?? "" },
+            } as never)
+          }
+          style={{ marginTop: 20, alignItems: "center" }}
+        >
+          <Text style={{ color: "#fca5a5", fontWeight: "600" }}>Report the operator</Text>
         </TouchableOpacity>
       )}
 

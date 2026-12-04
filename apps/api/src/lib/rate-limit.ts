@@ -143,3 +143,9 @@ export const refreshLimiter = rateLimit({ windowMs: 60_000, maxRequests: 30 });
  */
 export const mapsLimiter = rateLimit({ windowMs: 60_000, maxRequests: 20 });
 export const autocompleteLimiter = rateLimit({ windowMs: 60_000, maxRequests: 100 });
+
+/**
+ * Reports, per account: a burst limit in front of the daily cap that
+ * `fileReport` counts in the database (REPORTS_PER_DAY, threat model PL-4).
+ */
+export const reportLimiter = rateLimit({ windowMs: 10 * 60_000, maxRequests: 5 });

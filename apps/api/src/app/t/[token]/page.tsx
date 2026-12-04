@@ -24,8 +24,9 @@ function sast(date: Date): string {
 
 /**
  * Share-my-trip (docs/PLAN.md 3.9): what a passenger sends to family before
- * getting into a stranger's vehicle. The vehicle, its plate and the operator's
- * first name, where and when it leaves. Nobody on board is named, and no
+ * getting into a stranger's vehicle. The vehicle and the operator's first name,
+ * where and when it leaves, and the plate from two hours before departure
+ * (threat model PL-4), the same rule as the passenger's own screen. Nobody on board is named, and no
  * position is shown. The link stops working 12 hours after the trip.
  */
 export default async function SharedTripPage({ params }: { params: Promise<{ token: string }> }) {
@@ -57,7 +58,14 @@ export default async function SharedTripPage({ params }: { params: Promise<{ tok
           <dd className="text-lg">
             {v ? `${v.color} ${v.make} ${v.model}` : "Not given"}
           </dd>
-          {v && <dd className="text-2xl font-mono font-bold tracking-widest text-amber-400 mt-1">{v.licensePlate}</dd>}
+          {v?.licensePlate && (
+            <dd className="text-2xl font-mono font-bold tracking-widest text-amber-400 mt-1">{v.licensePlate}</dd>
+          )}
+          {v && !v.licensePlate && (
+            <dd className="text-slate-400 text-sm mt-1">
+              The plate appears on this page from {sast(trip.operator.plateShownFrom)}, two hours before the trip leaves.
+            </dd>
+          )}
         </div>
         <div>
           <dt className="text-slate-500 text-xs uppercase">Driver</dt>

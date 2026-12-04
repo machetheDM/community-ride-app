@@ -124,15 +124,17 @@ model User {
   riderProfile    Rider?
   merchantProfile Merchant?
 
-  rides             Ride[]             @relation("CustomerRides")
-  orders            Order[]            @relation("CustomerOrders")
-  ratingsGiven      Rating[]           @relation("RaterRatings")
-  ratingsReceived   Rating[]           @relation("RateeRatings")
+  rides             Ride[]               @relation("CustomerRides")
+  orders            Order[]              @relation("CustomerOrders")
+  ratingsGiven      Rating[]             @relation("RaterRatings")
+  ratingsReceived   Rating[]             @relation("RateeRatings")
   notifications     Notification[]
   payments          Payment[]
   tripRequests      TripRequest[]
   operatorDocuments OperatorDocument[]
   ledgerEntries     LedgerEntry[]
+  reportsFiled      TripReport[]         @relation("ReportsFiled")
+  reportsAgainst    TripReport[]         @relation("ReportsAgainst")
   refreshFamilies   RefreshTokenFamily[]
 
   @@schema("ride")
@@ -255,6 +257,7 @@ model Ride {
   locations RideLocation[]
   payment   Payment?
   rating    Rating?
+  reports   TripReport[]
   earning   DriverEarning?
 
   @@schema("ride")
@@ -859,6 +862,8 @@ model TripRequest {
 
   /// One request per passenger per event and direction: more seats means
   /// changing the request, not stacking requests to crowd a trip.
+  reports TripReport[]
+
   @@unique([eventId, customerId, direction])
   @@index([groupTripId])
   @@schema("ride")
@@ -905,6 +910,7 @@ model GroupTrip {
   updatedAt           DateTime        @updatedAt
 
   requests TripRequest[]
+  reports  TripReport[]
 
   @@index([eventId, status])
   @@schema("ride")
@@ -1037,8 +1043,84 @@ model ModelCall {
   @@schema("ride")
 }
 
+// ─── Reports (threat model PL-4, ADR 0011) ───────────────────
+
+enum ReportSide {
+  /// A passenger (group trip) or ride customer reporting the operator.
+  PASSENGER
+  /// An operator reporting a passenger or ride customer.
+  OPERATOR
+
+  @@schema("ride")
+}
+
+enum ReportCategory {
+  UNSAFE_DRIVING
+  /// The vehicle or plate did not match what the app showed.
+  WRONG_VEHICLE
+  HARASSMENT
+  THREAT_OR_VIOLENCE
+  /// Asked for more than the agreed fare, or did not pay it.
+  PAYMENT_DISPUTE
+  /// The operator did not come.
+  NO_SHOW
+  OTHER
+
+  @@schema("ride")
+}
+
+enum ReportStatus {
+  OPEN
+  UPHELD
+  NOT_UPHELD
+
+  @@schema("ride")
+}
+
+/// One participant's report about another on a trip they shared: a group trip
+/// (through the passenger's request) or a ride. Personal information under
+/// POPIA, and an allegation of an offence is special personal information
+/// (section 26), so the note is stored encrypted and only an admin reads it.
+/// Filing never pauses anyone; an admin may hold the operator (ADR 0011).
+model TripReport {
+  id             String         @id @default(cuid())
+  reporterUserId String
+  reporter       User           @relation("ReportsFiled", fields: [reporterUserId], references: [id])
+  reportedUserId String
+  reported       User           @relation("ReportsAgainst", fields: [reportedUserId], references: [id])
+  side           ReportSide
+  /// Exactly one of rideId and tripRequestId is set (a check constraint in the migration).
+  rideId         String?
+  ride           Ride?          @relation(fields: [rideId], references: [id], onDelete: Restrict)
+  tripRequestId  String?
+  tripRequest    TripRequest?   @relation(fields: [tripRequestId], references: [id], onDelete: Restrict)
+  groupTripId    String?
+  groupTrip      GroupTrip?     @relation(fields: [groupTripId], references: [id])
+  category       ReportCategory
+  /// The reporter's words, encrypted (packages/db/src/crypto.ts).
+  noteEnc        String
+  status         ReportStatus   @default(OPEN)
+  /// Set by an admin: while true the reported operator takes no new work.
+  holdsOperator  Boolean        @default(false)
+  heldById       String?
+  heldAt         DateTime?
+  resolutionNote String?
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  /// One report per reporter per trip: more to say goes to the admin reviewing it.
+  @@unique([reporterUserId, rideId])
+  @@unique([reporterUserId, tripRequestId])
+  @@index([status, createdAt])
+  @@index([reportedUserId, holdsOperator])
+  @@index([reporterUserId, createdAt])
+  @@schema("ride")
+}
+
 /// A Facebook post a person approved for a published event (docs/PLAN.md 4.7,
-/// ADR 0009). Append-only: a later approval supersedes, nothing is edited. `text`
+/// ADR 0008 addendum). Append-only: a later approval supersedes, nothing is edited. `text`
 /// is exactly what the admin approved and will copy, with the event's ?src=fb
 /// link. `modelCallId` is the draft it started from, or null when written by
 /// hand; the draft's own text stays on that ModelCall row. We never post to

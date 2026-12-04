@@ -21,6 +21,7 @@
     "./dispatch": "./src/dispatch.ts",
     "./trips": "./src/trips.ts",
     "./poster": "./src/poster.ts",
+    "./reports": "./src/reports.ts",
     "./event-posts": "./src/event-posts.ts"
   },
   "dependencies": {

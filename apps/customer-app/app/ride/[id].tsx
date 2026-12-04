@@ -249,6 +249,17 @@ export default function RideDetailScreen() {
                 <Ionicons name="call" size={18} color="#10b981" />
               </TouchableOpacity>
             </View>
+            <TouchableOpacity
+              onPress={() =>
+                router.push({
+                  pathname: "/report",
+                  params: { kind: "ride", id: ride.id, side: "PASSENGER", about: ride.driver?.user.name.split(" ")[0] ?? "" },
+                } as never)
+              }
+              style={{ marginTop: 12 }}
+            >
+              <Text style={{ color: "#fca5a5", fontWeight: "600" }}>Report the driver</Text>
+            </TouchableOpacity>
           </View>
         ) : !isCancelled && ride.status === "REQUESTED" ? (
           <View style={styles.card}>

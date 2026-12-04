@@ -19,8 +19,8 @@ import { sendPushToUser } from "@/lib/notifications";
 import { emitTripEvent } from "@/lib/analytics";
 import { logger } from "@/lib/logger";
 import { loadPricingPolicy } from "@/lib/fare";
-import { owedBy } from "@/lib/group-trips";
-import { feeOn, owedRefusal } from "@ride/db/trips";
+import { pauseRefusal } from "@/lib/group-trips";
+import { feeOn } from "@ride/db/trips";
 
 const RIDE_STATUS_MESSAGES: Record<string, { title: string; body: string }> = {
   ACCEPTED:       { title: "Driver found! 🚗", body: "A driver accepted your ride and is on the way." },
@@ -145,7 +145,7 @@ async function transition(
         ? acceptRefusal(driver, otherActiveRides, viewer, current)
         : "Not a registered driver";
       if (refusal) throw new AuthorizationError(refusal);
-      const paused = owedRefusal(await owedBy(tx, viewer.userId));
+      const paused = await pauseRefusal(tx, viewer.userId);
       if (paused) throw new AuthorizationError(paused);
     }
 
