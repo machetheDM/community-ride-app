@@ -83,6 +83,7 @@ Vertex AI is deferred because the database holds **one** completed trip against 
 threshold. `scripts/train_eta_model.py` enforces that in code rather than leaving it to discipline,
 and refuses to save a model that fails to beat the Google Maps baseline.
 
+- [`docs/architecture/`](docs/architecture/) — the five architecture documents (PLAN 5.1): what exists as built, with an evidence tag per component; the right-sized GCP target; why each part is there; the security view; and a gap list of 48 one-sitting items
 - [`docs/gcp-architecture.md`](docs/gcp-architecture.md) — architecture diagram, security posture, cost-scaling narrative
 - [`docs/maps-platform-cost-estimate.md`](docs/maps-platform-cost-estimate.md) — cost model, and why the $200 credit no longer exists
 - [`docs/cloud-run-deployment.md`](docs/cloud-run-deployment.md) — image, cold starts, when to raise `min_instances`
@@ -221,13 +222,16 @@ is off unless its settings are present (`.env.example`).
     address, markup or the prompt's canary;
   - the admin applies proposals field by field.
 - **Evaluation in CI:** `npm run eval -w @ride/poster-reader`, with no model call. It uses
-  21 synthetic posters and 19 hand-written compromised answers mapped to the OWASP LLM Top 10.
+  25 synthetic posters (three in Setswana, isiZulu and Sesotho, scored apart from English ones)
+  and 20 hand-written compromised answers mapped to the OWASP LLM Top 10.
   A missed defence fails the build. Model accuracy is reported only from answers recorded on a
   live run, and none exists yet.
 - **Record of each call:** latency, tokens, cost and prompt version, in `ModelCall`.
   `npm run model-cost -w @ride/db` totals a day.
+- **When it is switched off:** written conditions, each with its measure, in the
+  [model card](packages/poster-reader/MODEL_CARD.md) and ADR 0008.
 - **More:** [model card](packages/poster-reader/MODEL_CARD.md) and
-  [risks](docs/ai/poster-reader-risks.md).
+  [risks](docs/ai/poster-reader-risks.md). Reporting a vulnerability: [`SECURITY.md`](SECURITY.md).
 
 ### Fares are calculated server-side
 
