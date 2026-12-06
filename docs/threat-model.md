@@ -2,8 +2,8 @@
 
 **Date:** 4 November 2026 · **Commit audited:** `4fe55a7` (`main`) · **Owner:** the repository owner (`machetheDM`)
 
-**Status, updated 4 December 2026 for trip reports (PL-4), mobile token refresh (AU-4), the Facebook post draft (4.7) and Phase 5 (written, not applied):**
-77 rows DONE, 7 OPEN (RD-13 and IN-4 reduced but not closed; PU-2; IN-11, low; AI-5, AI-6 and
+**Status, updated 6 December 2026 for keyless FCM (PU-2), trip reports (PL-4), mobile token refresh (AU-4), the Facebook post draft (4.7) and Phase 5 (written, not applied):**
+78 rows DONE, 6 OPEN (RD-13 and IN-4 reduced but not closed; IN-11, low; AI-5, AI-6 and
 AI-8), 1 PLANNED (PL-10). Rows IN-14 and IN-15 were added for Phase 5; GT-1, GT-2 and
 EV-1 for Phase 3. Each DONE
 row cites the commit that closed it. Line numbers in the Evidence column still refer to

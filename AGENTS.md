@@ -221,7 +221,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   the deploy workflow (5.3), Terraform for the portal, migration job, Cloud SQL, tracing,
   Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. None of it applied
   or run. Left: 5.1, and the owner's 5.4 to 5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0011). Threat model: 77 rows DONE, 7 OPEN, 1
+- Decisions are in `docs/adr/` (0001 to 0011). Threat model: 78 rows DONE, 6 OPEN, 1
   PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
