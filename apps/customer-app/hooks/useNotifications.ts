@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
+import { isRunningInExpoGo } from "expo";
 import { useRouter } from "expo-router";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
@@ -29,7 +30,7 @@ export function useNotifications(token: string | null) {
   useEffect(() => {
     if (!signedIn) return;
 
-    registerForPushNotificationsAsync().then(async (pushToken) => {
+    void registerForPushNotificationsAsync().then(async (pushToken) => {
       if (!pushToken) return;
       try {
         await authFetch(`${API_URL}/api/users/push-token`, {
@@ -58,9 +59,31 @@ export function useNotifications(token: string | null) {
   }, [signedIn]);
 }
 
-async function registerForPushNotificationsAsync(): Promise<string | null> {
-  if (!Constants.isDevice) return null;
+/**
+ * The phone's Expo push token, or null when there is none to have.
+ *
+ * Never throws: a failure here must not reach the tester's screen. Expo Go has
+ * no remote push on Android since SDK 53, so there it says so once and returns
+ * null; the apps still work, polling for new work (docs/phone-testing.md). A
+ * development or store build gets a token, given an EAS project id.
+ *
+ * It used to start with `if (!Constants.isDevice) return null`. `isDevice` is not
+ * in expo-constants 58, so that was always undefined, and no phone ever registered.
+ */
+export async function registerForPushNotificationsAsync(): Promise<string | null> {
+  if (isRunningInExpoGo()) {
+    console.log("[notifications] Expo Go has no remote push; use a development build to test notifications");
+    return null;
+  }
+  try {
+    return await pushToken();
+  } catch (error) {
+    console.log("[notifications] no push token:", error instanceof Error ? error.message : String(error));
+    return null;
+  }
+}
 
+async function pushToken(): Promise<string | null> {
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("default", {
       name: "default",
@@ -77,6 +100,8 @@ async function registerForPushNotificationsAsync(): Promise<string | null> {
   }
   if (finalStatus !== "granted") return null;
 
-  const tokenData = await Notifications.getExpoPushTokenAsync();
+  const projectId =
+    (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? Constants.easConfig?.projectId;
+  const tokenData = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
   return tokenData.data;
 }
