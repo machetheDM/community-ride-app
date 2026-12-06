@@ -41,6 +41,12 @@ resource "google_service_account" "migrator" {
   description  = "Runs prisma migrate deploy against the private database. Reads one secret. No key is ever issued for this account."
 }
 
+resource "google_service_account" "pruner" {
+  account_id   = "community-ride-pruner"
+  display_name = "Community Ride pruning job (Cloud Run job runtime)"
+  description  = "Deletes expired sign-in codes and refresh tokens each night (prune.tf). Reads one secret. No key is ever issued for this account."
+}
+
 resource "google_service_account" "deployer" {
   account_id   = "community-ride-deployer"
   display_name = "GitHub Actions deployer"
@@ -196,6 +202,13 @@ resource "google_service_account_iam_member" "deployer_uses_portal_sa" {
 
 resource "google_service_account_iam_member" "deployer_uses_migrator_sa" {
   service_account_id = google_service_account.migrator.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.deployer.email}"
+}
+
+# The workflow points the pruning job at each new image (deploy.yml).
+resource "google_service_account_iam_member" "deployer_uses_pruner_sa" {
+  service_account_id = google_service_account.pruner.name
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${google_service_account.deployer.email}"
 }

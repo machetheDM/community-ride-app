@@ -79,6 +79,7 @@ printf '%s' "$DATABASE_URL"  | gcloud secrets versions add database-url --data-f
 printf '%s' "$JWT_SECRET"    | gcloud secrets versions add jwt-secret --data-file=-
 printf '%s' "$MAPS_KEY"      | gcloud secrets versions add google-maps-server-key --data-file=-
 printf '%s' "$(openssl rand -hex 32)" | gcloud secrets versions add analytics-hash-salt --data-file=-
+printf '%s' "$DATABASE_URL"  | gcloud secrets versions add database-prune-url --data-file=-
 
 # Phase 1 secrets. Each is generated once and never seen again; the apps refuse to
 # start in production if one is missing, short, or the published dev fallback.

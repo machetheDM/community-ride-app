@@ -214,3 +214,11 @@ variable "fcm_enabled" {
   type        = bool
   default     = false
 }
+
+# Cloud Scheduler is not offered in every Cloud Run region. Empty uses `region`;
+# if the apply says the location is not supported, name the nearest one that is.
+variable "scheduler_region" {
+  description = "Cloud Scheduler location for the nightly pruning trigger. Empty means the same as region."
+  type        = string
+  default     = ""
+}

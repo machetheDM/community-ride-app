@@ -39,6 +39,10 @@ locals {
     # job alone. The same user as database-url until the apps get a smaller role
     # (threat model IN-4); then only this secret's value changes.
     "database-migrate-url",
+    # The pruning job's connection string (prune.tf), readable by that job alone.
+    # The same user as database-url until the database roles land (IN-4); that
+    # job needs DELETE on three tables and INSERT on the audit log, nothing else.
+    "database-prune-url",
   ]
 
   # One list per workload, so no secret is readable by a service that has no use
@@ -65,6 +69,10 @@ locals {
   # The migration job reads its own connection string and nothing else.
   migrator_secret_ids = [
     "database-migrate-url",
+  ]
+  # The pruning job likewise.
+  pruner_secret_ids = [
+    "database-prune-url",
   ]
 }
 
@@ -123,4 +131,12 @@ resource "google_secret_manager_secret_iam_member" "migrator_access" {
   secret_id = google_secret_manager_secret.runtime[each.value].id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.migrator.email}"
+}
+
+# The pruning job (prune.tf) reads only its own connection string.
+resource "google_secret_manager_secret_iam_member" "pruner_access" {
+  for_each  = toset(local.pruner_secret_ids)
+  secret_id = google_secret_manager_secret.runtime[each.value].id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.pruner.email}"
 }

@@ -83,6 +83,8 @@ resource "google_project_service" "required" {
     # Push to Android without Expo's relay (packages/push-service), signed as the
     # API's runtime account (threat model PU-2).
     "fcm.googleapis.com",
+    # Starts the pruning job each night (prune.tf).
+    "cloudscheduler.googleapis.com",
   ])
 
   service            = each.value
