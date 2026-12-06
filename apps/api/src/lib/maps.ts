@@ -1,7 +1,17 @@
 import type { MapsConfig, Address, LatLng } from "@ride/maps-service";
-import { geocodeAddress, MapsError, NoResultError, QuotaError } from "@ride/maps-service";
+import {
+  geocodeAddress,
+  getETA,
+  getPlaceCoordinates,
+  getRoute,
+  MapsError,
+  NoResultError,
+  placesAutocomplete,
+  QuotaError,
+} from "@ride/maps-service";
 import { AppError, NotFoundError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { standinMaps } from "@/lib/maps-standin";
 
 /**
  * The single place that knows where the Maps key comes from.
@@ -33,7 +43,11 @@ export class MapsNotConfiguredError extends MapsError {
 export function getMapsConfig(): MapsConfig {
   const apiKey = process.env.GOOGLE_MAPS_SERVER_KEY;
 
-  if (!apiKey) throw new MapsNotConfiguredError();
+  if (!apiKey) {
+    // The stand-in ignores the config; it only must not throw (lib/maps-standin.ts).
+    if (mapsStandinActive()) return { apiKey: "development-stand-in" };
+    throw new MapsNotConfiguredError();
+  }
 
   return {
     apiKey,
@@ -45,8 +59,34 @@ export function getMapsConfig(): MapsConfig {
 
 /** True when the server can serve Maps requests at all. */
 export function isMapsConfigured(): boolean {
-  return Boolean(process.env.GOOGLE_MAPS_SERVER_KEY);
+  return Boolean(process.env.GOOGLE_MAPS_SERVER_KEY) || mapsStandinActive();
 }
+
+/**
+ * True when the development stand-in answers Maps calls (lib/maps-standin.ts):
+ * only on a developer's machine (NODE_ENV=development, which `next dev` sets and
+ * the Docker image never does), only when asked for (MAPS_DEV_STANDIN=true), and
+ * never when a real key is present, which always wins.
+ */
+export function mapsStandinActive(env: Record<string, string | undefined> = process.env): boolean {
+  return env.NODE_ENV === "development" && env.MAPS_DEV_STANDIN === "true" && !env.GOOGLE_MAPS_SERVER_KEY;
+}
+
+const realMaps = { getETA, getRoute, placesAutocomplete, getPlaceCoordinates, geocodeAddress };
+
+/**
+ * The Maps functions every route calls: Google's, or in development the stand-in.
+ * Resolved per call, like the config, so a key set while running takes over.
+ */
+export function maps(): typeof realMaps {
+  if (!mapsStandinActive()) return realMaps;
+  if (!standinWarned) {
+    standinWarned = true;
+    logger.warn("Maps answered by the development stand-in: TEST places and straight-line estimates, not Google (MAPS_DEV_STANDIN)");
+  }
+  return standinMaps as unknown as typeof realMaps;
+}
+let standinWarned = false;
 
 // ─── Geocode cache ────────────────────────────────────────────
 
@@ -93,7 +133,7 @@ function sweep(now: number): void {
  */
 export async function geocodeCached(
   address: string,
-  geocoder: (config: MapsConfig, address: string) => Promise<Address> = geocodeAddress
+  geocoder: (config: MapsConfig, address: string) => Promise<Address> = (config, address) => maps().geocodeAddress(config, address)
 ): Promise<Address> {
   const key = cacheKey(address);
   const now = Date.now();
