@@ -25,7 +25,6 @@ locals {
     "google-maps-server-key",
     "analytics-hash-salt",
     "firebase-service-account",
-    "database-url",
     "jwt-secret",
     # Phase 1 (November 2026). Each fails closed in production when missing.
     "portal-session-secret",
@@ -35,8 +34,9 @@ locals {
     # ADR 0010: keys the stored hash of each mobile refresh token.
     "refresh-token-hash-key",
     # Phase 5 (ADR 0009). The migration job's connection string, readable by that
-    # job alone. The same user as database-url until the apps get a smaller role
-    # (threat model IN-4); then only this secret's value changes.
+    # job alone: the schema owner, the only database user with a password. The
+    # API and the portal sign in as their own service accounts and hold no
+    # database password at all (ADR 0012, threat model IN-4).
     "database-migrate-url",
   ]
 
@@ -46,7 +46,6 @@ locals {
     "google-maps-server-key",
     "analytics-hash-salt",
     "firebase-service-account",
-    "database-url",
     "jwt-secret",
     "otp-hash-key",
     "field-encryption-key",
@@ -58,7 +57,6 @@ locals {
   # jwt-secret, and it shows only the last four digits of an ID number, so it
   # reads neither ID-number key.
   portal_secret_ids = [
-    "database-url",
     "portal-session-secret",
     "otp-hash-key",
   ]

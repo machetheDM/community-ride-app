@@ -260,3 +260,27 @@ resource "google_project_iam_member" "portal_model_caller" {
   role    = google_project_iam_custom_role.model_caller[0].id
   member  = "serviceAccount:${google_service_account.portal.email}"
 }
+
+# ─── Signing in to the database ───────────────────────────────
+
+/**
+ * The API and the portal sign in to Cloud SQL as themselves (ADR 0012).
+ *
+ * `cloudsql.instanceUser` holds `cloudsql.instances.login` (and `get`): it lets
+ * the account present a token as its database password and nothing more. What
+ * the account may then do inside Postgres is decided by its group role's grants
+ * (migration 8_db_roles), not here. Project-wide because there is one instance;
+ * an IAM condition naming it was left out, since its exact form could not be
+ * tested without a project. The migration job is not here: it signs in as the
+ * schema owner with a password (database-migrate-url).
+ */
+resource "google_project_iam_member" "db_login" {
+  for_each = var.cloud_sql_enabled ? {
+    api    = google_service_account.api.email
+    portal = google_service_account.portal.email
+  } : {}
+
+  project = var.project_id
+  role    = "roles/cloudsql.instanceUser"
+  member  = "serviceAccount:${each.value}"
+}

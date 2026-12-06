@@ -75,7 +75,8 @@ the WIF pool, and empty secret containers. Cloud Run is skipped while `api_image
 A value passed as a Terraform variable is written to state in plaintext. Add versions directly:
 
 ```bash
-printf '%s' "$DATABASE_URL"  | gcloud secrets versions add database-url --data-file=-
+# The database: only the migration job's connection string has a password; the API
+# and the portal sign in with IAM (ADR 0012). docs/deploy.md step 6 has the steps.
 printf '%s' "$JWT_SECRET"    | gcloud secrets versions add jwt-secret --data-file=-
 printf '%s' "$MAPS_KEY"      | gcloud secrets versions add google-maps-server-key --data-file=-
 printf '%s' "$(openssl rand -hex 32)" | gcloud secrets versions add analytics-hash-salt --data-file=-

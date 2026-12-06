@@ -7,10 +7,11 @@
  * is switched on deliberately, after the budget exists, rather than on a first
  * apply.
  *
- * Users and passwords are NOT created here. A password set through Terraform is
- * written to state in plaintext. The owner creates the database users with
- * gcloud and puts each connection string straight into Secret Manager
- * (docs/deploy.md step 6).
+ * No password is created here. A password set through Terraform is written to
+ * state in plaintext. The API and the portal sign in with IAM and have none
+ * (google_sql_user.workload below, ADR 0012); the schema owner, which the
+ * migration job uses, is made by the owner with gcloud and its connection string
+ * goes straight into Secret Manager (docs/deploy.md step 6).
  */
 
 resource "google_sql_database_instance" "main" {
@@ -133,6 +134,12 @@ resource "google_sql_database_instance" "main" {
       name  = "pgaudit.log"
       value = "ddl,role"
     }
+    # The API and the portal sign in as their own service accounts, with a
+    # short-lived token instead of a password (ADR 0012, threat model IN-4).
+    database_flags {
+      name  = "cloudsql.iam_authentication"
+      value = "on"
+    }
   }
 
   depends_on = [
@@ -146,4 +153,53 @@ resource "google_sql_database" "ride" {
   count    = var.cloud_sql_enabled ? 1 : 0
   name     = "community_ride"
   instance = google_sql_database_instance.main[0].name
+}
+
+/**
+ * One database user per Cloud Run service, signed in as that service's own
+ * account (ADR 0012, threat model IN-4).
+ *
+ * IAM users have no password, so nothing secret reaches state. Cloud SQL
+ * creates them holding no privileges at all; the migration job
+ * (packages/db/scripts/migrate-job.ts) makes each a member of its group role,
+ * ride_api or ride_portal, whose grants are in migration 8_db_roles. The
+ * migration job itself signs in as the schema owner, a built-in user with a
+ * password made by the owner with gcloud (docs/deploy.md step 6), because it
+ * must own the tables and create the group roles.
+ */
+resource "google_sql_user" "workload" {
+  for_each = var.cloud_sql_enabled ? local.db_iam_users : {}
+
+  instance = google_sql_database_instance.main[0].name
+  name     = each.value
+  type     = "CLOUD_IAM_SERVICE_ACCOUNT"
+}
+
+locals {
+  # Cloud SQL names a service account's database user after its email, without
+  # the .gserviceaccount.com suffix.
+  db_iam_users = {
+    api    = trimsuffix(google_service_account.api.email, ".gserviceaccount.com")
+    portal = trimsuffix(google_service_account.portal.email, ".gserviceaccount.com")
+  }
+
+  # The per-instance server CA (the default, GOOGLE_MANAGED_INTERNAL_CA). Every
+  # connection verifies the server against it (packages/db/src/connection.ts).
+  # A CA certificate is public; the provider marks the attribute sensitive only
+  # because it sits beside other fields.
+  db_server_ca = var.cloud_sql_enabled ? nonsensitive(google_sql_database_instance.main[0].server_ca_cert[0].cert) : ""
+  db_host      = var.cloud_sql_enabled ? google_sql_database_instance.main[0].private_ip_address : ""
+
+  # What each service reads to connect: no password, a verified server, and a
+  # token per connection. Empty when there is no database yet.
+  api_db_env = var.cloud_sql_enabled ? {
+    DATABASE_URL       = "postgresql://${urlencode(local.db_iam_users.api)}@${local.db_host}:5432/${google_sql_database.ride[0].name}"
+    DATABASE_IAM_AUTH  = "true"
+    DATABASE_SERVER_CA = local.db_server_ca
+  } : {}
+  portal_db_env = var.cloud_sql_enabled ? {
+    DATABASE_URL       = "postgresql://${urlencode(local.db_iam_users.portal)}@${local.db_host}:5432/${google_sql_database.ride[0].name}"
+    DATABASE_IAM_AUTH  = "true"
+    DATABASE_SERVER_CA = local.db_server_ca
+  } : {}
 }
