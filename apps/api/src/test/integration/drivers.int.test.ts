@@ -189,6 +189,28 @@ describe("threat model finding 8: PATCH /api/drivers/me", () => {
     expect((await prisma.driver.findUniqueOrThrow({ where: { id: driver.driverId } })).currentLat).toBe(-26.2105);
   });
 
+  it("makes one ETA lookup per ride per minute, however often the driver reports (RD-13)", async () => {
+    // The fake answers 18 minutes, so no push is sent and nothing else stops the
+    // second lookup: only the throttle does. Before it, each ping made one.
+    process.env.GOOGLE_MAPS_SERVER_KEY = "fake-key-for-the-offline-fake";
+    const driver = await createDriver();
+    const customer = await createUser();
+    await prisma.user.update({ where: { id: customer.userId }, data: { pushToken: "ExponentPushToken[test-arrival-3]" } });
+    await createRide(customer.userId, { status: "ACCEPTED", driverId: driver.driverId });
+    const pings = [-26.2101, -26.2102, -26.2103, -26.2104];
+    const isOurs = (c: { origin: { lat: number } }) => pings.includes(c.origin.lat);
+    const etaBefore = etaCalls.length;
+
+    for (const lat of pings) {
+      expect((await update(driver, { currentLat: lat, currentLng: 28.0505 })).status).toBe(200);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    await eventually(() => etaCalls.slice(etaBefore).some(isOurs));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(etaCalls.slice(etaBefore).filter(isOurs)).toHaveLength(1);
+  });
+
   it("forgets the last position when the driver goes offline", async () => {
     const driver = await createDriver();
 

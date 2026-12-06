@@ -22,8 +22,8 @@ import { autocompleteLimiter } from "@/lib/rate-limit";
  */
 
 export const POST = withErrorHandler(async (req: NextRequest) => {
-  requireAuth(req);
-  autocompleteLimiter(req);
+  const { userId } = requireAuth(req);
+  autocompleteLimiter.hit(userId);
 
   const { input, sessionToken, bias } = await parseBody(req, autocompleteSchema);
 
@@ -35,8 +35,8 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 });
 
 export const PUT = withErrorHandler(async (req: NextRequest) => {
-  requireAuth(req);
-  autocompleteLimiter(req);
+  const { userId } = requireAuth(req);
+  autocompleteLimiter.hit(userId);
 
   const { placeId, sessionToken } = await parseBody(req, placeResolveSchema);
 

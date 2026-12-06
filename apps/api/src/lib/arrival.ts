@@ -22,6 +22,15 @@ import { haversineKm } from "@/lib/geo";
  *
  * 2. **Once per ride.** `arrivalNotifiedRides` records rides already alerted, so a
  *    driver hovering around the threshold cannot notify the customer repeatedly.
+ *
+ * 3. **One lookup per ride per minute.** Inside the 3 km radius every ping used
+ *    to make the call: at the app's 15-second interval, about two dozen calls
+ *    on the way in, and without limit for a driver (or a spoofed position)
+ *    parked within the radius (threat model RD-13). `lastEtaLookup` holds the
+ *    time of each ride's last lookup, and a ping sooner than
+ *    `ETA_LOOKUP_INTERVAL_MS` after it is skipped. The cost of the throttle is
+ *    that the push can come up to a minute late; at a 3-minute threshold the
+ *    customer is still warned before the driver arrives.
  */
 
 /** Notify when the driver is within this many minutes of pickup. */
@@ -52,6 +61,33 @@ function sweep(now: number): void {
   for (const [rideId, at] of arrivalNotifiedRides) {
     if (now - at > NOTIFIED_TTL_MS) arrivalNotifiedRides.delete(rideId);
   }
+}
+
+/** The least time between two billable ETA lookups for one ride. */
+export const ETA_LOOKUP_INTERVAL_MS = 60_000;
+
+/**
+ * When each ride last made the ETA lookup. Process-local like the set above: N
+ * instances allow up to N lookups a minute for a ride. Bounded: past
+ * `MAX_NOTIFIED` rides, entries older than the interval are dropped, and they
+ * no longer hold anything back.
+ */
+const lastEtaLookup = new Map<string, number>();
+
+/**
+ * Whether this ride may make the ETA lookup now; if so, records it. Marked
+ * before the call, so two pings arriving together make one lookup, not two.
+ */
+export function claimEtaLookup(rideId: string, now: number = Date.now()): boolean {
+  const last = lastEtaLookup.get(rideId);
+  if (last !== undefined && now - last < ETA_LOOKUP_INTERVAL_MS) return false;
+  if (lastEtaLookup.size >= MAX_NOTIFIED) {
+    for (const [id, at] of lastEtaLookup) {
+      if (now - at >= ETA_LOOKUP_INTERVAL_MS) lastEtaLookup.delete(id);
+    }
+  }
+  lastEtaLookup.set(rideId, now);
+  return true;
 }
 
 // Moved to `geo.ts` so code without a database client can use it; re-exported
@@ -95,6 +131,8 @@ export async function maybeNotifyArrival(
 
     // Free check first — this is what keeps the billable call rare.
     if (haversineKm(position, pickup) > PREFILTER_RADIUS_KM) return;
+    // At most one billable lookup per ride per minute, however often it pings.
+    if (!claimEtaLookup(ride.id)) return;
 
     const eta = await getETA(getMapsConfig(), position, pickup);
     if (eta.durationMinutes > ARRIVAL_ETA_MINUTES) return;
@@ -122,4 +160,5 @@ export async function maybeNotifyArrival(
 /** Test-only hook, mirroring the other process-local stores. */
 export function __resetArrivalNotifications(): void {
   arrivalNotifiedRides.clear();
+  lastEtaLookup.clear();
 }

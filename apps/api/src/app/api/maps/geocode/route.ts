@@ -4,7 +4,7 @@ import { parseBody, geocodeSchema } from "@/lib/validate";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { geocodeCached, withMaps } from "@/lib/maps";
-import { mapsLimiter } from "@/lib/rate-limit";
+import { chargeMaps } from "@/lib/rate-limit";
 
 /**
  * Address string → coordinates.
@@ -17,8 +17,8 @@ import { mapsLimiter } from "@/lib/rate-limit";
  * Repeats are served from the process-local cache in `lib/maps.ts`.
  */
 export const POST = withErrorHandler(async (req: NextRequest) => {
-  requireAuth(req);
-  mapsLimiter(req);
+  const { userId } = requireAuth(req);
+  chargeMaps(userId);
 
   const { address } = await parseBody(req, geocodeSchema);
   const result = await withMaps(() => geocodeCached(address));

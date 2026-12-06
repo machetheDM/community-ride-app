@@ -5,7 +5,7 @@ import { parseBody, routeSchema } from "@/lib/validate";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { getMapsConfig, withMaps } from "@/lib/maps";
-import { mapsLimiter } from "@/lib/rate-limit";
+import { chargeMaps } from "@/lib/rate-limit";
 
 /**
  * Travel time and distance between two points, without the polyline.
@@ -15,8 +15,8 @@ import { mapsLimiter } from "@/lib/rate-limit";
  * endpoints independently.
  */
 export const POST = withErrorHandler(async (req: NextRequest) => {
-  requireAuth(req);
-  mapsLimiter(req);
+  const { userId } = requireAuth(req);
+  chargeMaps(userId);
 
   const { origin, destination } = await parseBody(req, routeSchema);
   const result = await withMaps(() => getETA(getMapsConfig(), origin, destination));

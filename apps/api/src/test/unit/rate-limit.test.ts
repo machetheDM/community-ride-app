@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, jest } from "@jest/globals";
 import { NextRequest } from "next/server";
-import { rateLimit, __resetRateLimitStore } from "@/lib/rate-limit";
+import { rateLimit, __resetRateLimitStore, chargeMaps, MAPS_CALLS_PER_DAY } from "@/lib/rate-limit";
 import { RateLimitError } from "@/lib/errors";
 
 const reqFrom = (forwardedFor: string) =>
@@ -125,5 +125,38 @@ describe("rateLimit's bound on tracked keys", () => {
     }
     // The first caller was the oldest window, so the flood pushed it out.
     expect(() => check(reqFrom("198.51.100.1"))).not.toThrow();
+  });
+});
+
+describe("chargeMaps (threat model RD-13)", () => {
+  beforeEach(() => __resetRateLimitStore());
+
+  it("refuses an account past 20 billed calls a minute, and not another account", () => {
+    for (let i = 0; i < 20; i++) chargeMaps("user_minute");
+
+    expect(() => chargeMaps("user_minute")).toThrow(RateLimitError);
+    expect(() => chargeMaps("user_other")).not.toThrow();
+  });
+
+  it("counts several calls at once, as a booking that geocodes both ends does", () => {
+    chargeMaps("user_batch", 18);
+
+    expect(() => chargeMaps("user_batch", 3)).toThrow(RateLimitError);
+  });
+
+  it("caps an account's day even when it keeps under the minute limit", () => {
+    jest.useFakeTimers();
+    try {
+      // Ten minutes at the full minute allowance reach the daily cap.
+      for (let minute = 0; minute < MAPS_CALLS_PER_DAY / 20; minute++) {
+        for (let i = 0; i < 20; i++) chargeMaps("user_day");
+        jest.advanceTimersByTime(61_000);
+      }
+
+      expect(() => chargeMaps("user_day")).toThrow(RateLimitError);
+      expect(() => chargeMaps("user_fresh")).not.toThrow();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
