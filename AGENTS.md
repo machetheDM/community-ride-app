@@ -73,6 +73,9 @@ real personal data.
   with `gcloud` (`docs/deploy.md` step 6). The poster reader's Vertex AI region has no default:
   it decides where posters are processed (POPIA s72) and is the owner's to choose.
 - The database has no public IP (ADR 0009). Do not add one to reach it from a laptop or CI.
+- No app role gets `DELETE`, or `UPDATE` on `LedgerEntry` or `AuditLog` (ADR 0012). No
+  database connection on Cloud Run skips verifying the server: `connection.ts` throws instead.
+  Do not add `sslmode=no-verify` or `sslaccept=accept_invalid_certs` back.
 - No model is trained below its data threshold (`scripts/train_eta_model.py` refuses under
   200 trips).
 - Filing a report never pauses the reported operator; only an admin's hold on the report does
@@ -100,7 +103,8 @@ real personal data.
 | Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions |
 | Customer app | `apps/customer-app` | — | Expo SDK 58, React Native 0.88, React 19.3.0 (exact) |
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK |
-| Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations` |
+| Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api` and `ride_portal` with per-table grants (`8_db_roles`, ADR 0012) |
+| Database connection | `packages/db/src/connection.ts`, `packages/db/scripts/migrate-job.ts` | — | `@ride/db/connection`: verifies Cloud SQL's server CA, IAM sign-in for the services; the migration job's entry point, with a verifying tunnel for Prisma's engine |
 | Shared crypto and audit | `packages/db/src/{crypto,audit}.ts` | — | `@ride/db/crypto`, `recordAudit` |
 | Mobile sessions | `packages/db/src/refresh.ts`, `apps/*/lib/session.ts` | — | 15-minute access token, rotating refresh token kept as a keyed hash (ADR 0010) |
 | Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
@@ -122,6 +126,10 @@ real personal data.
   still hold CRLF; scripted edits must cope with both.
 - **Schema changes are migrations**, never `db push`. The generated client is not committed;
   turbo runs `prisma generate` first.
+- **A migration that adds a table grants it** to `ride_api` and/or `ride_portal` in the same file,
+  or adds it to `NO_APP_ACCESS` in `db-roles.int.test.ts` (ADR 0012). A new query on a table an
+  app could not touch needs a grant too: the API's show up in the integration suite, which runs
+  every route as `ride_api`; the portal's do not.
 - **Tests never reach the network.** `apps/api/src/test/setup.ts` stubs `fetch`; libraries
   with their own HTTP stack (the BigQuery client) are replaced by injected stand-ins.
 - **Tests that need Postgres use a throwaway Docker container on 127.0.0.1** and refuse any
@@ -168,6 +176,9 @@ real personal data.
 - Gitleaks 8.30's `[[allowlists]]` did not match as documented; `.gitleaksignore`
   fingerprints did.
 - `PRACTICES.md` has no TST rule: cite only IDs that exist (ALL, ML, DSO, DS, SEC, ARC).
+- Prisma's schema engine (`prisma migrate`) cannot verify Cloud SQL's certificate: strict mode
+  fails with "IP address mismatch" (it names the instance, not the IP), and every other mode
+  checks nothing. The migration job runs it through `migrate-job.ts`'s verifying tunnel.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
   under `.claude/worktrees/`): on Windows the backslash before `.claude` is read as a glob
   escape in `testMatch`. Run there with `-- "--testMatch=**/src/test/unit/**/*.test.ts"`.
@@ -253,13 +264,13 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 ## Open
 
 - FCM still uses a downloaded service-account key (threat model PU-2).
-- The portal's CSP allows inline scripts until a nonce is set per request; one database
-  credential is shared by API and portal (IN-4).
+- The portal's CSP allows inline scripts until a nonce is set per request.
 - Used refresh tokens and dead families are never pruned yet; a scheduled delete past
   `expiresAt` belongs with Phase 5 (ADR 0010).
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
 - Area, expected numbers and the SMS provider: the owner's to supply.
-- The apps and the migration job do not yet verify Cloud SQL's server certificate (ADR 0009);
-  one database user serves all three (IN-4).
+- Database identities and server verification (IN-4, ADR 0012) are tested locally only: confirm
+  on the first deploy (`docs/deploy.md` step 8). The portal has no route-level tests, so a portal
+  page that starts reading a new table needs its grant added by hand.
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).

@@ -17,6 +17,7 @@ This is `docs/PLAN.md` Phase 5. Claims are tagged (PRACTICES ALL-1):
 | Cloud Run: API, portal, migration job | CONFIGURED | `infra/gcp/cloudrun.tf` |
 | Cloud SQL, private IP only (ADR 0009) | CONFIGURED | `infra/gcp/database.tf`, `network.tf` |
 | Secret Manager containers, names only | CONFIGURED | `infra/gcp/secrets.tf` |
+| One database identity per workload; IAM sign-in for the API and portal; server certificate verified (ADR 0012) | CONFIGURED; grants and verification tested on a local Postgres | `infra/gcp/database.tf`, `packages/db/prisma/migrations/8_db_roles`, `packages/db/src/connection.ts` |
 | Workload Identity Federation, main only | CONFIGURED | `infra/gcp/iam.tf` |
 | Least-privilege accounts (API, portal, migrator, deployer) | CONFIGURED | `infra/gcp/iam.tf` |
 | Vertex AI call permission for the portal only | CONFIGURED, created only when the region is chosen | `iam.tf`, `google_project_iam_custom_role.model_caller` |
@@ -173,21 +174,28 @@ function Set-SecretValue([string]$Name, [string]$Value) {
 }
 ```
 
-The database user and its two connection strings (ADR 0009). Hex, so the password needs no
-URL-encoding:
+The database's one password: the schema owner, which only the migration job uses (ADR 0009,
+ADR 0012). The API and the portal have no database password at all: Terraform made their IAM
+database users in step 5, and they sign in with a token for their own service account. Hex, so
+the password needs no URL-encoding:
 
 ```powershell
 $dbPassword = New-RandomHex 24
-gcloud sql users create ride --instance=community-ride-pg --password=$dbPassword
+gcloud sql users create ride_migrator --instance=community-ride-pg --password=$dbPassword
 $dbHost = terraform output -raw cloud_sql_private_ip
-Set-SecretValue database-url "postgresql://ride:$dbPassword@${dbHost}:5432/community_ride?sslmode=no-verify"
-Set-SecretValue database-migrate-url "postgresql://ride:$dbPassword@${dbHost}:5432/community_ride?sslmode=require&sslaccept=accept_invalid_certs"
+Set-SecretValue database-migrate-url "postgresql://ride_migrator:$dbPassword@${dbHost}:5432/community_ride"
 Remove-Variable dbPassword
 ```
 
-The two strings differ because the apps' driver (`pg`) and Prisma's migration engine read `sslmode`
-differently. Both encrypt; neither yet checks the server's certificate (ADR 0009, open item).
-**Confirm on the first deploy** that the migration job and `/api/health` connect with them.
+The string carries no `sslmode`: the job verifies the server against the instance's CA, which
+Terraform passes to it, and it refuses to connect otherwise. Check the IAM users exist:
+
+```powershell
+gcloud sql users list --instance=community-ride-pg --format="table(name,type)"
+```
+
+Three rows: `ride_migrator` (BUILT_IN), and `community-ride-api@community-ride-prod.iam` and
+`community-ride-portal@community-ride-prod.iam` (CLOUD_IAM_SERVICE_ACCOUNT).
 
 The keys the apps generate nothing for. Each is made once and never seen again:
 
@@ -252,6 +260,26 @@ Run the first migration by hand, then deploy through the workflow from now on:
 
 ```powershell
 gcloud run jobs execute community-ride-migrate --region africa-south1 --wait
+```
+
+**Check the database identities (ADR 0012), first deploy only.** The job's log must end with two
+lines, `… is a member of ride_api` and `… is a member of ride_portal`:
+
+```powershell
+gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="community-ride-migrate" AND textPayload:"is a member of"' --limit 2 --format="value(textPayload)"
+```
+
+Then the API must answer `"db":"connected"`, which proves IAM sign-in and certificate verification
+together (it refuses an unverified server on Cloud Run):
+
+```powershell
+Invoke-RestMethod "$(terraform output -raw api_url)/api/health"
+```
+
+If it says "permission denied" or the job says a user does not exist, stop and read ADR 0012
+before changing anything. Then:
+
+```powershell
 gh workflow run deploy.yml --ref main
 gh run watch
 ```

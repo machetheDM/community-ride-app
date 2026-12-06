@@ -69,6 +69,7 @@ GCP services, in varying states of readiness — the distinction is stated, not 
 | BigQuery | ✅ | ❌ |
 | Cloud Run (API, portal, migration job) | ✅ Dockerfiles + Terraform + deploy workflow | ❌ |
 | Cloud SQL, private IP only ([ADR 0009](docs/adr/0009-cloud-sql-private-ip.md)) | ✅ Terraform | ❌ |
+| Database identity per workload: IAM sign-in, per-table grants, server certificate verified ([ADR 0012](docs/adr/0012-one-database-identity-per-workload.md)) | ✅ migration `8_db_roles`, `packages/db/src/connection.ts`, Terraform; tested on local Postgres | ❌ |
 | Cloud Trace (OpenTelemetry over OTLP) | ✅ `packages/telemetry`, off unless configured | ❌ |
 | Vertex AI (Gemini, the poster reader) | ✅ code and a one-permission role; region not chosen | ❌ |
 | Vertex AI (ETA model) | Documented, **deliberately deferred** | ❌ |

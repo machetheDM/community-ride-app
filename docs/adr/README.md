@@ -21,6 +21,7 @@ decision gets a new record at the time it is made.
 | [0009](0009-cloud-sql-private-ip.md) | The production database is Cloud SQL in africa-south1, with no public address | Accepted | 26 Nov 2026 |
 | [0010](0010-short-access-tokens-rotating-refresh-tokens.md) | Mobile sign-in is a 15-minute access token and a rotating, revocable refresh token | Accepted | 1 Dec 2026 |
 | [0011](0011-trip-reports.md) | A report never pauses an operator by itself; an admin's hold does | Accepted | 1 Dec 2026 |
+| [0012](0012-one-database-identity-per-workload.md) | Each workload signs in to Postgres as itself, and every connection verifies the server | Accepted | 6 Dec 2026 |
 
 ## Template
 
