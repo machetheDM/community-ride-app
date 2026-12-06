@@ -1,6 +1,5 @@
-import { getETA } from "@ride/maps-service";
 import { prisma } from "@/lib/prisma";
-import { getMapsConfig, isMapsConfigured } from "@/lib/maps";
+import { getMapsConfig, isMapsConfigured, maps } from "@/lib/maps";
 import { sendPushToUser } from "@/lib/notifications";
 import { logger } from "@/lib/logger";
 import { haversineKm } from "@/lib/geo";
@@ -134,7 +133,7 @@ export async function maybeNotifyArrival(
     // At most one billable lookup per ride per minute, however often it pings.
     if (!claimEtaLookup(ride.id)) return;
 
-    const eta = await getETA(getMapsConfig(), position, pickup);
+    const eta = await maps().getETA(getMapsConfig(), position, pickup);
     if (eta.durationMinutes > ARRIVAL_ETA_MINUTES) return;
 
     // Marked before sending: a send that fails should not re-arm the alert and

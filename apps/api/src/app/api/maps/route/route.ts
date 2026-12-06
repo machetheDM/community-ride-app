@@ -1,10 +1,9 @@
 import { NextRequest } from "next/server";
-import { getRoute } from "@ride/maps-service";
 import { requireAuth } from "@/lib/auth";
 import { parseBody, routeSchema } from "@/lib/validate";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
-import { getMapsConfig, withMaps } from "@/lib/maps";
+import { getMapsConfig, maps, withMaps } from "@/lib/maps";
 import { chargeMaps } from "@/lib/rate-limit";
 
 /**
@@ -16,7 +15,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   chargeMaps(userId);
 
   const { origin, destination } = await parseBody(req, routeSchema);
-  const result = await withMaps(() => getRoute(getMapsConfig(), origin, destination));
+  const result = await withMaps(() => maps().getRoute(getMapsConfig(), origin, destination));
 
   return ok(result);
 });

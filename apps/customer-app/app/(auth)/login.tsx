@@ -8,6 +8,7 @@ import type { TextInputInstance } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { API_URL } from "@/constants/api";
+import { toSaMobile } from "@/lib/phone";
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -16,9 +17,10 @@ export default function LoginScreen() {
   const inputRef = useRef<TextInputInstance>(null);
 
   const handleSubmit = async () => {
-    const digits = phone.replace(/\D/g, "");
-    if (digits.length < 9) {
-      Alert.alert("Invalid number", "Please enter a valid South African phone number.");
+    // The screen shows +27; most people type the nine digits after it (lib/phone.ts).
+    const mobile = toSaMobile(phone);
+    if (!mobile) {
+      Alert.alert("Invalid number", "Type the 9 digits after +27, for example 82 123 4567.");
       return;
     }
 
@@ -27,12 +29,13 @@ export default function LoginScreen() {
       const res = await fetch(`${API_URL}/api/auth/request-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone }),
+        body: JSON.stringify({ phone: mobile }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to send OTP");
 
-      router.push({ pathname: "/(auth)/verify", params: { phone, devCode: data.code } });
+      // The API wraps its reply as { success, data }; the code (development only) is in data.data.
+      router.push({ pathname: "/(auth)/verify", params: { phone: mobile, devCode: data.data?.code } });
     } catch (err: unknown) {
       Alert.alert("Error", err instanceof Error ? err.message : "Something went wrong");
     } finally {

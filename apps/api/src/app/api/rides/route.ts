@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import { getETA } from "@ride/maps-service";
 import { ACTIVE_RIDE_STATUSES } from "@ride/db/lifecycle";
 import { prisma } from "@/lib/prisma";
 import { requireViewer } from "@/lib/actor";
@@ -7,7 +6,7 @@ import { parseBody, rideCreateSchema } from "@/lib/validate";
 import { ok, created } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { getPagination, paginatedResponse } from "@/lib/pagination";
-import { geocodeCached, getMapsConfig, withMaps } from "@/lib/maps";
+import { geocodeCached, getMapsConfig, maps, withMaps } from "@/lib/maps";
 import { chargeMaps } from "@/lib/rate-limit";
 import { calculateFare, loadPricingPolicy } from "@/lib/fare";
 import { sendPushToMany } from "@/lib/notifications";
@@ -103,7 +102,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 
   const [eta, policy] = await Promise.all([
     withMaps(() =>
-      getETA(
+      maps().getETA(
         getMapsConfig(),
         { lat: pickup.lat, lng: pickup.lng },
         { lat: dropoff.lat, lng: dropoff.lng }

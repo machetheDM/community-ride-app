@@ -1,10 +1,9 @@
 import { NextRequest } from "next/server";
-import { getETA } from "@ride/maps-service";
 import { requireActiveUser } from "@/lib/auth";
 import { parseBody, fareQuoteSchema } from "@/lib/validate";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
-import { getMapsConfig, withMaps } from "@/lib/maps";
+import { getMapsConfig, maps, withMaps } from "@/lib/maps";
 import { chargeMaps } from "@/lib/rate-limit";
 import { calculateFare, loadPricingPolicy, VEHICLE_RATES } from "@/lib/fare";
 
@@ -29,7 +28,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   const { origin, destination } = await parseBody(req, fareQuoteSchema);
 
   const [eta, policy] = await Promise.all([
-    withMaps(() => getETA(getMapsConfig(), origin, destination)),
+    withMaps(() => maps().getETA(getMapsConfig(), origin, destination)),
     loadPricingPolicy(),
   ]);
 
