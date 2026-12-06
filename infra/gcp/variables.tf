@@ -208,3 +208,17 @@ variable "alert_email" {
   type        = string
   default     = ""
 }
+
+variable "fcm_enabled" {
+  description = "Send FCM pushes directly, as the API's runtime account (threat model PU-2). Turn on only after Firebase is added to this project (docs/deploy.md step 6); off, Expo carries every push."
+  type        = bool
+  default     = false
+}
+
+# Cloud Scheduler is not offered in every Cloud Run region. Empty uses `region`;
+# if the apply says the location is not supported, name the nearest one that is.
+variable "scheduler_region" {
+  description = "Cloud Scheduler location for the nightly pruning trigger. Empty means the same as region."
+  type        = string
+  default     = ""
+}

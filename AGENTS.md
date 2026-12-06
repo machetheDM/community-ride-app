@@ -73,6 +73,11 @@ real personal data.
   with `gcloud` (`docs/deploy.md` step 6). The poster reader's Vertex AI region has no default:
   it decides where posters are processed (POPIA s72) and is the owner's to choose.
 - The database has no public IP (ADR 0009). Do not add one to reach it from a laptop or CI.
+- No service-account key for FCM, and no `FIREBASE_SERVICE_ACCOUNT_JSON`: it signs with
+  Application Default Credentials (threat model PU-2). Do not add `cert()` back for convenience.
+- The prune never deletes a used refresh token before it expires (reuse detection needs it), a
+  sign-in code inside the 24-hour send cap, or any audit row. Trips and GPS points are not pruned
+  until the owner sets their retention.
 - No model is trained below its data threshold (`scripts/train_eta_model.py` refuses under
   200 trips).
 - Filing a report never pauses the reported operator; only an admin's hold on the report does
@@ -105,7 +110,8 @@ real personal data.
 | Mobile sessions | `packages/db/src/refresh.ts`, `apps/*/lib/session.ts` | — | 15-minute access token, rotating refresh token kept as a keyed hash (ADR 0010) |
 | Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only |
-| Push | `packages/push-service` | — | Expo and FCM |
+| Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
+| Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention, one `maintenance.prune` audit row per run |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
 | Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
@@ -257,7 +263,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0011). Threat model: 77 rows DONE, 7 OPEN, 1
+- Decisions are in `docs/adr/` (0001 to 0011). Threat model: 78 rows DONE, 6 OPEN, 1
   PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -265,14 +271,15 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 
 ## Open
 
-- FCM still uses a downloaded service-account key (threat model PU-2).
 - The portal's CSP allows inline scripts until a nonce is set per request; one database
   credential is shared by API and portal (IN-4).
-- Used refresh tokens and dead families are never pruned yet; a scheduled delete past
-  `expiresAt` belongs with Phase 5 (ADR 0010).
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
 - Area, expected numbers and the SMS provider: the owner's to supply.
+- How long to keep trips, orders and their GPS points (`RideLocation`, `DeliveryLocation`): the
+  owner's decision under POPIA s14; nothing prunes them. The prune job connects as
+  `database-prune-url`, the apps' user until the database roles land (IN-4); its own role needs
+  DELETE on `OtpCode`, `RefreshToken`, `RefreshTokenFamily` and INSERT on `AuditLog` only.
 - The apps and the migration job do not yet verify Cloud SQL's server certificate (ADR 0009);
   one database user serves all three (IN-4).
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).

@@ -27,7 +27,9 @@ env.NODE_ENV = "test";
 delete env.GOOGLE_MAPS_SERVER_KEY;
 delete env.BIGQUERY_DATASET;
 delete env.GOOGLE_CLOUD_PROJECT;
-delete env.FIREBASE_SERVICE_ACCOUNT;
+delete env.FIREBASE_SERVICE_ACCOUNT_JSON;
+delete env.FCM_ENABLED;
+delete env.FCM_PROJECT_ID;
 delete env.EXPO_PUSH_ACCESS_TOKEN;
 
 /**
