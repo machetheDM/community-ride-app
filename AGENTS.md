@@ -85,6 +85,15 @@ real personal data.
 - An access token without `typ: "access"`, or older than 15 minutes, is refused: no fallback
   for the old 30-day tokens. A refresh token presented a second time revokes its whole family,
   with no grace window until `auth.refresh.reuse` rows show one is needed (ADR 0010).
+- The portal's `script-src` has no `'unsafe-inline'`: scripts run by the request's nonce
+  (`src/proxy.ts`), so every page renders per request (`connection()` in the root layout). Do
+  not prerender a portal page or put a CSP back in `next.config.ts`: a prerendered page's
+  scripts carry no nonce and the page never hydrates.
+- `/api/health` is liveness and never touches the database; the database check is
+  `/api/health/ready`, cached per instance (IN-11). Cloud Run's liveness probe stays on the
+  former: a database outage must not restart every instance.
+- Billed Maps calls are limited per account (`chargeMaps`), never per address, booking
+  included; the arrival check makes one routes call per ride per minute (RD-13).
 
 ---
 
@@ -94,7 +103,7 @@ real personal data.
 |---|---|---|---|
 | API | `apps/api` | 3000 | Next.js 16 route handlers. Request hook is `src/proxy.ts` (Next 16 renamed middleware), `/api` only |
 | Public event pages | `apps/api/src/app/e` | 3000 | Server-rendered, headers in `apps/api/next.config.ts` (ADR 0005) |
-| Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions |
+| Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions. Request hook `src/proxy.ts` sets the nonce CSP (`src/lib/csp.ts`) |
 | Customer app | `apps/customer-app` | — | Expo SDK 58, React Native 0.88, React 19.3.0 (exact) |
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations` |
@@ -224,8 +233,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 ## Open
 
 - FCM still uses a downloaded service-account key (threat model PU-2).
-- The portal's CSP allows inline scripts until a nonce is set per request; one database
-  credential is shared by API and portal (IN-4).
+- One database credential is shared by API and portal (IN-4).
 - Used refresh tokens and dead families are never pruned yet; a scheduled delete past
   `expiresAt` belongs with Phase 5 (ADR 0010).
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once

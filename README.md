@@ -98,7 +98,9 @@ and refuses to save a model that fails to beat the Google Maps baseline.
 - **Standardized JSON responses**: `{ success, data, meta?, error, errors? }`
 - **Custom error classes** with proper HTTP status codes and structured error messages
 - **Global error handling** wrapper on every route
-- **Rate limiting** per IP with stricter limits on auth endpoints
+- **Rate limiting** per trusted client address, with stricter limits on auth endpoints; billed
+  Maps calls (`/api/maps/*`, quotes, bookings) are limited per signed-in account, 20 a minute
+  and 200 a day (`chargeMaps`, threat model RD-13)
 - **Security headers**: HSTS, `X-Frame-Options`, `X-Content-Type-Options`,
   `Referrer-Policy` and a `Permissions-Policy` denying camera/mic/geolocation
 - **Structured request logging** with timing and status codes
@@ -293,6 +295,8 @@ accepts a price from the client.
 - `POST /api/maps/route` — route with polyline
 - `POST /api/maps/eta` — travel time and distance
 - `POST /api/maps/autocomplete` — address suggestions; `PUT` resolves the selection
+- `GET /api/health` — liveness only, no database; `GET /api/health/ready` — readiness,
+  database included, checked at most once every five seconds per instance (threat model IN-11)
 - `GET /api/deliveries/available` — waiting deliveries within 10 km of an approved, online
   scooter rider, nearest store first; a suburb and a rounded distance, nothing that
   identifies the customer
@@ -342,7 +346,8 @@ API.
 - **Two roles:** a merchant sees only their own stores and orders; platform-wide pages
   (users, drivers, riders, stores, payments, settings, analytics) are ADMIN only, and every
   view of personal data on them is written to the audit log
-- Security headers and a Content-Security-Policy on every page
+- Security headers and a Content-Security-Policy on every page: scripts run only with the
+  request's nonce (`src/proxy.ts`), no `'unsafe-inline'`, so every page renders per request
 - **Overview**: revenue metrics, open stores, pending orders, recent activity
 - **Orders**: live order board with status actions (confirm, prepare, ready, deliver, cancel)
 - **My Store**: open/close toggle, store details, ratings
