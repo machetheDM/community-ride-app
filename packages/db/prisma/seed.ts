@@ -3,6 +3,7 @@ import path from "path";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/index";
 import { encryptField, protectIdNumber } from "../src/crypto";
+import { seedCenter, seedNearCenter } from "./seed-near-center";
 
 config({ path: path.resolve(__dirname, "../../../.env") });
 
@@ -457,7 +458,8 @@ async function main() {
       userId: customerUser.id,
       amount: order.total,
       method: "CASH",
-      status: "PENDING",      reference: "ORDER-001",
+      status: "PENDING",
+      reference: "ORDER-001",
     },
   });
 
@@ -470,7 +472,8 @@ async function main() {
       userId: customerUser.id,
       amount: ride.fareActual ?? ride.fareEstimate,
       method: "WALLET",
-      status: "COMPLETED",      reference: "RIDE-001",
+      status: "COMPLETED",
+      reference: "RIDE-001",
     },
   });
 
@@ -486,6 +489,9 @@ async function main() {
   console.log(`   • 1 admin (+27810000000)`);
   console.log(`   • 2 pricing configs, 3 delivery zones`);
   console.log(`   • 1 demo order waiting for a rider (handover code 2580) + 1 demo ride + 2 payments`);
+
+  // Where the testers' phones are (DEV_CENTER), and the events lane (docs/phone-testing.md).
+  for (const line of await seedNearCenter(prisma, seedCenter())) console.log(`   • ${line}`);
 }
 
 main()
