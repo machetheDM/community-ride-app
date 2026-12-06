@@ -10,7 +10,7 @@ import { call, createUser, prisma, request, type TestUser } from "./helpers";
  * Maps key, so every call that gets past the limits answers 503 and nothing is
  * billed; a 429 is the limit refusing first. On the code before December 2026,
  * booking had no Maps limit and the /api/maps limits keyed on the address, so
- * every test here but the control failed.
+ * every test here failed (checked 6 December 2026).
  */
 
 afterAll(async () => {
@@ -50,7 +50,7 @@ describe("RD-13: Maps limits key on the account", () => {
   });
 
   it("does not make other accounts behind the same address share one allowance", async () => {
-    // The control: many phones share a carrier address in South Africa.
+    // Many phones share a carrier address in South Africa.
     const first = await createUser();
     const second = await createUser();
     for (let i = 0; i <= PER_MINUTE; i++) await geocodeAs(first, "203.0.113.50");
