@@ -21,6 +21,10 @@ Written 6 December 2026. This is the check Phases 2 and 3 of `docs/PLAN.md` stil
 - **No push notifications in Expo Go.** Android removed them from Expo Go. Drivers and riders still
   see new work, because their home screens check every few seconds. Testing notifications needs a
   development build, later.
+- **The request limit is raised for the test.** Every phone on the Wi-Fi reaches the API from one
+  address, and the driver and rider screens check for work every few seconds, so five testers can
+  pass the normal 60 requests a minute between them. The setup script's commands raise it to 600
+  (`DEV_RATE_LIMIT_PER_MINUTE`, honoured in development only).
 - **Every person, store, number and place is fake** and labelled `TEST` or `Demo`.
 
 ## Before the testers come (on the laptop)

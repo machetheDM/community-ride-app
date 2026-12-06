@@ -99,7 +99,10 @@ if (-not $wifi) {
 }
 
 # ── 5. What to run in each window ──────────────────────────────────
-$common = "`$env:DATABASE_URL = '$localDb'; `$env:DIRECT_URL = '$localDb'; `$env:MAPS_DEV_STANDIN = 'true'; `$env:DEV_CENTER = '$($env:DEV_CENTER)'"
+# DEV_RATE_LIMIT_PER_MINUTE: every phone on the Wi-Fi shares one address, and the
+# driver and rider screens poll; 60 a minute would refuse testers mid-test. Honoured in
+# development only (apps/api/src/lib/rate-limit.ts).
+$common = "`$env:DATABASE_URL = '$localDb'; `$env:DIRECT_URL = '$localDb'; `$env:MAPS_DEV_STANDIN = 'true'; `$env:DEV_CENTER = '$($env:DEV_CENTER)'; `$env:DEV_RATE_LIMIT_PER_MINUTE = '600'"
 Write-Host ""
 Write-Host "Ready. Phones and this laptop must be on the same Wi-Fi or hotspot. Laptop Wi-Fi address: $ip" -ForegroundColor Green
 Write-Host ""

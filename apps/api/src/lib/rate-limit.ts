@@ -103,7 +103,23 @@ export function __resetRateLimitStore(): void {
 }
 
 // Pre-configured limiters
-export const defaultLimiter = rateLimit({ windowMs: 60_000, maxRequests: 60 });
+/**
+ * The per-address limit for ordinary API calls, raised only for a phone test.
+ *
+ * Every phone on one Wi-Fi reaches the API from one address, and the driver and
+ * rider screens poll every few seconds, so five testers can pass 60 a minute
+ * between them (docs/phone-testing.md). DEV_RATE_LIMIT_PER_MINUTE raises it, and
+ * only when NODE_ENV is "development", which a deployed build never is; it can
+ * never lower it. Production keeps 60.
+ */
+export function defaultPerMinute(env: Record<string, string | undefined> = process.env): number {
+  const base = 60;
+  if (env.NODE_ENV !== "development") return base;
+  const asked = Number(env.DEV_RATE_LIMIT_PER_MINUTE);
+  return Number.isInteger(asked) && asked > base && asked <= 6_000 ? asked : base;
+}
+
+export const defaultLimiter = rateLimit({ windowMs: 60_000, maxRequests: defaultPerMinute() });
 export const authLimiter = rateLimit({ windowMs: 60_000, maxRequests: 10 });
 export const strictLimiter = rateLimit({ windowMs: 60_000, maxRequests: 5 });
 

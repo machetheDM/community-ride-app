@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import { mapsStandinActive } from "@/lib/maps";
+import { defaultPerMinute } from "@/lib/rate-limit";
 import { DEFAULT_DEV_CENTER, devCenter, offset, standinEta, standinMaps, straightKm, testPlaces } from "@/lib/maps-standin";
 
 /** The development Maps stand-in for phone testing (docs/phone-testing.md). No test here reaches the network. */
@@ -67,5 +68,16 @@ describe("the stand-in's distances", () => {
     const route = await standinMaps.getRoute({}, DEFAULT_DEV_CENTER, offset(DEFAULT_DEV_CENTER, 45, 3));
     expect(route.polyline).toBeNull();
     expect(route.distanceKm).toBeGreaterThan(3);
+  });
+});
+
+describe("the phone test's request limit", () => {
+  it("is raised only in development, never lowered, and stays 60 in production", () => {
+    expect(defaultPerMinute({ NODE_ENV: "production", DEV_RATE_LIMIT_PER_MINUTE: "600" })).toBe(60);
+    expect(defaultPerMinute({ NODE_ENV: "test", DEV_RATE_LIMIT_PER_MINUTE: "600" })).toBe(60);
+    expect(defaultPerMinute({ NODE_ENV: "development" })).toBe(60);
+    expect(defaultPerMinute({ NODE_ENV: "development", DEV_RATE_LIMIT_PER_MINUTE: "600" })).toBe(600);
+    expect(defaultPerMinute({ NODE_ENV: "development", DEV_RATE_LIMIT_PER_MINUTE: "10" })).toBe(60);
+    expect(defaultPerMinute({ NODE_ENV: "development", DEV_RATE_LIMIT_PER_MINUTE: "1e9" })).toBe(60);
   });
 });

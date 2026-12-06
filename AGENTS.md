@@ -262,4 +262,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Area, expected numbers and the SMS provider: the owner's to supply.
 - The apps and the migration job do not yet verify Cloud SQL's server certificate (ADR 0009);
   one database user serves all three (IN-4).
+- The API's general limit is 60 requests a minute per address (`apps/api/src/proxy.ts`). Phones
+  behind one network share an address: five testers on one Wi-Fi passed it (6 December 2026), and
+  mobile carriers put many customers behind one address too. The phone test raises it in
+  development only (`DEV_RATE_LIMIT_PER_MINUTE`); before real users, key authenticated requests on
+  the user, not the address.
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).

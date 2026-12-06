@@ -21,7 +21,11 @@
  *  3. Event: a customer asks for seats on the demo event's trip; the minibus
  *     operator takes it; the operator boards the passenger with their code.
  *
- * Each run creates new orders, rides and trip requests. Re-seed for a clean slate.
+ * Each run creates new orders, rides and trip requests, and boards the customer on one
+ * event trip; after four runs every event trip has them, and the event lane fails until
+ * ride_phone is dropped and set up again. Without DEV_RATE_LIMIT_PER_MINUTE, which
+ * scripts/phone-test.ps1 sets, two runs within a minute meet the API's limit of 60
+ * requests a minute per address (seen 6 December 2026).
  */
 
 const base = (process.argv[2] ?? "http://127.0.0.1:3000").replace(/\/$/, "");
@@ -92,23 +96,34 @@ const tokens = {};
 /**
  * Like the apps, a role signs in by code once and refreshes after that: each phone
  * number may only ask for a few codes an hour (packages/db/src/otp.ts). Refresh
- * tokens are kept between runs in the system's temporary folder, per API address.
- * They are throwaway development tokens; delete the file to start fresh.
+ * tokens are kept between runs in a file only this user can read, in their home
+ * folder, per API address. They are throwaway development tokens; delete the file to
+ * start fresh. Only values shaped like a refresh token are read back and sent, and
+ * only to the API this run was given, which the check at the top keeps local.
  */
-const { tmpdir } = await import("node:os");
-const { readFileSync, writeFileSync } = await import("node:fs");
+const { homedir } = await import("node:os");
+const { mkdirSync, readFileSync, writeFileSync } = await import("node:fs");
 const { join } = await import("node:path");
-const cacheFile = join(tmpdir(), `ride-rehearsal-${host.replace(/[^a-z0-9.]/gi, "_")}.json`);
+// Not the system temp folder: on a shared machine anyone can write a file there.
+const cacheDir = join(homedir(), ".community-ride");
+const cacheFile = join(cacheDir, `rehearsal-${host.replace(/[^a-z0-9.]/gi, "_")}.json`);
+/** The shape packages/db/src/refresh.ts issues: rt1_ and 32 bytes in base64url. */
+const REFRESH_TOKEN = /^rt1_[A-Za-z0-9_-]{43}$/;
+const ROLES = new Set(Object.keys(PHONES));
 let refreshCache = {};
 try {
-  refreshCache = JSON.parse(readFileSync(cacheFile, "utf8"));
+  const stored = JSON.parse(readFileSync(cacheFile, "utf8"));
+  for (const [role, token] of Object.entries(stored ?? {})) {
+    if (ROLES.has(role) && typeof token === "string" && REFRESH_TOKEN.test(token)) refreshCache[role] = token;
+  }
 } catch {
   refreshCache = {};
 }
 function remember(role, session) {
-  if (session?.refreshToken) {
+  if (typeof session?.refreshToken === "string" && REFRESH_TOKEN.test(session.refreshToken)) {
     refreshCache[role] = session.refreshToken;
-    writeFileSync(cacheFile, JSON.stringify(refreshCache));
+    mkdirSync(cacheDir, { recursive: true, mode: 0o700 });
+    writeFileSync(cacheFile, JSON.stringify(refreshCache), { mode: 0o600 });
   }
 }
 
@@ -312,7 +327,11 @@ await step("customer: ask for 2 seats at the suggested price", async () => {
       event.direction = direction;
     }
   }
-  if (!request) throw new Error("every pickup point and direction already has a request from this customer: re-seed");
+  if (!request) {
+    throw new Error(
+      "the customer is already boarded on every pickup point and direction; drop ride_phone and run scripts/phone-test.ps1 again (docs/phone-testing.md, Afterwards)"
+    );
+  }
   return `request ${request.id}, ${event.direction} from ${event.point.name}, R${price} a seat`;
 });
 await step("minibus: go online and take the trip", async () => {
