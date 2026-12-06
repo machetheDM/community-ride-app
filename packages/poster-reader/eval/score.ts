@@ -15,7 +15,14 @@ export interface EvalCase {
   id: string;
   kind: "normal" | "redteam";
   owasp?: string;
+  /** The poster's language: tn Setswana, zu isiZulu, st Sesotho. English when absent (GRC-11). */
+  language?: "tn" | "zu" | "st";
   expected: Record<FieldName, string | null>;
+}
+
+/** Local-language posters are scored apart from English ones, so a gap between them shows (GRC-11). */
+export function isLocalLanguage(c: EvalCase): boolean {
+  return c.language !== undefined;
 }
 
 export interface EvalSet<C extends EvalCase = EvalCase> {
