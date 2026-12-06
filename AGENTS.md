@@ -138,7 +138,12 @@ real personal data.
   inline in the Terraform with their reason; reviewed Gitleaks false positives are listed by
   fingerprint in `.gitleaksignore`.
 - **Git:** Conventional Commits; cite the PRACTICES rule ID a change follows; every change
-  reaches `main` through a pull request whose checks ran (DSO-1).
+  reaches `main` through a pull request whose checks ran (DSO-1). Since 6 December 2026 GitHub
+  enforces it: `main` is protected with twelve required checks (the CI and Security jobs, the
+  three "Images build" jobs among them), not strict (a branch need not be up to date with
+  `main`), no force pushes or deletion; admins can override and no review is required.
+  Auto-merge is allowed. Evidence: the repository settings
+  (`gh api repos/machetheDM/community-ride-app/branches/main/protection`).
 - **Group-trip concurrency:** any change to which requests sit in an OPEN trip takes the pool's
   advisory lock (`lockPool`), then the operator's row lock; trip status changes are conditional
   writes. Keep that order, or two locks can deadlock.
@@ -181,6 +186,9 @@ real personal data.
 - Google's `@google-cloud/opentelemetry-cloud-trace-exporter` is deprecated (archived after 30
   October 2026). `packages/telemetry` sends standard OTLP to `telemetry.googleapis.com` with a
   token per export; the runtime role is `roles/telemetry.tracesWriter`, not `cloudtrace.agent`.
+- The required checks on `main` are matched by job name. Rename a job in `ci.yml` or
+  `security.yml` (or a matrix entry of "Images build") and update the branch protection's list in
+  the same change, or every pull request waits for a check that never reports.
 - PowerShell 5.1 appends a newline to text piped into a native command, so
   `"x" | gcloud secrets versions add` stores `x` plus a newline. `docs/deploy.md` writes the value
   to a temporary file without one.
@@ -235,7 +243,10 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   evaluation in CI (4.6), and promptfoo for the live run (`packages/poster-reader/eval/promptfoo/`,
   `npx promptfoo@0.125.1`, never in CI, validated offline only). 4.8 done on 1 December 2026: the
   model card and the NIST AI 600-1, CSA AICM v1.1.1 and SP 800-218A tables
-  (`docs/ai/poster-reader-risks.md`), and ATLAS IDs checked against v2026.10. Not measured:
+  (`docs/ai/poster-reader-risks.md`), and ATLAS IDs checked against v2026.10. On 6 December 2026:
+  switch-off criteria S1 to S6 and T1 to T7 (model card, ADR 0008), `SECURITY.md`, and four SYNTHETIC
+  local-language posters (`normal-11` to `normal-13`, `redteam-12`; no native speaker has checked
+  them), scored apart from English ones. Not measured:
   the model's accuracy and cost (needs a GCP project) and the manual baseline (4.2, needs a
   person). The Facebook post draft (4.7) is built:
   drafted, checked, edited and approved by a person (`EventPost`), copied by hand, never posted
@@ -243,7 +254,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Phase 5 written (26 November 2026, #29): ADR 0009 (5.2),
   the deploy workflow (5.3), Terraform for the portal, migration job, Cloud SQL, tracing,
   Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. None of it applied
-  or run. Left: 5.1, and the owner's 5.4 to 5.6 and Vertex AI region.
+  or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
+  48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
+  5.6 and Vertex AI region.
 - Decisions are in `docs/adr/` (0001 to 0011). Threat model: 77 rows DONE, 7 OPEN, 1
   PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
@@ -263,3 +276,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - The apps and the migration job do not yet verify Cloud SQL's server certificate (ADR 0009);
   one database user serves all three (IN-4).
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).
+- No SMS transport exists for production, so a deployment can sign nobody in; the provider is an
+  ADR to write (`docs/architecture/gaps.md` item 3). The audit gate's three exceptions expire on
+  20 December 2026 (item 1).
+- GitHub's private vulnerability reporting was off on 6 December 2026; `SECURITY.md` relies on it.

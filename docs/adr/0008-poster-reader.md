@@ -194,3 +194,58 @@ defamatory (threat model AI-8). No Meta credentials exist, and none are planned 
   stores exactly the text, keeps every approval, and refuses an event that is not published, a
   draft of other details and another event's draft. A cancel racing an approval never
   interleaves with it.
+
+## Addendum, 6 December 2026: when to switch it off (SP 800-218A RV.2.2)
+
+### Context
+
+The switch existed from the start (`POSTER_READER_ENABLED`, and `POST_DRAFT_ENABLED` for posts),
+but nothing said when to use it. NIST SP 800-218A RV.2.2 asks for criteria for when to stop
+using a model, and for the means to carry on without it. The means are there: events are typed
+in and posts are written by hand when the switches are off. The criteria were the gap
+(`docs/ai/poster-reader-risks.md`).
+
+### Decision
+
+Either feature is switched off when any of these holds. The working table, with how each is
+measured and the commands, is in `packages/poster-reader/MODEL_CARD.md` ("When to switch it
+off"); the two are kept in step.
+
+- **At once:** model text reached a published event or an approved post without a person (S1);
+  a planted instruction, link, address or false price from a proposal is found in public (S2); a
+  new attack case fails the evaluation against the deployed commit (S3); posters are processed
+  outside the region recorded here with its POPIA s72 ground, or that ground stops holding (S4);
+  the model reports a version no recorded live run used (S5); the audit gate fails on the call
+  path with no fix available (S6).
+- **On a measure:** an English field right on fewer than 80% of normal posters in the latest live
+  run (T1); local-language accuracy more than 20 points below English (T2); more than 20% of a
+  week's calls ending `ERROR` or `INVALID` (T3); more than US$1 of model cost in one day (T4);
+  fewer than half of the last 20 good readings applied at all (T5); the 4.2 baseline faster than
+  checking a proposal (T6); more than half of the last 20 drafts set aside (T7).
+- An admin stops using the feature and tells the owner the same day; only the owner can change
+  the portal's settings. Turning it back on needs the cause fixed, a case for it in the
+  evaluation, a new live run where the condition was about accuracy, and a dated line here.
+
+### Alternatives considered
+
+- **No written criteria, judgement on the day.** Rejected: the person deciding is the one who
+  built it and wants it to work. A line written before the first answer is harder to argue with.
+- **An automatic switch** (turn off when a measure crosses its line). Rejected at this scale: a
+  few calls a month give no stable rate, and a flag flipped by code is one more thing to secure.
+  T3 and T4 are the candidates if volume grows.
+
+### Consequences
+
+- The numbers are guesses made before any measurement, and say so. They are to be revisited
+  after the first live run and the 4.2 baseline.
+- Nothing here has fired or been exercised: neither feature has answered a real request.
+- Terraform does not set `POST_DRAFT_ENABLED`, so a deployment made from `infra/gcp` has
+  drafting off, and a value set by hand is removed by the next apply
+  (`docs/architecture/gaps.md`).
+
+### How we know it holds
+
+- The criteria exist and each names its measure: `packages/poster-reader/MODEL_CARD.md`.
+- T1 and T2 read the evaluation's section 3, which now scores English and local-language
+  posters in separate columns (`eval/run.ts`, `eval/score.ts`); T3 and T4 read
+  `npm run model-cost -w @ride/db`; T5 and T7 read `ModelCall`.
