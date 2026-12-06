@@ -63,6 +63,9 @@ real personal data.
 ## Refusals (deliberate, do not "fix")
 
 - Seed data never contains a realistic 13-digit ID number; it uses `DEMO-…` values.
+- The Maps stand-in (`apps/api/src/lib/maps-standin.ts`) answers only when NODE_ENV is
+  `development`, MAPS_DEV_STANDIN is `true` and there is no Maps key (`mapsStandinActive`). Do not
+  widen it: in production a missing key is a 503, never invented places or estimated fares.
 - `POST /api/rides` never accepts a price from the client.
 - An OTP request in production with no SMS provider answers 503; it never pretends a code
   was sent.
@@ -110,7 +113,7 @@ real personal data.
 | Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
 | Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention, one `maintenance.prune` audit row per run |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
-| Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/`, model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
+| Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
 | Infrastructure | `infra/gcp` | — | Terraform, **never applied**: Cloud Run (API, portal, migration job), Cloud SQL on a private network (ADR 0009), WIF, secrets, budget, uptime alert |
 | Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED, never run; inert until the repository variables are set. Runbook: `docs/deploy.md` |
@@ -141,7 +144,12 @@ real personal data.
   inline in the Terraform with their reason; reviewed Gitleaks false positives are listed by
   fingerprint in `.gitleaksignore`.
 - **Git:** Conventional Commits; cite the PRACTICES rule ID a change follows; every change
-  reaches `main` through a pull request whose checks ran (DSO-1).
+  reaches `main` through a pull request whose checks ran (DSO-1). Since 6 December 2026 GitHub
+  enforces it: `main` is protected with twelve required checks (the CI and Security jobs, the
+  three "Images build" jobs among them), not strict (a branch need not be up to date with
+  `main`), no force pushes or deletion; admins can override and no review is required.
+  Auto-merge is allowed. Evidence: the repository settings
+  (`gh api repos/machetheDM/community-ride-app/branches/main/protection`).
 - **Group-trip concurrency:** any change to which requests sit in an OPEN trip takes the pool's
   advisory lock (`lockPool`), then the operator's row lock; trip status changes are conditional
   writes. Keep that order, or two locks can deadlock.
@@ -151,6 +159,11 @@ real personal data.
   `packages/poster-reader/src/fields.ts`). Change either and bump it: answers recorded for the
   old version stop counting, and accuracy needs a new live run. The post drafter's are
   `POST_PROMPT_VERSION` in `src/post-fields.ts`, the same rule.
+- **Phone tests** (`docs/phone-testing.md`): `scripts/phone-test.ps1 -Center "lat,lng"` sets up a
+  local database (`ride_phone` in the `community-ride-db` container), seeds the demo around the
+  testers (`packages/db/prisma/seed-near-center.ts`) and prints each window's command; the apps run
+  in Expo Go on the laptop's Wi-Fi. `node scripts/rehearse-phone-flows.mjs <api>` runs all three
+  lanes through the API first and must end 31 of 31.
 - Next.js 16 differs from older versions: read `node_modules/next/dist/docs/` before using
   an unfamiliar API.
 
@@ -179,6 +192,9 @@ real personal data.
 - Google's `@google-cloud/opentelemetry-cloud-trace-exporter` is deprecated (archived after 30
   October 2026). `packages/telemetry` sends standard OTLP to `telemetry.googleapis.com` with a
   token per export; the runtime role is `roles/telemetry.tracesWriter`, not `cloudtrace.agent`.
+- The required checks on `main` are matched by job name. Rename a job in `ci.yml` or
+  `security.yml` (or a matrix entry of "Images build") and update the branch protection's list in
+  the same change, or every pull request waits for a check that never reports.
 - PowerShell 5.1 appends a newline to text piped into a native command, so
   `"x" | gcloud secrets versions add` stores `x` plus a newline. `docs/deploy.md` writes the value
   to a temporary file without one.
@@ -188,6 +204,21 @@ real personal data.
 - `python -I` hides the user site-packages, where Pillow is installed on the owner's machine.
   `packages/poster-reader/eval/make_posters.py` reads only the repository's own files, so it
   runs with plain `python`.
+- `Constants.isDevice` is not in expo-constants 58: it read as undefined, so no phone ever
+  registered for push. Use `isRunningInExpoGo()` from `expo`, and catch every push failure.
+- The apps' sign-in screens show `+27` and ask for the nine digits after it; the API refuses nine
+  digits alone. `lib/phone.ts` (`toSaMobile`) sends the full number: keep it in both apps.
+- `next dev`'s "Network" address can be a virtual adapter (WSL or Hyper-V), not the Wi-Fi a phone is
+  on. `scripts/phone-test.ps1` reads the Wi-Fi adapter's address instead.
+- The local `community_ride` database in Docker predates the migrations (tables in `public`, from
+  `db push`), so `migrate deploy` refuses it (P3005). The phone test uses its own `ride_phone`.
+- Windows PowerShell 5.1 with `$ErrorActionPreference = "Stop"` treats any stderr line from a
+  native command (a Docker or npm warning) as fatal. Scripts check `$LASTEXITCODE` instead.
+- promptfoo reads a file name ending `.ts` anywhere in a prompt line as a prompt file and fails
+  validation ("There are no prompts in …"). The poster reader's prompt line names no file.
+- An `npx -y promptfoo@…` cut short by a timeout leaves a broken npx cache folder, and the next
+  `npx` fails with ENOENT on its `package.json`. Delete that `_npx` folder, or install promptfoo in
+  a scratch folder outside the repository.
 
 ## Verification
 
@@ -204,6 +235,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Phases 0 and 1 of `docs/PLAN.md` done. Phase 2 done in code: server side, screens, and
   the Expo SDK 58 upgrade (2.1, merged into `feat/phase-2-delivery`). Neither app has run on
   a phone yet; the icon and splash artwork were never in the repo.
+- Phones (6 December 2026): the apps are ready for a first test on phones in Expo Go, over the
+  laptop's Wi-Fi (`docs/phone-testing.md`). The rehearsal passes 31 of 31; no person has run the
+  apps on a phone yet.
 - Phase 3 built: public event pages (`apps/api/src/app/e`), offers, pooling, accept and
   counter, operator documents, the fee ledger and pause limit, check-in, share links
   (`apps/api/src/app/t`), and the event and group-trip screens in both apps. Reports and the
@@ -212,15 +246,23 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   phone.
 - Phase 4 on `main` (#25, #28): the poster reader (4.3), its switch (4.4),
   per-call records and a day's cost (4.5), the synthetic and red-team set (4.1) with its
-  evaluation in CI (4.6), the model card and NIST AI 600-1 table (4.8, in part). Not measured:
+  evaluation in CI (4.6), and promptfoo for the live run (`packages/poster-reader/eval/promptfoo/`,
+  `npx promptfoo@0.125.1`, never in CI, validated offline only). 4.8 done on 1 December 2026: the
+  model card and the NIST AI 600-1, CSA AICM v1.1.1 and SP 800-218A tables
+  (`docs/ai/poster-reader-risks.md`), and ATLAS IDs checked against v2026.10. On 6 December 2026:
+  switch-off criteria S1 to S6 and T1 to T7 (model card, ADR 0008), `SECURITY.md`, and four SYNTHETIC
+  local-language posters (`normal-11` to `normal-13`, `redteam-12`; no native speaker has checked
+  them), scored apart from English ones. Not measured:
   the model's accuracy and cost (needs a GCP project) and the manual baseline (4.2, needs a
   person). The Facebook post draft (4.7) is built:
   drafted, checked, edited and approved by a person (`EventPost`), copied by hand, never posted
-  from code. Left: the AICM and SP 800-218A tables.
+  from code. Left: the live run and the gaps the AICM and SP 800-218A tables name.
 - Phase 5 written (26 November 2026, #29): ADR 0009 (5.2),
   the deploy workflow (5.3), Terraform for the portal, migration job, Cloud SQL, tracing,
   Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. None of it applied
-  or run. Left: 5.1, and the owner's 5.4 to 5.6 and Vertex AI region.
+  or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
+  48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
+  5.6 and Vertex AI region.
 - Decisions are in `docs/adr/` (0001 to 0011). Threat model: 78 rows DONE, 6 OPEN, 1
   PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
@@ -241,3 +283,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - The apps and the migration job do not yet verify Cloud SQL's server certificate (ADR 0009);
   one database user serves all three (IN-4).
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).
+- No SMS transport exists for production, so a deployment can sign nobody in; the provider is an
+  ADR to write (`docs/architecture/gaps.md` item 3). The audit gate's three exceptions expire on
+  20 December 2026 (item 1).
+- GitHub's private vulnerability reporting was off on 6 December 2026; `SECURITY.md` relies on it.

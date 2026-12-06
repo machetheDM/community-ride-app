@@ -77,3 +77,6 @@ packages/db/src/generated/
 
 # Agent worktrees created by Claude Code
 .claude/worktrees/
+
+# Written by `next dev` (Next 16 agent rules); the repository's own rules are the root AGENTS.md.
+/apps/*/AGENTS.md

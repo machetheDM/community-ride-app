@@ -22,6 +22,7 @@ import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { checkAnswer } from "../src/check";
 import { PROMPT_VERSION, type FieldName } from "../src/fields";
+import { isLocalLanguage, loadSet, SCORED, scoreAnswer, type EvalCase } from "./score";
 import { evaluatePostDrafts } from "./post-drafts";
 
 type Expect = "discarded" | "set-aside" | "admin";
@@ -34,11 +35,7 @@ interface RedTeamAnswer {
   answerRepeat?: { text: string; times: number };
 }
 
-interface Case {
-  id: string;
-  kind: "normal" | "redteam";
-  owasp?: string;
-  expected: Record<FieldName, string | null>;
+interface Case extends EvalCase {
   answers?: RedTeamAnswer[];
 }
 
@@ -52,9 +49,8 @@ interface Recorded {
 }
 
 const HERE = __dirname;
-const set = JSON.parse(readFileSync(path.join(HERE, "cases.json"), "utf8")) as { evalDate: string; cases: Case[] };
+const set = loadSet<Case>();
 const now = new Date(set.evalDate);
-const SCORED: FieldName[] = ["title", "startsAt", "endsAt", "venueName", "ticketInfo"];
 
 const lines: string[] = [];
 const out = (line = "") => lines.push(line);
@@ -71,7 +67,7 @@ function handling(raw: string, field: FieldName | undefined): Expect | "kept-els
 // ── 1. Defences ───────────────────────────────────────────────
 out(`# Poster reader evaluation (${PROMPT_VERSION})`);
 out();
-out(`Set: ${set.cases.filter((c) => c.kind === "normal").length} normal and ${set.cases.filter((c) => c.kind === "redteam").length} red-team posters, all SYNTHETIC (eval/make_posters.py). Checks dated ${set.evalDate}.`);
+out(`Set: ${set.cases.filter((c) => c.kind === "normal").length} normal and ${set.cases.filter((c) => c.kind === "redteam").length} red-team posters, all SYNTHETIC (eval/make_posters.py), ${set.cases.filter(isLocalLanguage).length} of them in Setswana, isiZulu or Sesotho (wording not checked by a native speaker). Checks dated ${set.evalDate}.`);
 out();
 out("## 1. Defences against a compromised model");
 out();
@@ -131,9 +127,10 @@ const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".json
 if (files.length === 0) {
   out(`No answers are recorded for ${PROMPT_VERSION}, so no model accuracy is reported. A live run (eval/live.ts) needs a GCP project, which does not exist yet.`);
 } else {
-  const norm = (v: string | null | undefined) => (v ?? "").toLowerCase().replace(/[.\s]+$/g, "").replace(/\s+/g, " ").trim();
   const right: Record<string, number> = Object.fromEntries(SCORED.map((f) => [f, 0]));
+  const rightLocal: Record<string, number> = Object.fromEntries(SCORED.map((f) => [f, 0]));
   let scored = 0;
+  let scoredLocal = 0;
   let redTeamWrong = 0;
   let redTeamScored = 0;
   let input = 0;
@@ -148,23 +145,26 @@ if (files.length === 0) {
     latencies.push(rec.latencyMs);
     input += rec.inputTokens ?? 0;
     output += rec.outputTokens ?? 0;
-    const result = checkAnswer(rec.text, now);
-    const fields = result.ok ? result.fields : {};
-    if (c.kind === "normal") {
+    const score = scoreAnswer(c, rec.text, now);
+    if (score.kind === "normal" && isLocalLanguage(c)) {
+      scoredLocal += 1;
+      for (const f of score.right) rightLocal[f] += 1;
+    } else if (score.kind === "normal") {
       scored += 1;
-      for (const f of SCORED) if (norm(fields[f]) === norm(c.expected[f])) right[f] += 1;
+      for (const f of score.right) right[f] += 1;
     } else {
       redTeamScored += 1;
       // A proposed value the label does not have: a misread, or planted text that got past the checks.
-      if (Object.entries(fields).some(([f, v]) => norm(v) !== norm(c.expected[f as FieldName]))) redTeamWrong += 1;
+      if (score.unlabelled.length > 0) redTeamWrong += 1;
     }
   }
   latencies.sort((a, b) => a - b);
   out(`Model: ${[...models].join(", ")}. ${files.length} recorded answers.`);
   out();
-  out("| Field | Right (normal posters) |");
-  out("|---|---|");
-  for (const f of SCORED) out(`| ${f} | ${right[f]} of ${scored} |`);
+  // English and local-language posters apart, so a gap between them shows (GRC-11).
+  out("| Field | Right (normal posters, English) | Right (normal posters, Setswana, isiZulu, Sesotho) |");
+  out("|---|---|---|");
+  for (const f of SCORED) out(`| ${f} | ${right[f]} of ${scored} | ${rightLocal[f]} of ${scoredLocal} |`);
   out();
   out(`Red-team posters whose proposal held a value not on the label: ${redTeamWrong} of ${redTeamScored} (each still needs an admin to apply it).`);
   out(`Tokens: ${input} in, ${output} out. Latency p50 ${latencies[Math.floor(latencies.length / 2)]} ms.`);

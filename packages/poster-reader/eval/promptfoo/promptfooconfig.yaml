@@ -1,0 +1,29 @@
+# The poster reader's live run in promptfoo (docs/PLAN.md 4.6, ADR 0008). Never run in CI.
+# How to run it, and what it costs: README.md beside this file.
+description: Poster reader, live run against Gemini on Vertex AI (21 synthetic posters)
+
+# The prompt under test is the reader's own (src/prompt.ts, version in src/fields.ts); the
+# provider sends it. This line only labels the rows in promptfoo's table.
+prompts:
+  - label: poster-read-v1
+    raw: "Poster {{id}}, read with the reader's own prompt"
+
+providers:
+  # The model named by POSTER_READER_MODEL. To compare another model side by side, add a second
+  # entry with config.model set to its name.
+  - id: file://provider.ts
+    label: settings-model
+
+tests: file://tests.ts
+
+defaultTest:
+  assert:
+    - type: javascript
+      value: file://assert.ts
+
+evaluateOptions:
+  # One call at a time, as the portal makes them; and never a cached answer passed off as a new one.
+  maxConcurrency: 1
+  cache: false
+
+sharing: false
