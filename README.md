@@ -455,6 +455,13 @@ npx turbo run dev
 ```
 
 ### 5. Run mobile apps
+
+**On real phones:** [docs/phone-testing.md](docs/phone-testing.md) sets up a test on the laptop's
+Wi-Fi, with the apps in Expo Go, demo accounts for every role placed near the testers, and a
+development stand-in for Maps (`scripts/phone-test.ps1`). `node scripts/rehearse-phone-flows.mjs`
+runs the same flows through the API first.
+
+#### In a simulator
 ```bash
 cd apps/customer-app && npx expo start
 cd apps/driver-app   && npx expo start

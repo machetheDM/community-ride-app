@@ -5,9 +5,11 @@ import { useEffect } from "react";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { useNotifications } from "@/hooks/useNotifications";
 
 function NavigationGuard() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, token } = useAuth();
+  useNotifications(token);
   const segments = useSegments();
   const router = useRouter();
 

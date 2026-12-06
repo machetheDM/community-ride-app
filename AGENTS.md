@@ -63,6 +63,9 @@ real personal data.
 ## Refusals (deliberate, do not "fix")
 
 - Seed data never contains a realistic 13-digit ID number; it uses `DEMO-…` values.
+- The Maps stand-in (`apps/api/src/lib/maps-standin.ts`) answers only when NODE_ENV is
+  `development`, MAPS_DEV_STANDIN is `true` and there is no Maps key (`mapsStandinActive`). Do not
+  widen it: in production a missing key is a 503, never invented places or estimated fares.
 - `POST /api/rides` never accepts a price from the client.
 - An OTP request in production with no SMS provider answers 503; it never pretends a code
   was sent.
@@ -150,6 +153,11 @@ real personal data.
   `packages/poster-reader/src/fields.ts`). Change either and bump it: answers recorded for the
   old version stop counting, and accuracy needs a new live run. The post drafter's are
   `POST_PROMPT_VERSION` in `src/post-fields.ts`, the same rule.
+- **Phone tests** (`docs/phone-testing.md`): `scripts/phone-test.ps1 -Center "lat,lng"` sets up a
+  local database (`ride_phone` in the `community-ride-db` container), seeds the demo around the
+  testers (`packages/db/prisma/seed-near-center.ts`) and prints each window's command; the apps run
+  in Expo Go on the laptop's Wi-Fi. `node scripts/rehearse-phone-flows.mjs <api>` runs all three
+  lanes through the API first and must end 31 of 31.
 - Next.js 16 differs from older versions: read `node_modules/next/dist/docs/` before using
   an unfamiliar API.
 
@@ -190,6 +198,16 @@ real personal data.
 - `python -I` hides the user site-packages, where Pillow is installed on the owner's machine.
   `packages/poster-reader/eval/make_posters.py` reads only the repository's own files, so it
   runs with plain `python`.
+- `Constants.isDevice` is not in expo-constants 58: it read as undefined, so no phone ever
+  registered for push. Use `isRunningInExpoGo()` from `expo`, and catch every push failure.
+- The apps' sign-in screens show `+27` and ask for the nine digits after it; the API refuses nine
+  digits alone. `lib/phone.ts` (`toSaMobile`) sends the full number: keep it in both apps.
+- `next dev`'s "Network" address can be a virtual adapter (WSL or Hyper-V), not the Wi-Fi a phone is
+  on. `scripts/phone-test.ps1` reads the Wi-Fi adapter's address instead.
+- The local `community_ride` database in Docker predates the migrations (tables in `public`, from
+  `db push`), so `migrate deploy` refuses it (P3005). The phone test uses its own `ride_phone`.
+- Windows PowerShell 5.1 with `$ErrorActionPreference = "Stop"` treats any stderr line from a
+  native command (a Docker or npm warning) as fatal. Scripts check `$LASTEXITCODE` instead.
 - promptfoo reads a file name ending `.ts` anywhere in a prompt line as a prompt file and fails
   validation ("There are no prompts in …"). The poster reader's prompt line names no file.
 - An `npx -y promptfoo@…` cut short by a timeout leaves a broken npx cache folder, and the next
@@ -211,6 +229,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Phases 0 and 1 of `docs/PLAN.md` done. Phase 2 done in code: server side, screens, and
   the Expo SDK 58 upgrade (2.1, merged into `feat/phase-2-delivery`). Neither app has run on
   a phone yet; the icon and splash artwork were never in the repo.
+- Phones (6 December 2026): the apps are ready for a first test on phones in Expo Go, over the
+  laptop's Wi-Fi (`docs/phone-testing.md`). The rehearsal passes 31 of 31; no person has run the
+  apps on a phone yet.
 - Phase 3 built: public event pages (`apps/api/src/app/e`), offers, pooling, accept and
   counter, operator documents, the fee ledger and pause limit, check-in, share links
   (`apps/api/src/app/t`), and the event and group-trip screens in both apps. Reports and the
