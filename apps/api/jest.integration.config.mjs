@@ -60,6 +60,8 @@ const config = {
   // setupFiles, not setupFilesAfterEnv: it must run before any test module,
   // and so before the Prisma client reads DATABASE_URL.
   setupFiles: ["<rootDir>/src/test/integration/setup-env.ts"],
+  // Closes the route handlers' client, which runs as ride_api (ADR 0012).
+  setupFilesAfterEnv: ["<rootDir>/src/test/integration/after-env.ts"],
   globalSetup: "<rootDir>/src/test/integration/global-setup.ts",
   // A glob without <rootDir>: on Windows a rootDir under a dot-directory (such
   // as a .claude/worktrees checkout) makes a <rootDir> glob match nothing.

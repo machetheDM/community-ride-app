@@ -17,7 +17,18 @@ const env = process.env as Record<string, string | undefined>;
 if (env.DATABASE_URL !== undefined && env.DATABASE_URL !== url) {
   throw new Error("DATABASE_URL differs from TEST_DATABASE_URL in the test worker. Refusing to run.");
 }
-env.DATABASE_URL = url;
+
+/**
+ * The route handlers run as the API's role, `ride_api` (migration 8_db_roles,
+ * ADR 0012): the test user signs in as itself and Postgres switches role at
+ * the start of every connection. A route that needs a privilege the migration
+ * does not grant fails here with "permission denied", not first in production.
+ * Fixtures use the owner's connection instead (helpers.ts).
+ */
+const API_ROLE = "ride_api";
+const asApi = new URL(url);
+asApi.searchParams.set("options", `-c role=${API_ROLE}`);
+env.DATABASE_URL = asApi.toString();
 
 env.JWT_SECRET = "integration-test-secret-not-a-real-one";
 env.NODE_ENV = "test";
@@ -29,6 +40,9 @@ delete env.BIGQUERY_DATASET;
 delete env.GOOGLE_CLOUD_PROJECT;
 delete env.FIREBASE_SERVICE_ACCOUNT;
 delete env.EXPO_PUSH_ACCESS_TOKEN;
+// Never a CA or IAM sign-in here: the suite's database is a local container.
+delete env.DATABASE_SERVER_CA;
+delete env.DATABASE_IAM_AUTH;
 
 /**
  * No test may reach the network. The database is reached over a TCP socket by
