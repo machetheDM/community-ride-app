@@ -208,3 +208,9 @@ variable "alert_email" {
   type        = string
   default     = ""
 }
+
+variable "fcm_enabled" {
+  description = "Send FCM pushes directly, as the API's runtime account (threat model PU-2). Turn on only after Firebase is added to this project (docs/deploy.md step 6); off, Expo carries every push."
+  type        = bool
+  default     = false
+}

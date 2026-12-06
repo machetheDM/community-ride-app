@@ -145,7 +145,7 @@ Everything except the features that inherently need it:
 | Without GCP | Behaviour |
 |---|---|
 | No `GOOGLE_MAPS_SERVER_KEY` | `/api/maps/*` returns 503. Auth, rides, orders unaffected. |
-| No `FIREBASE_SERVICE_ACCOUNT_JSON` | FCM transport disables itself; Expo Push handles everything. |
+| `FCM_ENABLED` not `true` | FCM transport stays off (one log line); Expo Push handles everything. On, it signs with Application Default Credentials, never a key (threat model PU-2). |
 | No `BIGQUERY_DATASET` | Analytics writes are no-ops; the dashboard says "not configured". |
 | Not on Cloud Run | Runs anywhere Next.js runs. |
 | No Vertex endpoint | Maps ETA is used — as it is today. |

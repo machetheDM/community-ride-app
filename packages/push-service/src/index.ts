@@ -1,8 +1,9 @@
 /**
  * @ride/push-service — push notifications over two transports.
  *
- * SERVER ONLY. Holds Firebase service-account credentials; must never be imported
- * from a mobile or browser bundle.
+ * SERVER ONLY: it signs FCM calls with the server's Application Default
+ * Credentials and must never be imported from a mobile or browser bundle. It
+ * holds no key (threat model PU-2).
  *
  * The apps register through Expo's push service, which relays to FCM on Android and
  * APNs on iOS — so FCM was always in the path, just not directly. Talking to FCM
@@ -104,15 +105,80 @@ type FirebaseMessaging = {
   }) => Promise<{ successCount: number }>;
 };
 
+/**
+ * The four Firebase Admin functions this module calls, so a test can hand in
+ * stand-ins and see exactly how the client is built without reaching Google.
+ * `cert` is deliberately absent: nothing here can build a credential from a key.
+ */
+export interface FirebaseAdmin {
+  applicationDefault: () => unknown;
+  getApps: () => unknown[];
+  initializeApp: (options: { credential: unknown; projectId: string }) => unknown;
+  getMessaging: (app: unknown) => FirebaseMessaging;
+}
+
+async function loadFirebaseAdmin(): Promise<FirebaseAdmin> {
+  // The modular entry points. firebase-admin 14 removed the namespaced API
+  // (`admin.apps`, `admin.credential`, `admin.messaging()`); importing only the
+  // app and messaging modules keeps the rest of the SDK out of the server bundle.
+  const [app, messaging] = await Promise.all([
+    import("firebase-admin/app"),
+    import("firebase-admin/messaging"),
+  ]);
+  return {
+    applicationDefault: () => app.applicationDefault(),
+    getApps: () => app.getApps(),
+    initializeApp: (options) =>
+      app.initializeApp(options as Parameters<typeof app.initializeApp>[0]),
+    getMessaging: (instance) =>
+      messaging.getMessaging(instance as Parameters<typeof messaging.getMessaging>[0]) as unknown as FirebaseMessaging,
+  };
+}
+
+export type FcmConfig =
+  | { enabled: true; projectId: string }
+  | { enabled: false; level: "info" | "error"; reason: string };
+
+/**
+ * Whether the FCM transport is on, and for which Firebase project.
+ *
+ * Credentials are never configured here (threat model PU-2). The transport signs
+ * its calls with Application Default Credentials: on Cloud Run, the service's own
+ * runtime account through the metadata server, a token that lives an hour and is
+ * never written anywhere; on a laptop, whatever `gcloud auth application-default
+ * login` stored. Until December 2026 it read a downloaded service-account key from
+ * `FIREBASE_SERVICE_ACCOUNT_JSON`, a credential that never expired.
+ *
+ * Off unless `FCM_ENABLED=true`, so a laptop without gcloud credentials stays
+ * quiet and Expo carries every push. The project is `FCM_PROJECT_ID`, or the
+ * deployment's `GOOGLE_CLOUD_PROJECT`; named explicitly rather than discovered,
+ * so a wrong guess cannot send through someone else's project.
+ */
+export function fcmConfig(env: NodeJS.ProcessEnv = process.env): FcmConfig {
+  if (env.FCM_ENABLED !== "true") {
+    return { enabled: false, level: "info", reason: "FCM_ENABLED is not true" };
+  }
+  const projectId = (env.FCM_PROJECT_ID || env.GOOGLE_CLOUD_PROJECT || "").trim();
+  if (!projectId) {
+    return {
+      enabled: false,
+      level: "error",
+      reason: "FCM_ENABLED is true but neither FCM_PROJECT_ID nor GOOGLE_CLOUD_PROJECT is set",
+    };
+  }
+  return { enabled: true, projectId };
+}
+
 let messagingPromise: Promise<FirebaseMessaging | null> | null = null;
+let firebaseLoader: () => Promise<FirebaseAdmin> = loadFirebaseAdmin;
 
 /**
  * Initialises Firebase Admin lazily, and at most once.
  *
- * Lazy because a missing service account must not stop the app booting — push is
- * not on the critical path for rides, orders or auth. Resolving at import would
- * turn an optional integration into a hard startup dependency and would break
- * `next build`, which runs without runtime secrets.
+ * Lazy because push is not on the critical path for rides, orders or auth: a
+ * missing project or credential must not stop the app booting, and `next build`
+ * runs without runtime settings. Building the client reads no credential at all;
+ * Application Default Credentials fetch a token on the first send.
  *
  * The import is dynamic so `firebase-admin` never enters the bundle of a
  * deployment that does not use it.
@@ -121,50 +187,32 @@ async function getMessaging(log: PushLogger): Promise<FirebaseMessaging | null> 
   if (messagingPromise) return messagingPromise;
 
   messagingPromise = (async () => {
-    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-    if (!raw) {
-      log.info("[push] FIREBASE_SERVICE_ACCOUNT_JSON not set — FCM transport disabled");
+    // A key left behind after PU-2 is a live credential with no use: say so, and
+    // never read it.
+    if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+      log.warn(
+        "[push] FIREBASE_SERVICE_ACCOUNT_JSON is set and ignored: FCM uses Application Default Credentials. Delete the variable, and the key in Google Cloud."
+      );
+    }
+
+    const config = fcmConfig();
+    if (!config.enabled) {
+      log[config.level](`[push] ${config.reason}; FCM transport disabled`);
       return null;
     }
 
     try {
-      const json = JSON.parse(raw) as {
-        project_id?: string;
-        client_email?: string;
-        private_key?: string;
-      };
+      const admin = await firebaseLoader();
+      const app =
+        admin.getApps()[0] ??
+        admin.initializeApp({ credential: admin.applicationDefault(), projectId: config.projectId });
 
-      // Google issues the service-account file in snake_case; the Admin SDK's
-      // ServiceAccount type is camelCase. `cert()` tolerates both at runtime, but
-      // mapping explicitly keeps the types honest and the failure legible.
-      //
-      // Private keys carry literal "\n" when passed through an environment
-      // variable; Firebase rejects them unencoded with an opaque PEM error.
-      const credentials = {
-        projectId: json.project_id,
-        clientEmail: json.client_email,
-        privateKey: json.private_key?.replace(/\\n/g, "\n"),
-      };
-
-      if (!credentials.projectId || !credentials.clientEmail || !credentials.privateKey) {
-        log.error("[push] FIREBASE_SERVICE_ACCOUNT_JSON is incomplete — FCM transport disabled");
-        return null;
-      }
-
-      // The modular entry points. firebase-admin 14 removed the namespaced API
-      // (`admin.apps`, `admin.credential`, `admin.messaging()`); these have existed
-      // since version 10, and importing only the app and messaging modules keeps
-      // the rest of the SDK out of the server bundle.
-      const [{ cert, getApps, initializeApp }, { getMessaging }] = await Promise.all([
-        import("firebase-admin/app"),
-        import("firebase-admin/messaging"),
-      ]);
-      const app = getApps()[0] ?? initializeApp({ credential: cert(credentials) });
-
-      log.info("[push] Firebase Admin initialised", { projectId: credentials.projectId });
-      return getMessaging(app) as unknown as FirebaseMessaging;
+      log.info("[push] Firebase Admin initialised with Application Default Credentials", {
+        projectId: config.projectId,
+      });
+      return admin.getMessaging(app);
     } catch (error) {
-      log.error("[push] Firebase Admin failed to initialise — FCM transport disabled", {
+      log.error("[push] Firebase Admin failed to initialise; FCM transport disabled", {
         error: error instanceof Error ? error.message : String(error),
       });
       return null;
@@ -277,7 +325,11 @@ export async function sendPushToMany(
   );
 }
 
-/** Test-only hook: drops the memoised Firebase Admin instance. */
-export function __resetMessaging(): void {
+/**
+ * Test-only hook: drops the memoised Firebase Admin instance, and swaps the
+ * module loader for a stand-in (or back to the real one when called without).
+ */
+export function __resetMessaging(loader?: () => Promise<FirebaseAdmin>): void {
   messagingPromise = null;
+  firebaseLoader = loader ?? loadFirebaseAdmin;
 }

@@ -10,10 +10,10 @@
  *    short-lived OIDC token from GitHub for a short-lived GCP token. Nothing
  *    persistent is ever issued. Cloud Run uses its attached service account.
  *
- *    **One exception, not yet removed:** Firebase Cloud Messaging is initialised
- *    from a downloaded service-account key held in Secret Manager (secrets.tf,
- *    firebase-service-account). The fix is to initialise Firebase Admin from the
- *    runtime account and delete the key. Tracked as threat-model row PU-2.
+ *    Firebase Cloud Messaging was the one exception until December 2026: it was
+ *    initialised from a downloaded key held in Secret Manager. It now signs with
+ *    Application Default Credentials, which on Cloud Run are the API's own
+ *    account (the grant below, threat model PU-2), and that secret is gone.
  *
  * 2. **Roles are granted per-resource, not per-project.** The API can write to one
  *    BigQuery dataset and read its five named secrets — not `roles/bigquery.admin`
@@ -198,6 +198,34 @@ resource "google_service_account_iam_member" "deployer_uses_migrator_sa" {
   service_account_id = google_service_account.migrator.name
   role               = "roles/iam.serviceAccountUser"
   member             = "serviceAccount:${google_service_account.deployer.email}"
+}
+
+# ─── Push: FCM without a key (threat model PU-2) ──────────────
+
+/**
+ * The API sends FCM messages as itself.
+ *
+ * Firebase Admin builds its credential from Application Default Credentials
+ * (packages/push-service): on Cloud Run, an hour-long token for this account
+ * from the metadata server, never written to disk or to Secret Manager.
+ *
+ * Sending (`projects.messages.send`) needs `cloudmessaging.messages.create`.
+ * Google's IAM reference (read 4 December 2026) lists it in two predefined
+ * roles with the same permissions: `firebasecloudmessaging.admin` and
+ * `cloudmessaging.editor`, each also allowing topic subscriptions and reading
+ * delivery data. A custom role holding only the send permission would be
+ * narrower; whether that permission may go in a custom role was not confirmed,
+ * so the predefined role stands until `gcloud iam list-testable-permissions`
+ * says it can (docs/deploy.md step 6). Only on the API's account; the portal
+ * sends nothing through FCM directly in production yet, and the switch is off
+ * until Firebase is added to the project.
+ */
+resource "google_project_iam_member" "api_fcm_sender" {
+  count = var.fcm_enabled ? 1 : 0
+
+  project = var.project_id
+  role    = "roles/firebasecloudmessaging.admin"
+  member  = "serviceAccount:${google_service_account.api.email}"
 }
 
 # ─── Tracing ──────────────────────────────────────────────────

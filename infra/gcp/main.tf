@@ -80,6 +80,9 @@ resource "google_project_service" "required" {
     "cloudtrace.googleapis.com",
     "telemetry.googleapis.com",
     "monitoring.googleapis.com",
+    # Push to Android without Expo's relay (packages/push-service), signed as the
+    # API's runtime account (threat model PU-2).
+    "fcm.googleapis.com",
   ])
 
   service            = each.value

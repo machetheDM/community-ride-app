@@ -73,6 +73,9 @@ locals {
     local.common_env,
     local.public_events_env,
     var.cors_allowed_origins != "" ? { CORS_ALLOWED_ORIGINS = var.cors_allowed_origins } : {},
+    # FCM signs with the service's own account (threat model PU-2): no key, only
+    # the switch. The Firebase project is this project (GOOGLE_CLOUD_PROJECT).
+    { FCM_ENABLED = var.fcm_enabled ? "true" : "false" },
   )
 
   # The poster reader stays off unless a location and a model are both chosen
@@ -91,15 +94,14 @@ locals {
   # Environment variable name to Secret Manager secret, per workload. Each list
   # matches the grants in secrets.tf, so a workload cannot mount what it may not read.
   api_secret_env = {
-    DATABASE_URL                  = "database-url"
-    DIRECT_URL                    = "database-url"
-    JWT_SECRET                    = "jwt-secret"
-    GOOGLE_MAPS_SERVER_KEY        = "google-maps-server-key"
-    ANALYTICS_HASH_SALT           = "analytics-hash-salt"
-    FIREBASE_SERVICE_ACCOUNT_JSON = "firebase-service-account"
-    OTP_HASH_KEY                  = "otp-hash-key"
-    FIELD_ENCRYPTION_KEY          = "field-encryption-key"
-    BLIND_INDEX_KEY               = "blind-index-key"
+    DATABASE_URL           = "database-url"
+    DIRECT_URL             = "database-url"
+    JWT_SECRET             = "jwt-secret"
+    GOOGLE_MAPS_SERVER_KEY = "google-maps-server-key"
+    ANALYTICS_HASH_SALT    = "analytics-hash-salt"
+    OTP_HASH_KEY           = "otp-hash-key"
+    FIELD_ENCRYPTION_KEY   = "field-encryption-key"
+    BLIND_INDEX_KEY        = "blind-index-key"
     # ADR 0010: keys the stored hash of each mobile refresh token. The portal's
     # sign-out-everywhere revokes by user and family id, so it does not read it.
     REFRESH_TOKEN_HASH_KEY = "refresh-token-hash-key"
