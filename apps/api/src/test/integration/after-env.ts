@@ -1,3 +1,4 @@
+import { afterAll } from "@jest/globals";
 import { prisma as apiPrisma } from "@/lib/prisma";
 
 /**

@@ -26,6 +26,10 @@ describe("poolConfigFromEnv", () => {
     expect(poolConfigFromEnv({ DATABASE_URL: url })).toEqual({ connectionString: url });
   });
 
+  it("does not throw on import when DATABASE_URL is unset; the pool fails on its first connection", () => {
+    expect(poolConfigFromEnv({})).toEqual({ connectionString: undefined });
+  });
+
   it("refuses, on Cloud Run, a database whose certificate it cannot verify", () => {
     expect(() => poolConfigFromEnv({ DATABASE_URL: "postgresql://u:p@10.20.0.3/db?sslmode=no-verify", K_SERVICE: "community-ride-api" })).toThrow(
       /must be verified/

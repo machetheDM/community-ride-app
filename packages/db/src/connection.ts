@@ -32,6 +32,8 @@ import type { ConnectionOptions } from "node:tls";
  */
 
 export interface DatabaseEnv {
+  // Any environment is accepted (process.env included); only these keys are read.
+  [key: string]: string | undefined;
   DATABASE_URL?: string;
   DATABASE_SERVER_CA?: string;
   DATABASE_IAM_AUTH?: string;
@@ -88,7 +90,9 @@ function googleTokenSource(): TokenSource {
  */
 export function poolConfigFromEnv(env: DatabaseEnv = process.env, tokens?: TokenSource): PoolConfig {
   const raw = env.DATABASE_URL;
-  if (!raw) throw new Error("DATABASE_URL is not set.");
+  // Unset, as before ADR 0012: nothing fails on import (unit tests import the
+  // client without a database); the pool fails when it first connects.
+  if (!raw) return { connectionString: raw };
 
   let url: URL;
   try {
