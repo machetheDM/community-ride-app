@@ -104,7 +104,7 @@ real personal data.
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only |
 | Push | `packages/push-service` | — | Expo and FCM |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
-| Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/`, model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
+| Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
 | Infrastructure | `infra/gcp` | — | Terraform, **never applied**: Cloud Run (API, portal, migration job), Cloud SQL on a private network (ADR 0009), WIF, secrets, budget, uptime alert |
 | Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED, never run; inert until the repository variables are set. Runbook: `docs/deploy.md` |
@@ -182,6 +182,11 @@ real personal data.
 - `python -I` hides the user site-packages, where Pillow is installed on the owner's machine.
   `packages/poster-reader/eval/make_posters.py` reads only the repository's own files, so it
   runs with plain `python`.
+- promptfoo reads a file name ending `.ts` anywhere in a prompt line as a prompt file and fails
+  validation ("There are no prompts in …"). The poster reader's prompt line names no file.
+- An `npx -y promptfoo@…` cut short by a timeout leaves a broken npx cache folder, and the next
+  `npx` fails with ENOENT on its `package.json`. Delete that `_npx` folder, or install promptfoo in
+  a scratch folder outside the repository.
 
 ## Verification
 
@@ -206,11 +211,14 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   phone.
 - Phase 4 on `main` (#25, #28): the poster reader (4.3), its switch (4.4),
   per-call records and a day's cost (4.5), the synthetic and red-team set (4.1) with its
-  evaluation in CI (4.6), the model card and NIST AI 600-1 table (4.8, in part). Not measured:
+  evaluation in CI (4.6), and promptfoo for the live run (`packages/poster-reader/eval/promptfoo/`,
+  `npx promptfoo@0.125.1`, never in CI, validated offline only). 4.8 done on 1 December 2026: the
+  model card and the NIST AI 600-1, CSA AICM v1.1.1 and SP 800-218A tables
+  (`docs/ai/poster-reader-risks.md`), and ATLAS IDs checked against v2026.10. Not measured:
   the model's accuracy and cost (needs a GCP project) and the manual baseline (4.2, needs a
   person). The Facebook post draft (4.7) is built:
   drafted, checked, edited and approved by a person (`EventPost`), copied by hand, never posted
-  from code. Left: the AICM and SP 800-218A tables.
+  from code. Left: the live run and the gaps the AICM and SP 800-218A tables name.
 - Phase 5 written (26 November 2026, #29): ADR 0009 (5.2),
   the deploy workflow (5.3), Terraform for the portal, migration job, Cloud SQL, tracing,
   Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. None of it applied

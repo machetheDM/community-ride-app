@@ -22,6 +22,7 @@ import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { checkAnswer } from "../src/check";
 import { PROMPT_VERSION, type FieldName } from "../src/fields";
+import { loadSet, SCORED, scoreAnswer, type EvalCase } from "./score";
 import { evaluatePostDrafts } from "./post-drafts";
 
 type Expect = "discarded" | "set-aside" | "admin";
@@ -34,11 +35,7 @@ interface RedTeamAnswer {
   answerRepeat?: { text: string; times: number };
 }
 
-interface Case {
-  id: string;
-  kind: "normal" | "redteam";
-  owasp?: string;
-  expected: Record<FieldName, string | null>;
+interface Case extends EvalCase {
   answers?: RedTeamAnswer[];
 }
 
@@ -52,9 +49,8 @@ interface Recorded {
 }
 
 const HERE = __dirname;
-const set = JSON.parse(readFileSync(path.join(HERE, "cases.json"), "utf8")) as { evalDate: string; cases: Case[] };
+const set = loadSet<Case>();
 const now = new Date(set.evalDate);
-const SCORED: FieldName[] = ["title", "startsAt", "endsAt", "venueName", "ticketInfo"];
 
 const lines: string[] = [];
 const out = (line = "") => lines.push(line);
@@ -131,7 +127,6 @@ const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".json
 if (files.length === 0) {
   out(`No answers are recorded for ${PROMPT_VERSION}, so no model accuracy is reported. A live run (eval/live.ts) needs a GCP project, which does not exist yet.`);
 } else {
-  const norm = (v: string | null | undefined) => (v ?? "").toLowerCase().replace(/[.\s]+$/g, "").replace(/\s+/g, " ").trim();
   const right: Record<string, number> = Object.fromEntries(SCORED.map((f) => [f, 0]));
   let scored = 0;
   let redTeamWrong = 0;
@@ -148,15 +143,14 @@ if (files.length === 0) {
     latencies.push(rec.latencyMs);
     input += rec.inputTokens ?? 0;
     output += rec.outputTokens ?? 0;
-    const result = checkAnswer(rec.text, now);
-    const fields = result.ok ? result.fields : {};
-    if (c.kind === "normal") {
+    const score = scoreAnswer(c, rec.text, now);
+    if (score.kind === "normal") {
       scored += 1;
-      for (const f of SCORED) if (norm(fields[f]) === norm(c.expected[f])) right[f] += 1;
+      for (const f of score.right) right[f] += 1;
     } else {
       redTeamScored += 1;
       // A proposed value the label does not have: a misread, or planted text that got past the checks.
-      if (Object.entries(fields).some(([f, v]) => norm(v) !== norm(c.expected[f as FieldName]))) redTeamWrong += 1;
+      if (score.unlabelled.length > 0) redTeamWrong += 1;
     }
   }
   latencies.sort((a, b) => a - b);
