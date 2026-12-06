@@ -187,7 +187,7 @@ Remove-Variable dbPassword
 
 The two strings differ because the apps' driver (`pg`) and Prisma's migration engine read `sslmode`
 differently. Both encrypt; neither yet checks the server's certificate (ADR 0009, open item).
-**Confirm on the first deploy** that the migration job and `/api/health` connect with them.
+**Confirm on the first deploy** that the migration job and `/api/health/ready` connect with them.
 
 The keys the apps generate nothing for. Each is made once and never seen again:
 

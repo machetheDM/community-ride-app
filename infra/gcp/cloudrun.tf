@@ -183,9 +183,12 @@ resource "google_cloud_run_v2_service" "api" {
         }
       }
 
+      # Startup checks readiness, database included, so a revision that cannot
+      # reach the database never takes traffic. Liveness does not: a database
+      # outage restarting every instance would mend nothing (threat model IN-11).
       startup_probe {
         http_get {
-          path = "/api/health"
+          path = "/api/health/ready"
           port = 8080
         }
         initial_delay_seconds = 5

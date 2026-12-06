@@ -360,10 +360,11 @@ jobs:
 
           api_url=$(candidate "$API_SERVICE" url)
           portal_url=$(candidate "$PORTAL_SERVICE" url)
-          # /api/health answers 200 with status ok only when the database answers
-          # (apps/api/src/app/api/health/route.ts).
+          # /api/health/ready answers 200 with status ok only when the database
+          # answers (apps/api/src/app/api/health/ready/route.ts). /api/health is
+          # liveness only and touches no database (threat model IN-11).
           curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 \
-            "$api_url/api/health" | jq -e '.status == "ok"'
+            "$api_url/api/health/ready" | jq -e '.status == "ok"'
           curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 \
             --output /dev/null "$portal_url/login"
 
@@ -379,7 +380,7 @@ jobs:
         run: |
           url() { gcloud run services describe "$1" --region "$GCP_REGION" --format='value(status.url)'; }
           curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 \
-            "$(url "$API_SERVICE")/api/health" | jq -e '.status == "ok"'
+            "$(url "$API_SERVICE")/api/health/ready" | jq -e '.status == "ok"'
           curl --fail --silent --show-error --retry 5 --retry-delay 5 --retry-all-errors --max-time 15 \
             --output /dev/null "$(url "$PORTAL_SERVICE")/login"
 
