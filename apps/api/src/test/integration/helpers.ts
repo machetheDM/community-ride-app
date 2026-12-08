@@ -2,8 +2,9 @@ import { randomBytes, randomInt } from "node:crypto";
 import { NextRequest } from "next/server";
 import type { RideStatus, OrderStatus, DeliveryStatus } from "@ride/db/lifecycle";
 import { encryptField } from "@ride/db/crypto";
-import { prisma } from "@/lib/prisma";
+import { createPrismaClient } from "@ride/db";
 import { signAuthToken, type UserRoleName } from "@/lib/auth";
+import { throwawayDatabaseUrl } from "./guard";
 
 /**
  * Fixtures and request helpers for the integration suite.
@@ -12,9 +13,14 @@ import { signAuthToken, type UserRoleName } from "@/lib/auth";
  * names with "Test" in them, phone numbers in the unallocated +27 00 range,
  * plates and licence numbers prefixed TEST. Nothing is shared between tests, so
  * they can run in any order against a database other tests have written to.
+ *
+ * Two clients (ADR 0012). The route handlers use `@/lib/prisma`, which
+ * setup-env.ts signs in as the API's own role, `ride_api`, so every test also
+ * proves the API's grants (migration 8_db_roles) are enough for what it does.
+ * Fixtures and assertions use this one, the schema owner, because a test has
+ * to make rows the API itself may not (a driver, a store, an event).
  */
-
-export { prisma };
+export const prisma = createPrismaClient({ connectionString: throwawayDatabaseUrl() });
 
 export interface TestUser {
   userId: string;

@@ -1,0 +1,264 @@
+import { randomBytes } from "node:crypto";
+import { afterAll, describe, expect, it } from "@jest/globals";
+import { Client } from "pg";
+import { createPrismaClient } from "@ride/db";
+import { approveEventPost } from "@ride/db/event-posts";
+import { PRUNE_AUDIT_ACTION, pruneExpired } from "@ride/db/prune";
+import { signOutEverywhere } from "@ride/db/refresh";
+import { prisma as apiPrisma } from "@/lib/prisma";
+import { grantRoleMembers, parseRoleMembers } from "../../../../../packages/db/scripts/migrate-job";
+import { createEvent, createUser, prisma } from "./helpers";
+import { throwawayDatabaseUrl } from "./guard";
+
+/**
+ * One database role per workload (threat model IN-4, ADR 0012, migration
+ * 8_db_roles), checked against Postgres itself.
+ *
+ * Every other integration test already runs its route handlers as `ride_api`
+ * (setup-env.ts), which proves the API's grants are enough. This file proves the
+ * other half: what each role may NOT do, that no table is left undecided, that
+ * the portal's own shared code works under its role, and that the migration
+ * job's membership step gives a sign-in user exactly its group's privileges.
+ *
+ * Before migration 8 every test here fails: the roles do not exist.
+ */
+
+const ownerUrl = throwawayDatabaseUrl();
+
+function urlAs(role: string): string {
+  const u = new URL(ownerUrl);
+  u.searchParams.set("options", `-c role=${role}`);
+  return u.toString();
+}
+
+const portalPrisma = createPrismaClient({ connectionString: urlAs("ride_portal") });
+const prunePrisma = createPrismaClient({ connectionString: urlAs("ride_prune") });
+
+afterAll(async () => {
+  await portalPrisma.$disconnect();
+  await prunePrisma.$disconnect();
+  await prisma.$disconnect();
+});
+
+/** Runs `sql` as `role` inside a transaction that is always rolled back. */
+async function asRole(role: string, sql: string): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+  const db = new Client({ connectionString: ownerUrl });
+  await db.connect();
+  try {
+    await db.query("BEGIN");
+    await db.query(`SET LOCAL ROLE ${db.escapeIdentifier(role)}`);
+    await db.query(sql);
+    return { ok: true };
+  } catch (e) {
+    const err = e as { code?: string; message: string };
+    return { ok: false, code: err.code ?? "", message: err.message };
+  } finally {
+    await db.query("ROLLBACK").catch(() => undefined);
+    await db.end();
+  }
+}
+
+const DENIED = "42501"; // insufficient_privilege
+
+/** Tables no workload reads or writes yet. A migration that starts using one grants it. */
+const NO_APP_ACCESS = ["DeliveryLocation", "DriverEarning", "Notification", "RideLocation", "RiderEarning"];
+
+describe("the route handlers' connection", () => {
+  it("is signed in as ride_api, not as the schema owner", async () => {
+    const rows = await apiPrisma.$queryRaw<{ who: string }[]>`SELECT current_user AS who`;
+    expect(rows[0]?.who).toBe("ride_api");
+  });
+});
+
+describe("what the portal's role may not do", () => {
+  it.each([
+    ["change a ledger entry", `UPDATE ride."LedgerEntry" SET amount = 0`],
+    ["delete a ledger entry", `DELETE FROM ride."LedgerEntry"`],
+    ["change the audit log", `UPDATE ride."AuditLog" SET action = 'x'`],
+    ["delete from the audit log", `DELETE FROM ride."AuditLog"`],
+    ["read the audit log", `SELECT 1 FROM ride."AuditLog" LIMIT 1`],
+    ["read refresh tokens", `SELECT "tokenHash" FROM ride."RefreshToken" LIMIT 1`],
+    ["read location traces", `SELECT 1 FROM ride."RideLocation" LIMIT 1`],
+    ["read earnings", `SELECT 1 FROM ride."DriverEarning" LIMIT 1`],
+    ["make a user an admin", `UPDATE ride."User" SET role = 'ADMIN'`],
+    ["change a user's phone", `UPDATE ride."User" SET phone = '+27000000000'`],
+    ["delete a user", `DELETE FROM ride."User"`],
+    ["create a user", `INSERT INTO ride."User" (id, phone, name, "updatedAt") VALUES ('x', 'x', 'x', now())`],
+    ["approve a driver", `UPDATE ride."Driver" SET "isApproved" = true`],
+    ["read the migrations table", `SELECT 1 FROM public."_prisma_migrations" LIMIT 1`],
+    ["create a table", `CREATE TABLE ride.it_should_not_exist (id int)`],
+    ["empty a table", `TRUNCATE ride."Order"`],
+  ])("cannot %s", async (_what, sql) => {
+    const result = await asRole("ride_portal", sql);
+    expect(result).toMatchObject({ ok: false, code: DENIED });
+  });
+
+  it("can bump a user's token version, which is all that signing out everywhere needs", async () => {
+    expect(await asRole("ride_portal", `UPDATE ride."User" SET "tokenVersion" = "tokenVersion" + 1, "updatedAt" = now()`)).toEqual({
+      ok: true,
+    });
+  });
+});
+
+describe("what the API's role may not do", () => {
+  it.each([
+    ["change a ledger entry", `UPDATE ride."LedgerEntry" SET amount = 0`],
+    ["delete from the audit log", `DELETE FROM ride."AuditLog"`],
+    ["delete a ride", `DELETE FROM ride."Ride"`],
+    ["read the model-call records", `SELECT 1 FROM ride."ModelCall" LIMIT 1`],
+    ["write an approved post", `INSERT INTO ride."EventPost" (id) VALUES ('x')`],
+    ["publish an event", `UPDATE ride."Event" SET status = 'PUBLISHED'`],
+    ["change a store", `UPDATE ride."Store" SET name = 'x'`],
+    ["create a table", `CREATE TABLE ride.it_should_not_exist (id int)`],
+  ])("cannot %s", async (_what, sql) => {
+    const result = await asRole("ride_api", sql);
+    expect(result).toMatchObject({ ok: false, code: DENIED });
+  });
+});
+
+describe("what the prune's role may not do", () => {
+  it.each([
+    ["read a sign-in code's hash", `SELECT "codeHash" FROM ride."OtpCode" LIMIT 1`],
+    ["read the phone a code went to", `SELECT phone FROM ride."OtpCode" LIMIT 1`],
+    ["read a refresh token's hash", `SELECT "tokenHash" FROM ride."RefreshToken" LIMIT 1`],
+    ["read which user a family belongs to", `SELECT "userId" FROM ride."RefreshTokenFamily" LIMIT 1`],
+    ["read the audit log", `SELECT 1 FROM ride."AuditLog" LIMIT 1`],
+    ["delete from the audit log", `DELETE FROM ride."AuditLog"`],
+    ["delete a user", `DELETE FROM ride."User"`],
+    ["delete a ride or its GPS points", `DELETE FROM ride."RideLocation"`],
+    ["change a sign-in code", `UPDATE ride."OtpCode" SET used = true`],
+    ["read users", `SELECT 1 FROM ride."User" LIMIT 1`],
+  ])("cannot %s", async (_what, sql) => {
+    const result = await asRole("ride_prune", sql);
+    expect(result).toMatchObject({ ok: false, code: DENIED });
+  });
+});
+
+describe("the grants as a whole", () => {
+  it("give no role TRUNCATE, REFERENCES or TRIGGER, and DELETE only to the prune, on three tables", async () => {
+    const rows = await prisma.$queryRaw<{ grantee: string; table_name: string; privilege_type: string }[]>`
+      SELECT grantee, table_name, privilege_type FROM information_schema.role_table_grants
+      WHERE grantee IN ('ride_api', 'ride_portal', 'ride_prune') AND privilege_type NOT IN ('SELECT', 'INSERT', 'UPDATE')
+      ORDER BY grantee, table_name, privilege_type`;
+    expect(rows).toEqual([
+      { grantee: "ride_prune", table_name: "OtpCode", privilege_type: "DELETE" },
+      { grantee: "ride_prune", table_name: "RefreshToken", privilege_type: "DELETE" },
+      { grantee: "ride_prune", table_name: "RefreshTokenFamily", privilege_type: "DELETE" },
+    ]);
+  });
+
+  it("leave no table undecided: each is granted to a workload or listed as used by none", async () => {
+    const rows = await prisma.$queryRaw<{ table_name: string; granted: boolean }[]>`
+      SELECT t.table_name,
+             EXISTS (SELECT 1 FROM information_schema.role_table_grants g
+                     WHERE g.table_schema = 'ride' AND g.table_name = t.table_name
+                       AND g.grantee IN ('ride_api', 'ride_portal')) AS granted
+      FROM information_schema.tables t WHERE t.table_schema = 'ride' ORDER BY t.table_name`;
+    const ungranted = rows.filter((r) => !r.granted).map((r) => r.table_name);
+    // A new table fails this until its migration grants it or adds it here.
+    expect(ungranted).toEqual(NO_APP_ACCESS);
+  });
+});
+
+describe("the portal's own code, run as ride_portal", () => {
+  it("signs a user out everywhere", async () => {
+    const user = await createUser("MERCHANT");
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: user.userId } });
+    const result = await signOutEverywhere(portalPrisma, user.userId);
+    expect(result.tokenVersion).toBe(before.tokenVersion + 1);
+  });
+
+  it("approves a drafted post: marks the draft, stores the post, writes the audit row", async () => {
+    const event = await createEvent();
+    const admin = await createUser("ADMIN");
+    const hash = "b".repeat(64);
+    const draft = await portalPrisma.modelCall.create({
+      data: {
+        feature: "post.draft",
+        model: "gemini-test",
+        promptVersion: "post-draft-v1",
+        latencyMs: 500,
+        outcome: "OK",
+        eventId: event.id,
+        inputSha256: hash,
+        proposal: { text: "Test Event, drafted." },
+        requestedById: admin.userId,
+      },
+    });
+    const result = await approveEventPost(portalPrisma, {
+      eventId: event.id,
+      modelCallId: draft.id,
+      text: "Test Event, approved.\n\nhttps://events.example.test/e/x?src=fb",
+      shareUrl: "https://events.example.test/e/x?src=fb",
+      detailsSha256: hash,
+      actor: { userId: admin.userId, role: "ADMIN" },
+      ip: "127.0.0.1",
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it("records a fee payment, and cannot then change it", async () => {
+    const operator = await createUser("DRIVER");
+    const admin = await createUser("ADMIN");
+    const row = await portalPrisma.ledgerEntry.create({
+      data: { operatorUserId: operator.userId, kind: "FEE_PAID", amount: "50.00", sourceType: "manual", recordedById: admin.userId },
+    });
+    await expect(portalPrisma.ledgerEntry.update({ where: { id: row.id }, data: { amount: "0.00" } })).rejects.toThrow(/denied/i);
+  });
+
+  it("creates and edits a venue", async () => {
+    const venue = await portalPrisma.venue.create({
+      data: { name: "Test Venue", slug: `test-venue-${randomBytes(4).toString("hex")}`, address: "1 Test Road", lat: -26.2, lng: 28.04 },
+    });
+    const { count } = await portalPrisma.venue.updateMany({ where: { id: venue.id }, data: { isActive: false } });
+    expect(count).toBe(1);
+  });
+});
+
+describe("the nightly prune, run as ride_prune", () => {
+  it("deletes what has expired and writes its one audit row", async () => {
+    const result = await pruneExpired(prunePrisma);
+    expect(result).toMatchObject({ complete: true });
+    const audit = await prisma.auditLog.findFirst({ where: { action: PRUNE_AUDIT_ACTION }, orderBy: { createdAt: "desc" } });
+    expect(audit).not.toBeNull();
+  });
+});
+
+describe("the migration job's membership step", () => {
+  it("gives a sign-in user its group's privileges and nothing else", async () => {
+    const member = `it-portal-${randomBytes(4).toString("hex")}@test.iam`;
+    const db = new Client({ connectionString: ownerUrl });
+    await db.connect();
+    try {
+      // As Cloud SQL makes an IAM user: able to sign in, holding nothing.
+      await db.query(`CREATE ROLE ${db.escapeIdentifier(member)} LOGIN`);
+      expect((await asRole(member, `SELECT 1 FROM ride."User" LIMIT 1`)).ok).toBe(false);
+
+      await grantRoleMembers(db, parseRoleMembers(`ride_portal=${member}`));
+      // Idempotent: the job runs it on every deploy.
+      await grantRoleMembers(db, parseRoleMembers(`ride_portal=${member}`));
+
+      expect(await asRole(member, `SELECT 1 FROM ride."User" LIMIT 1`)).toEqual({ ok: true });
+      expect(await asRole(member, `UPDATE ride."LedgerEntry" SET amount = 0`)).toMatchObject({ ok: false, code: DENIED });
+      expect(await asRole(member, `SELECT 1 FROM ride."RefreshToken" LIMIT 1`)).toMatchObject({ ok: false, code: DENIED });
+    } finally {
+      await db.query(`DROP ROLE IF EXISTS ${db.escapeIdentifier(member)}`);
+      await db.end();
+    }
+  });
+
+  it("refuses to hand out any role but the three workload roles", () => {
+    expect(() => parseRoleMembers("cloudsqlsuperuser=someone@test.iam")).toThrow(/not a workload role/);
+    expect(() => parseRoleMembers("ride_api")).toThrow(/cannot read/);
+  });
+
+  it("stops when the sign-in user does not exist", async () => {
+    const db = new Client({ connectionString: ownerUrl });
+    await db.connect();
+    try {
+      await expect(grantRoleMembers(db, [{ role: "ride_api", member: "nobody@test.iam" }])).rejects.toThrow(/does not exist/);
+    } finally {
+      await db.end();
+    }
+  });
+});

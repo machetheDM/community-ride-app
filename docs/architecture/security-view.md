@@ -41,7 +41,7 @@ identifier, or an allegation about a person), **Personal** (POPIA personal infor
 | API workload | The laptop's `.env` | `community-ride-api`: 9 secrets, analytics write, traces (CONFIGURED) |
 | Portal workload | The laptop's `.env` | `community-ride-portal`: 3 secrets, analytics read, one Vertex AI permission when set up (CONFIGURED); needs `field-encryption-key` added |
 | Migration job | `prisma migrate` from the laptop against Docker | `community-ride-migrator`: one secret (CONFIGURED) |
-| Database users | One user in the local container | One user shared by API, portal and job (IN-4, OPEN, reduced); target one role per workload |
+| Database users | One user in the local container; the group roles exist there too, so the integration suite runs every route as `ride_api` (WIRED) | API, portal and prune sign in as their own service accounts with IAM and no password, as members of `ride_api`, `ride_portal`, `ride_prune`; only the migration job holds a password (CONFIGURED, ADR 0012, IN-4) |
 | Application users | `CUSTOMER`, `DRIVER`, `RIDER`, `MERCHANT`, `ADMIN`; the role read from the database on each request (WIRED) | Unchanged |
 
 ## 3. Secrets inventory
@@ -50,7 +50,7 @@ Names and locations only. None has been rotated, because none has been created o
 
 | Secret (Secret Manager name) | Read by (as designed) | Rotated | Fallback value in code |
 |---|---|---|---|
-| `database-url` | API, portal | Never created | None |
+| `database-url` | Retired by ADR 0012: the API and the portal sign in with IAM | — | — |
 | `database-migrate-url` | Migration job | Never created | None |
 | `jwt-secret` | API | Never created | None in production: refused when missing or left at the development value (`apps/api/src/lib/auth.ts:61-80`) |
 | `portal-session-secret` | Portal | Never created | None in production |
@@ -72,10 +72,10 @@ from its name and published in this repository; that is what lets tests run with
 
 | # | Gap | Why it ranks here | Evidence |
 |---|---|---|---|
-| 1 | One database user serves the API, the portal and the migration job, and a user made with `gcloud` is a member of `cloudsqlsuperuser` | A portal compromise, the side with the most admin screens, reaches every table with schema rights | Threat model IN-4 (OPEN, reduced); `infra/gcp/secrets.tf` |
+| 1 | One database user serves the API, the portal and the migration job, and a user made with `gcloud` is a member of `cloudsqlsuperuser` | A portal compromise, the side with the most admin screens, reaches every table with schema rights | Threat model IN-4. **Addressed in code and configuration on 8 December 2026 (ADR 0012)**; holds once the first deploy confirms it |
 | 2 | Rate limits live in each process's memory; booking and location updates call Maps with no per-user cap, and no quota is set on the server key | On Cloud Run with up to 4 instances each limit is per instance, and one account can run up the Maps bill; the budget only alerts | `apps/api/src/lib/rate-limit.ts:15`; threat model RD-13 (OPEN) |
 | 3 | FCM is initialised from a downloaded service-account key | The one long-lived Google credential in the design; it does not expire | Threat model PU-2 (OPEN); `infra/gcp/iam.tf` comment |
-| 4 | The apps and the migration job do not verify Cloud SQL's server certificate | Encryption is on, but a machine in the path could present its own certificate; on a private network the risk is low, the fix is cheap | ADR 0009, Consequences; `AGENTS.md`, Open |
+| 4 | The apps and the migration job do not verify Cloud SQL's server certificate | Encryption is on, but a machine in the path could present its own certificate; on a private network the risk is low, the fix is cheap | ADR 0009, Consequences. **Addressed in code on 8 December 2026 (ADR 0012)**; holds once the first deploy confirms it |
 | 5 | The poster reader's region and its POPIA s72 ground are not chosen | Turning the reader on sends posters, which can print personal numbers, outside South Africa | Threat model AI-6 (OPEN); `docs/deploy.md` step 9 |
 
 **Smaller findings**

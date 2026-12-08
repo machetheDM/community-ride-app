@@ -73,3 +73,8 @@ output "poster_reader_enabled" {
   description = "Whether the poster reader's settings and its model permission were created"
   value       = local.poster_reader_on
 }
+
+output "database_iam_users" {
+  description = "The database users the API and the portal sign in as (ADR 0012). The migration job makes each a member of ride_api or ride_portal."
+  value       = var.cloud_sql_enabled ? local.db_iam_users : {}
+}

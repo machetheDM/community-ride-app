@@ -73,6 +73,8 @@ locals {
     local.common_env,
     local.public_events_env,
     var.cors_allowed_origins != "" ? { CORS_ALLOWED_ORIGINS = var.cors_allowed_origins } : {},
+    # Database user, address and server CA, none of them secret (database.tf).
+    local.api_db_env,
     # FCM signs with the service's own account (threat model PU-2): no key, only
     # the switch. The Firebase project is this project (GOOGLE_CLOUD_PROJECT).
     { FCM_ENABLED = var.fcm_enabled ? "true" : "false" },
@@ -89,13 +91,13 @@ locals {
   } : {}
   poster_reader_on = var.poster_reader_location != "" && var.poster_reader_model != ""
 
-  portal_env = merge(local.common_env, local.public_events_env, local.poster_reader_env)
+  portal_env = merge(local.common_env, local.public_events_env, local.poster_reader_env, local.portal_db_env)
 
   # Environment variable name to Secret Manager secret, per workload. Each list
   # matches the grants in secrets.tf, so a workload cannot mount what it may not read.
+  # No database password: the API signs in to Postgres as its own service
+  # account (ADR 0012), so its connection settings are plain values in api_env.
   api_secret_env = {
-    DATABASE_URL           = "database-url"
-    DIRECT_URL             = "database-url"
     JWT_SECRET             = "jwt-secret"
     GOOGLE_MAPS_SERVER_KEY = "google-maps-server-key"
     ANALYTICS_HASH_SALT    = "analytics-hash-salt"
@@ -107,7 +109,6 @@ locals {
     REFRESH_TOKEN_HASH_KEY = "refresh-token-hash-key"
   }
   portal_secret_env = {
-    DATABASE_URL          = "database-url"
     PORTAL_SESSION_SECRET = "portal-session-secret"
     OTP_HASH_KEY          = "otp-hash-key"
   }
@@ -225,6 +226,8 @@ resource "google_cloud_run_v2_service" "api" {
   depends_on = [
     google_billing_budget.monthly,
     google_secret_manager_secret_iam_member.api_access,
+    google_project_iam_member.db_login,
+    google_sql_user.workload,
   ]
 
   lifecycle {
@@ -356,6 +359,8 @@ resource "google_cloud_run_v2_service" "portal" {
   depends_on = [
     google_billing_budget.monthly,
     google_secret_manager_secret_iam_member.portal_access,
+    google_project_iam_member.db_login,
+    google_sql_user.workload,
   ]
 
   lifecycle {
@@ -381,9 +386,11 @@ resource "google_cloud_run_v2_service_iam_member" "portal_public" {
  * public address and the runner is on the internet. The deploy workflow points
  * it at the new image's digest and runs it before any service gets the new
  * code; a failed migration stops the deploy. It runs as its own account and
- * reads its own connection string (database-migrate-url). On the first deploy
- * that string names the same database user as the apps'; a smaller role for the
- * apps needs grants in a migration first (ADR 0009, threat model IN-4).
+ * reads its own connection string (database-migrate-url), the schema owner's.
+ * After migrating it makes each service's IAM database user a member of its
+ * group role (packages/db/scripts/migrate-job.ts, ADR 0012), and it reaches the
+ * database through a local tunnel that verifies the server's certificate,
+ * because Prisma's own engine cannot verify Cloud SQL's.
  */
 resource "google_cloud_run_v2_job" "migrate" {
   count = var.migrate_image != "" && var.cloud_sql_enabled ? 1 : 0
@@ -429,6 +436,18 @@ resource "google_cloud_run_v2_job" "migrate" {
             }
           }
         }
+
+        # The server must chain to this instance's CA (database.tf).
+        env {
+          name  = "DATABASE_SERVER_CA"
+          value = local.db_server_ca
+        }
+
+        # Which IAM user gets which group role after the migrations run.
+        env {
+          name  = "DATABASE_ROLE_MEMBERS"
+          value = "ride_api=${local.db_iam_users.api},ride_portal=${local.db_iam_users.portal},ride_prune=${local.db_iam_users.prune}"
+        }
       }
     }
   }
@@ -437,6 +456,7 @@ resource "google_cloud_run_v2_job" "migrate" {
     google_billing_budget.monthly,
     google_secret_manager_secret_iam_member.migrator_access,
     google_sql_database.ride,
+    google_sql_user.workload,
   ]
 
   lifecycle {

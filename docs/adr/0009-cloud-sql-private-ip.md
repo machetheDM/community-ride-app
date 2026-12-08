@@ -26,13 +26,12 @@ the fee ledger. POPIA s72 asks where personal information goes when it leaves So
 - **Encrypted connections only** (`ssl_mode = ENCRYPTED_ONLY`).
 - **Backups daily with point-in-time recovery**, 14 backups and 7 days of transaction log kept.
   Deletion protection on in both Terraform and the Cloud SQL API.
-- **No users or passwords in Terraform.** A password set there is written to state in plaintext.
-  The owner creates the database user with `gcloud` (`docs/deploy.md` step 6) and puts the
-  connection strings straight into Secret Manager: `database-url` for the API and portal,
-  `database-migrate-url` for the migration job, readable by the migration job's account alone.
-  On the first deploy both hold the same user. Postgres gives a table's privileges to the role
-  that created it, so a separate, smaller role for the apps needs grants written into a
-  migration first; the two secrets exist so that change touches no infrastructure (IN-4).
+- **No passwords in Terraform.** A password set there is written to state in plaintext. The owner
+  creates the schema owner with `gcloud` (`docs/deploy.md` step 6) and puts its connection string
+  straight into Secret Manager as `database-migrate-url`, readable by the migration job's account
+  alone. *Superseded in part by ADR 0012 (6 December 2026):* the API and the portal no longer share
+  a `database-url` secret; each signs in as its own service account with no password, as a member
+  of a group role whose grants are in migration `8_db_roles`.
 - **Migrations run as a Cloud Run job** (`google_cloud_run_v2_job.migrate`) on the private
   network, because a GitHub runner is on the internet and cannot reach a private database. The
   deploy workflow runs it before any service gets new code.
@@ -75,19 +74,16 @@ on it.
 ## Consequences
 
 - The threat model's "Database on a public endpoint" risk is closed in the Terraform as written.
-- **The server certificate is not yet verified.** Cloud SQL's server certificate is signed by a
-  per-instance CA that Node does not trust, and `pg` treats `sslmode=require` as full
-  verification. Until the CA is shipped to the apps, the connection strings encrypt without
-  authenticating the server: `sslmode=no-verify` for the apps (the `pg` driver) and
-  `sslmode=require&sslaccept=accept_invalid_certs` for the migration job (Prisma's own engine,
-  which reads the string differently). The traffic is on a private network with no route from
-  outside. Both strings are to be confirmed on the first run; verifying the certificate (the
-  instance's CA in Secret Manager, passed to the driver) is an open item.
-- One database user is still shared by the API, the portal and the migration job (threat model
-  IN-4). A user created with `gcloud` is also a member of `cloudsqlsuperuser`, which is more than
-  an app needs. A role per workload, with grants in a migration, is the fix.
-- Prisma's `DIRECT_URL` is the same string as `DATABASE_URL`: there is no connection pooler in
-  front of Cloud SQL.
+- **The server certificate is verified** (ADR 0012, 6 December 2026). Terraform passes the
+  instance's server CA to all three workloads (`DATABASE_SERVER_CA`), and
+  `packages/db/src/connection.ts` refuses a server that does not chain to it. The
+  `sslmode=no-verify` and `accept_invalid_certs` strings this record first described are gone.
+  Prisma's own engine cannot verify this certificate, so the migration job reaches the database
+  through a tunnel that does.
+- **One identity per workload** (ADR 0012, threat model IN-4). Only the migration job's user is a
+  member of `cloudsqlsuperuser`; the apps' IAM users hold only their group role's grants.
+- There is no connection pooler in front of Cloud SQL, so Prisma's CLI needs no separate
+  `DIRECT_URL`.
 
 ## How we know it holds
 

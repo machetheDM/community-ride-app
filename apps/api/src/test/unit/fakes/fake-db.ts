@@ -246,9 +246,9 @@ export function createFakeDb() {
     },
 
     auditLog: {
-      async create(args: { data: Record<string, unknown> }) {
+      async createMany(args: { data: Record<string, unknown> }) {
         state.audits.push(args.data);
-        return args.data;
+        return { count: 1 };
       },
     },
   };

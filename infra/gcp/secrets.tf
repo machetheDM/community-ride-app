@@ -26,7 +26,6 @@ locals {
   secret_ids = [
     "google-maps-server-key",
     "analytics-hash-salt",
-    "database-url",
     "jwt-secret",
     # Phase 1 (November 2026). Each fails closed in production when missing.
     "portal-session-secret",
@@ -36,13 +35,12 @@ locals {
     # ADR 0010: keys the stored hash of each mobile refresh token.
     "refresh-token-hash-key",
     # Phase 5 (ADR 0009). The migration job's connection string, readable by that
-    # job alone. The same user as database-url until the apps get a smaller role
-    # (threat model IN-4); then only this secret's value changes.
+    # job alone: the schema owner, the only database user with a password. The
+    # API and the portal sign in as their own service accounts and hold no
+    # database password at all (ADR 0012, threat model IN-4).
     "database-migrate-url",
-    # The pruning job's connection string (prune.tf), readable by that job alone.
-    # The same user as database-url until the database roles land (IN-4); that
-    # job needs DELETE on three tables and INSERT on the audit log, nothing else.
-    "database-prune-url",
+    # No database-prune-url: the pruning job signs in as its own service account,
+    # like the API and the portal, as a member of ride_prune (ADR 0012).
   ]
 
   # One list per workload, so no secret is readable by a service that has no use
@@ -50,7 +48,6 @@ locals {
   api_secret_ids = [
     "google-maps-server-key",
     "analytics-hash-salt",
-    "database-url",
     "jwt-secret",
     "otp-hash-key",
     "field-encryption-key",
@@ -62,17 +59,12 @@ locals {
   # jwt-secret, and it shows only the last four digits of an ID number, so it
   # reads neither ID-number key.
   portal_secret_ids = [
-    "database-url",
     "portal-session-secret",
     "otp-hash-key",
   ]
   # The migration job reads its own connection string and nothing else.
   migrator_secret_ids = [
     "database-migrate-url",
-  ]
-  # The pruning job likewise.
-  pruner_secret_ids = [
-    "database-prune-url",
   ]
 }
 
@@ -133,10 +125,3 @@ resource "google_secret_manager_secret_iam_member" "migrator_access" {
   member    = "serviceAccount:${google_service_account.migrator.email}"
 }
 
-# The pruning job (prune.tf) reads only its own connection string.
-resource "google_secret_manager_secret_iam_member" "pruner_access" {
-  for_each  = toset(local.pruner_secret_ids)
-  secret_id = google_secret_manager_secret.runtime[each.value].id
-  role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${google_service_account.pruner.email}"
-}
