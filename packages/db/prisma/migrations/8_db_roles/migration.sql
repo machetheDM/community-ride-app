@@ -2,7 +2,9 @@
 --
 -- The schema stays owned by the user that runs migrations. The API and the portal
 -- each get a group role holding exactly the privileges their code uses, read
--- from the code on 6 December 2026. Their sign-in users (Cloud SQL IAM users,
+-- from the code on 6 December 2026. The nightly prune (packages/db/src/prune.ts)
+-- gets a third, ride_prune, with DELETE on the three sign-in tables and nothing
+-- more. Their sign-in users (Cloud SQL IAM users,
 -- one per service account) are made members by the migration job
 -- (packages/db/scripts/migrate-job.ts), never here: user names differ per project.
 --
@@ -15,7 +17,8 @@
 -- - Every grant checks that its role exists first.
 --
 -- What neither app may do, enforced below by leaving it out:
--- - DELETE from any table. No code path deletes a row.
+-- - DELETE from any table. No app code path deletes a row; only ride_prune
+--   deletes, and only expired sign-in codes and refresh tokens.
 -- - UPDATE "LedgerEntry" or "AuditLog". Money and the audit trail are events
 --   (ADR 0003): written once, never changed.
 -- - Touch "_prisma_migrations".
@@ -24,7 +27,9 @@
 -- everywhere) on a user.
 --
 -- Prisma's create and update return the row (INSERT/UPDATE ... RETURNING), which
--- needs SELECT, so a table an app writes is also one it reads.
+-- needs SELECT, so a table an app writes is also one it reads. The exception is
+-- "AuditLog": recordAudit writes with createMany, which returns nothing, so the
+-- portal and the prune may append to it without being able to read it.
 --
 -- A later migration that adds a table grants it in the same file, or says why
 -- not; the integration test db-roles.int.test.ts fails on a table nobody decided.
@@ -35,7 +40,7 @@ DECLARE
   r text;
 BEGIN
   SELECT rolsuper OR rolcreaterole INTO may_create FROM pg_roles WHERE rolname = current_user;
-  FOREACH r IN ARRAY ARRAY['ride_api', 'ride_portal'] LOOP
+  FOREACH r IN ARRAY ARRAY['ride_api', 'ride_portal', 'ride_prune'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
       IF may_create THEN
         EXECUTE format('CREATE ROLE %I NOLOGIN', r);
@@ -104,7 +109,7 @@ BEGIN
       ('ride_portal', 'SELECT',                        'DeliveryZone'),
       ('ride_portal', 'SELECT, INSERT, UPDATE',        'OtpCode'),
       ('ride_portal', 'SELECT, UPDATE',                'RefreshTokenFamily'),
-      ('ride_portal', 'SELECT, INSERT',                'AuditLog'),
+      ('ride_portal', 'INSERT',                        'AuditLog'),
       ('ride_portal', 'SELECT, INSERT, UPDATE',        'Venue'),
       ('ride_portal', 'SELECT, INSERT, UPDATE',        'Event'),
       ('ride_portal', 'SELECT, INSERT',                'EventSpend'),
@@ -116,7 +121,15 @@ BEGIN
       ('ride_portal', 'SELECT, INSERT',                'LedgerEntry'),
       ('ride_portal', 'SELECT, INSERT, UPDATE',        'ModelCall'),
       ('ride_portal', 'SELECT, UPDATE',                'TripReport'),
-      ('ride_portal', 'SELECT, INSERT',                'EventPost')
+      ('ride_portal', 'SELECT, INSERT',                'EventPost'),
+
+      -- ── Prune: the nightly delete of expired sign-in rows (ADR 0010) ──
+      -- SELECT only on the columns its WHERE clauses read: never a code hash,
+      -- a token hash or a phone number.
+      ('ride_prune', 'SELECT ("id", "createdAt", "expiresAt"), DELETE',                'OtpCode'),
+      ('ride_prune', 'SELECT ("id", "expiresAt"), DELETE',                             'RefreshToken'),
+      ('ride_prune', 'SELECT ("id", "revokedAt", "expiresAt", "lastUsedAt"), DELETE', 'RefreshTokenFamily'),
+      ('ride_prune', 'INSERT',                                                         'AuditLog')
     ) AS t(role, privileges, tbl)
   LOOP
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = g.role) THEN
@@ -129,6 +142,9 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ride_portal') THEN
     GRANT USAGE ON SCHEMA "ride" TO ride_portal;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ride_prune') THEN
+    GRANT USAGE ON SCHEMA "ride" TO ride_prune;
   END IF;
 END
 $grants$;

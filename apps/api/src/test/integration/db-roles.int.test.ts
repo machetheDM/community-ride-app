@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from "@jest/globals";
 import { Client } from "pg";
 import { createPrismaClient } from "@ride/db";
 import { approveEventPost } from "@ride/db/event-posts";
+import { PRUNE_AUDIT_ACTION, pruneExpired } from "@ride/db/prune";
 import { signOutEverywhere } from "@ride/db/refresh";
 import { prisma as apiPrisma } from "@/lib/prisma";
 import { grantRoleMembers, parseRoleMembers } from "../../../../../packages/db/scripts/migrate-job";
@@ -31,9 +32,11 @@ function urlAs(role: string): string {
 }
 
 const portalPrisma = createPrismaClient({ connectionString: urlAs("ride_portal") });
+const prunePrisma = createPrismaClient({ connectionString: urlAs("ride_prune") });
 
 afterAll(async () => {
   await portalPrisma.$disconnect();
+  await prunePrisma.$disconnect();
   await prisma.$disconnect();
 });
 
@@ -73,6 +76,7 @@ describe("what the portal's role may not do", () => {
     ["delete a ledger entry", `DELETE FROM ride."LedgerEntry"`],
     ["change the audit log", `UPDATE ride."AuditLog" SET action = 'x'`],
     ["delete from the audit log", `DELETE FROM ride."AuditLog"`],
+    ["read the audit log", `SELECT 1 FROM ride."AuditLog" LIMIT 1`],
     ["read refresh tokens", `SELECT "tokenHash" FROM ride."RefreshToken" LIMIT 1`],
     ["read location traces", `SELECT 1 FROM ride."RideLocation" LIMIT 1`],
     ["read earnings", `SELECT 1 FROM ride."DriverEarning" LIMIT 1`],
@@ -112,12 +116,35 @@ describe("what the API's role may not do", () => {
   });
 });
 
+describe("what the prune's role may not do", () => {
+  it.each([
+    ["read a sign-in code's hash", `SELECT "codeHash" FROM ride."OtpCode" LIMIT 1`],
+    ["read the phone a code went to", `SELECT phone FROM ride."OtpCode" LIMIT 1`],
+    ["read a refresh token's hash", `SELECT "tokenHash" FROM ride."RefreshToken" LIMIT 1`],
+    ["read which user a family belongs to", `SELECT "userId" FROM ride."RefreshTokenFamily" LIMIT 1`],
+    ["read the audit log", `SELECT 1 FROM ride."AuditLog" LIMIT 1`],
+    ["delete from the audit log", `DELETE FROM ride."AuditLog"`],
+    ["delete a user", `DELETE FROM ride."User"`],
+    ["delete a ride or its GPS points", `DELETE FROM ride."RideLocation"`],
+    ["change a sign-in code", `UPDATE ride."OtpCode" SET used = true`],
+    ["read users", `SELECT 1 FROM ride."User" LIMIT 1`],
+  ])("cannot %s", async (_what, sql) => {
+    const result = await asRole("ride_prune", sql);
+    expect(result).toMatchObject({ ok: false, code: DENIED });
+  });
+});
+
 describe("the grants as a whole", () => {
-  it("give neither role DELETE, TRUNCATE, REFERENCES or TRIGGER on anything", async () => {
+  it("give no role TRUNCATE, REFERENCES or TRIGGER, and DELETE only to the prune, on three tables", async () => {
     const rows = await prisma.$queryRaw<{ grantee: string; table_name: string; privilege_type: string }[]>`
       SELECT grantee, table_name, privilege_type FROM information_schema.role_table_grants
-      WHERE grantee IN ('ride_api', 'ride_portal') AND privilege_type NOT IN ('SELECT', 'INSERT', 'UPDATE')`;
-    expect(rows).toEqual([]);
+      WHERE grantee IN ('ride_api', 'ride_portal', 'ride_prune') AND privilege_type NOT IN ('SELECT', 'INSERT', 'UPDATE')
+      ORDER BY grantee, table_name, privilege_type`;
+    expect(rows).toEqual([
+      { grantee: "ride_prune", table_name: "OtpCode", privilege_type: "DELETE" },
+      { grantee: "ride_prune", table_name: "RefreshToken", privilege_type: "DELETE" },
+      { grantee: "ride_prune", table_name: "RefreshTokenFamily", privilege_type: "DELETE" },
+    ]);
   });
 
   it("leave no table undecided: each is granted to a workload or listed as used by none", async () => {
@@ -188,6 +215,15 @@ describe("the portal's own code, run as ride_portal", () => {
   });
 });
 
+describe("the nightly prune, run as ride_prune", () => {
+  it("deletes what has expired and writes its one audit row", async () => {
+    const result = await pruneExpired(prunePrisma);
+    expect(result).toMatchObject({ complete: true });
+    const audit = await prisma.auditLog.findFirst({ where: { action: PRUNE_AUDIT_ACTION }, orderBy: { createdAt: "desc" } });
+    expect(audit).not.toBeNull();
+  });
+});
+
 describe("the migration job's membership step", () => {
   it("gives a sign-in user its group's privileges and nothing else", async () => {
     const member = `it-portal-${randomBytes(4).toString("hex")}@test.iam`;
@@ -211,7 +247,7 @@ describe("the migration job's membership step", () => {
     }
   });
 
-  it("refuses to hand out any role but the two workload roles", () => {
+  it("refuses to hand out any role but the three workload roles", () => {
     expect(() => parseRoleMembers("cloudsqlsuperuser=someone@test.iam")).toThrow(/not a workload role/);
     expect(() => parseRoleMembers("ride_api")).toThrow(/cannot read/);
   });

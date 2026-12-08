@@ -611,6 +611,8 @@ model OtpCode {
   createdAt DateTime @default(now())
 
   @@index([phone, createdAt])
+  // The nightly prune deletes by age (packages/db/src/prune.ts).
+  @@index([createdAt])
   @@schema("ride")
 }
 
@@ -663,6 +665,9 @@ model RefreshToken {
   usedAt    DateTime?
 
   @@index([familyId])
+  // The nightly prune deletes tokens a week past this (packages/db/src/prune.ts).
+  // About 96 rows a day for a phone in use all day, so it needs the index.
+  @@index([expiresAt])
   @@schema("ride")
 }
 

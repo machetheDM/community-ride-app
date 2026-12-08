@@ -19,7 +19,8 @@
  *   DATABASE_URL           the schema owner's connection string (Secret Manager,
  *                          database-migrate-url): user, password, private IP
  *   DATABASE_SERVER_CA     the instance's server CA, PEM (set by Terraform)
- *   DATABASE_ROLE_MEMBERS  "ride_api=<iam user>,ride_portal=<iam user>" (Terraform)
+ *   DATABASE_ROLE_MEMBERS  "ride_api=<iam user>,ride_portal=<iam user>,ride_prune=<iam user>"
+ *                          (Terraform)
  *
  * Exits non-zero on any failure, which fails the job and stops the deploy.
  */
@@ -34,7 +35,7 @@ import { onCloudRun, poolConfigFromEnv, serverTlsOptions, type DatabaseEnv } fro
 const SSL_REQUEST = Buffer.from([0, 0, 0, 8, 0x04, 0xd2, 0x16, 0x2f]);
 
 /** Only these group roles may be handed out; they are created by migration 8_db_roles. */
-export const WORKLOAD_ROLES = ["ride_api", "ride_portal"] as const;
+export const WORKLOAD_ROLES = ["ride_api", "ride_portal", "ride_prune"] as const;
 
 export interface Tunnel {
   port: number;
@@ -106,7 +107,7 @@ export function openVerifiedTunnel(
   });
 }
 
-/** "ride_api=a@p.iam,ride_portal=b@p.iam" → pairs; refuses any other group role. */
+/** "ride_api=a@p.iam,ride_portal=b@p.iam,…" → pairs; refuses any other group role. */
 export function parseRoleMembers(raw: string | undefined): Array<{ role: string; member: string }> {
   if (!raw?.trim()) return [];
   return raw.split(",").map((pair) => {

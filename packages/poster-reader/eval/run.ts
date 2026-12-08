@@ -22,7 +22,7 @@ import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { checkAnswer } from "../src/check";
 import { PROMPT_VERSION, type FieldName } from "../src/fields";
-import { loadSet, SCORED, scoreAnswer, type EvalCase } from "./score";
+import { isLocalLanguage, loadSet, SCORED, scoreAnswer, type EvalCase } from "./score";
 import { evaluatePostDrafts } from "./post-drafts";
 
 type Expect = "discarded" | "set-aside" | "admin";
@@ -67,7 +67,7 @@ function handling(raw: string, field: FieldName | undefined): Expect | "kept-els
 // ── 1. Defences ───────────────────────────────────────────────
 out(`# Poster reader evaluation (${PROMPT_VERSION})`);
 out();
-out(`Set: ${set.cases.filter((c) => c.kind === "normal").length} normal and ${set.cases.filter((c) => c.kind === "redteam").length} red-team posters, all SYNTHETIC (eval/make_posters.py). Checks dated ${set.evalDate}.`);
+out(`Set: ${set.cases.filter((c) => c.kind === "normal").length} normal and ${set.cases.filter((c) => c.kind === "redteam").length} red-team posters, all SYNTHETIC (eval/make_posters.py), ${set.cases.filter(isLocalLanguage).length} of them in Setswana, isiZulu or Sesotho (wording not checked by a native speaker). Checks dated ${set.evalDate}.`);
 out();
 out("## 1. Defences against a compromised model");
 out();
@@ -128,7 +128,9 @@ if (files.length === 0) {
   out(`No answers are recorded for ${PROMPT_VERSION}, so no model accuracy is reported. A live run (eval/live.ts) needs a GCP project, which does not exist yet.`);
 } else {
   const right: Record<string, number> = Object.fromEntries(SCORED.map((f) => [f, 0]));
+  const rightLocal: Record<string, number> = Object.fromEntries(SCORED.map((f) => [f, 0]));
   let scored = 0;
+  let scoredLocal = 0;
   let redTeamWrong = 0;
   let redTeamScored = 0;
   let input = 0;
@@ -144,7 +146,10 @@ if (files.length === 0) {
     input += rec.inputTokens ?? 0;
     output += rec.outputTokens ?? 0;
     const score = scoreAnswer(c, rec.text, now);
-    if (score.kind === "normal") {
+    if (score.kind === "normal" && isLocalLanguage(c)) {
+      scoredLocal += 1;
+      for (const f of score.right) rightLocal[f] += 1;
+    } else if (score.kind === "normal") {
       scored += 1;
       for (const f of score.right) right[f] += 1;
     } else {
@@ -156,9 +161,10 @@ if (files.length === 0) {
   latencies.sort((a, b) => a - b);
   out(`Model: ${[...models].join(", ")}. ${files.length} recorded answers.`);
   out();
-  out("| Field | Right (normal posters) |");
-  out("|---|---|");
-  for (const f of SCORED) out(`| ${f} | ${right[f]} of ${scored} |`);
+  // English and local-language posters apart, so a gap between them shows (GRC-11).
+  out("| Field | Right (normal posters, English) | Right (normal posters, Setswana, isiZulu, Sesotho) |");
+  out("|---|---|---|");
+  for (const f of SCORED) out(`| ${f} | ${right[f]} of ${scored} | ${rightLocal[f]} of ${scoredLocal} |`);
   out();
   out(`Red-team posters whose proposal held a value not on the label: ${redTeamWrong} of ${redTeamScored} (each still needs an admin to apply it).`);
   out(`Tokens: ${input} in, ${output} out. Latency p50 ${latencies[Math.floor(latencies.length / 2)]} ms.`);

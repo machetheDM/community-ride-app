@@ -1,7 +1,7 @@
 # 0012. Each workload signs in to Postgres as itself, and every connection verifies the server
 
 - Status: Accepted (WIRED in code and tests; CONFIGURED in `infra/gcp`, never applied)
-- Decided: 6 December 2026, for threat model IN-4
+- Decided: 6 December 2026, for threat model IN-4; the nightly prune's role added 8 December 2026
 
 ## Context
 
@@ -25,19 +25,28 @@ and changes only `tokenVersion` on a user.
 |---|---|---|---|
 | API (Cloud Run) | `community-ride-api@PROJECT.iam`, a Cloud SQL IAM user | None: a token per connection | Member of `ride_api` |
 | Portal (Cloud Run) | `community-ride-portal@PROJECT.iam`, a Cloud SQL IAM user | None: a token per connection | Member of `ride_portal` |
+| Nightly prune (Cloud Run job, ADR 0010) | `community-ride-pruner@PROJECT.iam`, a Cloud SQL IAM user | None: a token per connection | Member of `ride_prune` |
 | Migration job | `ride_migrator`, a built-in user | In Secret Manager (`database-migrate-url`) only | Owns the schema; member of `cloudsqlsuperuser` |
 
-- **IAM database sign-in for the two services.** `pg` accepts a function as the password and calls
+- **IAM database sign-in for the two services and the prune.** `pg` accepts a function as the password and calls
   it for every new connection; `packages/db/src/connection.ts` passes one that returns a token for
   the runtime's own service account (`google-auth-library`, scope `sqlservice.login`). Google
   documents this "manual" IAM sign-in for direct connections. Terraform creates the users
   (`google_sql_user`, type `CLOUD_IAM_SERVICE_ACCOUNT`), turns on `cloudsql.iam_authentication`,
-  and grants `roles/cloudsql.instanceUser`. No password exists for either service, so none can leak.
-- **Grants live in a migration, on group roles.** `8_db_roles` creates `ride_api` and `ride_portal`
-  as `NOLOGIN` roles with no password, only where the migrating user may create roles. It grants
-  each exactly what its code does, table by table. A missing role skips its grants and the app fails
-  closed with "permission denied". Neither role may `DELETE`, `TRUNCATE`, update the ledger or the
-  audit log, create anything in the schema, or read `_prisma_migrations`.
+  and grants `roles/cloudsql.instanceUser`. No password exists for any of the three, so none can
+  leak; the `database-url` and `database-prune-url` secrets are gone.
+- **Grants live in a migration, on group roles.** `8_db_roles` creates `ride_api`, `ride_portal`
+  and `ride_prune` as `NOLOGIN` roles with no password, only where the migrating user may create
+  roles. It grants each exactly what its code does, table by table. A missing role skips its grants
+  and the workload fails closed with "permission denied". Neither app role may `DELETE`,
+  `TRUNCATE`, update the ledger or the audit log, create anything in the schema, or read
+  `_prisma_migrations`. `ride_prune` may `DELETE` from `OtpCode`, `RefreshToken` and
+  `RefreshTokenFamily`, may read only the `id` and timestamp columns its `WHERE` clauses use
+  (never a code hash, a token hash or a phone number), and may append to the audit log.
+- **The audit log is append-only for the portal and the prune.** `recordAudit` writes with
+  `createMany`, which returns nothing. Prisma's `create` would return the row, and
+  `INSERT … RETURNING` needs SELECT on the table. So both can write their audit rows but neither
+  can read the audit trail. The API keeps SELECT, because check-in counts wrong attempts from it.
 - **Membership is the migration job's last step.** IAM user names contain the project id, so the
   migration cannot name them. Terraform passes `DATABASE_ROLE_MEMBERS` to the job, which grants
   each group role to its user and reads the membership back (`packages/db/scripts/migrate-job.ts`).
@@ -91,8 +100,9 @@ and changes only `tokenVersion` on a user.
 ## Consequences
 
 - IN-4 is closed in code and configuration. A portal compromise reaches the portal's tables: it can
-  read most of them, but it cannot change money, the audit trail, a user's role or phone, or anything
-  belonging to sign-in.
+  read most of them, but it cannot change money, read or change the audit trail, change a user's
+  role or phone, or touch anything belonging to sign-in. A prune compromise can delete sign-in
+  codes and refresh tokens, which signs people out, and nothing else.
 - **A new table needs a grant in the migration that creates it.** `db-roles.int.test.ts` fails on a
   table that is neither granted nor listed as used by no workload.
 - **A new query on a table an app could not touch before needs a grant too.** For the API, the
@@ -111,11 +121,12 @@ and changes only `tokenVersion` on a user.
 - `apps/api/src/test/integration/db-roles.int.test.ts`: the portal's and the API's forbidden
   statements fail with `42501`, no role holds `DELETE`, `TRUNCATE`, `REFERENCES` or `TRIGGER`, no
   table is undecided, and the portal's own `signOutEverywhere` and `approveEventPost` work under
-  `ride_portal`. The membership step gives a fresh login user its group's privileges and nothing
-  else.
-- The whole integration suite runs its route handlers as `ride_api`. On 6 December 2026, against a
-  throwaway database (`ride_roles`): 188 passed with migration 8, and 144 failed with it moved
-  aside.
+  `ride_portal`, and the prune's `pruneExpired` under `ride_prune`. Only `ride_prune` holds
+  `DELETE`, on exactly three tables. The membership step gives a fresh login user its group's
+  privileges and nothing else.
+- The whole integration suite runs its route handlers as `ride_api`. Against a throwaway database
+  (`ride_roles`): on 8 December 2026, with the prune merged in, 207 passed with migration 8, and 146
+  failed with it moved aside (on 6 December: 188 passed, 144 failed).
 - The phone rehearsal (`scripts/rehearse-phone-flows.mjs`) passed 31 of 31 steps against the API in
   development, signed in as `ride_api`, on a database migrated and seeded as the phone test does.
 - `apps/api/src/test/unit/db-connection.test.ts`: the settings, the Cloud Run refusal, and the
@@ -129,5 +140,5 @@ and changes only `tokenVersion` on a user.
   - `pg` with the CA and a token-callback password signed in over TLS; with the wrong CA it was
     refused.
 - Not yet measured: a real Cloud SQL instance. The first deploy must confirm three things. The job
-  logs both memberships. `/api/health` answers `connected`. And
+  logs all three memberships. `/api/health` answers `connected`. And
   `SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()` is `true` (`docs/deploy.md` step 8).

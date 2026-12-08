@@ -156,13 +156,13 @@ resource "google_sql_database" "ride" {
 }
 
 /**
- * One database user per Cloud Run service, signed in as that service's own
- * account (ADR 0012, threat model IN-4).
+ * One database user per Cloud Run service and for the nightly prune, each
+ * signed in as its own service account (ADR 0012, threat model IN-4).
  *
  * IAM users have no password, so nothing secret reaches state. Cloud SQL
  * creates them holding no privileges at all; the migration job
  * (packages/db/scripts/migrate-job.ts) makes each a member of its group role,
- * ride_api or ride_portal, whose grants are in migration 8_db_roles. The
+ * ride_api, ride_portal or ride_prune, whose grants are in migration 8_db_roles. The
  * migration job itself signs in as the schema owner, a built-in user with a
  * password made by the owner with gcloud (docs/deploy.md step 6), because it
  * must own the tables and create the group roles.
@@ -181,6 +181,7 @@ locals {
   db_iam_users = {
     api    = trimsuffix(google_service_account.api.email, ".gserviceaccount.com")
     portal = trimsuffix(google_service_account.portal.email, ".gserviceaccount.com")
+    prune  = trimsuffix(google_service_account.pruner.email, ".gserviceaccount.com")
   }
 
   # The per-instance server CA (the default, GOOGLE_MANAGED_INTERNAL_CA). Every
@@ -199,6 +200,12 @@ locals {
   } : {}
   portal_db_env = var.cloud_sql_enabled ? {
     DATABASE_URL       = "postgresql://${urlencode(local.db_iam_users.portal)}@${local.db_host}:5432/${google_sql_database.ride[0].name}"
+    DATABASE_IAM_AUTH  = "true"
+    DATABASE_SERVER_CA = local.db_server_ca
+  } : {}
+  # The nightly prune (prune.tf): its own user, member of ride_prune.
+  prune_db_env = var.cloud_sql_enabled ? {
+    DATABASE_URL       = "postgresql://${urlencode(local.db_iam_users.prune)}@${local.db_host}:5432/${google_sql_database.ride[0].name}"
     DATABASE_IAM_AUTH  = "true"
     DATABASE_SERVER_CA = local.db_server_ca
   } : {}

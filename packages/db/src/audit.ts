@@ -17,9 +17,15 @@ export interface AuditEntry {
   detail?: Prisma.InputJsonValue;
 }
 
-/** Anything with an `auditLog.create` — the client or a transaction client. */
+/**
+ * Anything with an `auditLog.createMany`: the client or a transaction client.
+ *
+ * `createMany`, not `create`: `create` returns the new row (INSERT ... RETURNING),
+ * which Postgres allows only to a role that may read the table. The portal and
+ * the nightly prune may append to the audit log but never read it (ADR 0012).
+ */
 export interface AuditWriter {
-  auditLog: { create(args: { data: Prisma.AuditLogCreateInput }): Promise<unknown> };
+  auditLog: { createMany(args: { data: Prisma.AuditLogCreateManyInput }): Promise<unknown> };
 }
 
 /**
@@ -27,7 +33,7 @@ export interface AuditWriter {
  * is the point: when the record and the change must stand or fall together.
  */
 export async function recordAuditStrict(db: AuditWriter, entry: AuditEntry): Promise<void> {
-  await db.auditLog.create({
+  await db.auditLog.createMany({
     data: {
       actorUserId: entry.actorUserId ?? null,
       actorRole: entry.actorRole ?? null,

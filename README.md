@@ -65,9 +65,10 @@ GCP services, in varying states of readiness — the distinction is stated, not 
 | Service | Code | Provisioned |
 |---|---|---|
 | Maps Platform | ✅ | ❌ |
-| Firebase Cloud Messaging | ✅ | ❌ |
+| Firebase Cloud Messaging (signed as the API's own account, no key) | ✅ | ❌ |
 | BigQuery | ✅ | ❌ |
-| Cloud Run (API, portal, migration job) | ✅ Dockerfiles + Terraform + deploy workflow | ❌ |
+| Cloud Run (API, portal, migration job, nightly prune) | ✅ Dockerfiles + Terraform + deploy workflow | ❌ |
+| Cloud Scheduler (starts the nightly prune) | ✅ Terraform | ❌ |
 | Cloud SQL, private IP only ([ADR 0009](docs/adr/0009-cloud-sql-private-ip.md)) | ✅ Terraform | ❌ |
 | Database identity per workload: IAM sign-in, per-table grants, server certificate verified ([ADR 0012](docs/adr/0012-one-database-identity-per-workload.md)) | ✅ migration `8_db_roles`, `packages/db/src/connection.ts`, Terraform; tested on local Postgres | ❌ |
 | Cloud Trace (OpenTelemetry over OTLP) | ✅ `packages/telemetry`, off unless configured | ❌ |
@@ -75,8 +76,8 @@ GCP services, in varying states of readiness — the distinction is stated, not 
 | Vertex AI (ETA model) | Documented, **deliberately deferred** | ❌ |
 
 **No GCP project exists and nothing has been provisioned.** The app runs without any of it: no Maps
-key means `/api/maps/*` returns 503 and everything else works; no Firebase credentials means Expo
-Push handles notifications alone; no BigQuery dataset means analytics writes are no-ops and the
+key means `/api/maps/*` returns 503 and everything else works; FCM left off (`FCM_ENABLED`) means
+Expo Push handles notifications alone; no BigQuery dataset means analytics writes are no-ops and the
 dashboard says so. A portfolio project that only runs against a live cloud account is one nobody can
 review.
 
@@ -84,6 +85,7 @@ Vertex AI is deferred because the database holds **one** completed trip against 
 threshold. `scripts/train_eta_model.py` enforces that in code rather than leaving it to discipline,
 and refuses to save a model that fails to beat the Google Maps baseline.
 
+- [`docs/architecture/`](docs/architecture/) — the five architecture documents (PLAN 5.1): what exists as built, with an evidence tag per component; the right-sized GCP target; why each part is there; the security view; and a gap list of 48 one-sitting items
 - [`docs/gcp-architecture.md`](docs/gcp-architecture.md) — architecture diagram, security posture, cost-scaling narrative
 - [`docs/maps-platform-cost-estimate.md`](docs/maps-platform-cost-estimate.md) — cost model, and why the $200 credit no longer exists
 - [`docs/cloud-run-deployment.md`](docs/cloud-run-deployment.md) — image, cold starts, when to raise `min_instances`
@@ -115,6 +117,13 @@ and refuses to save a model that fails to beat the Google Maps baseline.
   are opaque, stored only as a keyed hash, rotated on every use, and revoked on sign-out,
   sign-out-everywhere, suspension or reuse ([ADR 0010](docs/adr/0010-short-access-tokens-rotating-refresh-tokens.md)).
   The apps keep them in `expo-secure-store` and refresh once on a 401. Not yet run on a phone.
+- **Nothing kept past its use** — a nightly job deletes sign-in codes 48 hours after they were
+  sent, refresh tokens a week after they expire and dead sign-in families after 30 days, in
+  bounded batches, with one audit row per run (`packages/db/src/prune.ts`, POPIA s14). Trips and
+  their GPS points are not pruned: how long to keep them is still the owner's decision.
+- **No service-account keys** — FCM is signed with Application Default Credentials, the API's
+  own Cloud Run account in production (threat model PU-2); a leftover key variable is ignored
+  and reported, never read.
 - **Bounded pagination** — non-numeric `?page` / `?pageSize` fall back to
   defaults instead of reaching the database as `NaN`.
 - **Process-local rate limiting** — the limiter is an in-memory fixed window,
@@ -173,6 +182,11 @@ Both Next.js apps share this package. They previously kept separate copies, and 
 portal's dropped any token not starting with `ExponentPushToken[` — once FCM tokens existed,
 merchant-triggered order notifications would have gone nowhere while still reporting success.
 
+FCM is signed with Application Default Credentials: on Cloud Run, the API's own runtime account,
+whose tokens last an hour and are never stored; on a laptop, `gcloud auth application-default
+login`. No key file is read (threat model PU-2). It is off unless `FCM_ENABLED=true`, so a machine
+without Google credentials logs one line and lets Expo carry every push.
+
 Nothing in the transport throws. A push is a courtesy on top of an operation that already
 succeeded; a ride is still accepted whether or not the notification lands.
 
@@ -222,13 +236,16 @@ is off unless its settings are present (`.env.example`).
     address, markup or the prompt's canary;
   - the admin applies proposals field by field.
 - **Evaluation in CI:** `npm run eval -w @ride/poster-reader`, with no model call. It uses
-  21 synthetic posters and 19 hand-written compromised answers mapped to the OWASP LLM Top 10.
+  25 synthetic posters (three in Setswana, isiZulu and Sesotho, scored apart from English ones)
+  and 20 hand-written compromised answers mapped to the OWASP LLM Top 10.
   A missed defence fails the build. Model accuracy is reported only from answers recorded on a
   live run, and none exists yet.
 - **Record of each call:** latency, tokens, cost and prompt version, in `ModelCall`.
   `npm run model-cost -w @ride/db` totals a day.
+- **When it is switched off:** written conditions, each with its measure, in the
+  [model card](packages/poster-reader/MODEL_CARD.md) and ADR 0008.
 - **More:** [model card](packages/poster-reader/MODEL_CARD.md) and
-  [risks](docs/ai/poster-reader-risks.md).
+  [risks](docs/ai/poster-reader-risks.md). Reporting a vulnerability: [`SECURITY.md`](SECURITY.md).
 
 ### Fares are calculated server-side
 

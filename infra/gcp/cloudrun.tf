@@ -75,6 +75,9 @@ locals {
     var.cors_allowed_origins != "" ? { CORS_ALLOWED_ORIGINS = var.cors_allowed_origins } : {},
     # Database user, address and server CA, none of them secret (database.tf).
     local.api_db_env,
+    # FCM signs with the service's own account (threat model PU-2): no key, only
+    # the switch. The Firebase project is this project (GOOGLE_CLOUD_PROJECT).
+    { FCM_ENABLED = var.fcm_enabled ? "true" : "false" },
   )
 
   # The poster reader stays off unless a location and a model are both chosen
@@ -95,13 +98,12 @@ locals {
   # No database password: the API signs in to Postgres as its own service
   # account (ADR 0012), so its connection settings are plain values in api_env.
   api_secret_env = {
-    JWT_SECRET                    = "jwt-secret"
-    GOOGLE_MAPS_SERVER_KEY        = "google-maps-server-key"
-    ANALYTICS_HASH_SALT           = "analytics-hash-salt"
-    FIREBASE_SERVICE_ACCOUNT_JSON = "firebase-service-account"
-    OTP_HASH_KEY                  = "otp-hash-key"
-    FIELD_ENCRYPTION_KEY          = "field-encryption-key"
-    BLIND_INDEX_KEY               = "blind-index-key"
+    JWT_SECRET             = "jwt-secret"
+    GOOGLE_MAPS_SERVER_KEY = "google-maps-server-key"
+    ANALYTICS_HASH_SALT    = "analytics-hash-salt"
+    OTP_HASH_KEY           = "otp-hash-key"
+    FIELD_ENCRYPTION_KEY   = "field-encryption-key"
+    BLIND_INDEX_KEY        = "blind-index-key"
     # ADR 0010: keys the stored hash of each mobile refresh token. The portal's
     # sign-out-everywhere revokes by user and family id, so it does not read it.
     REFRESH_TOKEN_HASH_KEY = "refresh-token-hash-key"
@@ -444,7 +446,7 @@ resource "google_cloud_run_v2_job" "migrate" {
         # Which IAM user gets which group role after the migrations run.
         env {
           name  = "DATABASE_ROLE_MEMBERS"
-          value = "ride_api=${local.db_iam_users.api},ride_portal=${local.db_iam_users.portal}"
+          value = "ride_api=${local.db_iam_users.api},ride_portal=${local.db_iam_users.portal},ride_prune=${local.db_iam_users.prune}"
         }
       }
     }

@@ -13,7 +13,9 @@
  *
  *   printf '%s' "$KEY" | gcloud secrets versions add google-maps-server-key --data-file=-
  *   printf '%s' "$SALT" | gcloud secrets versions add analytics-hash-salt --data-file=-
- *   gcloud secrets versions add firebase-service-account --data-file=./sa.json
+ *
+ * There is no Firebase key: FCM is sent as the API's own runtime account
+ * (iam.tf, threat model PU-2).
  *
  * `printf` rather than `echo`: echo appends a newline, which becomes part of the
  * secret and produces authentication failures that look nothing like a trailing
@@ -24,7 +26,6 @@ locals {
   secret_ids = [
     "google-maps-server-key",
     "analytics-hash-salt",
-    "firebase-service-account",
     "jwt-secret",
     # Phase 1 (November 2026). Each fails closed in production when missing.
     "portal-session-secret",
@@ -38,6 +39,8 @@ locals {
     # API and the portal sign in as their own service accounts and hold no
     # database password at all (ADR 0012, threat model IN-4).
     "database-migrate-url",
+    # No database-prune-url: the pruning job signs in as its own service account,
+    # like the API and the portal, as a member of ride_prune (ADR 0012).
   ]
 
   # One list per workload, so no secret is readable by a service that has no use
@@ -45,7 +48,6 @@ locals {
   api_secret_ids = [
     "google-maps-server-key",
     "analytics-hash-salt",
-    "firebase-service-account",
     "jwt-secret",
     "otp-hash-key",
     "field-encryption-key",
@@ -103,7 +105,7 @@ resource "google_secret_manager_secret_iam_member" "api_access" {
  * The portal reads only what it actually needs.
  *
  * It renders a dashboard from BigQuery and authenticates merchants. It has no use
- * for the Maps server key, the Firebase credentials, or the analytics salt — and
+ * for the Maps server key or the analytics salt — and
  * the salt in particular is what makes the pseudonymised ids in BigQuery
  * non-reversible, so the service that can *read* those ids is deliberately not
  * given the means to correlate them back.
@@ -122,3 +124,4 @@ resource "google_secret_manager_secret_iam_member" "migrator_access" {
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.migrator.email}"
 }
+
