@@ -92,8 +92,15 @@ SMS.
 - A refresh response lost in transit, followed by a retry with the old token, signs that user
   out (see the grace window above). Killing the app between receiving and storing a new token
   does the same.
-- Old families and used tokens accumulate. Nothing prunes them yet; a scheduled delete of rows
-  past their `expiresAt` is a Phase 5 job.
+- Old families and used tokens accumulate, about 96 token rows a day for a phone in use all day.
+  A nightly job deletes them (`packages/db/src/prune.ts`, `infra/gcp/prune.tf`, December 2026):
+  tokens 7 days after they expire, used or not, and families 30 days after they were revoked,
+  reached their 90-day end, or went idle past the 30-day token limit. A used token stays while it
+  can still be presented, because presenting it is what reveals a copied chain; deleting it
+  earlier would turn a replay into an "unknown token" and lose the revocation. Expired sign-in
+  codes go after 48 hours. Each run writes one `maintenance.prune` audit row with its counts;
+  the audit log itself is never pruned. Proved by `prune.int.test.ts` against Postgres. The job
+  is written, not deployed.
 - No suspension action exists in the portal yet (an admin edits `isActive`). When one is built,
   it should call `signOutEverywhere` as well; the refresh route refuses suspended users either
   way.

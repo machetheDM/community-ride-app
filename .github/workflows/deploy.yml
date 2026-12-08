@@ -46,6 +46,7 @@ env:
   API_SERVICE: community-ride-api
   PORTAL_SERVICE: community-ride-portal
   MIGRATE_JOB: community-ride-migrate
+  PRUNE_JOB: community-ride-prune
 
 jobs:
   preflight:
@@ -318,6 +319,17 @@ jobs:
           fi
           gcloud run jobs update "$MIGRATE_JOB" --region "$GCP_REGION" --image "$MIGRATE_IMAGE" --quiet
           gcloud run jobs execute "$MIGRATE_JOB" --region "$GCP_REGION" --wait
+
+      # The nightly prune runs the same image (infra/gcp/prune.tf). Moved only
+      # once this image's migrations have run, so it never queries an older schema.
+      - name: Point the pruning job at the new image
+        if: steps.exists.outputs.services == 'true' && env.RUN_MIGRATIONS == 'true'
+        run: |
+          if gcloud run jobs describe "$PRUNE_JOB" --region "$GCP_REGION" --format='value(metadata.name)' > /dev/null 2>&1; then
+            gcloud run jobs update "$PRUNE_JOB" --region "$GCP_REGION" --image "$MIGRATE_IMAGE" --quiet
+          else
+            echo "::notice title=No pruning job::$PRUNE_JOB does not exist yet; Terraform creates it with the migration job (docs/deploy.md step 8)."
+          fi
 
       - name: Note which revisions serve now (for roll-back)
         if: steps.exists.outputs.services == 'true'

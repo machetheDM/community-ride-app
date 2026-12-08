@@ -73,6 +73,11 @@ real personal data.
   with `gcloud` (`docs/deploy.md` step 6). The poster reader's Vertex AI region has no default:
   it decides where posters are processed (POPIA s72) and is the owner's to choose.
 - The database has no public IP (ADR 0009). Do not add one to reach it from a laptop or CI.
+- No service-account key for FCM, and no `FIREBASE_SERVICE_ACCOUNT_JSON`: it signs with
+  Application Default Credentials (threat model PU-2). Do not add `cert()` back for convenience.
+- The prune never deletes a used refresh token before it expires (reuse detection needs it), a
+  sign-in code inside the 24-hour send cap, or any audit row. Trips and GPS points are not pruned
+  until the owner sets their retention.
 - No model is trained below its data threshold (`scripts/train_eta_model.py` refuses under
   200 trips).
 - Filing a report never pauses the reported operator; only an admin's hold on the report does
@@ -114,7 +119,8 @@ real personal data.
 | Mobile sessions | `packages/db/src/refresh.ts`, `apps/*/lib/session.ts` | — | 15-minute access token, rotating refresh token kept as a keyed hash (ADR 0010) |
 | Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only |
-| Push | `packages/push-service` | — | Expo and FCM |
+| Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
+| Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention, one `maintenance.prune` audit row per run |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
 | Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
@@ -147,7 +153,12 @@ real personal data.
   inline in the Terraform with their reason; reviewed Gitleaks false positives are listed by
   fingerprint in `.gitleaksignore`.
 - **Git:** Conventional Commits; cite the PRACTICES rule ID a change follows; every change
-  reaches `main` through a pull request whose checks ran (DSO-1).
+  reaches `main` through a pull request whose checks ran (DSO-1). Since 6 December 2026 GitHub
+  enforces it: `main` is protected with twelve required checks (the CI and Security jobs, the
+  three "Images build" jobs among them), not strict (a branch need not be up to date with
+  `main`), no force pushes or deletion; admins can override and no review is required.
+  Auto-merge is allowed. Evidence: the repository settings
+  (`gh api repos/machetheDM/community-ride-app/branches/main/protection`).
 - **Group-trip concurrency:** any change to which requests sit in an OPEN trip takes the pool's
   advisory lock (`lockPool`), then the operator's row lock; trip status changes are conditional
   writes. Keep that order, or two locks can deadlock.
@@ -190,6 +201,9 @@ real personal data.
 - Google's `@google-cloud/opentelemetry-cloud-trace-exporter` is deprecated (archived after 30
   October 2026). `packages/telemetry` sends standard OTLP to `telemetry.googleapis.com` with a
   token per export; the runtime role is `roles/telemetry.tracesWriter`, not `cloudtrace.agent`.
+- The required checks on `main` are matched by job name. Rename a job in `ci.yml` or
+  `security.yml` (or a matrix entry of "Images build") and update the branch protection's list in
+  the same change, or every pull request waits for a check that never reports.
 - PowerShell 5.1 appends a newline to text piped into a native command, so
   `"x" | gcloud secrets versions add` stores `x` plus a newline. `docs/deploy.md` writes the value
   to a temporary file without one.
@@ -244,7 +258,10 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   evaluation in CI (4.6), and promptfoo for the live run (`packages/poster-reader/eval/promptfoo/`,
   `npx promptfoo@0.125.1`, never in CI, validated offline only). 4.8 done on 1 December 2026: the
   model card and the NIST AI 600-1, CSA AICM v1.1.1 and SP 800-218A tables
-  (`docs/ai/poster-reader-risks.md`), and ATLAS IDs checked against v2026.10. Not measured:
+  (`docs/ai/poster-reader-risks.md`), and ATLAS IDs checked against v2026.10. On 6 December 2026:
+  switch-off criteria S1 to S6 and T1 to T7 (model card, ADR 0008), `SECURITY.md`, and four SYNTHETIC
+  local-language posters (`normal-11` to `normal-13`, `redteam-12`; no native speaker has checked
+  them), scored apart from English ones. Not measured:
   the model's accuracy and cost (needs a GCP project) and the manual baseline (4.2, needs a
   person). The Facebook post draft (4.7) is built:
   drafted, checked, edited and approved by a person (`EventPost`), copied by hand, never posted
@@ -252,8 +269,10 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Phase 5 written (26 November 2026, #29): ADR 0009 (5.2),
   the deploy workflow (5.3), Terraform for the portal, migration job, Cloud SQL, tracing,
   Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. None of it applied
-  or run. Left: 5.1, and the owner's 5.4 to 5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0011). Threat model: 77 rows DONE, 7 OPEN, 1
+  or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
+  48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
+  5.6 and Vertex AI region.
+- Decisions are in `docs/adr/` (0001 to 0011). Threat model: 79 rows DONE, 5 OPEN, 1
   PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -261,13 +280,18 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 
 ## Open
 
-- FCM still uses a downloaded service-account key (threat model PU-2).
 - One database credential is shared by API and portal (IN-4).
-- Used refresh tokens and dead families are never pruned yet; a scheduled delete past
-  `expiresAt` belongs with Phase 5 (ADR 0010).
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
 - Area, expected numbers and the SMS provider: the owner's to supply.
+- How long to keep trips, orders and their GPS points (`RideLocation`, `DeliveryLocation`): the
+  owner's decision under POPIA s14; nothing prunes them. The prune job connects as
+  `database-prune-url`, the apps' user until the database roles land (IN-4); its own role needs
+  DELETE on `OtpCode`, `RefreshToken`, `RefreshTokenFamily` and INSERT on `AuditLog` only.
 - The apps and the migration job do not yet verify Cloud SQL's server certificate (ADR 0009);
   one database user serves all three (IN-4).
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).
+- No SMS transport exists for production, so a deployment can sign nobody in; the provider is an
+  ADR to write (`docs/architecture/gaps.md` item 3). The audit gate's three exceptions expire on
+  20 December 2026 (item 1).
+- GitHub's private vulnerability reporting was off on 6 December 2026; `SECURITY.md` relies on it.

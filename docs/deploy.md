@@ -15,10 +15,12 @@ This is `docs/PLAN.md` Phase 5. Claims are tagged (PRACTICES ALL-1):
 | Piece | State | Proof |
 |---|---|---|
 | Cloud Run: API, portal, migration job | CONFIGURED | `infra/gcp/cloudrun.tf` |
+| Nightly pruning job and its Cloud Scheduler trigger (ADR 0010) | CONFIGURED; the deletes are tested against Postgres | `infra/gcp/prune.tf`, `packages/db/src/prune.ts`, `apps/api/src/test/integration/prune.int.test.ts` |
+| FCM signed as the API's own account, no key (threat model PU-2) | CONFIGURED, granted when `fcm_enabled` is set; unit tests prove no key is read | `infra/gcp/iam.tf` (`api_fcm_sender`), `packages/push-service`, `apps/api/src/test/unit/notifications.test.ts` |
 | Cloud SQL, private IP only (ADR 0009) | CONFIGURED | `infra/gcp/database.tf`, `network.tf` |
 | Secret Manager containers, names only | CONFIGURED | `infra/gcp/secrets.tf` |
 | Workload Identity Federation, main only | CONFIGURED | `infra/gcp/iam.tf` |
-| Least-privilege accounts (API, portal, migrator, deployer) | CONFIGURED | `infra/gcp/iam.tf` |
+| Least-privilege accounts (API, portal, migrator, pruner, prune trigger, deployer) | CONFIGURED | `infra/gcp/iam.tf` |
 | Vertex AI call permission for the portal only | CONFIGURED, created only when the region is chosen | `iam.tf`, `google_project_iam_custom_role.model_caller` |
 | Spans to Cloud Trace | CONFIGURED; tests prove it is off by default | `packages/telemetry`, `apps/api/src/test/unit/telemetry.test.ts` |
 | Budget alert | CONFIGURED | `infra/gcp/main.tf` |
@@ -41,6 +43,7 @@ pricing calculator for `africa-south1` before each step that bills.
 | Artifact Registry | under $1 a month | cloud.google.com/artifact-registry/pricing: 0.5 GiB free, then $0.000136986 per GiB-hour (about $0.10 per GiB-month). Ten builds of three images kept, about 5 GiB |
 | Secret Manager | about $0.25 a month | cloud.google.com/secret-manager/pricing: 6 active versions and 10,000 accesses free a month, then $0.000082192 per version-hour (about $0.06 a month). Ten secrets |
 | Cloud Trace | $0 | cloud.google.com/products/observability/pricing: first 2.5 million spans a month per billing account free, then $0.20 a million |
+| Cloud Scheduler (the nightly prune) | $0 | cloud.google.com/scheduler/pricing: three jobs free a month per billing account, then $0.10 a job a month (from memory on 4 December 2026: confirm on the page). One job here. The job's own run, a few seconds a night, is inside Cloud Run's free tier |
 | Uptime check | $0 | same page: 1 million executions a month per project free. This check makes about 26,000 (3 regions, every 5 minutes) |
 | Alerting policy | $0 now | same page: Google will charge $0.35 a month per metric in a policy from no sooner than 1 September 2027 |
 | Vertex AI (poster reader) | not measured | depends on the model and region chosen in step 9; each call's tokens and cost are recorded (`ModelCall`) |
@@ -182,11 +185,14 @@ gcloud sql users create ride --instance=community-ride-pg --password=$dbPassword
 $dbHost = terraform output -raw cloud_sql_private_ip
 Set-SecretValue database-url "postgresql://ride:$dbPassword@${dbHost}:5432/community_ride?sslmode=no-verify"
 Set-SecretValue database-migrate-url "postgresql://ride:$dbPassword@${dbHost}:5432/community_ride?sslmode=require&sslaccept=accept_invalid_certs"
+Set-SecretValue database-prune-url "postgresql://ride:$dbPassword@${dbHost}:5432/community_ride?sslmode=no-verify"
 Remove-Variable dbPassword
 ```
 
-The two strings differ because the apps' driver (`pg`) and Prisma's migration engine read `sslmode`
-differently. Both encrypt; neither yet checks the server's certificate (ADR 0009, open item).
+The pruning job connects with the apps' driver (`pg`), so its string has the apps' form; it is its
+own secret so that, once the database roles land (threat model IN-4), it alone can change to a user
+that may delete expired sign-in rows and nothing else. The migration string differs because the
+apps' driver and Prisma's migration engine read `sslmode` differently. Both encrypt; neither yet checks the server's certificate (ADR 0009, open item).
 **Confirm on the first deploy** that the migration job and `/api/health/ready` connect with them.
 
 The keys the apps generate nothing for. Each is made once and never seen again:
@@ -197,16 +203,34 @@ foreach ($s in "jwt-secret", "analytics-hash-salt", "portal-session-secret", "ot
 }
 ```
 
-The Maps server key (create it first, `infra/gcp/README.md` step 5) and the Firebase key (threat
-model PU-2, to be removed):
+The Maps server key (create it first, `infra/gcp/README.md` step 5):
 
 ```powershell
 Set-SecretValue google-maps-server-key (Read-Host "Maps server key")
-gcloud secrets versions add firebase-service-account --data-file=.\firebase-sa.json
-Remove-Item .\firebase-sa.json
 ```
 
 `Read-Host` keeps the key out of your PowerShell history.
+
+**Push through FCM: no key to download** (threat model PU-2). The API signs FCM calls as its own
+runtime account, so there is no Firebase secret. Leave `fcm_enabled` off until a development or
+EAS build of the apps issues native FCM tokens; Expo carries every push until then. To turn it on:
+
+1. In the Firebase console, **Add project** and choose the existing `community-ride-prod` Google
+   Cloud project, so Firebase uses it rather than creating a second one. Check that **Project
+   settings → Cloud Messaging** shows the Firebase Cloud Messaging API (V1) enabled.
+2. Never press **Generate new private key** under Service accounts. If a key was ever downloaded,
+   delete it there and in **IAM & Admin → Service accounts → Keys**.
+3. Optional, narrower: check whether the send permission can go in a custom role. If this prints
+   `cloudmessaging.messages.create` with `SUPPORTED`, a role holding that one permission can replace
+   `roles/firebasecloudmessaging.admin` in `iam.tf`:
+
+   ```powershell
+   gcloud iam list-testable-permissions //cloudresourcemanager.googleapis.com/projects/community-ride-prod --filter="name:cloudmessaging.messages.create" --format="value(name,customRolesSupportLevel)"
+   ```
+
+4. Set `fcm_enabled = true` in `terraform.tfvars` and run `terraform apply`. That grants the API's
+   account the FCM role and sets `FCM_ENABLED=true` on the service. On the first FCM push the API
+   logs `Firebase Admin initialised with Application Default Credentials`.
 
 ## 7. GitHub: variables, not secrets, and a reviewer
 
@@ -248,10 +272,12 @@ terraform plan -out=services.tfplan
 terraform apply services.tfplan
 ```
 
-Run the first migration by hand, then deploy through the workflow from now on:
+Run the first migration by hand, then the first prune (it should report zero deletes and write one
+`maintenance.prune` audit row), then deploy through the workflow from now on:
 
 ```powershell
 gcloud run jobs execute community-ride-migrate --region africa-south1 --wait
+gcloud run jobs execute community-ride-prune --region africa-south1 --wait
 gh workflow run deploy.yml --ref main
 gh run watch
 ```
