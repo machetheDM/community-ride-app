@@ -80,7 +80,7 @@ describe("parseComplexForm", () => {
 
 describe("slugify", () => {
   it("makes a lower-case, hyphenated slug and drops accents and punctuation", () => {
-    expect(slugify("Mall @ Ga-Rankuwa — Phase 2")).toBe("mall-ga-rankuwa-phase-2");
+    expect(slugify("Mall @ Riverside — Phase 2")).toBe("mall-riverside-phase-2");
     expect(slugify("Café Élan")).toBe("cafe-elan");
   });
 });

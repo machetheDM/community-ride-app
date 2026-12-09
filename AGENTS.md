@@ -63,6 +63,10 @@ real personal data.
 ## Refusals (deliberate, do not "fix")
 
 - Seed data never contains a realistic 13-digit ID number; it uses `DEMO-…` values.
+- The synthetic posters (`packages/poster-reader/eval/cases.json`, drawn by `make_posters.py`) and
+  the post cases name invented places only. The demo event shows `normal-01` in the apps and on the
+  public page, where screenshots and clips are taken for others to see: a real town or venue there
+  reads as a partnership that does not exist and names the area.
 - The Maps stand-in (`apps/api/src/lib/maps-standin.ts`) answers only when NODE_ENV is
   `development`, MAPS_DEV_STANDIN is `true` and there is no Maps key (`mapsStandinActive`). Do not
   widen it: in production a missing key is a 503, never invented places or estimated fares.
