@@ -41,13 +41,13 @@ const EVENT: PostInput = {
   title: "Summer Jam 2026",
   startsAt: new Date("2026-12-12T12:00:00Z"),
   endsAt: new Date("2026-12-12T21:00:00Z"),
-  venueName: "Mabopane Lifestyle Resort",
+  venueName: "Sunset Valley Lifestyle Resort",
   ticketInfo: "Early bird R100 | Gate R150",
   description: "DJs, food stalls and a pool party.",
   pageUrl: PAGE,
 };
 
-const GOOD = "Summer Jam 2026, Saturday 12 December from 14:00 at Mabopane Lifestyle Resort.\nEarly bird R100, R150 at the gate.";
+const GOOD = "Summer Jam 2026, Saturday 12 December from 14:00 at Sunset Valley Lifestyle Resort.\nEarly bird R100, R150 at the gate.";
 const answer = (text: string, extra: Record<string, unknown> = {}) => JSON.stringify({ text, ...extra });
 const reasons = (text: string, input = EVENT) => postProblems(text, input).map((p) => p.reason);
 
