@@ -7,6 +7,7 @@ import { ok, created } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { getPagination, paginatedResponse } from "@/lib/pagination";
 import { geocodeCached, getMapsConfig, maps, withMaps } from "@/lib/maps";
+import { chargeMaps } from "@/lib/rate-limit";
 import { calculateFare, loadPricingPolicy } from "@/lib/fare";
 import { sendPushToMany } from "@/lib/notifications";
 import { logger } from "@/lib/logger";
@@ -80,6 +81,16 @@ async function resolveEndpoint(
 export const POST = withErrorHandler(async (req: NextRequest) => {
   const viewer = await requireViewer(req);
   const body = await parseBody(req, rideCreateSchema);
+
+  // Every booking routes the trip, and geocodes each end the app sent no point
+  // for. Those are billed Maps calls like the ones behind /api/maps/*, and used
+  // to have no limit at all (threat model RD-13): counted against the account
+  // before any is made, so a refused booking spends nothing.
+  const missingPoints = [
+    [body.pickupLat, body.pickupLng],
+    [body.dropoffLat, body.dropoffLng],
+  ].filter(([lat, lng]) => typeof lat !== "number" || typeof lng !== "number").length;
+  chargeMaps(viewer.userId, 1 + missingPoints);
 
   // Both endpoints resolved before pricing — every ride now carries real
   // coordinates instead of the 0,0 default that used to land every trip in the

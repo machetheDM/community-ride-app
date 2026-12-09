@@ -293,11 +293,13 @@ three lines, `… is a member of ride_api`, `… of ride_portal` and `… of rid
 gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="community-ride-migrate" AND textPayload:"is a member of"' --limit 3 --format="value(textPayload)"
 ```
 
-Then the API must answer `"db":"connected"`, which proves IAM sign-in and certificate verification
-together (it refuses an unverified server on Cloud Run):
+Then the API's readiness check must answer `{"status":"ok"}`. It answers that only when the
+database does, so it proves IAM sign-in and certificate verification together (the API refuses an
+unverified server on Cloud Run). `/api/health` alone proves nothing here: it never touches the
+database (threat model IN-11).
 
 ```powershell
-Invoke-RestMethod "$(terraform output -raw api_url)/api/health"
+Invoke-RestMethod "$(terraform output -raw api_url)/api/health/ready"
 ```
 
 If it says "permission denied" or the job says a user does not exist, stop and read ADR 0012

@@ -97,6 +97,15 @@ real personal data.
 - An access token without `typ: "access"`, or older than 15 minutes, is refused: no fallback
   for the old 30-day tokens. A refresh token presented a second time revokes its whole family,
   with no grace window until `auth.refresh.reuse` rows show one is needed (ADR 0010).
+- The portal's `script-src` has no `'unsafe-inline'`: scripts run by the request's nonce
+  (`src/proxy.ts`), so every page renders per request (`connection()` in the root layout). Do
+  not prerender a portal page or put a CSP back in `next.config.ts`: a prerendered page's
+  scripts carry no nonce and the page never hydrates.
+- `/api/health` is liveness and never touches the database; the database check is
+  `/api/health/ready`, cached per instance (IN-11). Cloud Run's liveness probe stays on the
+  former: a database outage must not restart every instance.
+- Billed Maps calls are limited per account (`chargeMaps`), never per address, booking
+  included; the arrival check makes one routes call per ride per minute (RD-13).
 
 ---
 
@@ -106,7 +115,7 @@ real personal data.
 |---|---|---|---|
 | API | `apps/api` | 3000 | Next.js 16 route handlers. Request hook is `src/proxy.ts` (Next 16 renamed middleware), `/api` only |
 | Public event pages | `apps/api/src/app/e` | 3000 | Server-rendered, headers in `apps/api/next.config.ts` (ADR 0005) |
-| Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions |
+| Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions. Request hook `src/proxy.ts` sets the nonce CSP (`src/lib/csp.ts`) |
 | Customer app | `apps/customer-app` | — | Expo SDK 58, React Native 0.88, React 19.3.0 (exact) |
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api`, `ride_portal` and `ride_prune` with per-table grants (`8_db_roles`, ADR 0012) |
@@ -275,7 +284,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0012). Threat model: 79 rows DONE, 5 OPEN, 1
+- Decisions are in `docs/adr/` (0001 to 0012). Threat model: 80 rows DONE, 4 OPEN, 1
   PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -283,7 +292,6 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 
 ## Open
 
-- The portal's CSP allows inline scripts until a nonce is set per request.
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
 - Area, expected numbers and the SMS provider: the owner's to supply.

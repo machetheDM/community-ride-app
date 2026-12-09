@@ -140,5 +140,5 @@ and changes only `tokenVersion` on a user.
   - `pg` with the CA and a token-callback password signed in over TLS; with the wrong CA it was
     refused.
 - Not yet measured: a real Cloud SQL instance. The first deploy must confirm three things. The job
-  logs all three memberships. `/api/health` answers `connected`. And
+  logs all three memberships. `/api/health/ready` answers `{"status":"ok"}`. And
   `SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()` is `true` (`docs/deploy.md` step 8).

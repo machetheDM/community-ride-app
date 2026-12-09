@@ -11,6 +11,7 @@ import { orderListScope, orderRelation, storeOrderRefusal } from "@/lib/policy";
 import { orderSelect, presentOrder } from "@/lib/views";
 import { deliveryFeeFor, newHandoverCode, outsideZoneRefusal } from "@/lib/delivery";
 import { geocodeCached, withMaps } from "@/lib/maps";
+import { chargeMaps } from "@/lib/rate-limit";
 
 /** What pricing and the zone check read about the store and its complex. */
 const storeForOrder = {
@@ -89,7 +90,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 
   // Outside the transaction: a geocode is a network call, and a transaction must
   // not hold its locks while one runs. The store is read again inside it.
-  const dropoff = await deliveryPoint(body);
+  const dropoff = await deliveryPoint(viewer.userId, body);
 
   const order = await auditRefusals(
     viewer,
@@ -201,7 +202,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
  * `withMaps` turns a missing Maps key into a 503, and the geocode cache means a
  * repeated address costs one billable call, not one per order.
  */
-async function deliveryPoint(body: {
+async function deliveryPoint(userId: string, body: {
   storeId: string;
   deliveryAddress: string;
   deliveryLat?: number;
@@ -222,6 +223,8 @@ async function deliveryPoint(body: {
     select: { complex: { select: { isActive: true } } },
   });
   if (!store?.complex?.isActive) return null;
+  // A billed call like booking's, under the same per-account limits (RD-13).
+  chargeMaps(userId);
   const found = await withMaps(() => geocodeCached(body.deliveryAddress));
   return { lat: found.lat, lng: found.lng };
 }

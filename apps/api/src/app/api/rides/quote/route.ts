@@ -4,7 +4,7 @@ import { parseBody, fareQuoteSchema } from "@/lib/validate";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { getMapsConfig, maps, withMaps } from "@/lib/maps";
-import { mapsLimiter } from "@/lib/rate-limit";
+import { chargeMaps } from "@/lib/rate-limit";
 import { calculateFare, loadPricingPolicy, VEHICLE_RATES } from "@/lib/fare";
 
 /**
@@ -22,8 +22,8 @@ import { calculateFare, loadPricingPolicy, VEHICLE_RATES } from "@/lib/fare";
 export const POST = withErrorHandler(async (req: NextRequest) => {
   // An active account, not just a signature: every quote is a billable Routes
   // call, and a suspended account's 30-day token must not keep spending them.
-  await requireActiveUser(req);
-  mapsLimiter(req);
+  const { userId } = await requireActiveUser(req);
+  chargeMaps(userId);
 
   const { origin, destination } = await parseBody(req, fareQuoteSchema);
 

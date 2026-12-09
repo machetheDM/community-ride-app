@@ -2,8 +2,8 @@
  * An uptime check on the API with an alert by email (docs/PLAN.md 5.5).
  *
  * Created only when the API exists and `alert_email` is set. The check calls
- * /api/health from three regions every five minutes; the alert fires when two
- * or more regions fail for five minutes. Uptime checks are free up to a million
+ * /api/health/ready (readiness, database included) from three regions every
+ * five minutes; the alert fires when two or more regions fail for five minutes. Uptime checks are free up to a million
  * executions a project a month, and this makes about 26,000 (docs/deploy.md).
  *
  * Email first, because it needs no other account. A phone push (the Cloud
@@ -30,7 +30,7 @@ resource "google_monitoring_notification_channel" "owner_email" {
 resource "google_monitoring_uptime_check_config" "api_health" {
   count = local.uptime_on ? 1 : 0
 
-  display_name = "API /api/health"
+  display_name = "API /api/health/ready"
   timeout      = "10s"
   period       = "300s"
 
@@ -38,7 +38,7 @@ resource "google_monitoring_uptime_check_config" "api_health" {
   selected_regions = ["EUROPE", "USA", "SOUTH_AMERICA"]
 
   http_check {
-    path         = "/api/health"
+    path         = "/api/health/ready"
     port         = 443
     use_ssl      = true
     validate_ssl = true
@@ -86,7 +86,7 @@ resource "google_monitoring_alert_policy" "api_down" {
   notification_channels = [google_monitoring_notification_channel.owner_email[0].id]
 
   documentation {
-    content   = "The API's /api/health failed from two or more regions for five minutes. Rollback steps: docs/deploy.md, 'Roll back'."
+    content   = "The API's /api/health/ready failed from two or more regions for five minutes. Rollback steps: docs/deploy.md, 'Roll back'."
     mime_type = "text/markdown"
   }
 }

@@ -140,9 +140,42 @@ export const refreshLimiter = rateLimit({ windowMs: 60_000, maxRequests: 30 });
  * Autocomplete is looser because typing an address legitimately fires a request per
  * keystroke — and it is the one Maps SKU that stays free at any volume, provided
  * the session token is used, so the cost pressure there is much lower.
+ *
+ * Every Maps route is signed in, so these key on the account (`userId` from the
+ * verified token), never on an address: one account cannot spread its calls over
+ * many addresses, and many phones behind one carrier address do not share one
+ * allowance (threat model RD-13). Use `chargeMaps` for billed calls, which also
+ * counts the daily cap; `autocompleteLimiter.hit(userId)` for autocomplete.
  */
 export const mapsLimiter = rateLimit({ windowMs: 60_000, maxRequests: 20 });
 export const autocompleteLimiter = rateLimit({ windowMs: 60_000, maxRequests: 100 });
+
+/**
+ * Billed Maps calls an account may cause in a day: geocodes, routes and ETAs,
+ * whether through `/api/maps/*`, a quote or a booking.
+ *
+ * A customer who quotes and books a few trips uses a handful; a driver who opens
+ * a route for each of twenty trips uses about forty. 200 covers both with room,
+ * and caps one account at about $1 a day at Google's $5 per 1,000.
+ *
+ * Process-local like every limiter here: across N instances an account could
+ * reach N times this, and a restart forgets it. The hard ceiling on the whole
+ * bill is the API quota on the server key, which is Terraform's (RD-13).
+ */
+export const MAPS_CALLS_PER_DAY = 200;
+export const mapsDailyLimiter = rateLimit({ windowMs: 24 * 60 * 60_000, maxRequests: MAPS_CALLS_PER_DAY });
+
+/**
+ * Counts `calls` billed Maps calls against an account, per minute and per day,
+ * before they are made. Throws RateLimitError (429) over either limit, so a
+ * refused request spends nothing.
+ */
+export function chargeMaps(userId: string, calls = 1): void {
+  for (let i = 0; i < calls; i++) {
+    mapsLimiter.hit(userId);
+    mapsDailyLimiter.hit(userId);
+  }
+}
 
 /**
  * Reports, per account: a burst limit in front of the daily cap that

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "@jest/globals";
-import { haversineKm } from "@/lib/arrival";
+import { ETA_LOOKUP_INTERVAL_MS, __resetArrivalNotifications, claimEtaLookup, haversineKm } from "@/lib/arrival";
 
 /**
  * The straight-line filter is a cost control, not a UX nicety: it decides whether a
@@ -43,5 +43,25 @@ describe("haversineKm", () => {
 
   it("puts a driver in the next township outside it, so no billable call is made", () => {
     expect(haversineKm(SOWETO, JOHANNESBURG)).toBeGreaterThan(3);
+  });
+});
+
+describe("claimEtaLookup (threat model RD-13)", () => {
+  it("allows one billable lookup per ride per interval, and the next once it has passed", () => {
+    __resetArrivalNotifications();
+    const t = 5_000_000;
+
+    expect(claimEtaLookup("ride_a", t)).toBe(true);
+    expect(claimEtaLookup("ride_a", t + 15_000)).toBe(false);
+    expect(claimEtaLookup("ride_a", t + ETA_LOOKUP_INTERVAL_MS - 1)).toBe(false);
+    expect(claimEtaLookup("ride_a", t + ETA_LOOKUP_INTERVAL_MS)).toBe(true);
+  });
+
+  it("throttles each ride on its own", () => {
+    __resetArrivalNotifications();
+
+    expect(claimEtaLookup("ride_b", 1_000)).toBe(true);
+    expect(claimEtaLookup("ride_c", 1_001)).toBe(true);
+    expect(claimEtaLookup("ride_b", 1_002)).toBe(false);
   });
 });
