@@ -57,13 +57,13 @@ resource "google_cloud_run_v2_job" "prune" {
           value = "production"
         }
 
-        env {
-          name = "DATABASE_URL"
-          value_source {
-            secret_key_ref {
-              secret  = google_secret_manager_secret.runtime["database-prune-url"].secret_id
-              version = "latest"
-            }
+        # No password: the job signs in as its own service account, a member
+        # of ride_prune, and verifies the server's certificate (ADR 0012).
+        dynamic "env" {
+          for_each = local.prune_db_env
+          content {
+            name  = env.key
+            value = env.value
           }
         }
       }
@@ -72,7 +72,8 @@ resource "google_cloud_run_v2_job" "prune" {
 
   depends_on = [
     google_billing_budget.monthly,
-    google_secret_manager_secret_iam_member.pruner_access,
+    google_project_iam_member.db_login,
+    google_sql_user.workload,
     google_sql_database.ride,
   ]
 

@@ -7,3 +7,8 @@
 # idempotency key a portal form carries so a double submit records once), named
 # KEY in a unit test. Not a credential.
 6cb189572ed0fd12eb7c88b3c2e82dccd2031316:apps/api/src/test/unit/operator-forms.test.ts:generic-api-key:10
+# Reviewed 6 December 2026: a private key made for one unit test
+# (apps/api/src/test/unit/db-connection.test.ts), so a fake database server can speak
+# TLS with a Cloud SQL-shaped certificate. It protects nothing and nothing trusts its
+# CA outside that test (fixtures/db-tls/README.md, ADR 0012).
+df2cde0c7d4e87ca09af2d58c3bda669fc6dfdb6:apps/api/src/test/unit/fixtures/db-tls/server.key:private-key:1

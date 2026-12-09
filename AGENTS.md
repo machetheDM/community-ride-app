@@ -73,6 +73,10 @@ real personal data.
   with `gcloud` (`docs/deploy.md` step 6). The poster reader's Vertex AI region has no default:
   it decides where posters are processed (POPIA s72) and is the owner's to choose.
 - The database has no public IP (ADR 0009). Do not add one to reach it from a laptop or CI.
+- No app role gets `DELETE`, or `UPDATE` on `LedgerEntry` or `AuditLog` (ADR 0012); the prune's
+  role, `ride_prune`, may delete from the three sign-in tables and nothing else. No database
+  connection on Cloud Run skips verifying the server: `connection.ts` throws instead. Do not add
+  `sslmode=no-verify` or `sslaccept=accept_invalid_certs` back.
 - No service-account key for FCM, and no `FIREBASE_SERVICE_ACCOUNT_JSON`: it signs with
   Application Default Credentials (threat model PU-2). Do not add `cert()` back for convenience.
 - The prune never deletes a used refresh token before it expires (reuse detection needs it), a
@@ -114,7 +118,8 @@ real personal data.
 | Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions. Request hook `src/proxy.ts` sets the nonce CSP (`src/lib/csp.ts`) |
 | Customer app | `apps/customer-app` | — | Expo SDK 58, React Native 0.88, React 19.3.0 (exact) |
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK |
-| Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations` |
+| Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api`, `ride_portal` and `ride_prune` with per-table grants (`8_db_roles`, ADR 0012) |
+| Database connection | `packages/db/src/connection.ts`, `packages/db/scripts/migrate-job.ts` | — | `@ride/db/connection`: verifies Cloud SQL's server CA, IAM sign-in for the services; the migration job's entry point, with a verifying tunnel for Prisma's engine |
 | Shared crypto and audit | `packages/db/src/{crypto,audit}.ts` | — | `@ride/db/crypto`, `recordAudit` |
 | Mobile sessions | `packages/db/src/refresh.ts`, `apps/*/lib/session.ts` | — | 15-minute access token, rotating refresh token kept as a keyed hash (ADR 0010) |
 | Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
@@ -137,6 +142,10 @@ real personal data.
   still hold CRLF; scripted edits must cope with both.
 - **Schema changes are migrations**, never `db push`. The generated client is not committed;
   turbo runs `prisma generate` first.
+- **A migration that adds a table grants it** to `ride_api`, `ride_portal` or `ride_prune` in the same file,
+  or adds it to `NO_APP_ACCESS` in `db-roles.int.test.ts` (ADR 0012). A new query on a table an
+  app could not touch needs a grant too: the API's show up in the integration suite, which runs
+  every route as `ride_api`; the portal's do not.
 - **Tests never reach the network.** `apps/api/src/test/setup.ts` stubs `fetch`; libraries
   with their own HTTP stack (the BigQuery client) are replaced by injected stand-ins.
 - **Tests that need Postgres use a throwaway Docker container on 127.0.0.1** and refuse any
@@ -188,6 +197,9 @@ real personal data.
 - Gitleaks 8.30's `[[allowlists]]` did not match as documented; `.gitleaksignore`
   fingerprints did.
 - `PRACTICES.md` has no TST rule: cite only IDs that exist (ALL, ML, DSO, DS, SEC, ARC).
+- Prisma's schema engine (`prisma migrate`) cannot verify Cloud SQL's certificate: strict mode
+  fails with "IP address mismatch" (it names the instance, not the IP), and every other mode
+  checks nothing. The migration job runs it through `migrate-job.ts`'s verifying tunnel.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
   under `.claude/worktrees/`): on Windows the backslash before `.claude` is read as a glob
   escape in `testMatch`. Run there with `-- "--testMatch=**/src/test/unit/**/*.test.ts"`.
@@ -272,7 +284,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0011). Threat model: 79 rows DONE, 5 OPEN, 1
+- Decisions are in `docs/adr/` (0001 to 0012). Threat model: 80 rows DONE, 4 OPEN, 1
   PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -280,16 +292,14 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 
 ## Open
 
-- One database credential is shared by API and portal (IN-4).
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
 - Area, expected numbers and the SMS provider: the owner's to supply.
 - How long to keep trips, orders and their GPS points (`RideLocation`, `DeliveryLocation`): the
-  owner's decision under POPIA s14; nothing prunes them. The prune job connects as
-  `database-prune-url`, the apps' user until the database roles land (IN-4); its own role needs
-  DELETE on `OtpCode`, `RefreshToken`, `RefreshTokenFamily` and INSERT on `AuditLog` only.
-- The apps and the migration job do not yet verify Cloud SQL's server certificate (ADR 0009);
-  one database user serves all three (IN-4).
+  owner's decision under POPIA s14; nothing prunes them.
+- Database identities and server verification (IN-4, ADR 0012) are tested locally only: confirm
+  on the first deploy (`docs/deploy.md` step 8). The portal has no route-level tests, so a portal
+  page that starts reading a new table needs its grant added by hand.
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).
 - No SMS transport exists for production, so a deployment can sign nobody in; the provider is an
   ADR to write (`docs/architecture/gaps.md` item 3). The audit gate's three exceptions expire on

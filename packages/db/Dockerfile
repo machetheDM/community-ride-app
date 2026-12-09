@@ -1,9 +1,11 @@
 # syntax=docker/dockerfile:1
 #
 # The database jobs' image: Prisma's CLI, the migrations, and the nightly prune.
-# By default it runs `prisma migrate deploy` once against the private Cloud SQL
-# database and exits (infra/gcp/cloudrun.tf, google_cloud_run_v2_job.migrate;
-# ADR 0009). The pruning job runs the same image with another command,
+# By default it runs the migration job (scripts/migrate-job.ts): `prisma migrate
+# deploy` against the private Cloud SQL database through a tunnel that verifies
+# the server's certificate, then each workload's database user gets its group
+# role, and it exits (infra/gcp/cloudrun.tf, google_cloud_run_v2_job.migrate;
+# ADR 0009, ADR 0012). The pruning job runs the same image with another command,
 # `tsx scripts/prune.ts` (infra/gcp/prune.tf). No app code is in it, and it
 # serves nothing.
 #
@@ -44,6 +46,7 @@ COPY --chown=migrator:nodejs packages/db/prisma/migrations ./packages/db/prisma/
 # The prune: its source with the client generated above, and its entry point.
 COPY --from=deps --chown=migrator:nodejs /repo/packages/db/src ./packages/db/src
 COPY --chown=migrator:nodejs packages/db/scripts/prune.ts ./packages/db/scripts/prune.ts
+COPY --chown=migrator:nodejs packages/db/scripts/migrate-job.ts ./packages/db/scripts/migrate-job.ts
 
 USER migrator
 WORKDIR /repo/packages/db
@@ -55,7 +58,9 @@ ENV PRISMA_HIDE_UPDATE_MESSAGE=1
 # the absence is a decision (Checkov CKV_DOCKER_2).
 HEALTHCHECK NONE
 
-# DATABASE_URL arrives from Secret Manager (database-migrate-url, or for the prune
-# database-prune-url). Exits non-zero on any failed migration, which fails the job
-# and stops the deploy.
-CMD ["/repo/node_modules/.bin/prisma", "migrate", "deploy"]
+# The migration job's DATABASE_URL arrives from Secret Manager
+# (database-migrate-url), the server CA and the role memberships from Terraform;
+# the prune signs in with IAM and needs no secret (ADR 0012). Exits non-zero on
+# any failed migration, refused server or missing membership, which fails the job
+# and stops the deploy. tsx is @ride/db's own devDependency, installed above.
+CMD ["/repo/node_modules/.bin/tsx", "scripts/migrate-job.ts"]
