@@ -2,9 +2,9 @@
  * Puts the demo data where the testers' phones are, and adds what the events
  * lane needs (docs/phone-testing.md).
  *
- * The rest of the seed creates its stores and demo trips in Soweto. A phone in
+ * The rest of the seed creates its stores and demo trips around a default centre. A phone in
  * another town would see no store it can order from and no trip near it. Given a
- * centre (DEV_CENTER, "lat,lng"; Soweto when unset), this section:
+ * centre (DEV_CENTER, "lat,lng"; the seed's default when unset), this section:
  *  - moves the demo complex, the four stores, the demo order and the demo ride
  *    around that centre;
  *  - adds a partner venue, a published event a week ahead with a SYNTHETIC
@@ -114,12 +114,12 @@ export async function seedNearCenter(prisma: PrismaClient, center: LatLng = seed
         model: "Quantum",
         year: 2019,
         color: "White",
-        licensePlate: "MB 789 GP",
+        licensePlate: "DEMO 003",
         isApproved: true,
       },
     });
   }
-  done.push("1 minibus operator (Bongani Minibus, +27820000005, 15-seat Toyota Quantum MB 789 GP)");
+  done.push("1 minibus operator (Bongani Minibus, +27820000005, 15-seat Toyota Quantum DEMO 003)");
 
   // ── Operator documents, verified, for both drivers ─────────────
   const sipho = await prisma.user.findUniqueOrThrow({ where: { phone: "+27820000002" } });

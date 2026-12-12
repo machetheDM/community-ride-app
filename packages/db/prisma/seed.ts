@@ -35,7 +35,7 @@ async function main() {
       id: "complex-demo-junction",
       name: "Demo Junction Shopping Centre",
       slug: "demo-junction",
-      address: "1 Demo Junction Rd, Soweto",
+      address: "1 Demo Junction Rd, Demo Township",
       lat: -26.272,
       lng: 27.875,
       deliveryRadiusKm: 8,
@@ -54,7 +54,7 @@ async function main() {
       name: "Mama's Kitchen",
       description: "Home-cooked African meals delivered fresh to your door.",
       phone: "+27810000001",
-      address: "12 Mohlakeng St, Soweto",
+      address: "12 Demo Street, Demo Township",
       lat: -26.265,
       lng: 27.859,
       isOpen: true,
@@ -106,7 +106,7 @@ async function main() {
       name: "TownSquare Grocery",
       description: "Your neighbourhood spaza shop — everyday essentials fast.",
       phone: "+27810000001",
-      address: "45 Khumalo Ave, Alexandra",
+      address: "45 Demo Avenue, Demo Township East",
       lat: -26.102,
       lng: 28.099,
       isOpen: true,
@@ -159,7 +159,7 @@ async function main() {
       name: "Pharm24",
       description: "Medicines, vitamins & health essentials. Open 24 hours.",
       phone: "+27810000001",
-      address: "8 Nelson Mandela Drive, Tembisa",
+      address: "8 Demo Drive, Demo Township North",
       lat: -26.003,
       lng: 28.224,
       isOpen: false,
@@ -211,7 +211,7 @@ async function main() {
       name: "Kasi Fashion Hub",
       description: "Streetwear, sneakers and urban fashion from local designers.",
       phone: "+27810000001",
-      address: "22 Vilakazi St, Orlando West",
+      address: "22 Demo Road, Demo Township West",
       lat: -26.280,
       lng: 27.893,
       isOpen: true,
@@ -285,7 +285,7 @@ async function main() {
         model: "Corolla",
         year: 2020,
         color: "White",
-        licensePlate: "CR 123 GP",
+        licensePlate: "DEMO 001",
         isApproved: true,
       },
     });
@@ -322,7 +322,7 @@ async function main() {
         model: "Wave",
         year: 2021,
         color: "Red",
-        licensePlate: "BM 456 GP",
+        licensePlate: "DEMO 002",
         isApproved: true,
       },
     });
@@ -375,9 +375,9 @@ async function main() {
 
   // ── Delivery Zones ─────────────────────────────────────────────
   const zones = [
-    { id: "zone-soweto", name: "Soweto", fee: "20", lat: -26.265, lng: 27.859, radiusKm: 8 },
-    { id: "zone-alex", name: "Alexandra", fee: "25", lat: -26.102, lng: 28.099, radiusKm: 5 },
-    { id: "zone-tembisa", name: "Tembisa", fee: "30", lat: -26.003, lng: 28.224, radiusKm: 10 },
+    { id: "zone-demo-central", name: "Demo Zone Central", fee: "20", lat: -26.265, lng: 27.859, radiusKm: 8 },
+    { id: "zone-demo-east", name: "Demo Zone East", fee: "25", lat: -26.102, lng: 28.099, radiusKm: 5 },
+    { id: "zone-demo-north", name: "Demo Zone North", fee: "30", lat: -26.003, lng: 28.224, radiusKm: 10 },
   ];
 
   for (const z of zones) {
@@ -405,7 +405,7 @@ async function main() {
       storeId: kitchen.id,
       customerId: customerUser.id,
       status: "PENDING",
-      deliveryAddress: "5 Mooki St, Soweto",
+      deliveryAddress: "5 Demo Lane, Demo Township",
       deliveryLat: -26.27,
       deliveryLng: 27.86,
       subtotal: "154",
@@ -433,8 +433,8 @@ async function main() {
       customerId: customerUser.id,
       driverId: driver.id,
       status: "COMPLETED",
-      pickupAddress: "Soweto Mall, Soweto",
-      dropoffAddress: "Maponya Mall, Soweto",
+      pickupAddress: "Demo Mall, Demo Township",
+      dropoffAddress: "Demo Plaza, Demo Township",
       pickupLat: -26.265,
       pickupLng: 27.859,
       dropoffLat: -26.248,
@@ -483,8 +483,8 @@ async function main() {
   console.log(`   • 4 stores (Mama's Kitchen, TownSquare Grocery, Pharm24, Kasi Fashion Hub)`);
   console.log(`   • 8 categories`);
   console.log(`   • ${kitchenProducts.length + groceryProducts.length + pharmProducts.length + fashionProducts.length} products`);
-  console.log(`   • 1 driver (Sipho Driver, +27820000002, White Toyota Corolla CR 123 GP)`);
-  console.log(`   • 1 rider (Thandi Rider, +27820000003, Red Honda Wave BM 456 GP)`);
+  console.log(`   • 1 driver (Sipho Driver, +27820000002, White Toyota Corolla DEMO 001)`);
+  console.log(`   • 1 rider (Thandi Rider, +27820000003, Red Honda Wave DEMO 002)`);
   console.log(`   • 1 customer (Lerato Customer, +27830000004)`);
   console.log(`   • 1 admin (+27810000000)`);
   console.log(`   • 2 pricing configs, 3 delivery zones`);

@@ -23,7 +23,7 @@
 import type { Address, AutocompleteSuggestion, EtaResult, LatLng, RouteResult } from "@ride/maps-service";
 import { NoResultError } from "@ride/maps-service";
 
-/** Where the seed's demo data is: Soweto Mall, matching packages/db/prisma/seed.ts. */
+/** Where the seed's demo data is: the demo mall's point in packages/db/prisma/seed.ts. */
 export const DEFAULT_DEV_CENTER: LatLng = { lat: -26.265, lng: 27.859 };
 
 const ROAD_FACTOR = 1.3;
