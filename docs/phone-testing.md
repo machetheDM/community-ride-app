@@ -72,9 +72,9 @@ address, and sign-in is limited to ten requests a minute per address.
 | Role | Type after +27 | App | Notes |
 |---|---|---|---|
 | Customer (rides, orders, event seats) | `83 000 0004` (Lerato Customer) | Customer app | Has R150 in the demo wallet |
-| Car driver | `82 000 0002` (Sipho Driver) | Driver app | White Toyota Corolla, CR 123 GP; documents verified |
-| Minibus operator (event trips) | `82 000 0005` (Bongani Minibus) | Driver app | 15-seat Toyota Quantum, MB 789 GP; documents verified |
-| Scooter rider (deliveries) | `82 000 0003` (Thandi Rider) | Driver app | Red Honda Wave, BM 456 GP |
+| Car driver | `82 000 0002` (Sipho Driver) | Driver app | White Toyota Corolla, DEMO 001; documents verified |
+| Minibus operator (event trips) | `82 000 0005` (Bongani Minibus) | Driver app | 15-seat Toyota Quantum, DEMO 003; documents verified |
+| Scooter rider (deliveries) | `82 000 0003` (Thandi Rider) | Driver app | Red Honda Wave, DEMO 002 |
 | Merchant (all four demo stores) | `081 000 0001` (Demo Merchant) | Portal, http://localhost:3001 on the laptop | The portal's sign-in code prints in the portal window |
 | Admin | `081 000 0000` (Admin User) | Portal | Documents, reports, events |
 
