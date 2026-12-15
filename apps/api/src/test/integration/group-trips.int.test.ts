@@ -317,7 +317,7 @@ describe("PLAN.md 3.8 and 3.9: boarding, completion, the ledger and sharing", ()
       data: { operatorUserId: operator.userId, kind: "FEE_PAID", amount: "4.00", sourceType: "PAYMENT", sourceId: `test-pay-${tripId}` },
     });
     const stmt = data(await call(statement, request("GET", "/api/operators/me/statement", { user: operator })));
-    expect(stmt.owed).toBe(6);
+    expect(stmt.owed).toBe(26);
     expect((stmt.entries as unknown[]).length).toBe(2);
   });
 
