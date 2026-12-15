@@ -6,7 +6,7 @@ import { Plus } from "lucide-react";
 import { createComplex, type ComplexFormState } from "@/lib/actions";
 
 const inputClass =
-  "w-full bg-[#0f172a] border border-slate-700 focus:border-amber-500 rounded-lg px-3 py-2.5 text-sm text-slate-100 placeholder-slate-600 outline-none transition-colors";
+  "w-full bg-surface border border-line focus:border-ink rounded-lg px-3 py-2.5 text-sm text-ink placeholder-subtle outline-none transition-colors";
 
 function Field({
   name,
@@ -22,12 +22,12 @@ function Field({
 } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="block">
-      <span className="block text-xs font-medium text-slate-400 mb-1.5">{label}</span>
+      <span className="block text-xs font-medium text-muted mb-1.5">{label}</span>
       <input name={name} className={inputClass} aria-invalid={Boolean(error)} {...input} />
       {error ? (
-        <span role="alert" className="block text-xs text-red-400 mt-1">{error}</span>
+        <span role="alert" className="block text-xs text-danger mt-1">{error}</span>
       ) : hint ? (
-        <span className="block text-xs text-slate-500 mt-1">{hint}</span>
+        <span className="block text-xs text-muted mt-1">{hint}</span>
       ) : null}
     </label>
   );
@@ -39,7 +39,7 @@ function Submit() {
     <button
       type="submit"
       disabled={pending}
-      className="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-900 font-semibold text-sm rounded-lg px-4 py-2.5 transition-colors"
+      className="inline-flex items-center gap-2 bg-ink hover:bg-ink-2 disabled:opacity-60 text-on-ink font-semibold text-sm rounded-lg px-4 py-2.5 transition-colors"
     >
       <Plus size={16} />
       {pending ? "Adding…" : "Add complex"}
@@ -86,9 +86,9 @@ export function ComplexForm() {
       />
       <div className="md:col-span-2 flex items-center gap-4">
         <Submit />
-        {state.ok && <span className="text-sm text-emerald-400">Complex added.</span>}
+        {state.ok && <span className="text-sm text-ok">Complex added.</span>}
         {state.error && (
-          <span role="alert" className="text-sm text-red-400">
+          <span role="alert" className="text-sm text-danger">
             {state.error}
           </span>
         )}

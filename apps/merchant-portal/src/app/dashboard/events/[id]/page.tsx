@@ -215,7 +215,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="p-8 space-y-6">
-      <Link href="/dashboard/events" className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-amber-400">
+      <Link href="/dashboard/events" className="inline-flex items-center gap-1 text-sm text-muted hover:text-brand">
         <ArrowLeft size={14} /> Events
       </Link>
       <PageHeader
@@ -234,12 +234,12 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <Card>
-          <h2 className="text-sm font-semibold text-slate-100 mb-4">Poster</h2>
+          <h2 className="text-sm font-semibold text-ink mb-4">Poster</h2>
           {event.posterSha256 ? (
             // eslint-disable-next-line @next/next/no-img-element -- an admin-only, same-origin preview; next/image adds nothing here
             <img src={`/dashboard/events/${event.id}/poster`} alt={`Poster for ${event.title}`} className="max-h-96 rounded-lg mb-4" />
           ) : (
-            <p className="text-sm text-slate-400 mb-4">No poster yet.</p>
+            <p className="text-sm text-muted mb-4">No poster yet.</p>
           )}
           {event.status === "DRAFT" ? (
             <ActionForm
@@ -259,33 +259,33 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
               ]}
             />
           ) : (
-            <p className="text-xs text-slate-500">A published event&apos;s poster is fixed: it is already in the shared previews.</p>
+            <p className="text-xs text-muted">A published event&apos;s poster is fixed: it is already in the shared previews.</p>
           )}
         </Card>
 
         <Card>
-          <h2 className="text-sm font-semibold text-slate-100 mb-4">Links to share</h2>
+          <h2 className="text-sm font-semibold text-ink mb-4">Links to share</h2>
           {event.status === "PUBLISHED" ? (
             <ul className="space-y-3">
               {shareLinks.map((l) => (
                 <li key={l.label}>
-                  <p className="text-xs text-slate-400">{l.label}</p>
-                  <code className="text-xs text-amber-300 break-all">{l.url}</code>
+                  <p className="text-xs text-muted">{l.label}</p>
+                  <code className="text-xs text-brand break-all">{l.url}</code>
                 </li>
               ))}
-              <li className="text-xs text-slate-500">
+              <li className="text-xs text-muted">
                 Each link counts its visits separately, so the funnel shows which channel brought people.
               </li>
             </ul>
           ) : (
-            <p className="text-sm text-slate-400">The links work once the event is published.</p>
+            <p className="text-sm text-muted">The links work once the event is published.</p>
           )}
         </Card>
       </div>
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-100 mb-1">Read the details off the poster</h2>
-        <p className="text-xs text-slate-500 mb-4">
+        <h2 className="text-sm font-semibold text-ink mb-1">Read the details off the poster</h2>
+        <p className="text-xs text-muted mb-4">
           A language model (Gemini on Vertex AI) proposes the details; you check them against the poster and apply what
           is right. It never publishes.
         </p>
@@ -293,8 +293,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       </Card>
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-100 mb-1">The Facebook post</h2>
-        <p className="text-xs text-slate-500 mb-4">
+        <h2 className="text-sm font-semibold text-ink mb-1">The Facebook post</h2>
+        <p className="text-xs text-muted mb-4">
           A language model (Gemini on Vertex AI) may draft it from the event&apos;s own details. You edit and approve it, then
           paste it into Facebook yourself. Nothing here posts.
         </p>
@@ -310,7 +310,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       </Card>
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-100 mb-4">Did promoting it pay?</h2>
+        <h2 className="text-sm font-semibold text-ink mb-4">Did promoting it pay?</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
           {[
             ["Page views", String(funnel.views)],
@@ -322,24 +322,24 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             ["Requests per view", funnel.requestsPerView === null ? "—" : `${Math.round(funnel.requestsPerView * 100)}%`],
             ["Spend per booked seat", funnel.spendPerBookedSeat === null ? "—" : rand(funnel.spendPerBookedSeat)],
           ].map(([label, value]) => (
-            <div key={label} className="bg-slate-800/50 rounded-lg p-3">
-              <p className="text-xs text-slate-400">{label}</p>
-              <p className="text-lg font-bold text-slate-100">{value}</p>
+            <div key={label} className="bg-sunken rounded-lg p-3">
+              <p className="text-xs text-muted">{label}</p>
+              <p className="text-lg font-bold text-ink">{value}</p>
             </div>
           ))}
         </div>
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-muted">
           Views by channel:{" "}
           {funnel.viewsByChannel.length ? funnel.viewsByChannel.map((v) => `${v.channel} ${v.count}`).join(" · ") : "none yet"}
         </p>
-        <p className="text-xs text-slate-500 mt-2">
+        <p className="text-xs text-muted mt-2">
           Fees are those owed from this event&apos;s completed group trips. Small numbers: one event is an anecdote, not a
           trend.
         </p>
       </Card>
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-100 mb-4">Promotion spend</h2>
+        <h2 className="text-sm font-semibold text-ink mb-4">Promotion spend</h2>
         <ActionForm
           action={recordSpend}
           hidden={{ eventId: event.id }}
@@ -360,14 +360,14 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           ]}
         />
         {event.spends.length > 0 && (
-          <ul className="mt-4 divide-y divide-slate-700">
+          <ul className="mt-4 divide-y divide-line">
             {event.spends.map((s) => (
               <li key={s.id} className="py-2 flex justify-between text-sm">
-                <span className="text-slate-300">
+                <span className="text-ink-2">
                   {s.spentOn.toISOString().slice(0, 10)} · {s.channel}
                   {s.note ? ` · ${s.note}` : ""}
                 </span>
-                <span className="text-slate-100">{rand(Number(s.amount))}</span>
+                <span className="text-ink">{rand(Number(s.amount))}</span>
               </li>
             ))}
           </ul>

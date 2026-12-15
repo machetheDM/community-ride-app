@@ -14,7 +14,7 @@ export default function HistoryScreen() {
         renderItem={() => null}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Ionicons name="time-outline" size={56} color="#334155" />
+            <Ionicons name="time-outline" size={56} color="#A9A9A4" />
             <Text style={styles.emptyTitle}>No trips yet</Text>
             <Text style={styles.emptySub}>Your completed rides and deliveries will appear here</Text>
           </View>
@@ -26,10 +26,10 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f172a" },
-  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "#1e293b" },
-  title: { fontSize: 22, fontWeight: "700", color: "#f8fafc" },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "#ECEBE6" },
+  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: "#141414" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 40 },
-  emptyTitle: { fontSize: 17, fontWeight: "700", color: "#475569" },
-  emptySub: { fontSize: 13, color: "#334155", textAlign: "center", lineHeight: 20 },
+  emptyTitle: { fontSize: 17, fontWeight: "700", color: "#8A8B87" },
+  emptySub: { fontSize: 13, color: "#A9A9A4", textAlign: "center", lineHeight: 20 },
 });

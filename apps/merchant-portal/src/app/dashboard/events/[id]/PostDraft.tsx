@@ -58,7 +58,7 @@ export function PostDraft({
   const [done, setDone] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  if (!published) return <p className="text-sm text-slate-400">A post is written once the event is published.</p>;
+  if (!published) return <p className="text-sm text-muted">A post is written once the event is published.</p>;
 
   const askForDraft = () => {
     setError(null);
@@ -92,12 +92,12 @@ export function PostDraft({
   return (
     <div className="space-y-4">
       {refusal ? (
-        <p className="text-sm text-slate-400">{refusal}. Write the post yourself below.</p>
+        <p className="text-sm text-muted">{refusal}. Write the post yourself below.</p>
       ) : (
         <button
           onClick={askForDraft}
           disabled={isPending}
-          className="bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-900 font-semibold text-sm rounded-lg px-4 py-2.5"
+          className="bg-ink hover:bg-ink-2 disabled:opacity-60 text-on-ink font-semibold text-sm rounded-lg px-4 py-2.5"
         >
           {isPending ? "Working…" : draft ? "Draft another Facebook post" : "Draft a Facebook post"}
         </button>
@@ -105,23 +105,23 @@ export function PostDraft({
 
       {draft && (
         <div className="space-y-2">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             Draft {draft.createdAt} · {draft.model} · {draft.promptVersion} · {draft.latencyMs} ms
             {draft.inputTokens !== null ? ` · ${draft.inputTokens} + ${draft.outputTokens} tokens` : ""}
             {draft.costUsd !== null ? ` · $${draft.costUsd}` : " · no price configured"}
           </p>
-          {draft.problem && <p className="text-sm text-red-400">{draft.problem}</p>}
-          {draft.stale && <p className="text-sm text-amber-400">The event has changed since this draft. Draft again or write it yourself.</p>}
+          {draft.problem && <p className="text-sm text-danger">{draft.problem}</p>}
+          {draft.stale && <p className="text-sm text-brand">The event has changed since this draft. Draft again or write it yourself.</p>}
           {draft.setAside.length > 0 && (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
-              <p className="text-sm font-semibold text-amber-300 mb-1">The draft was set aside, not offered</p>
-              <ul className="space-y-1 text-xs text-slate-300">
+            <div className="rounded-lg border border-brand/30 bg-brand-soft p-3">
+              <p className="text-sm font-semibold text-brand mb-1">The draft was set aside, not offered</p>
+              <ul className="space-y-1 text-xs text-ink-2">
                 {draft.setAside.map((s, i) => (
                   <li key={i}>
                     It {s.reason}
                     {s.excerpt ? (
                       <>
-                        : <q className="text-slate-500">{s.excerpt}</q>
+                        : <q className="text-muted">{s.excerpt}</q>
                       </>
                     ) : null}
                   </li>
@@ -133,7 +133,7 @@ export function PostDraft({
       )}
 
       <div className="space-y-2">
-        <label htmlFor="post-text" className="block text-sm text-slate-300">
+        <label htmlFor="post-text" className="block text-sm text-ink-2">
           {fromDraft && usableDraft ? "The draft: read it, change what is wrong, then approve it" : "The post"}
         </label>
         <textarea
@@ -144,18 +144,18 @@ export function PostDraft({
           }}
           rows={7}
           maxLength={1500}
-          className="w-full rounded-lg bg-slate-900 border border-slate-700 p-3 text-sm text-slate-100"
+          className="w-full rounded-lg bg-canvas border border-line p-3 text-sm text-ink"
           placeholder="What the event is, when and where, the tickets, and an invitation to book a ride."
         />
-        <p className="text-xs text-slate-500">
-          The event&apos;s Facebook link is added at the end: <code className="text-amber-300 break-all">{link}</code>. Prices,
+        <p className="text-xs text-muted">
+          The event&apos;s Facebook link is added at the end: <code className="text-brand break-all">{link}</code>. Prices,
           dates, times and phone numbers must be the event&apos;s own; no other links, emails or @-tags.
         </p>
         <div className="flex gap-2 flex-wrap">
           <button
             onClick={approve}
             disabled={isPending || !text.trim()}
-            className="border border-amber-500 text-amber-400 hover:bg-amber-500/10 disabled:opacity-60 text-sm font-semibold rounded-lg px-4 py-2.5"
+            className="border border-ink text-brand hover:bg-brand-soft disabled:opacity-60 text-sm font-semibold rounded-lg px-4 py-2.5"
           >
             Approve this post
           </button>
@@ -165,7 +165,7 @@ export function PostDraft({
                 setText(usableDraft.text ?? "");
                 setFromDraft(true);
               }}
-              className="text-sm text-slate-400 hover:text-amber-400"
+              className="text-sm text-muted hover:text-brand"
             >
               Start again from the draft
             </button>
@@ -176,7 +176,7 @@ export function PostDraft({
                 setText("");
                 setFromDraft(false);
               }}
-              className="text-sm text-slate-400 hover:text-amber-400"
+              className="text-sm text-muted hover:text-brand"
             >
               Write it myself instead
             </button>
@@ -185,30 +185,30 @@ export function PostDraft({
       </div>
 
       {approved && (
-        <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-3 space-y-2">
-          <p className="text-sm font-semibold text-emerald-300">
+        <div className="rounded-lg border border-ok/25 bg-ok-soft p-3 space-y-2">
+          <p className="text-sm font-semibold text-ok">
             Approved {approved.approvedAt} · {approved.fromDraft ? "from a draft" : "written by hand"}
           </p>
           {approved.stale ? (
-            <p className="text-sm text-amber-400">The event has changed since this was approved. Approve a post again before you use it.</p>
+            <p className="text-sm text-brand">The event has changed since this was approved. Approve a post again before you use it.</p>
           ) : (
             <>
-              <pre className="whitespace-pre-wrap text-sm text-slate-100 font-sans">{approved.text}</pre>
-              <button onClick={copy} className="text-sm text-amber-400 hover:text-amber-300">
+              <pre className="whitespace-pre-wrap text-sm text-ink font-sans">{approved.text}</pre>
+              <button onClick={copy} className="text-sm text-brand hover:text-brand">
                 Copy the approved post
               </button>
-              <p className="text-xs text-slate-500">Paste it into the Facebook page yourself: nothing here posts to Facebook.</p>
+              <p className="text-xs text-muted">Paste it into the Facebook page yourself: nothing here posts to Facebook.</p>
             </>
           )}
         </div>
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-red-400">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
-      {done && <p className="text-sm text-emerald-400">{done}</p>}
+      {done && <p className="text-sm text-ok">{done}</p>}
     </div>
   );
 }

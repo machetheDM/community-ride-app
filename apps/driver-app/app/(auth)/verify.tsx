@@ -94,12 +94,12 @@ export default function VerifyScreen() {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.inner} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <TouchableOpacity style={styles.back} onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={22} color="#94a3b8" />
+          <Ionicons name="arrow-back" size={22} color="#6E6F6C" />
         </TouchableOpacity>
 
         <View style={styles.top}>
           <View style={styles.icon}>
-            <Ionicons name="chatbubble-ellipses" size={28} color="#22c55e" />
+            <Ionicons name="chatbubble-ellipses" size={28} color="#0B6B4B" />
           </View>
           <Text style={styles.title}>Verify your number</Text>
           <Text style={styles.subtitle}>
@@ -108,7 +108,7 @@ export default function VerifyScreen() {
           </Text>
           {devCode ? (
             <View style={styles.devBadge}>
-              <Ionicons name="code-slash" size={12} color="#22c55e" />
+              <Ionicons name="code-slash" size={12} color="#0B6B4B" />
               <Text style={styles.devText}>Dev mode — code pre-filled: {devCode}</Text>
             </View>
           ) : null}
@@ -137,7 +137,7 @@ export default function VerifyScreen() {
           disabled={loading}
           activeOpacity={0.85}
         >
-          {loading ? <ActivityIndicator color="#0f172a" /> : <Text style={styles.btnText}>Confirm</Text>}
+          {loading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.btnText}>Confirm</Text>}
         </TouchableOpacity>
 
         <View style={styles.resendRow}>
@@ -156,39 +156,39 @@ export default function VerifyScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f172a" },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
   inner: { flex: 1, paddingHorizontal: 24, paddingTop: 16, gap: 28 },
   back: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
   top: { alignItems: "center", gap: 10 },
   icon: {
     width: 60, height: 60, borderRadius: 18,
-    backgroundColor: "#22c55e20", borderWidth: 1, borderColor: "#22c55e40",
+    backgroundColor: "#0B6B4B20", borderWidth: 1, borderColor: "#0B6B4B40",
     alignItems: "center", justifyContent: "center",
   },
-  title: { fontSize: 22, fontWeight: "800", color: "#f8fafc" },
-  subtitle: { fontSize: 14, color: "#64748b", textAlign: "center", lineHeight: 20 },
-  phone: { color: "#f8fafc", fontWeight: "600" },
+  title: { fontSize: 22, fontWeight: "800", color: "#141414" },
+  subtitle: { fontSize: 14, color: "#6E6F6C", textAlign: "center", lineHeight: 20 },
+  phone: { color: "#141414", fontWeight: "600" },
   devBadge: {
     flexDirection: "row", alignItems: "center", gap: 6,
-    backgroundColor: "#22c55e15", borderWidth: 1, borderColor: "#22c55e40",
+    backgroundColor: "#0B6B4B15", borderWidth: 1, borderColor: "#0B6B4B40",
     paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, marginTop: 4,
   },
-  devText: { fontSize: 11, color: "#22c55e" },
+  devText: { fontSize: 11, color: "#0B6B4B" },
   otpRow: { flexDirection: "row", justifyContent: "center", gap: 10 },
   otpCell: {
     width: 48, height: 56, borderRadius: 12, borderWidth: 1.5,
-    borderColor: "#334155", backgroundColor: "#1e293b",
-    color: "#f8fafc", fontSize: 22, fontWeight: "700", textAlign: "center",
+    borderColor: "#E4E3DE", backgroundColor: "#F4F4F1",
+    color: "#141414", fontSize: 22, fontWeight: "700", textAlign: "center",
   },
-  otpCellFilled: { borderColor: "#22c55e" },
+  otpCellFilled: { borderColor: "#0B6B4B" },
   btn: {
-    backgroundColor: "#22c55e", borderRadius: 12, paddingVertical: 15,
+    backgroundColor: "#0B6B4B", borderRadius: 12, paddingVertical: 15,
     alignItems: "center", justifyContent: "center",
   },
   btnDisabled: { opacity: 0.6 },
-  btnText: { fontSize: 16, fontWeight: "700", color: "#0f172a" },
+  btnText: { fontSize: 16, fontWeight: "700", color: "#FFFFFF" },
   resendRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
-  resendLabel: { fontSize: 13, color: "#64748b" },
-  timer: { fontSize: 13, color: "#475569" },
-  resendBtn: { fontSize: 13, color: "#22c55e", fontWeight: "700" },
+  resendLabel: { fontSize: 13, color: "#6E6F6C" },
+  timer: { fontSize: 13, color: "#8A8B87" },
+  resendBtn: { fontSize: 13, color: "#0B6B4B", fontWeight: "700" },
 });

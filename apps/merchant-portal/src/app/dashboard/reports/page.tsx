@@ -101,11 +101,11 @@ export default async function ReportsPage() {
           <Card key={r.id}>
             <div className="flex items-start justify-between gap-4 flex-wrap">
               <div>
-                <p className="text-slate-100 font-semibold flex items-center gap-2">
-                  <Flag size={14} className="text-amber-400" /> {CATEGORY_LABELS[r.category] ?? r.category}
+                <p className="text-ink font-semibold flex items-center gap-2">
+                  <Flag size={14} className="text-brand" /> {CATEGORY_LABELS[r.category] ?? r.category}
                 </p>
-                <p className="text-slate-400 text-sm mt-1">{trip}</p>
-                <p className="text-slate-500 text-xs mt-1">
+                <p className="text-muted text-sm mt-1">{trip}</p>
+                <p className="text-muted text-xs mt-1">
                   {r.reporter.name} ({r.side === "PASSENGER" ? "passenger" : "operator"}) reported {r.reported.name} (
                   {r.reported.role.toLowerCase()}) · {SAST.format(r.createdAt)}
                 </p>
@@ -123,16 +123,16 @@ export default async function ReportsPage() {
               </div>
             </div>
 
-            <p className="text-slate-200 text-sm mt-4 whitespace-pre-wrap border-l-2 border-slate-700 pl-3">{readNote(r.noteEnc)}</p>
+            <p className="text-ink text-sm mt-4 whitespace-pre-wrap border-l-2 border-line pl-3">{readNote(r.noteEnc)}</p>
 
             {r.status !== "OPEN" && r.resolutionNote && (
-              <p className="text-slate-400 text-xs mt-3">
+              <p className="text-muted text-xs mt-3">
                 Resolved {r.resolvedAt ? SAST.format(r.resolvedAt) : ""}: {r.resolutionNote}
               </p>
             )}
 
             {own ? (
-              <p className="text-slate-500 text-xs mt-4">You filed this report or it is about you: another admin must handle it.</p>
+              <p className="text-muted text-xs mt-4">You filed this report or it is about you: another admin must handle it.</p>
             ) : (
               <div className="mt-5 grid gap-6 lg:grid-cols-2">
                 {r.status === "OPEN" && (
@@ -158,7 +158,7 @@ export default async function ReportsPage() {
                 )}
                 {operatorReported && (r.holdsOperator || r.status === "OPEN") && (
                   <div>
-                    <p className="text-slate-400 text-xs mb-2">
+                    <p className="text-muted text-xs mb-2">
                       {r.holdsOperator
                         ? "The operator takes no new rides, deliveries or group trips while this hold stands."
                         : "Holding stops the operator taking new work until released. They are told only that a report is under review. On a ride, the reporter is the only passenger, so weigh their safety first."}

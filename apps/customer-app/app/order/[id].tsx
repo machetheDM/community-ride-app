@@ -137,7 +137,7 @@ export default function OrderScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <ActivityIndicator style={{ flex: 1 }} color="#f59e0b" />
+        <ActivityIndicator style={{ flex: 1 }} color="#0B6B4B" />
       </SafeAreaView>
     );
   }
@@ -202,7 +202,7 @@ export default function OrderScreen() {
             <Text style={styles.label}>Your rider</Text>
             <View style={styles.riderRow}>
               <View style={styles.avatar}>
-                <Ionicons name="bicycle" size={18} color="#f59e0b" />
+                <Ionicons name="bicycle" size={18} color="#0B6B4B" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.cardTitle}>{rider.name}</Text>
@@ -226,7 +226,7 @@ export default function OrderScreen() {
                   <Ionicons
                     name={done ? "checkmark-circle" : "ellipse-outline"}
                     size={18}
-                    color={done ? "#22c55e" : "#475569"}
+                    color={done ? "#0B6B4B" : "#B9B8B2"}
                   />
                   <Text style={[styles.stepText, done && styles.stepTextDone]}>{STEP_LABEL[step]}</Text>
                 </View>
@@ -270,41 +270,41 @@ export default function OrderScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f172a" },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
   scroll: { padding: 20, paddingBottom: 40, gap: 12 },
   statusBar: {
-    backgroundColor: "#f59e0b12", borderRadius: 14, borderWidth: 1, borderColor: "#f59e0b40", padding: 16, gap: 4,
+    backgroundColor: "#0B6B4B12", borderRadius: 14, borderWidth: 1, borderColor: "#0B6B4B40", padding: 16, gap: 4,
   },
-  statusBarOff: { backgroundColor: "#ef444412", borderColor: "#ef444440" },
-  statusTitle: { fontSize: 17, fontWeight: "800", color: "#f59e0b" },
-  statusTitleOff: { color: "#f87171" },
+  statusBarOff: { backgroundColor: "#B4231812", borderColor: "#B4231840" },
+  statusTitle: { fontSize: 17, fontWeight: "800", color: "#0B6B4B" },
+  statusTitleOff: { color: "#B42318" },
   card: {
-    backgroundColor: "#1e293b", borderRadius: 16, borderWidth: 1, borderColor: "#334155", padding: 16, gap: 6,
+    backgroundColor: "#F4F4F1", borderRadius: 16, borderWidth: 1, borderColor: "#E4E3DE", padding: 16, gap: 6,
     marginHorizontal: 0,
   },
   codeCard: {
-    backgroundColor: "#1e293b", borderRadius: 16, borderWidth: 1, borderColor: "#f59e0b60", padding: 18, gap: 8,
+    backgroundColor: "#F4F4F1", borderRadius: 16, borderWidth: 1, borderColor: "#0B6B4B60", padding: 18, gap: 8,
     alignItems: "center",
   },
-  code: { fontSize: 40, fontWeight: "800", color: "#f8fafc", letterSpacing: 6 },
-  label: { fontSize: 11, fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: 0.6 },
-  cardTitle: { fontSize: 16, fontWeight: "700", color: "#f8fafc" },
-  muted: { fontSize: 13, color: "#94a3b8", lineHeight: 19 },
-  mapCard: { borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "#334155", backgroundColor: "#1e293b" },
+  code: { fontSize: 40, fontWeight: "800", color: "#141414", letterSpacing: 6 },
+  label: { fontSize: 11, fontWeight: "700", color: "#6E6F6C", textTransform: "uppercase", letterSpacing: 0.6 },
+  cardTitle: { fontSize: 16, fontWeight: "700", color: "#141414" },
+  muted: { fontSize: 13, color: "#6E6F6C", lineHeight: 19 },
+  mapCard: { borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "#E4E3DE", backgroundColor: "#F4F4F1" },
   map: { height: 200 },
-  mapNote: { color: "#cbd5e1", fontSize: 13, padding: 12 },
+  mapNote: { color: "#3A3B3C", fontSize: 13, padding: 12 },
   riderRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 },
   avatar: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: "#f59e0b15", borderWidth: 1, borderColor: "#f59e0b40",
+    width: 40, height: 40, borderRadius: 20, backgroundColor: "#0B6B4B15", borderWidth: 1, borderColor: "#0B6B4B40",
     alignItems: "center", justifyContent: "center",
   },
   stepRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 3 },
-  stepText: { fontSize: 14, color: "#64748b" },
-  stepTextDone: { color: "#e2e8f0" },
+  stepText: { fontSize: 14, color: "#6E6F6C" },
+  stepTextDone: { color: "#141414" },
   lineRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
-  line: { fontSize: 14, color: "#e2e8f0" },
-  totalRow: { marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: "#334155" },
-  total: { fontSize: 16, fontWeight: "800", color: "#f8fafc" },
-  cancelBtn: { borderRadius: 14, borderWidth: 1, borderColor: "#ef444480", paddingVertical: 14, alignItems: "center" },
-  cancelText: { color: "#f87171", fontSize: 15, fontWeight: "700" },
+  line: { fontSize: 14, color: "#141414" },
+  totalRow: { marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: "#E4E3DE" },
+  total: { fontSize: 16, fontWeight: "800", color: "#141414" },
+  cancelBtn: { borderRadius: 14, borderWidth: 1, borderColor: "#B4231880", paddingVertical: 14, alignItems: "center" },
+  cancelText: { color: "#B42318", fontSize: 15, fontWeight: "700" },
 });

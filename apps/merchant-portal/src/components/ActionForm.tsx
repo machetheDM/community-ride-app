@@ -19,7 +19,7 @@ export interface FieldSpec {
 }
 
 const inputClass =
-  "w-full bg-[#0f172a] border border-slate-700 focus:border-amber-500 rounded-lg px-3 py-2.5 text-sm text-slate-100 placeholder-slate-600 outline-none transition-colors";
+  "w-full bg-surface border border-line focus:border-ink rounded-lg px-3 py-2.5 text-sm text-ink placeholder-subtle outline-none transition-colors";
 
 function Submit({ label }: { label: string }) {
   const { pending } = useFormStatus();
@@ -27,7 +27,7 @@ function Submit({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-900 font-semibold text-sm rounded-lg px-4 py-2.5 transition-colors"
+      className="inline-flex items-center gap-2 bg-ink hover:bg-ink-2 disabled:opacity-60 text-on-ink font-semibold text-sm rounded-lg px-4 py-2.5 transition-colors"
     >
       {pending ? "Saving…" : label}
     </button>
@@ -58,8 +58,8 @@ function Field({ field, error }: { field: FieldSpec; error?: string }) {
     );
   } else if (field.type === "checkbox") {
     control = (
-      <span className="flex items-center gap-2 text-sm text-slate-300">
-        <input {...common} type="checkbox" className="accent-amber-500" /> {field.placeholder}
+      <span className="flex items-center gap-2 text-sm text-ink-2">
+        <input {...common} type="checkbox" className="accent-brand" /> {field.placeholder}
       </span>
     );
   } else {
@@ -72,21 +72,21 @@ function Field({ field, error }: { field: FieldSpec; error?: string }) {
         accept={field.accept}
         inputMode={field.type === "number" ? "decimal" : undefined}
         step={field.type === "number" ? "any" : undefined}
-        className={field.type === "file" ? "text-sm text-slate-300" : inputClass}
+        className={field.type === "file" ? "text-sm text-ink-2" : inputClass}
       />
     );
   }
 
   return (
     <label className={`block ${field.wide ? "md:col-span-2" : ""}`}>
-      <span className="block text-xs font-medium text-slate-400 mb-1.5">{field.label}</span>
+      <span className="block text-xs font-medium text-muted mb-1.5">{field.label}</span>
       {control}
       {error ? (
-        <span role="alert" className="block text-xs text-red-400 mt-1">
+        <span role="alert" className="block text-xs text-danger mt-1">
           {error}
         </span>
       ) : field.hint ? (
-        <span className="block text-xs text-slate-500 mt-1">{field.hint}</span>
+        <span className="block text-xs text-muted mt-1">{field.hint}</span>
       ) : null}
     </label>
   );
@@ -129,9 +129,9 @@ export function ActionForm({
       ))}
       <div className="md:col-span-2 flex items-center gap-4">
         <Submit label={submitLabel} />
-        {state.ok && <span className="text-sm text-emerald-400">{successMessage}</span>}
+        {state.ok && <span className="text-sm text-ok">{successMessage}</span>}
         {state.error && (
-          <span role="alert" className="text-sm text-red-400">
+          <span role="alert" className="text-sm text-danger">
             {state.error}
           </span>
         )}

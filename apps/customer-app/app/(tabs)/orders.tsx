@@ -18,13 +18,13 @@ const STATUS_TABS = [
 ];
 
 const STATUS_META: Record<string, { label: string; color: string; bg: string }> = {
-  PENDING:           { label: "Pending",        color: "#3b82f6", bg: "#3b82f620" },
-  CONFIRMED:         { label: "Confirmed",       color: "#6366f1", bg: "#6366f120" },
-  PREPARING:         { label: "Preparing",       color: "#f59e0b", bg: "#f59e0b20" },
-  READY_FOR_PICKUP:  { label: "Ready",           color: "#f97316", bg: "#f9731620" },
-  OUT_FOR_DELIVERY:  { label: "On the way",      color: "#f97316", bg: "#f9731620" },
-  DELIVERED:         { label: "Delivered",       color: "#10b981", bg: "#10b98120" },
-  CANCELLED:         { label: "Cancelled",       color: "#ef4444", bg: "#ef444420" },
+  PENDING:           { label: "Pending",        color: "#1F5FBF", bg: "#1F5FBF14" },
+  CONFIRMED:         { label: "Confirmed",       color: "#5B4BC4", bg: "#5B4BC414" },
+  PREPARING:         { label: "Preparing",       color: "#0B6B4B", bg: "#0B6B4B14" },
+  READY_FOR_PICKUP:  { label: "Ready",           color: "#B54708", bg: "#B5470814" },
+  OUT_FOR_DELIVERY:  { label: "On the way",      color: "#B54708", bg: "#B5470814" },
+  DELIVERED:         { label: "Delivered",       color: "#0B6B4B", bg: "#0B6B4B14" },
+  CANCELLED:         { label: "Cancelled",       color: "#B42318", bg: "#B4231814" },
 };
 
 interface OrderItem {
@@ -87,7 +87,7 @@ export default function OrdersScreen() {
   };
 
   const renderOrder = ({ item }: { item: Order }) => {
-    const meta = STATUS_META[item.status] ?? { label: item.status, color: "#94a3b8", bg: "#94a3b820" };
+    const meta = STATUS_META[item.status] ?? { label: item.status, color: "#6E6F6C", bg: "#6E6F6C14" };
     const itemSummary = item.items.slice(0, 2).map((i) => `${i.quantity}× ${i.product.name}`).join(", ");
     const extra = item.items.length > 2 ? ` +${item.items.length - 2} more` : "";
 
@@ -123,7 +123,7 @@ export default function OrdersScreen() {
 
         {(item.status === "DELIVERED") && (
           <TouchableOpacity style={styles.reorderBtn}>
-            <Ionicons name="refresh-outline" size={14} color="#f59e0b" />
+            <Ionicons name="refresh-outline" size={14} color="#0B6B4B" />
             <Text style={styles.reorderText}>Reorder</Text>
           </TouchableOpacity>
         )}
@@ -150,18 +150,18 @@ export default function OrdersScreen() {
       </ScrollView>
 
       {loading && !refreshing ? (
-        <View style={styles.loader}><ActivityIndicator size="large" color="#f59e0b" /></View>
+        <View style={styles.loader}><ActivityIndicator size="large" color="#0B6B4B" /></View>
       ) : (
         <FlatList
           data={orders}
           keyExtractor={(item) => item.id}
           renderItem={renderOrder}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => fetchOrders(true)} tintColor="#f59e0b" />
+            <RefreshControl refreshing={refreshing} onRefresh={() => fetchOrders(true)} tintColor="#0B6B4B" />
           }
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Ionicons name="bag-handle-outline" size={56} color="#334155" />
+              <Ionicons name="bag-handle-outline" size={56} color="#A9A9A4" />
               <Text style={styles.emptyTitle}>No orders yet</Text>
               <Text style={styles.emptySub}>Your orders from local stores will appear here</Text>
               <TouchableOpacity style={styles.shopBtn} onPress={() => router.push("/(tabs)/stores" as never)}>
@@ -178,47 +178,47 @@ export default function OrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f172a" },
-  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "#1e293b" },
-  title: { fontSize: 22, fontWeight: "700", color: "#f8fafc" },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "#ECEBE6" },
+  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: "#141414" },
   tabScroll: { maxHeight: 48 },
   tabs: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
   tab: {
     paddingHorizontal: 18, paddingVertical: 7, borderRadius: 20,
-    backgroundColor: "#1e293b", borderWidth: 1, borderColor: "#334155",
+    backgroundColor: "#F4F4F1", borderWidth: 1, borderColor: "#E4E3DE",
   },
-  tabActive: { backgroundColor: "#f59e0b20", borderColor: "#f59e0b60" },
-  tabText: { fontSize: 13, color: "#64748b", fontWeight: "500" },
-  tabTextActive: { color: "#f59e0b", fontWeight: "700" },
+  tabActive: { backgroundColor: "#141414", borderColor: "#141414" },
+  tabText: { fontSize: 13, color: "#6E6F6C", fontWeight: "500" },
+  tabTextActive: { color: "#FFFFFF", fontWeight: "700" },
   loader: { flex: 1, alignItems: "center", justifyContent: "center" },
   card: {
-    marginHorizontal: 16, marginTop: 12, backgroundColor: "#1e293b",
-    borderRadius: 16, borderWidth: 1, borderColor: "#334155", padding: 14, gap: 8,
+    marginHorizontal: 16, marginTop: 12, backgroundColor: "#F4F4F1",
+    borderRadius: 16, borderWidth: 1, borderColor: "#E4E3DE", padding: 14, gap: 8,
   },
   cardTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   storeLogoBox: {
-    width: 40, height: 40, borderRadius: 12, backgroundColor: "#f59e0b20",
-    borderWidth: 1, borderColor: "#f59e0b40", alignItems: "center", justifyContent: "center",
+    width: 40, height: 40, borderRadius: 12, backgroundColor: "#0B6B4B20",
+    borderWidth: 1, borderColor: "#0B6B4B40", alignItems: "center", justifyContent: "center",
   },
-  storeLogoText: { fontSize: 16, fontWeight: "800", color: "#f59e0b" },
+  storeLogoText: { fontSize: 16, fontWeight: "800", color: "#0B6B4B" },
   cardMain: { flex: 1 },
-  storeName: { fontSize: 14, fontWeight: "700", color: "#f8fafc" },
-  orderDate: { fontSize: 12, color: "#475569", marginTop: 2 },
+  storeName: { fontSize: 14, fontWeight: "700", color: "#141414" },
+  orderDate: { fontSize: 12, color: "#8A8B87", marginTop: 2 },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   statusText: { fontSize: 11, fontWeight: "700" },
-  itemSummary: { fontSize: 12, color: "#64748b" },
+  itemSummary: { fontSize: 12, color: "#6E6F6C" },
   cardFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 2 },
-  totalLabel: { fontSize: 12, color: "#475569" },
-  totalAmount: { fontSize: 15, fontWeight: "800", color: "#f59e0b" },
+  totalLabel: { fontSize: 12, color: "#8A8B87" },
+  totalAmount: { fontSize: 15, fontWeight: "800", color: "#0B6B4B" },
   reorderBtn: {
     flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start",
-    borderWidth: 1, borderColor: "#f59e0b40", borderRadius: 8,
+    borderWidth: 1, borderColor: "#0B6B4B40", borderRadius: 8,
     paddingHorizontal: 12, paddingVertical: 6, marginTop: 2,
   },
-  reorderText: { fontSize: 12, fontWeight: "700", color: "#f59e0b" },
+  reorderText: { fontSize: 12, fontWeight: "700", color: "#0B6B4B" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 40, paddingTop: 80 },
-  emptyTitle: { fontSize: 17, fontWeight: "700", color: "#475569" },
-  emptySub: { fontSize: 13, color: "#334155", textAlign: "center", lineHeight: 20 },
-  shopBtn: { marginTop: 8, backgroundColor: "#f59e0b", paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 },
-  shopBtnText: { fontSize: 14, fontWeight: "700", color: "#0f172a" },
+  emptyTitle: { fontSize: 17, fontWeight: "700", color: "#8A8B87" },
+  emptySub: { fontSize: 13, color: "#A9A9A4", textAlign: "center", lineHeight: 20 },
+  shopBtn: { marginTop: 8, backgroundColor: "#141414", paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 },
+  shopBtnText: { fontSize: 14, fontWeight: "700", color: "#FFFFFF" },
 });

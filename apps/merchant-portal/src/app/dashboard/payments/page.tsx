@@ -20,11 +20,11 @@ const statusVariant: Record<string, "default" | "success" | "warning" | "danger"
 };
 
 const methodIcon: Record<string, React.ReactNode> = {
-  CASH: <Banknote size={14} className="text-emerald-400" />,
-  CARD: <CreditCard size={14} className="text-blue-400" />,
-  YOCO: <CreditCard size={14} className="text-purple-400" />,
-  OZOW: <CreditCard size={14} className="text-cyan-400" />,
-  WALLET: <DollarSign size={14} className="text-amber-400" />,
+  CASH: <Banknote size={14} className="text-ok" />,
+  CARD: <CreditCard size={14} className="text-info" />,
+  YOCO: <CreditCard size={14} className="text-violet" />,
+  OZOW: <CreditCard size={14} className="text-info" />,
+  WALLET: <DollarSign size={14} className="text-brand" />,
 };
 
 export default async function PaymentsPage() {
@@ -55,8 +55,8 @@ export default async function PaymentsPage() {
       header: "Customer",
       cell: (payment: typeof payments[number]) => (
         <div>
-          <p className="text-slate-100 font-semibold">{payment.user.name}</p>
-          <p className="text-slate-500 text-xs">{payment.user.phone}</p>
+          <p className="text-ink font-semibold">{payment.user.name}</p>
+          <p className="text-muted text-xs">{payment.user.phone}</p>
         </div>
       ),
     },
@@ -69,14 +69,14 @@ export default async function PaymentsPage() {
         ) : payment.order ? (
           <Badge variant="neutral">Order · {payment.order.store.name}</Badge>
         ) : (
-          <span className="text-slate-500 text-sm">—</span>
+          <span className="text-muted text-sm">—</span>
         ),
     },
     {
       key: "reference",
       header: "Reference",
       cell: (payment: typeof payments[number]) => (
-        <span className="text-slate-400 text-xs font-mono">
+        <span className="text-muted text-xs font-mono">
           {payment.reference ? payment.reference.slice(0, 12) + "…" : "—"}
         </span>
       ),
@@ -87,8 +87,8 @@ export default async function PaymentsPage() {
       align: "center" as const,
       cell: (payment: typeof payments[number]) => (
         <div className="flex items-center justify-center gap-1.5">
-          {methodIcon[payment.method] ?? <CreditCard size={14} className="text-slate-400" />}
-          <span className="text-slate-300 text-xs">{payment.method}</span>
+          {methodIcon[payment.method] ?? <CreditCard size={14} className="text-muted" />}
+          <span className="text-ink-2 text-xs">{payment.method}</span>
         </div>
       ),
     },
@@ -97,7 +97,7 @@ export default async function PaymentsPage() {
       header: "Amount",
       align: "right" as const,
       cell: (payment: typeof payments[number]) => (
-        <span className="text-slate-100 font-medium">R {Number(payment.amount).toFixed(2)}</span>
+        <span className="text-ink font-medium">R {Number(payment.amount).toFixed(2)}</span>
       ),
     },
     {
@@ -113,7 +113,7 @@ export default async function PaymentsPage() {
       header: "Date",
       align: "right" as const,
       cell: (payment: typeof payments[number]) => (
-        <span className="text-slate-400 text-xs">
+        <span className="text-muted text-xs">
           {new Date(payment.createdAt).toLocaleDateString("en-ZA", {
             day: "numeric",
             month: "short",
@@ -140,7 +140,7 @@ export default async function PaymentsPage() {
           columns={columns}
           rows={payments}
           keyExtractor={(payment) => payment.id}
-          empty={<EmptyState icon={<DollarSign size={40} className="text-slate-600" />} title="No payments yet" description="Transactions will appear here once customers pay." />}
+          empty={<EmptyState icon={<DollarSign size={40} className="text-subtle" />} title="No payments yet" description="Transactions will appear here once customers pay." />}
         />
       </Card>
     </div>
