@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import {
-  View, Text, StyleSheet, TouchableOpacity, Switch,
+  View, Text, StyleSheet, TouchableOpacity,
   ScrollView, ActivityIndicator, RefreshControl, Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -161,7 +161,7 @@ function DriverDashboard() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <View style={styles.loader}><ActivityIndicator size="large" color="#22c55e" /></View>
+        <View style={styles.loader}><ActivityIndicator size="large" color="#0B6B4B" /></View>
       </SafeAreaView>
     );
   }
@@ -173,7 +173,7 @@ function DriverDashboard() {
     <SafeAreaView style={styles.container}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#22c55e" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0B6B4B" />}
       >
         {/* Header */}
         <View style={styles.header}>
@@ -188,41 +188,45 @@ function DriverDashboard() {
 
         {notDriver ? (
           <View style={styles.notDriverCard}>
-            <Ionicons name="alert-circle-outline" size={40} color="#f59e0b" />
+            <Ionicons name="alert-circle-outline" size={40} color="#0B6B4B" />
             <Text style={styles.notDriverTitle}>Not a registered driver</Text>
-            <Text style={styles.notDriverSub}>This account isn't set up as a driver yet. Sign in with the demo driver number (+27 82 000 0002).</Text>
+            <Text style={styles.notDriverSub}>This account is not set up as a driver yet. An admin registers drivers in the portal.</Text>
           </View>
         ) : (
           <>
-            {/* Online Toggle */}
-            <View style={[styles.onlineCard, isOnline && styles.onlineCardActive]}>
-              <View style={styles.onlineLeft}>
-                <View style={[styles.statusDot, isOnline && styles.statusDotActive]} />
-                <View>
-                  <Text style={styles.onlineTitle}>{isOnline ? "You are ONLINE" : "You are OFFLINE"}</Text>
-                  <Text style={styles.onlineSub}>
-                    {isOnline ? "Waiting for ride requests..." : "Go online to start accepting rides"}
-                  </Text>
+            {/* Going online is the one thing this screen is for, so it is the one big button. */}
+            {isOnline ? (
+              <View style={styles.onlineCard}>
+                <View style={styles.statusDotActive} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.onlineTitle}>You're online</Text>
+                  <Text style={styles.onlineSub}>Looking for ride requests near you</Text>
                 </View>
+                <TouchableOpacity onPress={() => toggleOnline(false)} disabled={toggling} hitSlop={8}>
+                  <Text style={styles.goOffline}>{toggling ? "…" : "Go offline"}</Text>
+                </TouchableOpacity>
               </View>
-              <Switch
-                value={isOnline}
-                onValueChange={toggleOnline}
+            ) : (
+              <TouchableOpacity
+                style={[styles.goOnline, toggling && { opacity: 0.6 }]}
+                onPress={() => toggleOnline(true)}
                 disabled={toggling}
-                trackColor={{ false: "#334155", true: "#22c55e40" }}
-                thumbColor={isOnline ? "#22c55e" : "#64748b"}
-              />
-            </View>
+                activeOpacity={0.85}
+                accessibilityRole="button"
+              >
+                {toggling ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.goOnlineText}>Go online</Text>}
+              </TouchableOpacity>
+            )}
 
             {locationNote ? <Text style={styles.locationNote}>{locationNote}</Text> : null}
 
             {/* Today's Stats */}
-            <Text style={styles.sectionTitle}>Your Stats</Text>
+            <Text style={styles.sectionTitle}>Your stats</Text>
             <View style={styles.statsGrid}>
               {[
-                { label: "Total Rides", value: String(driver?.totalRides ?? 0), icon: "car", color: "#22c55e" },
-                { label: "Rating", value: driver?.rating ? driver.rating.toFixed(1) : "—", icon: "star", color: "#f59e0b" },
-                { label: "Status", value: driver?.isApproved ? "✓" : "Pending", icon: "shield-checkmark", color: "#3b82f6" },
+                { label: "Rides", value: String(driver?.totalRides ?? 0), icon: "car-outline", color: "#141414" },
+                { label: "Rating", value: driver?.rating ? driver.rating.toFixed(1) : "—", icon: "star-outline", color: "#141414" },
+                { label: "Account", value: driver?.isApproved ? "Approved" : "Pending", icon: "shield-checkmark-outline", color: "#141414" },
               ].map((stat) => (
                 <View key={stat.label} style={styles.statCard}>
                   <Ionicons name={stat.icon as never} size={20} color={stat.color} />
@@ -235,7 +239,7 @@ function DriverDashboard() {
             {/* Active ride */}
             {activeRide && (
               <>
-                <Text style={styles.sectionTitle}>Current Trip</Text>
+                <Text style={styles.sectionTitle}>Current trip</Text>
                 <TouchableOpacity
                   style={styles.activeCard}
                   activeOpacity={0.85}
@@ -252,10 +256,10 @@ function DriverDashboard() {
             )}
 
             {/* Ride Requests */}
-            <Text style={styles.sectionTitle}>Ride Requests</Text>
+            <Text style={styles.sectionTitle}>Ride requests</Text>
             {!isOnline ? (
               <View style={styles.emptyRequests}>
-                <Ionicons name="car-outline" size={48} color="#334155" />
+                <Ionicons name="car-outline" size={48} color="#A9A9A4" />
                 <Text style={styles.offlineText}>Go online to see requests</Text>
               </View>
             ) : rides.length === 0 ? (
@@ -270,7 +274,7 @@ function DriverDashboard() {
                   <View style={styles.requestTop}>
                     <View style={styles.requestCustomer}>
                       <View style={styles.custAvatar}>
-                        <Ionicons name="navigate" size={16} color="#22c55e" />
+                        <Ionicons name="navigate" size={16} color="#0B6B4B" />
                       </View>
                       <View>
                         <Text style={styles.custName}>
@@ -295,7 +299,7 @@ function DriverDashboard() {
                     </View>
                   </View>
                   <TouchableOpacity style={styles.acceptBtn} onPress={() => acceptRide(ride.id)} activeOpacity={0.85}>
-                    <Text style={styles.acceptBtnText}>Accept Ride</Text>
+                    <Text style={styles.acceptBtnText}>Accept ride</Text>
                   </TouchableOpacity>
                 </View>
               ))
@@ -308,7 +312,7 @@ function DriverDashboard() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f172a" },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -317,54 +321,55 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 8,
   },
-  greeting: { fontSize: 20, fontWeight: "700", color: "#f8fafc" },
-  sub: { fontSize: 13, color: "#64748b", marginTop: 2 },
+  greeting: { fontSize: 20, fontWeight: "700", color: "#141414" },
+  sub: { fontSize: 13, color: "#6E6F6C", marginTop: 2 },
   loader: { flex: 1, alignItems: "center", justifyContent: "center" },
   avatar: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "#22c55e20",
+    backgroundColor: "#0B6B4B20",
     borderWidth: 1,
-    borderColor: "#22c55e40",
+    borderColor: "#0B6B4B40",
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { fontSize: 16, fontWeight: "800", color: "#22c55e" },
+  avatarText: { fontSize: 16, fontWeight: "800", color: "#0B6B4B" },
   notDriverCard: {
-    margin: 20, padding: 24, backgroundColor: "#1e293b", borderRadius: 16,
-    borderWidth: 1, borderColor: "#334155", alignItems: "center", gap: 8,
+    margin: 20, padding: 24, backgroundColor: "#F4F4F1", borderRadius: 16,
+    borderWidth: 1, borderColor: "#E4E3DE", alignItems: "center", gap: 8,
   },
-  notDriverTitle: { fontSize: 16, fontWeight: "700", color: "#f8fafc" },
-  notDriverSub: { fontSize: 13, color: "#64748b", textAlign: "center", lineHeight: 19 },
+  notDriverTitle: { fontSize: 16, fontWeight: "700", color: "#141414" },
+  notDriverSub: { fontSize: 13, color: "#6E6F6C", textAlign: "center", lineHeight: 19 },
   onlineCard: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#1e293b",
+    gap: 12,
     marginHorizontal: 20,
-    marginTop: 16,
-    padding: 18,
+    marginTop: 8,
+    padding: 16,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "#334155",
+    backgroundColor: "#E4F1EA",
   },
-  onlineCardActive: { borderColor: "#22c55e60", backgroundColor: "#22c55e08" },
-  locationNote: { color: "#fbbf24", fontSize: 13, lineHeight: 18, marginHorizontal: 20, marginTop: 10 },
-  onlineLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
-  statusDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: "#475569",
+  statusDotActive: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#0B6B4B" },
+  onlineTitle: { fontSize: 17, fontWeight: "700", color: "#141414" },
+  onlineSub: { fontSize: 13, color: "#3A3B3C", marginTop: 2 },
+  goOffline: { fontSize: 14, fontWeight: "700", color: "#141414", textDecorationLine: "underline" },
+  goOnline: {
+    marginHorizontal: 20,
+    marginTop: 8,
+    height: 60,
+    borderRadius: 16,
+    backgroundColor: "#141414",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  statusDotActive: { backgroundColor: "#22c55e" },
-  onlineTitle: { fontSize: 15, fontWeight: "700", color: "#f8fafc" },
-  onlineSub: { fontSize: 12, color: "#64748b", marginTop: 2 },
+  goOnlineText: { fontSize: 18, fontWeight: "800", color: "#FFFFFF", letterSpacing: -0.2 },
+  locationNote: { color: "#B54708", fontSize: 13, lineHeight: 18, marginHorizontal: 20, marginTop: 10 },
   sectionTitle: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#f8fafc",
+    color: "#141414",
     paddingHorizontal: 20,
     marginTop: 20,
     marginBottom: 12,
@@ -376,65 +381,65 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
-    backgroundColor: "#1e293b",
+    backgroundColor: "#F4F4F1",
     borderRadius: 12,
     padding: 14,
     alignItems: "center",
     gap: 6,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#E4E3DE",
   },
-  statValue: { fontSize: 18, fontWeight: "700", color: "#f8fafc" },
-  statLabel: { fontSize: 11, color: "#64748b" },
+  statValue: { fontSize: 18, fontWeight: "700", color: "#141414" },
+  statLabel: { fontSize: 11, color: "#6E6F6C" },
   emptyRequests: {
     alignItems: "center",
     justifyContent: "center",
     marginHorizontal: 20,
     paddingVertical: 40,
-    backgroundColor: "#1e293b",
+    backgroundColor: "#F4F4F1",
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#E4E3DE",
     gap: 8,
   },
   pulseDot: {
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: "#22c55e",
+    backgroundColor: "#0B6B4B",
   },
-  waitingText: { fontSize: 15, fontWeight: "600", color: "#cbd5e1" },
-  waitingSub: { fontSize: 12, color: "#475569" },
-  offlineText: { fontSize: 14, color: "#475569" },
+  waitingText: { fontSize: 15, fontWeight: "600", color: "#3A3B3C" },
+  waitingSub: { fontSize: 12, color: "#8A8B87" },
+  offlineText: { fontSize: 14, color: "#8A8B87" },
   activeCard: {
-    marginHorizontal: 20, backgroundColor: "#22c55e10", borderRadius: 16,
-    borderWidth: 1, borderColor: "#22c55e40", padding: 16, gap: 6,
+    marginHorizontal: 20, backgroundColor: "#0B6B4B10", borderRadius: 16,
+    borderWidth: 1, borderColor: "#0B6B4B40", padding: 16, gap: 6,
   },
   activeTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  activeBadge: { backgroundColor: "#22c55e20", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  activeBadgeText: { fontSize: 11, fontWeight: "700", color: "#22c55e" },
-  activeFare: { fontSize: 18, fontWeight: "800", color: "#22c55e" },
-  activeRoute: { fontSize: 14, color: "#f8fafc", fontWeight: "600" },
-  activeCustomer: { fontSize: 12, color: "#64748b" },
+  activeBadge: { backgroundColor: "#0B6B4B20", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  activeBadgeText: { fontSize: 11, fontWeight: "700", color: "#0B6B4B" },
+  activeFare: { fontSize: 18, fontWeight: "800", color: "#0B6B4B" },
+  activeRoute: { fontSize: 14, color: "#141414", fontWeight: "600" },
+  activeCustomer: { fontSize: 12, color: "#6E6F6C" },
   requestCard: {
-    marginHorizontal: 20, marginBottom: 12, backgroundColor: "#1e293b", borderRadius: 16,
-    borderWidth: 1, borderColor: "#334155", padding: 16, gap: 12,
+    marginHorizontal: 20, marginBottom: 12, backgroundColor: "#F4F4F1", borderRadius: 16,
+    borderWidth: 1, borderColor: "#E4E3DE", padding: 16, gap: 12,
   },
   requestTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   requestCustomer: { flexDirection: "row", alignItems: "center", gap: 10 },
   custAvatar: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: "#334155",
+    width: 40, height: 40, borderRadius: 20, backgroundColor: "#E4E3DE",
     alignItems: "center", justifyContent: "center",
   },
-  custAvatarText: { fontSize: 16, fontWeight: "800", color: "#cbd5e1" },
-  custName: { fontSize: 14, fontWeight: "700", color: "#f8fafc" },
-  vehicleTag: { fontSize: 11, color: "#64748b", marginTop: 2 },
-  requestFare: { fontSize: 20, fontWeight: "800", color: "#22c55e" },
+  custAvatarText: { fontSize: 16, fontWeight: "800", color: "#3A3B3C" },
+  custName: { fontSize: 14, fontWeight: "700", color: "#141414" },
+  vehicleTag: { fontSize: 11, color: "#6E6F6C", marginTop: 2 },
+  requestFare: { fontSize: 20, fontWeight: "800", color: "#0B6B4B" },
   routeBlock: { gap: 8 },
   routeRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  dotGreen: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#22c55e" },
-  dotRed: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#ef4444" },
-  routeText: { flex: 1, fontSize: 13, color: "#cbd5e1" },
-  acceptBtn: { backgroundColor: "#22c55e", borderRadius: 12, paddingVertical: 13, alignItems: "center" },
-  acceptBtnText: { fontSize: 15, fontWeight: "800", color: "#0f172a" },
+  dotGreen: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#0B6B4B" },
+  dotRed: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#B42318" },
+  routeText: { flex: 1, fontSize: 13, color: "#3A3B3C" },
+  acceptBtn: { backgroundColor: "#0B6B4B", borderRadius: 12, paddingVertical: 13, alignItems: "center" },
+  acceptBtnText: { fontSize: 15, fontWeight: "800", color: "#FFFFFF" },
 });

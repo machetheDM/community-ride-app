@@ -42,9 +42,9 @@ export class ErrorBoundary extends Component<Props, State> {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f172a", alignItems: "center", justifyContent: "center", padding: 24 },
-  title: { color: "#f8fafc", fontSize: 20, fontWeight: "700", marginBottom: 8 },
-  message: { color: "#94a3b8", fontSize: 14, textAlign: "center", marginBottom: 24 },
-  button: { backgroundColor: "#f59e0b", paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 },
-  buttonText: { color: "#0f172a", fontWeight: "700" },
+  container: { flex: 1, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", padding: 24 },
+  title: { color: "#141414", fontSize: 20, fontWeight: "700", marginBottom: 8 },
+  message: { color: "#6E6F6C", fontSize: 14, textAlign: "center", marginBottom: 24 },
+  button: { backgroundColor: "#141414", paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 },
+  buttonText: { color: "#FFFFFF", fontWeight: "700" },
 });

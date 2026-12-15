@@ -40,8 +40,8 @@ export default async function RidersPage() {
         <div className="flex items-center gap-3">
           <Avatar name={rider.user.name} size="md" />
           <div>
-            <p className="text-slate-100 font-semibold">{rider.user.name}</p>
-            <p className="text-slate-500 text-xs">{rider.user.phone}</p>
+            <p className="text-ink font-semibold">{rider.user.name}</p>
+            <p className="text-muted text-xs">{rider.user.phone}</p>
           </div>
         </div>
       ),
@@ -52,20 +52,20 @@ export default async function RidersPage() {
       cell: (rider: typeof riders[number]) =>
         rider.vehicle ? (
           <div>
-            <p className="text-slate-200 text-sm font-medium">
+            <p className="text-ink text-sm font-medium">
               {rider.vehicle.color} {rider.vehicle.make} {rider.vehicle.model}
             </p>
-            <p className="text-slate-500 text-xs">{rider.vehicle.licensePlate} · {rider.vehicle.year}</p>
+            <p className="text-muted text-xs">{rider.vehicle.licensePlate} · {rider.vehicle.year}</p>
           </div>
         ) : (
-          <span className="text-slate-500 text-sm">No vehicle</span>
+          <span className="text-muted text-sm">No vehicle</span>
         ),
     },
     {
       key: "idNumberLast4",
       header: "ID Number",
       cell: (rider: typeof riders[number]) => (
-        <span className="text-slate-300 text-xs font-mono">{rider.idNumberLast4 ? `••• ${rider.idNumberLast4}` : "—"}</span>
+        <span className="text-ink-2 text-xs font-mono">{rider.idNumberLast4 ? `••• ${rider.idNumberLast4}` : "—"}</span>
       ),
     },
     {
@@ -73,7 +73,7 @@ export default async function RidersPage() {
       header: "Deliveries",
       align: "center" as const,
       cell: (rider: typeof riders[number]) => (
-        <span className="text-slate-200 font-medium text-sm">{rider._count.deliveries}</span>
+        <span className="text-ink font-medium text-sm">{rider._count.deliveries}</span>
       ),
     },
     {
@@ -82,8 +82,8 @@ export default async function RidersPage() {
       align: "center" as const,
       cell: (rider: typeof riders[number]) => (
         <div className="flex items-center justify-center gap-1">
-          <Star size={13} className="text-amber-400 fill-amber-400" />
-          <span className="text-slate-200 font-medium">{rider.rating.toFixed(1)}</span>
+          <Star size={13} className="text-ink fill-ink" />
+          <span className="text-ink font-medium">{rider.rating.toFixed(1)}</span>
         </div>
       ),
     },
@@ -118,7 +118,7 @@ export default async function RidersPage() {
           columns={columns}
           rows={riders}
           keyExtractor={(rider) => rider.id}
-          empty={<EmptyState icon={<Bike size={40} className="text-slate-600" />} title="No riders yet" description="Riders will appear here once they register." />}
+          empty={<EmptyState icon={<Bike size={40} className="text-subtle" />} title="No riders yet" description="Riders will appear here once they register." />}
         />
       </Card>
     </div>

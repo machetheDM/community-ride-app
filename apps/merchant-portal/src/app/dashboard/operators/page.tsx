@@ -74,8 +74,8 @@ export default async function OperatorsPage() {
         <Card key={o.id}>
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
-              <p className="text-slate-100 font-semibold">{o.name ?? "Unnamed"}</p>
-              <p className="text-slate-500 text-xs">{o.role === "DRIVER" ? "Driver" : "Scooter rider"}</p>
+              <p className="text-ink font-semibold">{o.name ?? "Unnamed"}</p>
+              <p className="text-muted text-xs">{o.role === "DRIVER" ? "Driver" : "Scooter rider"}</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               {o.role === "DRIVER" &&
@@ -93,17 +93,17 @@ export default async function OperatorsPage() {
 
           {o.role === "DRIVER" && (
             <div className="mt-5">
-              <h3 className="text-xs uppercase tracking-wide text-slate-500 mb-2 flex items-center gap-2">
+              <h3 className="text-xs uppercase tracking-wide text-muted mb-2 flex items-center gap-2">
                 <FileText size={14} /> Documents
               </h3>
               <ul className="space-y-3">
                 {REQUIRED_OPERATOR_DOCUMENTS.map((kind) => {
                   const doc = o.operatorDocuments.find((d) => d.kind === kind);
                   return (
-                    <li key={kind} className="flex items-start justify-between gap-4 flex-wrap border-b border-slate-800 pb-3">
+                    <li key={kind} className="flex items-start justify-between gap-4 flex-wrap border-b border-line pb-3">
                       <div>
-                        <p className="text-slate-200 text-sm">{DOCUMENT_LABELS[kind]}</p>
-                        <p className="text-slate-500 text-xs">
+                        <p className="text-ink text-sm">{DOCUMENT_LABELS[kind]}</p>
+                        <p className="text-muted text-xs">
                           {doc
                             ? `ending ${doc.referenceLast4}${doc.expiresOn ? ` · expires ${doc.expiresOn.toISOString().slice(0, 10)}` : ""}`
                             : "Not sent yet"}
@@ -144,20 +144,20 @@ export default async function OperatorsPage() {
 
           <div className="mt-5 grid gap-6 lg:grid-cols-2">
             <div>
-              <h3 className="text-xs uppercase tracking-wide text-slate-500 mb-2 flex items-center gap-2">
+              <h3 className="text-xs uppercase tracking-wide text-muted mb-2 flex items-center gap-2">
                 <Wallet size={14} /> Statement
               </h3>
               {o.ledgerEntries.length === 0 ? (
-                <p className="text-slate-500 text-sm">No fees yet.</p>
+                <p className="text-muted text-sm">No fees yet.</p>
               ) : (
                 <ul className="text-sm space-y-1 max-h-48 overflow-y-auto">
                   {o.ledgerEntries.slice(0, 20).map((e) => (
                     <li key={e.id} className="flex justify-between gap-3">
-                      <span className="text-slate-400">
+                      <span className="text-muted">
                         {e.createdAt.toISOString().slice(0, 10)} · {e.kind === "FEE_DUE" ? `fee, ${e.sourceType.toLowerCase().replace("_", " ")}` : e.kind === "FEE_PAID" ? "paid" : "adjustment"}
                         {e.note ? ` · ${e.note}` : ""}
                       </span>
-                      <span className={e.kind === "FEE_PAID" ? "text-emerald-400" : "text-slate-200"}>
+                      <span className={e.kind === "FEE_PAID" ? "text-ok" : "text-ink"}>
                         {e.kind === "FEE_PAID" ? "−" : ""}
                         {rands(Number(e.amount))}
                       </span>
@@ -167,7 +167,7 @@ export default async function OperatorsPage() {
               )}
             </div>
             <div className="space-y-4">
-              <h3 className="text-xs uppercase tracking-wide text-slate-500 flex items-center gap-2">
+              <h3 className="text-xs uppercase tracking-wide text-muted flex items-center gap-2">
                 <BadgeCheck size={14} /> Record money received
               </h3>
               <ActionForm
@@ -181,7 +181,7 @@ export default async function OperatorsPage() {
                 ]}
               />
               <details className="text-sm">
-                <summary className="text-slate-400 cursor-pointer">Correct the balance</summary>
+                <summary className="text-muted cursor-pointer">Correct the balance</summary>
                 <div className="mt-3">
                   <ActionForm
                     action={recordAdjustment}

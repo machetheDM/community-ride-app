@@ -53,7 +53,7 @@ export default function ReportScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color="#f59e0b" />
+        <ActivityIndicator color="#0B6B4B" />
       </View>
     );
   }
@@ -61,14 +61,14 @@ export default function ReportScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
       <View style={styles.danger}>
-        <Ionicons name="warning" size={18} color="#fca5a5" />
+        <Ionicons name="warning" size={18} color="#B42318" />
         <Text style={styles.dangerText}>
           In danger now? Call the police on 10111, or 112 from a cellphone. A report here is read by our team, not by
           emergency services.
         </Text>
       </View>
       <TouchableOpacity style={styles.call} onPress={() => void Linking.openURL("tel:10111")}>
-        <Ionicons name="call" size={16} color="#fca5a5" />
+        <Ionicons name="call" size={16} color="#B42318" />
         <Text style={styles.callText}>Call 10111</Text>
       </TouchableOpacity>
 
@@ -102,7 +102,7 @@ export default function ReportScreen() {
               accessibilityRole="radio"
               accessibilityState={{ selected: category === c.value }}
             >
-              <Ionicons name={category === c.value ? "radio-button-on" : "radio-button-off"} size={18} color="#f59e0b" />
+              <Ionicons name={category === c.value ? "radio-button-on" : "radio-button-off"} size={18} color="#0B6B4B" />
               <Text style={styles.optionText}>{c.label}</Text>
             </TouchableOpacity>
           ))}
@@ -114,7 +114,7 @@ export default function ReportScreen() {
             multiline
             maxLength={REPORT_NOTE_MAX}
             placeholder="What happened, and when"
-            placeholderTextColor="#475569"
+            placeholderTextColor="#8A8B87"
             style={styles.input}
           />
           <Text style={styles.counter}>
@@ -132,32 +132,32 @@ export default function ReportScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f172a" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#0f172a", padding: 24 },
-  title: { color: "#f8fafc", fontSize: 22, fontWeight: "800", marginTop: 16 },
-  muted: { color: "#94a3b8", fontSize: 13, marginTop: 4, lineHeight: 19 },
-  label: { color: "#64748b", fontSize: 11, textTransform: "uppercase", fontWeight: "700", marginTop: 20, marginBottom: 8 },
-  danger: { flexDirection: "row", gap: 10, backgroundColor: "#450a0a", borderRadius: 12, padding: 12 },
-  dangerText: { color: "#fecaca", flex: 1, lineHeight: 19 },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", padding: 24 },
+  title: { color: "#141414", fontSize: 22, fontWeight: "800", marginTop: 16 },
+  muted: { color: "#6E6F6C", fontSize: 13, marginTop: 4, lineHeight: 19 },
+  label: { color: "#6E6F6C", fontSize: 11, textTransform: "uppercase", fontWeight: "700", marginTop: 20, marginBottom: 8 },
+  danger: { flexDirection: "row", gap: 10, backgroundColor: "#FDECEA", borderRadius: 12, padding: 12 },
+  dangerText: { color: "#B42318", flex: 1, lineHeight: 19 },
   call: { flexDirection: "row", gap: 6, alignItems: "center", alignSelf: "flex-start", marginTop: 8, padding: 6 },
-  callText: { color: "#fca5a5", fontWeight: "700" },
-  card: { backgroundColor: "#1e293b", borderRadius: 14, padding: 16, marginTop: 16 },
-  cardTitle: { color: "#f8fafc", fontSize: 17, fontWeight: "700" },
-  option: { flexDirection: "row", gap: 10, alignItems: "center", backgroundColor: "#1e293b", borderRadius: 10, padding: 12, marginBottom: 6 },
-  optionOn: { borderWidth: 1, borderColor: "#f59e0b" },
-  optionText: { color: "#f8fafc", flex: 1 },
+  callText: { color: "#B42318", fontWeight: "700" },
+  card: { backgroundColor: "#F4F4F1", borderRadius: 14, padding: 16, marginTop: 16 },
+  cardTitle: { color: "#141414", fontSize: 17, fontWeight: "700" },
+  option: { flexDirection: "row", gap: 10, alignItems: "center", backgroundColor: "#F4F4F1", borderRadius: 10, padding: 12, marginBottom: 6 },
+  optionOn: { borderWidth: 1, borderColor: "#141414" },
+  optionText: { color: "#141414", flex: 1 },
   input: {
-    backgroundColor: "#1e293b",
+    backgroundColor: "#F4F4F1",
     borderRadius: 10,
     padding: 12,
-    color: "#f8fafc",
+    color: "#141414",
     minHeight: 110,
     textAlignVertical: "top",
   },
-  counter: { color: "#475569", fontSize: 11, textAlign: "right", marginTop: 4 },
-  error: { color: "#f87171", marginTop: 8 },
-  button: { backgroundColor: "#f59e0b", borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 16 },
-  buttonText: { color: "#0f172a", fontWeight: "800" },
-  ghost: { borderWidth: 1, borderColor: "#f59e0b", borderRadius: 12, paddingVertical: 12, alignItems: "center", marginTop: 16 },
-  ghostText: { color: "#f59e0b", fontWeight: "700" },
+  counter: { color: "#8A8B87", fontSize: 11, textAlign: "right", marginTop: 4 },
+  error: { color: "#B42318", marginTop: 8 },
+  button: { backgroundColor: "#141414", borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 16 },
+  buttonText: { color: "#FFFFFF", fontWeight: "800" },
+  ghost: { borderWidth: 1, borderColor: "#141414", borderRadius: 12, paddingVertical: 12, alignItems: "center", marginTop: 16 },
+  ghostText: { color: "#0B6B4B", fontWeight: "700" },
 });

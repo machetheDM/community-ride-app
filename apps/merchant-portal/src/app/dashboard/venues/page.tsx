@@ -53,10 +53,10 @@ export default async function VenuesPage() {
       header: "Venue",
       cell: (v: (typeof venues)[number]) => (
         <div className="flex items-center gap-3">
-          <MapPinned size={18} className="text-amber-400 shrink-0" />
+          <MapPinned size={18} className="text-brand shrink-0" />
           <div>
-            <p className="text-slate-100 font-semibold">{v.name}</p>
-            <p className="text-slate-500 text-xs">{v.kind.toLowerCase()} · {v.address}</p>
+            <p className="text-ink font-semibold">{v.name}</p>
+            <p className="text-muted text-xs">{v.kind.toLowerCase()} · {v.address}</p>
           </div>
         </div>
       ),
@@ -65,7 +65,7 @@ export default async function VenuesPage() {
       key: "contact",
       header: "Contact",
       cell: (v: (typeof venues)[number]) => (
-        <span className="text-slate-300 text-sm">{[v.contactName, v.contactPhone].filter(Boolean).join(" · ") || "—"}</span>
+        <span className="text-ink-2 text-sm">{[v.contactName, v.contactPhone].filter(Boolean).join(" · ") || "—"}</span>
       ),
     },
     { key: "events", header: "Events", align: "center" as const, cell: (v: (typeof venues)[number]) => v._count.events },
@@ -76,7 +76,7 @@ export default async function VenuesPage() {
         v.agreementAt ? (
           <div>
             <Badge variant="success">Agreed {v.agreementAt.toISOString().slice(0, 10)}</Badge>
-            <p className="text-slate-500 text-xs mt-1 max-w-xs">{v.agreementNote}</p>
+            <p className="text-muted text-xs mt-1 max-w-xs">{v.agreementNote}</p>
           </div>
         ) : (
           <ActionForm
@@ -96,10 +96,10 @@ export default async function VenuesPage() {
       header: "Pickup point",
       cell: (p: (typeof points)[number]) => (
         <div className="flex items-center gap-3">
-          <MapPin size={16} className="text-slate-500 shrink-0" />
+          <MapPin size={16} className="text-muted shrink-0" />
           <div>
-            <p className="text-slate-100 font-medium">{p.name}</p>
-            <p className="text-slate-500 text-xs">{p.address}</p>
+            <p className="text-ink font-medium">{p.name}</p>
+            <p className="text-muted text-xs">{p.address}</p>
           </div>
         </div>
       ),
@@ -120,8 +120,8 @@ export default async function VenuesPage() {
       />
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-100 mb-4 flex items-center gap-2">
-          <Handshake size={16} className="text-amber-400" /> Add a venue
+        <h2 className="text-sm font-semibold text-ink mb-4 flex items-center gap-2">
+          <Handshake size={16} className="text-brand" /> Add a venue
         </h2>
         <ActionForm
           action={createVenue}
@@ -154,8 +154,8 @@ export default async function VenuesPage() {
       />
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-100 mb-4 flex items-center gap-2">
-          <MapPin size={16} className="text-amber-400" /> Add a pickup point
+        <h2 className="text-sm font-semibold text-ink mb-4 flex items-center gap-2">
+          <MapPin size={16} className="text-brand" /> Add a pickup point
         </h2>
         <ActionForm
           action={createPickupPoint}

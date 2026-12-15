@@ -16,8 +16,8 @@ export function Card({ children, className = "", padding = "md", noBackground = 
   return (
     <div
       className={`
-        rounded-2xl border border-slate-700/50
-        ${noBackground ? "" : "bg-[#1e293b]/80 backdrop-blur-sm"}
+        rounded-xl border border-line
+        ${noBackground ? "" : "bg-canvas shadow-[0_1px_2px_rgba(20,20,20,0.04)]"}
         ${paddingMap[padding]}
         ${className}
       `}

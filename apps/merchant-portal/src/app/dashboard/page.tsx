@@ -102,20 +102,20 @@ async function MerchantOverview({ session, merchantId }: { session: PortalSessio
       {pendingOrders > 0 && (
         <Link
           href="/dashboard/orders"
-          className="mb-8 flex items-center justify-between gap-3 p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl hover:bg-amber-500/15 transition-colors"
+          className="mb-8 flex items-center justify-between gap-3 p-4 bg-brand-soft border border-brand/30 rounded-2xl hover:bg-brand-soft transition-colors"
         >
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-amber-500/10">
-              <ShoppingBag size={18} className="text-amber-400 shrink-0" />
+            <div className="p-2.5 rounded-xl bg-brand-soft">
+              <ShoppingBag size={18} className="text-brand shrink-0" />
             </div>
             <div>
-              <p className="text-amber-300 text-sm font-semibold">
+              <p className="text-brand text-sm font-semibold">
                 {pendingOrders} {pendingOrders === 1 ? "order needs" : "orders need"} your attention
               </p>
-              <p className="text-amber-400/70 text-xs mt-0.5">Tap to review and confirm incoming orders.</p>
+              <p className="text-brand text-xs mt-0.5">Tap to review and confirm incoming orders.</p>
             </div>
           </div>
-          <ArrowRight size={18} className="text-amber-400 shrink-0" />
+          <ArrowRight size={18} className="text-brand shrink-0" />
         </Link>
       )}
 
@@ -127,13 +127,13 @@ async function MerchantOverview({ session, merchantId }: { session: PortalSessio
       </div>
 
       <Card padding="none">
-        <div className="flex items-center justify-between p-5 border-b border-slate-700/50">
-          <h2 className="text-sm font-semibold text-slate-100">Recent Orders</h2>
-          <Link href="/dashboard/orders" className="text-xs text-amber-400 hover:text-amber-300 flex items-center gap-1">
+        <div className="flex items-center justify-between p-5 border-b border-line">
+          <h2 className="text-sm font-semibold text-ink">Recent Orders</h2>
+          <Link href="/dashboard/orders" className="text-xs text-brand hover:text-brand flex items-center gap-1">
             View all <ArrowRight size={12} />
           </Link>
         </div>
-        <div className="divide-y divide-slate-700/40">
+        <div className="divide-y divide-line">
           {recentOrders.length === 0 ? (
             <EmptyState title="No orders yet" description="Orders will appear here once customers start ordering." />
           ) : (
@@ -142,13 +142,13 @@ async function MerchantOverview({ session, merchantId }: { session: PortalSessio
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar name={order.customer.name} size="sm" />
                   <div className="min-w-0">
-                    <p className="text-slate-200 text-sm font-semibold truncate">{order.customer.name}</p>
-                    <p className="text-slate-500 text-xs truncate">{order.store.name}</p>
+                    <p className="text-ink text-sm font-semibold truncate">{order.customer.name}</p>
+                    <p className="text-muted text-xs truncate">{order.store.name}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <Badge variant={statusVariant[order.status] ?? "neutral"}>{order.status.replace(/_/g, " ")}</Badge>
-                  <span className="text-slate-400 text-sm w-20 text-right">R {Number(order.total).toFixed(2)}</span>
+                  <span className="text-muted text-sm w-20 text-right">R {Number(order.total).toFixed(2)}</span>
                 </div>
               </div>
             ))

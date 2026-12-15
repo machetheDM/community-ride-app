@@ -21,10 +21,12 @@ const VEHICLES = [
   { type: "BICYCLE", label: "Bicycle", icon: "bicycle-outline",   seats: 1 },
 ];
 
+/**
+ * Cash to the driver only. Card needs a licensed payment provider that splits the payout,
+ * which is not chosen yet (AGENTS.md non-negotiable 2: we never hold customers' money).
+ */
 const PAYMENT_METHODS = [
   { key: "CASH", label: "Cash", icon: "cash-outline" },
-  { key: "CARD", label: "Card", icon: "card-outline" },
-  { key: "WALLET", label: "Wallet", icon: "wallet-outline" },
 ] as const;
 
 interface FareQuote {
@@ -168,7 +170,7 @@ export default function BookRideScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <View style={styles.header}>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={20} color="#f8fafc" />
+            <Ionicons name="arrow-back" size={20} color="#141414" />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Book a Ride</Text>
           <View style={{ width: 36 }} />
@@ -232,7 +234,7 @@ export default function BookRideScreen() {
                   <Ionicons
                     name={v.icon as never}
                     size={28}
-                    color={selectedVehicle === idx ? "#f59e0b" : "#64748b"}
+                    color={selectedVehicle === idx ? "#141414" : "#8A8B87"}
                   />
                   <Text style={[styles.vehicleLabel, selectedVehicle === idx && styles.vehicleLabelActive]}>
                     {v.label}
@@ -250,12 +252,12 @@ export default function BookRideScreen() {
           <View style={styles.fareCard}>
             {quoting ? (
               <View style={styles.fareCentered}>
-                <ActivityIndicator color="#f59e0b" />
+                <ActivityIndicator color="#0B6B4B" />
                 <Text style={styles.fareSub}>Calculating your route…</Text>
               </View>
             ) : quoteError ? (
               <View style={styles.fareCentered}>
-                <Ionicons name="alert-circle-outline" size={20} color="#ef4444" />
+                <Ionicons name="alert-circle-outline" size={20} color="#B42318" />
                 <Text style={styles.fareError}>{quoteError}</Text>
                 {pickup && dropoff ? (
                   <TouchableOpacity onPress={() => fetchQuote(pickup, dropoff)}>
@@ -295,7 +297,7 @@ export default function BookRideScreen() {
           </View>
 
           {/* Payment */}
-          <Text style={styles.sectionLabel}>Payment method</Text>
+          <Text style={styles.sectionLabel}>Payment</Text>
           <View style={styles.payRow}>
             {PAYMENT_METHODS.map((m) => (
               <TouchableOpacity
@@ -303,11 +305,12 @@ export default function BookRideScreen() {
                 style={[styles.payOption, payment === m.key && styles.payOptionActive]}
                 onPress={() => setPayment(m.key)}
               >
-                <Ionicons name={m.icon as never} size={18} color={payment === m.key ? "#f59e0b" : "#64748b"} />
+                <Ionicons name={m.icon as never} size={18} color={payment === m.key ? "#141414" : "#8A8B87"} />
                 <Text style={[styles.payLabel, payment === m.key && styles.payLabelActive]}>{m.label}</Text>
               </TouchableOpacity>
             ))}
           </View>
+          <Text style={styles.payNote}>You pay the driver directly at the end of the trip.</Text>
         </ScrollView>
 
         <View style={styles.footer}>
@@ -318,7 +321,7 @@ export default function BookRideScreen() {
             activeOpacity={0.85}
           >
             {loading ? (
-              <ActivityIndicator color="#0f172a" />
+              <ActivityIndicator color="#FFFFFF" />
             ) : (
               <>
                 <Text style={styles.requestBtnText}>Request {vehicle.label}</Text>
@@ -335,73 +338,74 @@ export default function BookRideScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f172a" },
+  payNote: { fontSize: 12, color: "#6E6F6C", marginHorizontal: 20, marginTop: 8 },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
   header: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#1e293b",
+    paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#ECEBE6",
   },
   backBtn: {
-    width: 36, height: 36, borderRadius: 10, backgroundColor: "#1e293b",
+    width: 36, height: 36, borderRadius: 10, backgroundColor: "#F4F4F1",
     alignItems: "center", justifyContent: "center",
   },
-  headerTitle: { fontSize: 17, fontWeight: "700", color: "#f8fafc" },
+  headerTitle: { fontSize: 17, fontWeight: "700", color: "#141414" },
   routeCard: {
-    margin: 20, backgroundColor: "#1e293b", borderRadius: 16,
-    borderWidth: 1, borderColor: "#334155",
+    margin: 20, backgroundColor: "#F4F4F1", borderRadius: 16,
+    borderWidth: 1, borderColor: "#E4E3DE",
   },
   routeRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
-  dotGreen: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#10b981" },
-  dotRed: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#ef4444" },
-  routeDivider: { height: 1, backgroundColor: "#0f172a", marginLeft: 40 },
+  dotGreen: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#0B6B4B" },
+  dotRed: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#B42318" },
+  routeDivider: { height: 1, backgroundColor: "#FFFFFF", marginLeft: 40 },
   map: { height: 180, marginHorizontal: 20, marginBottom: 16, borderRadius: 16 },
   sectionLabel: {
-    fontSize: 12, fontWeight: "700", color: "#64748b", textTransform: "uppercase",
+    fontSize: 12, fontWeight: "700", color: "#6E6F6C", textTransform: "uppercase",
     letterSpacing: 0.5, paddingHorizontal: 20, marginBottom: 10,
   },
   vehicleList: { paddingHorizontal: 16, gap: 10, paddingBottom: 4 },
   vehicleCard: {
     width: 92, alignItems: "center", gap: 4, padding: 14, borderRadius: 16,
-    backgroundColor: "#1e293b", borderWidth: 1, borderColor: "#334155",
+    backgroundColor: "#F4F4F1", borderWidth: 1, borderColor: "#E4E3DE",
   },
-  vehicleCardActive: { borderColor: "#f59e0b60", backgroundColor: "#f59e0b10" },
-  vehicleLabel: { fontSize: 13, fontWeight: "600", color: "#64748b" },
-  vehicleLabelActive: { color: "#f59e0b" },
-  vehicleSeats: { fontSize: 11, color: "#475569" },
-  vehiclePrice: { fontSize: 12, color: "#94a3b8", fontWeight: "700" },
+  vehicleCardActive: { borderColor: "#141414", backgroundColor: "#FFFFFF" },
+  vehicleLabel: { fontSize: 13, fontWeight: "600", color: "#6E6F6C" },
+  vehicleLabelActive: { color: "#141414" },
+  vehicleSeats: { fontSize: 11, color: "#8A8B87" },
+  vehiclePrice: { fontSize: 12, color: "#6E6F6C", fontWeight: "700" },
   fareCard: {
-    marginHorizontal: 20, marginVertical: 16, backgroundColor: "#1e293b",
-    borderRadius: 16, padding: 16, borderWidth: 1, borderColor: "#334155", gap: 10,
+    marginHorizontal: 20, marginVertical: 16, backgroundColor: "#F4F4F1",
+    borderRadius: 16, padding: 16, borderWidth: 1, borderColor: "#E4E3DE", gap: 10,
     minHeight: 92, justifyContent: "center",
   },
   fareCentered: { alignItems: "center", gap: 8 },
   fareRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  fareLabel: { fontSize: 15, fontWeight: "700", color: "#f8fafc" },
-  fareSub: { fontSize: 12, color: "#64748b", marginTop: 2 },
-  fareError: { fontSize: 13, color: "#ef4444", textAlign: "center" },
-  retryText: { fontSize: 13, color: "#f59e0b", fontWeight: "700" },
-  fareAmount: { fontSize: 26, fontWeight: "800", color: "#f59e0b" },
+  fareLabel: { fontSize: 15, fontWeight: "700", color: "#141414" },
+  fareSub: { fontSize: 12, color: "#6E6F6C", marginTop: 2 },
+  fareError: { fontSize: 13, color: "#B42318", textAlign: "center" },
+  retryText: { fontSize: 13, color: "#0B6B4B", fontWeight: "700" },
+  fareAmount: { fontSize: 26, fontWeight: "800", color: "#0B6B4B" },
   fareBreakdown: { flexDirection: "row", justifyContent: "space-between" },
-  fareBreakdownText: { fontSize: 12, color: "#475569" },
-  fareNote: { fontSize: 11, color: "#64748b", fontStyle: "italic" },
+  fareBreakdownText: { fontSize: 12, color: "#8A8B87" },
+  fareNote: { fontSize: 11, color: "#6E6F6C", fontStyle: "italic" },
   payRow: { flexDirection: "row", gap: 10, paddingHorizontal: 20, marginBottom: 8 },
   payOption: {
     flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6,
-    backgroundColor: "#1e293b", borderRadius: 12, paddingVertical: 12,
-    borderWidth: 1, borderColor: "#334155",
+    backgroundColor: "#F4F4F1", borderRadius: 12, paddingVertical: 12,
+    borderWidth: 1, borderColor: "#E4E3DE",
   },
-  payOptionActive: { borderColor: "#f59e0b60", backgroundColor: "#f59e0b10" },
-  payLabel: { fontSize: 13, fontWeight: "600", color: "#64748b" },
-  payLabelActive: { color: "#f59e0b" },
+  payOptionActive: { borderColor: "#141414", backgroundColor: "#FFFFFF" },
+  payLabel: { fontSize: 13, fontWeight: "600", color: "#6E6F6C" },
+  payLabelActive: { color: "#141414" },
   footer: {
     position: "absolute", bottom: 0, left: 0, right: 0,
-    backgroundColor: "#0f172a", paddingHorizontal: 20, paddingVertical: 16,
-    borderTopWidth: 1, borderTopColor: "#1e293b",
+    backgroundColor: "#FFFFFF", paddingHorizontal: 20, paddingVertical: 16,
+    borderTopWidth: 1, borderTopColor: "#ECEBE6",
   },
   requestBtn: {
-    backgroundColor: "#f59e0b", borderRadius: 16, paddingVertical: 16,
+    backgroundColor: "#141414", borderRadius: 16, paddingVertical: 16,
     flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24,
   },
   requestBtnDisabled: { opacity: 0.5 },
-  requestBtnText: { fontSize: 16, fontWeight: "800", color: "#0f172a" },
-  requestBtnFare: { fontSize: 16, fontWeight: "800", color: "#0f172a" },
+  requestBtnText: { fontSize: 16, fontWeight: "800", color: "#FFFFFF" },
+  requestBtnFare: { fontSize: 16, fontWeight: "800", color: "#FFFFFF" },
 });

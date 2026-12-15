@@ -20,15 +20,15 @@ export function DataTable<T>({ columns, rows, keyExtractor, empty, className = "
   }
 
   return (
-    <div className={`overflow-x-auto rounded-2xl border border-slate-700/50 ${className}`}>
+    <div className={`overflow-x-auto rounded-2xl border border-line ${className}`}>
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-slate-700/50 bg-slate-800/60">
+          <tr className="border-b border-line bg-sunken">
             {columns.map((col) => (
               <th
                 key={col.key}
                 className={`
-                  p-4 text-xs font-semibold text-slate-400 uppercase tracking-wider
+                  p-4 text-xs font-semibold text-muted uppercase tracking-wider
                   ${col.width ? col.width : ""}
                   ${col.align === "center" ? "text-center" : col.align === "right" ? "text-right" : "text-left"}
                 `}
@@ -38,11 +38,11 @@ export function DataTable<T>({ columns, rows, keyExtractor, empty, className = "
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-700/40">
+        <tbody className="divide-y divide-line">
           {rows.map((row) => (
             <tr
               key={keyExtractor(row)}
-              className="hover:bg-slate-700/20 transition-colors"
+              className="hover:bg-sunken transition-colors"
             >
               {columns.map((col) => (
                 <td

@@ -50,7 +50,7 @@ export default async function AnalyticsPage() {
         <PageHeader title="Analytics" subtitle="Trip and delivery trends" />
         <Card>
           <EmptyState
-            icon={<Database size={40} className="text-slate-600" />}
+            icon={<Database size={40} className="text-subtle" />}
             title="Analytics is not configured"
             description="Set GOOGLE_CLOUD_PROJECT and BIGQUERY_DATASET to enable trip analytics. Nothing is being recorded until then."
           />
@@ -77,7 +77,7 @@ export default async function AnalyticsPage() {
         <PageHeader title="Analytics" subtitle="Trip and delivery trends" />
         <Card>
           <EmptyState
-            icon={<XCircle size={40} className="text-red-500/70" />}
+            icon={<XCircle size={40} className="text-danger" />}
             title="Could not reach BigQuery"
             description={
               error instanceof Error ? error.message : "The analytics query failed."
@@ -97,7 +97,7 @@ export default async function AnalyticsPage() {
         <PageHeader title="Analytics" subtitle={`Last ${WINDOW_DAYS} days`} />
         <Card>
           <EmptyState
-            icon={<BarChart3 size={40} className="text-slate-600" />}
+            icon={<BarChart3 size={40} className="text-subtle" />}
             title="No trips in this window"
             description={`Analytics is connected, but no trips have completed in the last ${WINDOW_DAYS} days. Figures will appear here as rides are taken.`}
           />
@@ -150,8 +150,8 @@ export default async function AnalyticsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Demand by area */}
         <Card>
-          <h3 className="text-slate-200 font-semibold mb-4 flex items-center gap-2">
-            <MapPin size={16} className="text-amber-400" />
+          <h3 className="text-ink font-semibold mb-4 flex items-center gap-2">
+            <MapPin size={16} className="text-brand" />
             Demand by area
           </h3>
           {data.areas?.length ? (
@@ -161,14 +161,14 @@ export default async function AnalyticsPage() {
                 return (
                   <div key={row.area ?? "unknown"}>
                     <div className="flex justify-between text-sm mb-1">
-                      <span className="text-slate-300">{row.area ?? "Unknown"}</span>
-                      <span className="text-slate-400">
+                      <span className="text-ink-2">{row.area ?? "Unknown"}</span>
+                      <span className="text-muted">
                         {row.trips} · {currency.format(row.avg_fare)} avg
                       </span>
                     </div>
-                    <div className="h-2 rounded-full bg-slate-700/50 overflow-hidden">
+                    <div className="h-2 rounded-full bg-sunken overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-amber-500"
+                        className="h-full rounded-full bg-ink"
                         style={{ width: `${Math.max(2, share)}%` }}
                       />
                     </div>
@@ -177,14 +177,14 @@ export default async function AnalyticsPage() {
               })}
             </div>
           ) : (
-            <p className="text-slate-500 text-sm">No area data yet.</p>
+            <p className="text-muted text-sm">No area data yet.</p>
           )}
         </Card>
 
         {/* Peak hours */}
         <Card>
-          <h3 className="text-slate-200 font-semibold mb-4 flex items-center gap-2">
-            <Clock size={16} className="text-cyan-400" />
+          <h3 className="text-ink font-semibold mb-4 flex items-center gap-2">
+            <Clock size={16} className="text-info" />
             Peak demand by hour
           </h3>
           {data.hours?.length ? (
@@ -197,22 +197,22 @@ export default async function AnalyticsPage() {
                   return (
                     <div
                       key={hour}
-                      className="flex-1 bg-cyan-500/70 rounded-t hover:bg-cyan-400 transition-colors"
+                      className="flex-1 bg-info-soft rounded-t hover:bg-info transition-colors"
                       style={{ height: `${(trips / max) * 100}%`, minHeight: trips > 0 ? 4 : 1 }}
                       title={`${String(hour).padStart(2, "0")}:00 — ${trips} trips`}
                     />
                   );
                 })}
               </div>
-              <div className="flex justify-between text-xs text-slate-500 mt-2">
+              <div className="flex justify-between text-xs text-muted mt-2">
                 <span>00:00</span>
                 <span>12:00</span>
                 <span>23:00</span>
               </div>
               {busiest ? (
-                <p className="text-slate-400 text-sm mt-3">
+                <p className="text-muted text-sm mt-3">
                   Busiest hour:{" "}
-                  <span className="text-slate-200 font-medium">
+                  <span className="text-ink font-medium">
                     {String(busiest.hour_of_day).padStart(2, "0")}:00
                   </span>{" "}
                   ({busiest.trips} trips)
@@ -220,19 +220,19 @@ export default async function AnalyticsPage() {
               ) : null}
             </>
           ) : (
-            <p className="text-slate-500 text-sm">No hourly data yet.</p>
+            <p className="text-muted text-sm">No hourly data yet.</p>
           )}
         </Card>
       </div>
 
       {/* Growth */}
       <Card>
-        <h3 className="text-slate-200 font-semibold mb-4">Trips per day</h3>
+        <h3 className="text-ink font-semibold mb-4">Trips per day</h3>
         {data.daily?.length ? (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-slate-400 text-left border-b border-slate-700">
+                <tr className="text-muted text-left border-b border-line">
                   <th className="pb-2 font-medium">Date</th>
                   <th className="pb-2 font-medium">Area</th>
                   <th className="pb-2 font-medium text-right">Trips</th>
@@ -241,11 +241,11 @@ export default async function AnalyticsPage() {
               </thead>
               <tbody>
                 {data.daily.slice(0, 20).map((row, i) => (
-                  <tr key={`${row.day}-${row.area}-${i}`} className="border-b border-slate-800">
-                    <td className="py-2 text-slate-300">{row.day}</td>
-                    <td className="py-2 text-slate-400">{row.area ?? "Unknown"}</td>
-                    <td className="py-2 text-right text-slate-300">{row.trips}</td>
-                    <td className="py-2 text-right text-slate-300">
+                  <tr key={`${row.day}-${row.area}-${i}`} className="border-b border-line">
+                    <td className="py-2 text-ink-2">{row.day}</td>
+                    <td className="py-2 text-muted">{row.area ?? "Unknown"}</td>
+                    <td className="py-2 text-right text-ink-2">{row.trips}</td>
+                    <td className="py-2 text-right text-ink-2">
                       {currency.format(row.revenue)}
                     </td>
                   </tr>
@@ -254,43 +254,43 @@ export default async function AnalyticsPage() {
             </table>
           </div>
         ) : (
-          <p className="text-slate-500 text-sm">No daily data yet.</p>
+          <p className="text-muted text-sm">No daily data yet.</p>
         )}
       </Card>
 
       {/* ETA baseline — the readiness gate for the Vertex AI model */}
       <Card>
-        <h3 className="text-slate-200 font-semibold mb-2">ETA accuracy (Maps baseline)</h3>
-        <p className="text-slate-500 text-sm mb-4">
+        <h3 className="text-ink font-semibold mb-2">ETA accuracy (Maps baseline)</h3>
+        <p className="text-muted text-sm mb-4">
           How far the Google Maps ETA sits from the observed trip duration. This is the
           baseline any predictive model has to beat.
         </p>
         {data.eta && data.eta.sample_size > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <p className="text-slate-400 text-xs uppercase tracking-wider">Sample size</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">{data.eta.sample_size}</p>
+              <p className="text-muted text-xs uppercase tracking-wider">Sample size</p>
+              <p className="text-2xl font-bold text-ink mt-1">{data.eta.sample_size}</p>
             </div>
             <div>
-              <p className="text-slate-400 text-xs uppercase tracking-wider">Mean abs. error</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">
+              <p className="text-muted text-xs uppercase tracking-wider">Mean abs. error</p>
+              <p className="text-2xl font-bold text-ink mt-1">
                 {data.eta.mean_absolute_error_minutes.toFixed(1)} min
               </p>
             </div>
             <div>
-              <p className="text-slate-400 text-xs uppercase tracking-wider">Bias</p>
-              <p className="text-2xl font-bold text-slate-100 mt-1">
+              <p className="text-muted text-xs uppercase tracking-wider">Bias</p>
+              <p className="text-2xl font-bold text-ink mt-1">
                 {data.eta.mean_error_minutes > 0 ? "+" : ""}
                 {data.eta.mean_error_minutes.toFixed(1)} min
               </p>
             </div>
           </div>
         ) : (
-          <p className="text-slate-500 text-sm">
+          <p className="text-muted text-sm">
             No trips yet with both a prediction and an outcome.
           </p>
         )}
-        <p className="text-slate-500 text-xs mt-4">
+        <p className="text-muted text-xs mt-4">
           {(data.eta?.sample_size ?? 0) >= ETA_TRAINING_THRESHOLD
             ? `${data.eta?.sample_size} trips available — above the ${ETA_TRAINING_THRESHOLD}-trip threshold for training the Vertex AI ETA model.`
             : `${data.eta?.sample_size ?? 0} of ${ETA_TRAINING_THRESHOLD} trips needed before the Vertex AI ETA model is trained. Below this the model would be fitting noise.`}

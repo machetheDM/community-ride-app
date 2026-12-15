@@ -90,7 +90,7 @@ export default function GroupTripScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color="#f59e0b" />
+        <ActivityIndicator color="#0B6B4B" />
       </View>
     );
   }
@@ -119,7 +119,7 @@ export default function GroupTripScreen() {
         style={styles.ghost}
         onPress={() => openNavigation({ lat: trip.pickupPoint.lat, lng: trip.pickupPoint.lng, label: trip.pickupPoint.address })}
       >
-        <Ionicons name="navigate" size={18} color="#f59e0b" />
+        <Ionicons name="navigate" size={18} color="#0B6B4B" />
         <Text style={styles.ghostText}>Directions to the pickup point</Text>
       </TouchableOpacity>
 
@@ -140,7 +140,7 @@ export default function GroupTripScreen() {
               {p.firstName} · {p.seats} seat{p.seats === 1 ? "" : "s"} · R{p.pricePerSeat}
             </Text>
             <View style={{ alignItems: "flex-end" }}>
-              <Text style={[styles.muted, p.status === "BOARDED" && { color: "#22c55e" }]}>{PASSENGER_STATUS[p.status] ?? p.status}</Text>
+              <Text style={[styles.muted, p.status === "BOARDED" && { color: "#0B6B4B" }]}>{PASSENGER_STATUS[p.status] ?? p.status}</Text>
               {REPORTABLE.includes(p.status) && (
                 <TouchableOpacity
                   onPress={() =>
@@ -148,7 +148,7 @@ export default function GroupTripScreen() {
                   }
                   accessibilityLabel={`Report ${p.firstName}`}
                 >
-                  <Text style={{ color: "#fca5a5", fontSize: 12, marginTop: 4 }}>Report</Text>
+                  <Text style={{ color: "#B42318", fontSize: 12, marginTop: 4 }}>Report</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -167,14 +167,14 @@ export default function GroupTripScreen() {
               keyboardType="number-pad"
               maxLength={4}
               placeholder="0000"
-              placeholderTextColor="#475569"
+              placeholderTextColor="#8A8B87"
               style={styles.codeInput}
             />
             <TouchableOpacity style={styles.button} onPress={board} disabled={busy}>
               <Text style={styles.buttonText}>Board</Text>
             </TouchableOpacity>
           </View>
-          {message && <Text style={{ color: message.ok ? "#22c55e" : "#f87171", marginTop: 8 }}>{message.text}</Text>}
+          {message && <Text style={{ color: message.ok ? "#0B6B4B" : "#B42318", marginTop: 8 }}>{message.text}</Text>}
         </View>
       )}
 
@@ -188,40 +188,40 @@ export default function GroupTripScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f172a" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#0f172a", padding: 24 },
-  title: { color: "#f8fafc", fontSize: 22, fontWeight: "800" },
-  muted: { color: "#94a3b8", fontSize: 13, marginTop: 2 },
-  note: { color: "#7dd3fc", marginTop: 16, lineHeight: 20 },
-  card: { backgroundColor: "#1e293b", borderRadius: 14, padding: 16, marginTop: 16 },
-  cardTitle: { color: "#f8fafc", fontWeight: "700", fontSize: 16, marginBottom: 6 },
-  passenger: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#334155" },
-  value: { color: "#f8fafc" },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", padding: 24 },
+  title: { color: "#141414", fontSize: 22, fontWeight: "800" },
+  muted: { color: "#6E6F6C", fontSize: 13, marginTop: 2 },
+  note: { color: "#1F5FBF", marginTop: 16, lineHeight: 20 },
+  card: { backgroundColor: "#F4F4F1", borderRadius: 14, padding: 16, marginTop: 16 },
+  cardTitle: { color: "#141414", fontWeight: "700", fontSize: 16, marginBottom: 6 },
+  passenger: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#E4E3DE" },
+  value: { color: "#141414" },
   row: { flexDirection: "row", gap: 8, marginTop: 10, alignItems: "center" },
   codeInput: {
     flex: 1,
-    backgroundColor: "#0f172a",
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#E4E3DE",
     borderRadius: 10,
     padding: 12,
-    color: "#f8fafc",
+    color: "#141414",
     fontSize: 24,
     letterSpacing: 8,
     textAlign: "center",
   },
-  button: { backgroundColor: "#f59e0b", borderRadius: 10, paddingVertical: 14, paddingHorizontal: 18, alignItems: "center" },
-  buttonText: { color: "#0f172a", fontWeight: "800" },
+  button: { backgroundColor: "#141414", borderRadius: 10, paddingVertical: 14, paddingHorizontal: 18, alignItems: "center" },
+  buttonText: { color: "#FFFFFF", fontWeight: "800" },
   ghost: {
     flexDirection: "row",
     gap: 8,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#f59e0b",
+    borderColor: "#141414",
     borderRadius: 10,
     paddingVertical: 10,
     marginTop: 14,
   },
-  ghostText: { color: "#f59e0b", fontWeight: "700" },
+  ghostText: { color: "#0B6B4B", fontWeight: "700" },
 });

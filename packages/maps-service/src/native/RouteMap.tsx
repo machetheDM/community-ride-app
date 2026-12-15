@@ -89,7 +89,7 @@ export function RouteMap({
         {routeCoords.length > 1 ? (
           <Polyline
             coordinates={routeCoords.map((p) => ({ latitude: p.lat, longitude: p.lng }))}
-            strokeColor="#f59e0b"
+            strokeColor="#0B6B4B"
             strokeWidth={4}
           />
         ) : null}
@@ -98,7 +98,7 @@ export function RouteMap({
           <Marker
             coordinate={{ latitude: pickup.lat, longitude: pickup.lng }}
             title="Pickup"
-            pinColor="#10b981"
+            pinColor="#0B6B4B"
           />
         ) : null}
 
@@ -106,7 +106,7 @@ export function RouteMap({
           <Marker
             coordinate={{ latitude: dropoff.lat, longitude: dropoff.lng }}
             title="Dropoff"
-            pinColor="#ef4444"
+            pinColor="#B42318"
           />
         ) : null}
 
@@ -114,7 +114,7 @@ export function RouteMap({
           <Marker
             coordinate={{ latitude: driver.lat, longitude: driver.lng }}
             title="Driver"
-            pinColor="#f59e0b"
+            pinColor="#0B6B4B"
             flat
           />
         ) : null}
@@ -124,5 +124,5 @@ export function RouteMap({
 }
 
 const styles = StyleSheet.create({
-  container: { overflow: "hidden", backgroundColor: "#1e293b" },
+  container: { overflow: "hidden", backgroundColor: "#F4F4F1" },
 });

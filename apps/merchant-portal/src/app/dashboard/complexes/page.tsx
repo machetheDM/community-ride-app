@@ -47,12 +47,12 @@ export default async function ComplexesPage() {
       header: "Complex",
       cell: (c: (typeof complexes)[number]) => (
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center shrink-0">
-            <Landmark size={18} className="text-amber-400" />
+          <div className="w-10 h-10 rounded-xl bg-brand-soft flex items-center justify-center shrink-0">
+            <Landmark size={18} className="text-brand" />
           </div>
           <div>
-            <p className="text-slate-100 font-semibold">{c.name}</p>
-            <p className="text-slate-500 text-xs flex items-center gap-1 mt-0.5">
+            <p className="text-ink font-semibold">{c.name}</p>
+            <p className="text-muted text-xs flex items-center gap-1 mt-0.5">
               <MapPin size={11} /> {c.address}
             </p>
           </div>
@@ -86,10 +86,10 @@ export default async function ComplexesPage() {
       header: "Store",
       cell: (s: (typeof stores)[number]) => (
         <div className="flex items-center gap-3">
-          <Store size={16} className="text-slate-500 shrink-0" />
+          <Store size={16} className="text-muted shrink-0" />
           <div>
-            <p className="text-slate-100 font-medium">{s.name}</p>
-            <p className="text-slate-500 text-xs">{s.address}</p>
+            <p className="text-ink font-medium">{s.name}</p>
+            <p className="text-muted text-xs">{s.address}</p>
           </div>
         </div>
       ),
@@ -117,7 +117,7 @@ export default async function ComplexesPage() {
       />
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-100 mb-4">Add a complex</h2>
+        <h2 className="text-sm font-semibold text-ink mb-4">Add a complex</h2>
         <ComplexForm />
       </Card>
 
@@ -129,7 +129,7 @@ export default async function ComplexesPage() {
       />
 
       <div>
-        <h2 className="text-sm font-semibold text-slate-100 mb-3">Which complex each store is in</h2>
+        <h2 className="text-sm font-semibold text-ink mb-3">Which complex each store is in</h2>
         <DataTable
           columns={storeColumns}
           rows={stores}

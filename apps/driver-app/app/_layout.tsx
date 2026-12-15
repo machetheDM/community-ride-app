@@ -34,8 +34,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Active Ride",
-          headerStyle: { backgroundColor: "#0f172a" },
-          headerTintColor: "#f8fafc",
+          headerStyle: { backgroundColor: "#FFFFFF" },
+          headerTintColor: "#141414",
         }}
       />
       <Stack.Screen
@@ -43,8 +43,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Event trip",
-          headerStyle: { backgroundColor: "#0f172a" },
-          headerTintColor: "#f8fafc",
+          headerStyle: { backgroundColor: "#FFFFFF" },
+          headerTintColor: "#141414",
         }}
       />
       <Stack.Screen
@@ -52,8 +52,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Documents and fees",
-          headerStyle: { backgroundColor: "#0f172a" },
-          headerTintColor: "#f8fafc",
+          headerStyle: { backgroundColor: "#FFFFFF" },
+          headerTintColor: "#141414",
         }}
       />
       <Stack.Screen
@@ -61,8 +61,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Delivery",
-          headerStyle: { backgroundColor: "#0f172a" },
-          headerTintColor: "#f8fafc",
+          headerStyle: { backgroundColor: "#FFFFFF" },
+          headerTintColor: "#141414",
         }}
       />
       <Stack.Screen
@@ -70,8 +70,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Report",
-          headerStyle: { backgroundColor: "#0f172a" },
-          headerTintColor: "#f8fafc",
+          headerStyle: { backgroundColor: "#FFFFFF" },
+          headerTintColor: "#141414",
         }}
       />
     </Stack>
@@ -84,7 +84,7 @@ export default function RootLayout() {
       <ErrorBoundary>
         <AuthProvider>
           <NavigationGuard />
-          <StatusBar style="light" />
+          <StatusBar style="dark" />
           <AppStack />
         </AuthProvider>
       </ErrorBoundary>

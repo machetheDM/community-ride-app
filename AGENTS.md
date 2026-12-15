@@ -92,6 +92,14 @@ real personal data.
   (`pauseRefusal`, ADR 0011). Do not add an automatic pause: it hands the PL-4 adversary a switch.
 - The plate reaches passengers and the share link only from `PLATE_WINDOW_HOURS` before
   departure (`vehicleNearDeparture`). A reporter sees "received" or "reviewed", never the outcome.
+- The apps offer cash only. "Card" and "Wallet" were removed from booking and checkout: card needs
+  a licensed provider that splits the payout (non-negotiable 2). Do not add them back as buttons.
+- No screen shows a number the server did not send: the driver earnings screen once showed
+  hardcoded zeros and a weekly payout, and profile menus listed items that did nothing. A feature
+  that is not built is left off the screen, not mocked.
+- The browser stand-ins in `tools/web-preview` throw in a production bundle. The web preview is for
+  trying the apps on a laptop; the apps ship to phones only, and tokens on web live in
+  sessionStorage. Do not make web a shipped target through them.
 - The poster reader's schema has no status, price or action field, and a reading never
   publishes an event or sets its venue (ADR 0008). Do not add one. Its accuracy is never claimed
   without answers recorded from a live run; until then the evaluation says it is not measured.
@@ -137,6 +145,8 @@ real personal data.
 | Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED, never run; inert until the repository variables are set. Runbook: `docs/deploy.md` |
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last is the migration job (Prisma CLI and migrations only) |
 | ML | `scripts/train_eta_model.py` | — | Waits for 200 trips |
+| Look | `apps/*/constants/theme.ts`, `apps/merchant-portal/src/app/globals.css` | — | One palette and type scale; the two theme.ts files are identical copies, the portal's tokens are Tailwind `@theme` names by role (`text-muted`, `border-line`, `bg-brand`) |
+| Browser preview | `tools/web-preview`, `apps/*/metro.config.js` | 8081, 8082 | `npx expo start --web`; Metro swaps expo-secure-store and react-native-maps for stand-ins on web only. Guide: `docs/demo-guide.md` |
 
 ## Conventions
 
@@ -188,6 +198,10 @@ real personal data.
   lanes through the API first and must end 31 of 31.
 - Next.js 16 differs from older versions: read `node_modules/next/dist/docs/` before using
   an unfamiliar API.
+- **The look:** colours come from `constants/theme.ts` (apps) or the `@theme` tokens in the
+  portal's `globals.css`, never a new hex or a Tailwind hue class. Black (`ink`) is the one main
+  action on a screen, brand green marks state, warm greys are surfaces. No gradients or emoji.
+  Before and after screenshots: `docs/ui/`.
 
 ## Footguns found the hard way
 
@@ -244,6 +258,14 @@ real personal data.
 - An `npx -y promptfoo@…` cut short by a timeout leaves a broken npx cache folder, and the next
   `npx` fails with ENOENT on its `package.json`. Delete that `_npx` folder, or install promptfoo in
   a scratch folder outside the repository.
+- An unlayered CSS rule beats every Tailwind v4 utility. The portal's old
+  `* { padding: 0; margin: 0 }` in `globals.css` silently cancelled every `p-*` and `m-*` class;
+  base styles go in `@layer base`.
+- A long test session runs out of sign-in codes (the OTP send cap, per number per 24 hours) and
+  sign-in answers 429. `scripts/phone-test.ps1 -Center … -ResetSignInCodes` clears them in
+  `ride_phone` only.
+- React Native's `Alert.alert` does nothing in a browser, so a step that waits on a confirm dialog
+  cannot be tried in the web preview.
 
 ## Verification
 
@@ -293,6 +315,10 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Nothing deployed. No GCP project. No real users or data.
+- Demo-ready (15 December 2026): a light, deliberate look for both apps and the portal; the
+  browser preview; `docs/demo-guide.md`. The ride and the store-delivery flows were clicked through
+  end to end in the browser previews and the portal, and the rehearsal passed 31 of 31. Sending a
+  parcel between people is not built (PLAN.md "Small extension").
 
 ## Open
 

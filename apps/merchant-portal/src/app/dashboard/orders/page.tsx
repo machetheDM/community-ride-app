@@ -10,13 +10,13 @@ export const dynamic = "force-dynamic";
 const ACTIVE_STATUSES = ["PENDING", "CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY"] as const;
 
 const statusBadge: Record<string, string> = {
-  PENDING: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-  CONFIRMED: "bg-indigo-500/10 text-indigo-400 border-indigo-500/20",
-  PREPARING: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-  READY_FOR_PICKUP: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
-  OUT_FOR_DELIVERY: "bg-orange-500/10 text-orange-400 border-orange-500/20",
-  DELIVERED: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  CANCELLED: "bg-red-500/10 text-red-400 border-red-500/20",
+  PENDING: "bg-info-soft text-info border-info/25",
+  CONFIRMED: "bg-violet-soft text-violet border-violet/25",
+  PREPARING: "bg-brand-soft text-brand border-brand/30",
+  READY_FOR_PICKUP: "bg-info-soft text-info border-info/25",
+  OUT_FOR_DELIVERY: "bg-warn-soft text-warn border-warn/25",
+  DELIVERED: "bg-ok-soft text-ok border-ok/25",
+  CANCELLED: "bg-danger-soft text-danger border-danger/25",
 };
 
 function timeAgo(date: Date) {
@@ -56,41 +56,41 @@ export default async function OrdersPage() {
 
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-100">Orders</h1>
-          <p className="text-slate-400 text-sm mt-1">
+          <h1 className="text-2xl font-bold text-ink">Orders</h1>
+          <p className="text-muted text-sm mt-1">
             {active.length} active {active.length === 1 ? "order" : "orders"} · live updating
           </p>
         </div>
-        <span className="flex items-center gap-2 text-xs text-slate-400">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+        <span className="flex items-center gap-2 text-xs text-muted">
+          <span className="w-2 h-2 rounded-full bg-ok animate-pulse" />
           Auto-refresh on
         </span>
       </div>
 
       {/* Active orders */}
       {active.length === 0 ? (
-        <div className="bg-[#1e293b] border border-slate-700 rounded-xl p-12 flex flex-col items-center gap-3">
-          <Package size={40} className="text-slate-600" />
-          <p className="text-slate-400 text-sm">No active orders right now</p>
-          <p className="text-slate-600 text-xs">New orders will appear here automatically</p>
+        <div className="bg-canvas border border-line rounded-xl p-12 flex flex-col items-center gap-3">
+          <Package size={40} className="text-subtle" />
+          <p className="text-muted text-sm">No active orders right now</p>
+          <p className="text-subtle text-xs">New orders will appear here automatically</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           {active.map((order) => (
-            <div key={order.id} className="bg-[#1e293b] border border-slate-700 rounded-xl overflow-hidden">
-              <div className="flex items-center justify-between p-4 border-b border-slate-700">
+            <div key={order.id} className="bg-canvas border border-line rounded-xl overflow-hidden">
+              <div className="flex items-center justify-between p-4 border-b border-line">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-slate-700 flex items-center justify-center text-slate-200 font-bold text-sm shrink-0">
+                  <div className="w-9 h-9 rounded-full bg-sunken flex items-center justify-center text-ink font-bold text-sm shrink-0">
                     {order.customer.name.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-slate-100 text-sm font-semibold truncate">{order.customer.name}</p>
-                    <p className="text-slate-500 text-xs flex items-center gap-1">
+                    <p className="text-ink text-sm font-semibold truncate">{order.customer.name}</p>
+                    <p className="text-muted text-xs flex items-center gap-1">
                       <Clock size={11} /> {timeAgo(order.createdAt)} · {order.store.name}
                     </p>
                   </div>
                 </div>
-                <span className={`text-[11px] px-2 py-1 rounded-md font-semibold border shrink-0 ${statusBadge[order.status] ?? "bg-slate-700 text-slate-300"}`}>
+                <span className={`text-[11px] px-2 py-1 rounded-md font-semibold border shrink-0 ${statusBadge[order.status] ?? "bg-sunken text-ink-2"}`}>
                   {order.status.replace(/_/g, " ")}
                 </span>
               </div>
@@ -98,27 +98,27 @@ export default async function OrdersPage() {
               <div className="p-4 space-y-2">
                 {order.items.map((item) => (
                   <div key={item.id} className="flex items-center justify-between text-sm">
-                    <span className="text-slate-300">
-                      <span className="text-amber-400 font-semibold">{item.quantity}×</span> {item.product.name}
+                    <span className="text-ink-2">
+                      <span className="text-brand font-semibold">{item.quantity}×</span> {item.product.name}
                     </span>
-                    <span className="text-slate-400">R {Number(item.totalPrice).toFixed(2)}</span>
+                    <span className="text-muted">R {Number(item.totalPrice).toFixed(2)}</span>
                   </div>
                 ))}
                 {order.notes && (
-                  <p className="text-xs text-slate-500 italic border-l-2 border-slate-600 pl-2 mt-2">
+                  <p className="text-xs text-muted italic border-l-2 border-line pl-2 mt-2">
                     “{order.notes}”
                   </p>
                 )}
-                <div className="flex items-start gap-1.5 text-xs text-slate-500 pt-2 border-t border-slate-700/60 mt-2">
+                <div className="flex items-start gap-1.5 text-xs text-muted pt-2 border-t border-line mt-2">
                   <MapPin size={12} className="mt-0.5 shrink-0" />
                   <span>{order.deliveryAddress}</span>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-3 p-4 bg-slate-800/40 border-t border-slate-700">
+              <div className="flex items-center justify-between gap-3 p-4 bg-sunken border-t border-line">
                 <div>
-                  <p className="text-slate-500 text-[11px] uppercase tracking-wide">Total</p>
-                  <p className="text-slate-100 font-bold">R {Number(order.total).toFixed(2)}</p>
+                  <p className="text-muted text-[11px] uppercase tracking-wide">Total</p>
+                  <p className="text-ink font-bold">R {Number(order.total).toFixed(2)}</p>
                 </div>
                 <OrderActions orderId={order.id} status={order.status} />
               </div>
@@ -130,19 +130,19 @@ export default async function OrdersPage() {
       {/* Past orders */}
       {past.length > 0 && (
         <div className="mt-10">
-          <h2 className="text-sm font-semibold text-slate-300 mb-3">Recent History</h2>
-          <div className="bg-[#1e293b] border border-slate-700 rounded-xl divide-y divide-slate-700">
+          <h2 className="text-sm font-semibold text-ink-2 mb-3">Recent History</h2>
+          <div className="bg-canvas border border-line rounded-xl divide-y divide-line">
             {past.slice(0, 15).map((order) => (
               <div key={order.id} className="flex items-center justify-between p-4 gap-3">
                 <div className="min-w-0">
-                  <p className="text-slate-300 text-sm truncate">{order.customer.name}</p>
-                  <p className="text-slate-500 text-xs">{timeAgo(order.createdAt)} · {order.items.length} items</p>
+                  <p className="text-ink-2 text-sm truncate">{order.customer.name}</p>
+                  <p className="text-muted text-xs">{timeAgo(order.createdAt)} · {order.items.length} items</p>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className={`text-[11px] px-2 py-1 rounded-md font-semibold border ${statusBadge[order.status] ?? "bg-slate-700 text-slate-300"}`}>
+                  <span className={`text-[11px] px-2 py-1 rounded-md font-semibold border ${statusBadge[order.status] ?? "bg-sunken text-ink-2"}`}>
                     {order.status.replace(/_/g, " ")}
                   </span>
-                  <span className="text-slate-400 text-sm w-20 text-right">R {Number(order.total).toFixed(2)}</span>
+                  <span className="text-muted text-sm w-20 text-right">R {Number(order.total).toFixed(2)}</span>
                 </div>
               </div>
             ))}

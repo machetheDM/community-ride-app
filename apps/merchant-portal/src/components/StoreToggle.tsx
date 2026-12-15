@@ -23,7 +23,7 @@ export function StoreToggle({ storeId, initialOpen }: { storeId: string; initial
       onClick={toggle}
       disabled={isPending}
       className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-60 ${
-        open ? "bg-emerald-500" : "bg-slate-600"
+        open ? "bg-ok" : "bg-line-strong"
       }`}
       aria-pressed={open}
     >

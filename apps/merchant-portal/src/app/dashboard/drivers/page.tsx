@@ -43,8 +43,8 @@ export default async function DriversPage() {
         <div className="flex items-center gap-3">
           <Avatar name={driver.user.name} size="md" />
           <div>
-            <p className="text-slate-100 font-semibold">{driver.user.name}</p>
-            <p className="text-slate-500 text-xs">{driver.user.phone}</p>
+            <p className="text-ink font-semibold">{driver.user.name}</p>
+            <p className="text-muted text-xs">{driver.user.phone}</p>
           </div>
         </div>
       ),
@@ -55,27 +55,27 @@ export default async function DriversPage() {
       cell: (driver: typeof drivers[number]) =>
         driver.vehicle ? (
           <div>
-            <p className="text-slate-200 text-sm font-medium">
+            <p className="text-ink text-sm font-medium">
               {driver.vehicle.color} {driver.vehicle.make} {driver.vehicle.model}
             </p>
-            <p className="text-slate-500 text-xs">{driver.vehicle.licensePlate} · {driver.vehicle.year}</p>
+            <p className="text-muted text-xs">{driver.vehicle.licensePlate} · {driver.vehicle.year}</p>
           </div>
         ) : (
-          <span className="text-slate-500 text-sm">No vehicle</span>
+          <span className="text-muted text-sm">No vehicle</span>
         ),
     },
     {
       key: "license",
       header: "Licence",
       cell: (driver: typeof drivers[number]) => (
-        <span className="text-slate-300 text-xs font-mono">••• {driver.licenceLast4}</span>
+        <span className="text-ink-2 text-xs font-mono">••• {driver.licenceLast4}</span>
       ),
     },
     {
       key: "idNumberLast4",
       header: "ID Number",
       cell: (driver: typeof drivers[number]) => (
-        <span className="text-slate-300 text-xs font-mono">{driver.idNumberLast4 ? `••• ${driver.idNumberLast4}` : "—"}</span>
+        <span className="text-ink-2 text-xs font-mono">{driver.idNumberLast4 ? `••• ${driver.idNumberLast4}` : "—"}</span>
       ),
     },
     {
@@ -83,7 +83,7 @@ export default async function DriversPage() {
       header: "Rides",
       align: "center" as const,
       cell: (driver: typeof drivers[number]) => (
-        <span className="text-slate-200 font-medium text-sm">{driver._count.rides}</span>
+        <span className="text-ink font-medium text-sm">{driver._count.rides}</span>
       ),
     },
     {
@@ -92,8 +92,8 @@ export default async function DriversPage() {
       align: "center" as const,
       cell: (driver: typeof drivers[number]) => (
         <div className="flex items-center justify-center gap-1">
-          <Star size={13} className="text-amber-400 fill-amber-400" />
-          <span className="text-slate-200 font-medium">{driver.rating.toFixed(1)}</span>
+          <Star size={13} className="text-brand fill-amber-400" />
+          <span className="text-ink font-medium">{driver.rating.toFixed(1)}</span>
         </div>
       ),
     },
@@ -128,7 +128,7 @@ export default async function DriversPage() {
           columns={columns}
           rows={drivers}
           keyExtractor={(driver) => driver.id}
-          empty={<EmptyState icon={<Car size={40} className="text-slate-600" />} title="No drivers yet" description="Drivers will appear here once they register." />}
+          empty={<EmptyState icon={<Car size={40} className="text-subtle" />} title="No drivers yet" description="Drivers will appear here once they register." />}
         />
       </Card>
     </div>
