@@ -156,7 +156,7 @@ export function AddressAutocomplete({
           testID={testID}
           style={styles.input}
           placeholder={placeholder}
-          placeholderTextColor="#475569"
+          placeholderTextColor="#8A8B87"
           value={value}
           onChangeText={handleChange}
           onFocus={() => setFocused(true)}
@@ -165,7 +165,7 @@ export function AddressAutocomplete({
           autoCorrect={false}
           returnKeyType="search"
         />
-        {loading ? <ActivityIndicator size="small" color="#f59e0b" /> : null}
+        {loading ? <ActivityIndicator size="small" color="#0B6B4B" /> : null}
       </View>
 
       {showList ? (
@@ -200,21 +200,21 @@ export function AddressAutocomplete({
 const styles = StyleSheet.create({
   wrapper: { position: "relative", flex: 1 },
   inputRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  input: { flex: 1, color: "#f8fafc", fontSize: 15, paddingVertical: 2 },
+  input: { flex: 1, color: "#141414", fontSize: 15, paddingVertical: 2 },
   list: {
     position: "absolute",
     top: 34,
     left: 0,
     right: 0,
     maxHeight: 220,
-    backgroundColor: "#1e293b",
+    backgroundColor: "#F4F4F1",
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#E4E3DE",
     zIndex: 20,
     elevation: 6,
   },
-  row: { paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: "#0f172a" },
-  mainText: { color: "#f8fafc", fontSize: 14, fontWeight: "600" },
-  secondaryText: { color: "#64748b", fontSize: 12, marginTop: 2 },
+  row: { paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: "#FFFFFF" },
+  mainText: { color: "#141414", fontSize: 14, fontWeight: "600" },
+  secondaryText: { color: "#6E6F6C", fontSize: 12, marginTop: 2 },
 });
