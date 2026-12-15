@@ -1,0 +1,602 @@
+/*
+ * Community Ride pamphlets: an A4 tri-fold, printed on both sides.
+ *
+ * Colours are the app's own (constants/theme.ts in both phone apps): white, ink for headings and the
+ * one dominant shape, one brand green for state, warm greys for surfaces. No gradients,
+ * no shadows: both print badly on an office printer.
+ *
+ * Panels (a letter fold; the flap that tucks in is 3 mm narrower so it clears the fold):
+ *   outside, left to right: flap 97 | back 100 | cover 100
+ *   inside,  left to right: 100 | 100 | 97
+ * Print on both sides and flip on the SHORT edge, so the flap lands behind the 97 mm panel.
+ * Nothing sits closer than 7 mm to the edge of the sheet, for printers that cannot print
+ * to the edge.
+ */
+
+@page {
+  size: 297mm 210mm;
+  margin: 0;
+}
+
+:root {
+  --canvas: #ffffff;
+  --surface: #f4f4f1;
+  --sunken: #ecebe6;
+  --line: #e4e3de;
+  --ink: #141414;
+  --ink2: #3a3b3c;
+  --muted: #6e6f6c;
+  --subtle: #8a8b87;
+  --brand: #0b6b4b;
+  --brand-soft: #e4f1ea;
+  --danger: #b42318;
+  --warn: #b54708;
+  --warn-soft: #fef3e2;
+
+  --display: "Bahnschrift", "DIN Alternate", "Arial Narrow", Arial, sans-serif;
+  --text: "Segoe UI", "Noto Sans", Arial, sans-serif;
+
+  /* One vertical rhythm for every panel, so headings line up across a spread. */
+  --top: 12mm;
+  --side: 9mm;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body {
+  font-family: var(--text);
+  font-size: 9.2pt;
+  line-height: 1.42;
+  color: var(--ink2);
+  font-kerning: normal;
+}
+
+/* In a browser, show each side as a sheet on a grey desk. */
+@media screen {
+  body {
+    background: #d9d8d3;
+    padding: 1mm 0;
+  }
+
+  .sheet {
+    margin: 10mm auto;
+  }
+}
+
+.sheet {
+  width: 297mm;
+  height: 210mm;
+  display: grid;
+  background: var(--canvas);
+  overflow: hidden;
+  break-after: page;
+  position: relative;
+}
+
+.sheet:last-child {
+  break-after: auto;
+}
+
+.sheet.outside {
+  grid-template-columns: 97mm 100mm 100mm;
+}
+
+.sheet.inside {
+  grid-template-columns: 100mm 100mm 97mm;
+}
+
+/* Add class "guides" to <body> to see the folds while editing. */
+.guides .panel + .panel {
+  box-shadow: inset 0.2mm 0 0 #f0a;
+}
+
+.panel {
+  position: relative;
+  height: 210mm;
+  padding: var(--top) var(--side) 9mm;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Panels on the sheet's own edge keep a little more air than those beside a fold. */
+.sheet > .panel:first-child {
+  padding-left: calc(var(--side) + 1mm);
+}
+
+.sheet > .panel:last-child {
+  padding-right: calc(var(--side) + 1mm);
+}
+
+/* ─── Type ─────────────────────────────────────────────── */
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  color: var(--ink);
+  margin: 0;
+  font-weight: 700;
+}
+
+h1 {
+  font-size: 33pt;
+  line-height: 0.98;
+  letter-spacing: -0.012em;
+}
+
+h2 {
+  font-size: 18.5pt;
+  line-height: 1.04;
+  letter-spacing: -0.006em;
+  margin-bottom: 3.2mm;
+}
+
+h3 {
+  font-size: 11.5pt;
+  line-height: 1.15;
+  margin-bottom: 2mm;
+}
+
+p {
+  margin: 0 0 2.4mm;
+}
+
+strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.overline {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 7.2pt;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--brand);
+  margin: 0 0 2mm;
+}
+
+.lede {
+  font-size: 9.8pt;
+  line-height: 1.42;
+  color: var(--ink2);
+  margin-bottom: 4.5mm;
+}
+
+.small {
+  font-size: 7.6pt;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.fineprint {
+  font-size: 6.7pt;
+  line-height: 1.42;
+  color: var(--subtle);
+  margin: 0;
+}
+
+.push {
+  margin-top: auto;
+}
+
+/* ─── Wordmark ─────────────────────────────────────────── */
+
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 1.8mm;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 11pt;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+}
+
+.wordmark svg {
+  width: 8.4mm;
+  height: 3.2mm;
+  flex: none;
+}
+
+/* ─── Status tag and placeholders ──────────────────────── */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.6mm;
+  align-self: flex-start;
+  border: 0.3mm solid var(--ink);
+  border-radius: 99mm;
+  padding: 0.7mm 2.6mm 0.8mm 2.2mm;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 7pt;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.tag::before {
+  content: "";
+  width: 1.6mm;
+  height: 1.6mm;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+/* Something the author must fill in before printing. Loud on purpose. */
+.ph {
+  display: inline;
+  background: var(--warn-soft);
+  color: var(--warn);
+  outline: 0.25mm dashed var(--warn);
+  outline-offset: -0.25mm;
+  border-radius: 0.8mm;
+  padding: 0 1.1mm;
+  font-weight: 600;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+/* ─── Steps: drawn as a route, like the trip screens ───── */
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
+}
+
+.steps > li {
+  position: relative;
+  padding: 0 0 3.2mm 8.4mm;
+  counter-increment: step;
+}
+
+.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0.2mm;
+  width: 5.2mm;
+  height: 5.2mm;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 7.8pt;
+  line-height: 5.2mm;
+  text-align: center;
+}
+
+.steps > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 2.45mm;
+  top: 5.8mm;
+  bottom: 0.4mm;
+  width: 0.3mm;
+  background: var(--line);
+}
+
+.steps > li:last-child {
+  padding-bottom: 0;
+}
+
+.steps > li:last-child::before {
+  background: var(--brand);
+}
+
+.steps b {
+  display: block;
+  font-weight: 600;
+  font-size: 9.6pt;
+  line-height: 1.25;
+  color: var(--ink);
+  margin-bottom: 0.5mm;
+  padding-top: 0.5mm;
+}
+
+.steps p {
+  margin: 0;
+  font-size: 8.8pt;
+  line-height: 1.38;
+}
+
+/* ─── Lists ────────────────────────────────────────────── */
+
+.ticks,
+.points {
+  list-style: none;
+  margin: 0 0 3mm;
+  padding: 0;
+}
+
+.ticks > li,
+.points > li {
+  position: relative;
+  padding-left: 5mm;
+  margin-bottom: 1.6mm;
+  font-size: 8.8pt;
+  line-height: 1.38;
+}
+
+.ticks > li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.6mm;
+  width: 3.4mm;
+  height: 3.4mm;
+  background: var(--brand);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.6l3.2 3.1L13 4.6' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.6l3.2 3.1L13 4.6' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.points > li::before {
+  content: "";
+  position: absolute;
+  left: 0.6mm;
+  top: 1.75mm;
+  width: 1.6mm;
+  height: 1.6mm;
+  background: var(--ink);
+}
+
+.docs {
+  list-style: none;
+  margin: 1mm 0 2.5mm;
+  padding: 0;
+  border-top: 0.25mm solid var(--line);
+}
+
+.docs > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 2mm;
+  padding: 1.5mm 0;
+  border-bottom: 0.25mm solid var(--line);
+  font-size: 8.8pt;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.docs > li span {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* ─── Reasons on the flap ──────────────────────────────── */
+
+.reasons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.reasons > li {
+  border-top: 0.6mm solid var(--ink);
+  padding-top: 2.2mm;
+  margin-bottom: 4.6mm;
+}
+
+.reasons > li:first-child {
+  border-top-color: var(--brand);
+}
+
+.reasons h3 {
+  margin-bottom: 1.2mm;
+}
+
+.reasons p {
+  margin: 0;
+  font-size: 8.8pt;
+  line-height: 1.4;
+}
+
+/* ─── Boxes ────────────────────────────────────────────── */
+
+.box {
+  background: var(--surface);
+  border-radius: 2.4mm;
+  padding: 3.6mm 3.8mm;
+}
+
+.box > :last-child {
+  margin-bottom: 0;
+}
+
+.note {
+  border-left: 0.8mm solid var(--brand);
+  padding: 0.6mm 0 0.6mm 3mm;
+  font-size: 8.4pt;
+  line-height: 1.38;
+  color: var(--ink2);
+}
+
+.danger-note {
+  border-left-color: var(--danger);
+}
+
+/* ─── Screenshots ──────────────────────────────────────── */
+
+.screens {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4mm;
+  align-items: start;
+}
+
+.screen {
+  margin: 0;
+}
+
+.screen img {
+  display: block;
+  width: 100%;
+  border: 0.25mm solid var(--line);
+  border-radius: 2.6mm;
+  background: #fff;
+}
+
+.screen figcaption {
+  margin-top: 1.3mm;
+  font-size: 6.9pt;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.screen.web img {
+  border-radius: 1.4mm;
+}
+
+/* A crop of one card from the app: the card's own border is the frame. */
+.screen.bare img {
+  border: 0;
+  border-radius: 0;
+}
+
+.contact .qr {
+  margin-top: 0.6mm;
+}
+
+/* ─── Cover ────────────────────────────────────────────── */
+
+.cover {
+  padding-bottom: 0;
+}
+
+.cover .wordmark {
+  margin-bottom: 9mm;
+}
+
+.cover .tag {
+  margin-bottom: 5.5mm;
+}
+
+.cover h1 {
+  margin-bottom: 4mm;
+}
+
+.cover .lede {
+  font-size: 10pt;
+  margin-bottom: 0;
+  max-width: 76mm;
+}
+
+/* The coloured block, inset from the sheet's edges so an office printer prints all of it. */
+.stage {
+  margin: auto calc(-1 * var(--side) + 7mm) 7mm calc(-1 * var(--side) + 7mm);
+  height: var(--stage-h, 100mm);
+  position: relative;
+  overflow: hidden;
+  background: var(--ink);
+}
+
+.stage.green {
+  background: var(--brand);
+}
+
+.stage .phone {
+  position: absolute;
+  left: 50%;
+  top: 11mm;
+  width: var(--phone-w, 56mm);
+  margin-left: calc(var(--phone-w, 56mm) / -2);
+  border-radius: 5mm 5mm 0 0;
+  overflow: hidden;
+  background: #fff;
+}
+
+.stage .phone img {
+  display: block;
+  width: 100%;
+}
+
+.stage .stage-note {
+  position: absolute;
+  left: 4mm;
+  bottom: 3.4mm;
+  font-size: 6.4pt;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.72);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+/* ─── Back panel: register ─────────────────────────────── */
+
+.contact {
+  display: grid;
+  grid-template-columns: 1fr 25mm;
+  gap: 4mm;
+  align-items: start;
+  margin: 1mm 0 4mm;
+}
+
+.contact dl {
+  margin: 0;
+}
+
+.contact dt {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 6.8pt;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.contact dd {
+  margin: 0.4mm 0 2.4mm;
+  font-size: 10pt;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.qr {
+  width: 25mm;
+  height: 25mm;
+  border: 0.3mm dashed var(--warn);
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-radius: 1.2mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 6.6pt;
+  line-height: 1.3;
+  font-weight: 600;
+  padding: 2mm;
+}
+
+.rule {
+  border: 0;
+  border-top: 0.25mm solid var(--line);
+  margin: 3.5mm 0;
+}
+
+/* ─── Small layout helpers ─────────────────────────────── */
+
+.mt-1 { margin-top: 1.5mm; }
+.mt-2 { margin-top: 3mm; }
+.mt-3 { margin-top: 4.5mm; }
+.mb-0 { margin-bottom: 0; }
+.mb-2 { margin-bottom: 3mm; }
+.mb-3 { margin-bottom: 4.5mm; }
