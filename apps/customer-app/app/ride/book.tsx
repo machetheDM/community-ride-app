@@ -21,10 +21,12 @@ const VEHICLES = [
   { type: "BICYCLE", label: "Bicycle", icon: "bicycle-outline",   seats: 1 },
 ];
 
+/**
+ * Cash to the driver only. Card needs a licensed payment provider that splits the payout,
+ * which is not chosen yet (AGENTS.md non-negotiable 2: we never hold customers' money).
+ */
 const PAYMENT_METHODS = [
   { key: "CASH", label: "Cash", icon: "cash-outline" },
-  { key: "CARD", label: "Card", icon: "card-outline" },
-  { key: "WALLET", label: "Wallet", icon: "wallet-outline" },
 ] as const;
 
 interface FareQuote {
@@ -295,7 +297,7 @@ export default function BookRideScreen() {
           </View>
 
           {/* Payment */}
-          <Text style={styles.sectionLabel}>Payment method</Text>
+          <Text style={styles.sectionLabel}>Payment</Text>
           <View style={styles.payRow}>
             {PAYMENT_METHODS.map((m) => (
               <TouchableOpacity
@@ -308,6 +310,7 @@ export default function BookRideScreen() {
               </TouchableOpacity>
             ))}
           </View>
+          <Text style={styles.payNote}>You pay the driver directly at the end of the trip.</Text>
         </ScrollView>
 
         <View style={styles.footer}>
@@ -335,6 +338,7 @@ export default function BookRideScreen() {
 }
 
 const styles = StyleSheet.create({
+  payNote: { fontSize: 12, color: "#6E6F6C", marginHorizontal: 20, marginTop: 8 },
   container: { flex: 1, backgroundColor: "#FFFFFF" },
   header: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",

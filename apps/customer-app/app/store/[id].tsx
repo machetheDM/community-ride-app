@@ -236,13 +236,13 @@ export default function StoreDetailScreen() {
               <View style={styles.qtyControl}>
                 {qty > 0 ? (
                   <>
-                    <TouchableOpacity style={styles.qtyBtn} onPress={() => removeFromCart(item.id)}>
+                    <TouchableOpacity style={styles.qtyBtn} onPress={() => removeFromCart(item.id)} accessibilityLabel={`Remove one ${item.name}`}>
                       <Ionicons name="remove" size={16} color="#0B6B4B" />
                     </TouchableOpacity>
                     <Text style={styles.qtyText}>{qty}</Text>
                   </>
                 ) : null}
-                <TouchableOpacity style={styles.addBtn} onPress={() => addToCart(item)}>
+                <TouchableOpacity style={styles.addBtn} onPress={() => addToCart(item)} accessibilityLabel={`Add ${item.name}`}>
                   <Ionicons name="add" size={18} color="#FFFFFF" />
                 </TouchableOpacity>
               </View>
@@ -339,7 +339,7 @@ export default function StoreDetailScreen() {
                   {/* Payment method */}
                   <Text style={styles.sectionLabel}>Payment</Text>
                   <View style={styles.payRow}>
-                    {(["CASH", "CARD"] as const).map((m) => (
+                    {(["CASH"] as const).map((m) => (
                       <TouchableOpacity
                         key={m}
                         style={[styles.payOption, paymentMethod === m && styles.payOptionActive]}
@@ -350,10 +350,12 @@ export default function StoreDetailScreen() {
                           size={18}
                           color={paymentMethod === m ? "#141414" : "#8A8B87"}
                         />
-                        <Text style={[styles.payLabel, paymentMethod === m && styles.payLabelActive]}>{m}</Text>
+                        <Text style={[styles.payLabel, paymentMethod === m && styles.payLabelActive]}>Cash</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
+                  {/* Card needs a licensed provider that splits the payout; none is chosen yet. */}
+                  <Text style={styles.payNote}>You pay in cash when your order arrives.</Text>
                 </ScrollView>
 
                 <TouchableOpacity
@@ -377,6 +379,7 @@ export default function StoreDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  payNote: { fontSize: 12, color: "#6E6F6C", marginTop: 8 },
   container: { flex: 1, backgroundColor: "#FFFFFF" },
   loader: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
   errorText: { fontSize: 16, color: "#8A8B87" },

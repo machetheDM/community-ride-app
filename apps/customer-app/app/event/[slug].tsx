@@ -116,7 +116,7 @@ export default function EventScreen() {
   if (!event) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color="#0B6B4B" />
+        <ActivityIndicator color="#141414" />
       </View>
     );
   }
@@ -167,7 +167,7 @@ export default function EventScreen() {
                   <Ionicons
                     name={pointId === p.id ? "radio-button-on" : "radio-button-off"}
                     size={18}
-                    color={pointId === p.id ? "#0B6B4B" : "#8A8B87"}
+                    color={pointId === p.id ? "#141414" : "#8A8B87"}
                   />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.pointName}>{p.name}</Text>
@@ -239,9 +239,9 @@ const styles = StyleSheet.create({
   label: { color: "#3A3B3C", fontWeight: "600", marginTop: 16, marginBottom: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   chip: { borderWidth: 1, borderColor: "#E4E3DE", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
-  chipOn: { borderColor: "#141414", backgroundColor: "#0B6B4B22" },
+  chipOn: { borderColor: "#141414", backgroundColor: "#141414" },
   chipText: { color: "#6E6F6C", fontWeight: "600" },
-  chipTextOn: { color: "#0B6B4B" },
+  chipTextOn: { color: "#FFFFFF" },
   point: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: "#E4E3DE", marginBottom: 6 },
   pointOn: { borderColor: "#141414" },
   pointName: { color: "#141414", fontWeight: "600" },
