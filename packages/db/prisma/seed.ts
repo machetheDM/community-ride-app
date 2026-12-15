@@ -345,7 +345,8 @@ async function main() {
   // ── Pricing Configs ────────────────────────────────────────────
   await prisma.pricingConfig.upsert({
     where: { id: "pricing-standard" },
-    update: {},
+    // The fee is set again on every seed, so a local database picks up a change to it.
+    update: { platformFeePercent: 30 },
     create: {
       id: "pricing-standard",
       name: "Standard Ride",
@@ -353,14 +354,14 @@ async function main() {
       perKmRate: "8",
       perMinuteRate: "1.5",
       minimumFare: "25",
-      platformFeePercent: 10,
+      platformFeePercent: 30,
       isActive: true,
     },
   });
 
   await prisma.pricingConfig.upsert({
     where: { id: "pricing-delivery" },
-    update: {},
+    update: { platformFeePercent: 30 },
     create: {
       id: "pricing-delivery",
       name: "Delivery",
@@ -368,7 +369,7 @@ async function main() {
       perKmRate: "6",
       perMinuteRate: "1",
       minimumFare: "35",
-      platformFeePercent: 12,
+      platformFeePercent: 30,
       isActive: true,
     },
   });

@@ -193,7 +193,7 @@ describe("PLAN.md 3.6: accepting and countering", () => {
     const trip = await prisma.groupTrip.findUniqueOrThrow({ where: { id: tripId } });
     expect(trip.status).toBe("BOOKED");
     expect(trip.driverId).toBe(winner.driverId);
-    expect(trip.platformFeePercent).toBe(10);
+    expect(trip.platformFeePercent).toBe(30);
     const rows = await prisma.tripRequest.findMany({ where: { id: { in: requestIds } } });
     expect(rows.every((r) => r.status === "BOOKED" && r.checkInCodeEnc)).toBe(true);
   });
@@ -303,7 +303,7 @@ describe("PLAN.md 3.8 and 3.9: boarding, completion, the ledger and sharing", ()
 
     const done = await operatorCall(complete, tripId, operator);
     expect(done.status).toBe(200);
-    expect(data(done)).toMatchObject({ fares: 100, fee: 10, boarded: 1, noShows: 1 });
+    expect(data(done)).toMatchObject({ fares: 100, fee: 30, boarded: 1, noShows: 1 });
     expect((await operatorCall(complete, tripId, operator)).status).toBe(409);
 
     const statuses = await prisma.tripRequest.findMany({
