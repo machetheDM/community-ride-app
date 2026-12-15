@@ -34,8 +34,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Ride Details",
-          headerStyle: { backgroundColor: "#0f172a" },
-          headerTintColor: "#f8fafc",
+          headerStyle: { backgroundColor: "#FFFFFF" },
+          headerTintColor: "#141414",
         }}
       />
       <Stack.Screen
@@ -43,8 +43,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Store",
-          headerStyle: { backgroundColor: "#0f172a" },
-          headerTintColor: "#f8fafc",
+          headerStyle: { backgroundColor: "#FFFFFF" },
+          headerTintColor: "#141414",
         }}
       />
       <Stack.Screen
@@ -52,8 +52,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Your order",
-          headerStyle: { backgroundColor: "#0f172a" },
-          headerTintColor: "#f8fafc",
+          headerStyle: { backgroundColor: "#FFFFFF" },
+          headerTintColor: "#141414",
         }}
       />
       <Stack.Screen
@@ -61,8 +61,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Event",
-          headerStyle: { backgroundColor: "#0f172a" },
-          headerTintColor: "#f8fafc",
+          headerStyle: { backgroundColor: "#FFFFFF" },
+          headerTintColor: "#141414",
         }}
       />
       <Stack.Screen
@@ -70,8 +70,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Your trip",
-          headerStyle: { backgroundColor: "#0f172a" },
-          headerTintColor: "#f8fafc",
+          headerStyle: { backgroundColor: "#FFFFFF" },
+          headerTintColor: "#141414",
         }}
       />
       <Stack.Screen
@@ -79,8 +79,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Report",
-          headerStyle: { backgroundColor: "#0f172a" },
-          headerTintColor: "#f8fafc",
+          headerStyle: { backgroundColor: "#FFFFFF" },
+          headerTintColor: "#141414",
         }}
       />
       <Stack.Screen name="ride/book" options={{ headerShown: false }} />
@@ -94,7 +94,7 @@ export default function RootLayout() {
       <ErrorBoundary>
         <AuthProvider>
           <NavigationGuard />
-          <StatusBar style="light" />
+          <StatusBar style="dark" />
           <AppStack />
         </AuthProvider>
       </ErrorBoundary>

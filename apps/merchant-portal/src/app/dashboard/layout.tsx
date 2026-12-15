@@ -17,7 +17,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         roleLabel={session.role === "ADMIN" ? "Administrator" : "Merchant"}
         nav={navFor(session)}
       />
-      <main className="flex-1 overflow-auto">{children}</main>
+      <main className="flex-1 min-w-0 overflow-auto"><div className="max-w-6xl mx-auto">{children}</div></main>
     </div>
   );
 }

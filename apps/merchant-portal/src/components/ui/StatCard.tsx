@@ -8,29 +8,27 @@ interface StatCardProps {
   color: "amber" | "blue" | "emerald" | "purple" | "red" | "cyan";
 }
 
+/** The icon carries the colour; the number stays ink so a row of stats reads as one set. */
 const colorMap = {
-  amber: { text: "text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/20" },
-  blue: { text: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/20" },
-  emerald: { text: "text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/20" },
-  purple: { text: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/20" },
-  red: { text: "text-red-400", bg: "bg-red-500/10", border: "border-red-500/20" },
-  cyan: { text: "text-cyan-400", bg: "bg-cyan-500/10", border: "border-cyan-500/20" },
+  amber: "text-warn bg-warn-soft",
+  blue: "text-info bg-info-soft",
+  emerald: "text-ok bg-ok-soft",
+  purple: "text-violet bg-violet-soft",
+  red: "text-danger bg-danger-soft",
+  cyan: "text-info bg-info-soft",
 };
 
 export function StatCard({ label, value, sub, icon: Icon, color }: StatCardProps) {
-  const colors = colorMap[color];
   return (
-    <div className={`rounded-2xl p-6 border ${colors.border} bg-[#1e293b]/80`}>
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-slate-400 text-xs font-medium uppercase tracking-wider">{label}</p>
-          <p className="text-3xl font-bold text-slate-100 mt-2">{value}</p>
-          {sub && <p className="text-slate-500 text-xs mt-1">{sub}</p>}
-        </div>
-        <div className={`${colors.bg} p-3 rounded-xl`}>
-          <Icon size={20} className={colors.text} />
-        </div>
+    <div className="rounded-xl border border-line bg-canvas p-5 shadow-[0_1px_2px_rgba(20,20,20,0.04)]">
+      <div className="flex items-center justify-between">
+        <p className="text-muted text-sm font-medium">{label}</p>
+        <span className={`${colorMap[color]} p-2 rounded-lg`}>
+          <Icon size={16} />
+        </span>
       </div>
+      <p className="text-[28px] leading-none font-semibold text-ink mt-4 tabular-nums tracking-tight">{value}</p>
+      {sub && <p className="text-muted text-xs mt-2">{sub}</p>}
     </div>
   );
 }

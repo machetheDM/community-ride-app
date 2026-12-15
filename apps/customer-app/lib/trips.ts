@@ -27,12 +27,12 @@ export interface MyTrip {
 export const REPORTABLE_TRIP_STATUSES = ["BOOKED", "BOARDED", "COMPLETED", "NO_SHOW"];
 
 export const TRIP_STATUS: Record<string, { label: string; color: string }> = {
-  WAITING: { label: "Waiting for an operator", color: "#f59e0b" },
-  CONFIRMING: { label: "Counter-offer: answer it", color: "#38bdf8" },
-  BOOKED: { label: "Booked", color: "#22c55e" },
-  BOARDED: { label: "On board", color: "#22c55e" },
-  COMPLETED: { label: "Done", color: "#64748b" },
-  NO_SHOW: { label: "Missed", color: "#ef4444" },
-  DECLINED: { label: "You declined", color: "#64748b" },
-  CANCELLED: { label: "Cancelled", color: "#64748b" },
+  WAITING: { label: "Waiting for an operator", color: "#B54708" },
+  CONFIRMING: { label: "Counter-offer: answer it", color: "#1F5FBF" },
+  BOOKED: { label: "Booked", color: "#0B6B4B" },
+  BOARDED: { label: "On board", color: "#0B6B4B" },
+  COMPLETED: { label: "Done", color: "#6E6F6C" },
+  NO_SHOW: { label: "Missed", color: "#B42318" },
+  DECLINED: { label: "You declined", color: "#6E6F6C" },
+  CANCELLED: { label: "Cancelled", color: "#6E6F6C" },
 };

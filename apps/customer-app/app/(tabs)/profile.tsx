@@ -1,21 +1,18 @@
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 
 const MENU_ITEMS = [
-  { icon: "car-outline", label: "My Rides", color: "#f59e0b" },
-  { icon: "bag-handle-outline", label: "Order History", color: "#3b82f6" },
-  { icon: "wallet-outline", label: "Wallet", color: "#10b981" },
-  { icon: "star-outline", label: "Ratings & Reviews", color: "#8b5cf6" },
-  { icon: "notifications-outline", label: "Notifications", color: "#f97316" },
-  { icon: "shield-checkmark-outline", label: "Privacy & Security", color: "#06b6d4" },
-  { icon: "help-circle-outline", label: "Help & Support", color: "#6b7280" },
-  { icon: "phone-portrait-outline", label: "Sign out on all devices", color: "#ef4444" },
-  { icon: "log-out-outline", label: "Sign Out", color: "#ef4444" },
+  { icon: "bag-handle-outline", label: "Your orders", color: "#141414", route: "/(tabs)/orders" },
+  { icon: "ticket-outline", label: "Event trips", color: "#141414", route: "/(tabs)/events" },
+  { icon: "phone-portrait-outline", label: "Sign out on all devices", color: "#B42318", route: undefined },
+  { icon: "log-out-outline", label: "Sign Out", color: "#B42318", route: undefined },
 ];
 
 export default function ProfileScreen() {
+  const router = useRouter();
   const { user, signOut, signOutEverywhere } = useAuth();
 
   const handleSignOut = () => {
@@ -54,7 +51,7 @@ export default function ProfileScreen() {
             {user ? (
               <Text style={styles.avatarInitial}>{user.name.charAt(0).toUpperCase()}</Text>
             ) : (
-              <Ionicons name="person" size={40} color="#64748b" />
+              <Ionicons name="person" size={40} color="#6E6F6C" />
             )}
           </View>
           <Text style={styles.userName}>{user?.name ?? "Guest User"}</Text>
@@ -73,37 +70,39 @@ export default function ProfileScreen() {
                   ? handleSignOut
                   : item.label === "Sign out on all devices"
                     ? confirmSignOutEverywhere
-                    : undefined
+                    : item.route
+                      ? () => router.push(item.route as never)
+                      : undefined
               }
             >
-              <View style={[styles.menuIcon, { backgroundColor: item.color + "20" }]}>
+              <View style={styles.menuIcon}>
                 <Ionicons name={item.icon as never} size={20} color={item.color} />
               </View>
-              <Text style={[styles.menuLabel, item.color === "#ef4444" && { color: "#ef4444" }]}>
+              <Text style={[styles.menuLabel, item.color === "#B42318" && { color: "#B42318" }]}>
                 {item.label}
               </Text>
-              <Ionicons name="chevron-forward" size={16} color="#334155" />
+              <Ionicons name="chevron-forward" size={16} color="#A9A9A4" />
             </TouchableOpacity>
           ))}
         </View>
 
-        <Text style={styles.version}>Community Ride v1.0.0</Text>
+        <Text style={styles.version}>Community Ride · in development</Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f172a" },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
   header: {
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#1e293b",
+    borderBottomColor: "#ECEBE6",
   },
-  title: { fontSize: 22, fontWeight: "700", color: "#f8fafc" },
-  avatarInitial: { fontSize: 32, fontWeight: "800", color: "#f59e0b" },
+  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: "#141414" },
+  avatarInitial: { fontSize: 32, fontWeight: "800", color: "#0B6B4B" },
   avatarSection: {
     alignItems: "center",
     paddingVertical: 28,
@@ -114,28 +113,28 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: "#1e293b",
+    backgroundColor: "#F4F4F1",
     borderWidth: 2,
-    borderColor: "#334155",
+    borderColor: "#E4E3DE",
     alignItems: "center",
     justifyContent: "center",
   },
-  userName: { fontSize: 18, fontWeight: "700", color: "#f8fafc" },
-  userPhone: { fontSize: 13, color: "#64748b" },
+  userName: { fontSize: 18, fontWeight: "700", color: "#141414" },
+  userPhone: { fontSize: 13, color: "#6E6F6C" },
   signInBtn: {
     marginTop: 4,
-    backgroundColor: "#f59e0b",
+    backgroundColor: "#141414",
     paddingHorizontal: 24,
     paddingVertical: 10,
     borderRadius: 10,
   },
-  signInText: { fontSize: 14, fontWeight: "700", color: "#0f172a" },
+  signInText: { fontSize: 14, fontWeight: "700", color: "#FFFFFF" },
   menu: {
     marginHorizontal: 20,
-    backgroundColor: "#1e293b",
+    backgroundColor: "#F4F4F1",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#334155",
+    borderColor: "#E4E3DE",
     overflow: "hidden",
   },
   menuItem: {
@@ -145,7 +144,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#0f172a",
+    borderBottomColor: "#FFFFFF",
   },
   menuIcon: {
     width: 36,
@@ -154,6 +153,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  menuLabel: { flex: 1, fontSize: 14, color: "#cbd5e1", fontWeight: "500" },
-  version: { textAlign: "center", color: "#334155", fontSize: 12, marginTop: 24, marginBottom: 16 },
+  menuLabel: { flex: 1, fontSize: 15, color: "#141414", fontWeight: "500" },
+  version: { textAlign: "center", color: "#A9A9A4", fontSize: 12, marginTop: 24, marginBottom: 16 },
 });

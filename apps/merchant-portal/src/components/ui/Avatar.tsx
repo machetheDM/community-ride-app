@@ -23,7 +23,7 @@ export function Avatar({ name, src, size = "md", className = "" }: AvatarProps) 
       <img
         src={src}
         alt={name}
-        className={`rounded-full object-cover border border-slate-600 ${sizeMap[size]} ${className}`}
+        className={`rounded-full object-cover border border-line ${sizeMap[size]} ${className}`}
       />
     );
   }
@@ -31,8 +31,8 @@ export function Avatar({ name, src, size = "md", className = "" }: AvatarProps) 
   return (
     <div
       className={`
-        rounded-full flex items-center justify-center font-semibold text-slate-100
-        bg-gradient-to-br from-slate-600 to-slate-700 border border-slate-600
+        rounded-full flex items-center justify-center font-semibold text-ink
+        bg-sunken
         ${sizeMap[size]} ${className}
       `}
     >

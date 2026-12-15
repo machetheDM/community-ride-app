@@ -12,21 +12,19 @@ export default async function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center p-6">
       <div className="w-full max-w-sm">
-        <div className="flex flex-col items-center mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-amber-500 flex items-center justify-center text-slate-900 font-bold text-2xl mb-4">
-            M
-          </div>
-          <h1 className="text-xl font-bold text-slate-100">Merchant Portal</h1>
-          <p className="text-slate-400 text-sm mt-1">Sign in with a code sent to your phone</p>
+        <div className="mb-8">
+          <p className="text-xs font-bold uppercase tracking-wider text-brand">Community Ride</p>
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight text-ink mt-2">Sign in to the portal</h1>
+          <p className="text-muted text-sm mt-2">For stores and admins. We send a code to your mobile number.</p>
         </div>
 
-        <div className="bg-[#1e293b] border border-slate-700 rounded-2xl p-6">
+        <div className="bg-canvas border border-line rounded-xl p-6 shadow-[0_1px_2px_rgba(20,20,20,0.04)]">
           <LoginForm />
         </div>
 
         {process.env.NODE_ENV === "development" && (
-          <p className="text-center text-slate-500 text-xs mt-6">
-            Development: the seeded merchant is <span className="text-slate-400 font-medium">+27 81 000 0001</span>, and
+          <p className="text-center text-muted text-xs mt-6">
+            Development: the seeded merchant is <span className="text-muted font-medium">+27 81 000 0001</span>, and
             the code is printed in the portal&apos;s server console.
           </p>
         )}

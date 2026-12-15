@@ -37,7 +37,7 @@ export function StoreComplexSelect({
         disabled={isPending}
         onChange={(e) => change(e.target.value)}
         aria-label="Shopping complex"
-        className="bg-[#0f172a] border border-slate-700 focus:border-amber-500 rounded-lg px-2 py-1.5 text-sm text-slate-100 outline-none disabled:opacity-60"
+        className="bg-surface border border-line focus:border-ink rounded-lg px-2 py-1.5 text-sm text-ink outline-none disabled:opacity-60"
       >
         <option value="">Stand-alone</option>
         {complexes.map((c) => (
@@ -47,7 +47,7 @@ export function StoreComplexSelect({
         ))}
       </select>
       {error && (
-        <p role="alert" className="text-xs text-red-400 mt-1">
+        <p role="alert" className="text-xs text-danger mt-1">
           {error}
         </p>
       )}

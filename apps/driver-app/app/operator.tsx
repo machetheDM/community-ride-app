@@ -25,7 +25,7 @@ interface Statement {
   entries: { id: string; kind: string; amount: number; sourceType: string; note: string | null; createdAt: string }[];
 }
 
-const STATUS_COLOR = { PENDING: "#f59e0b", VERIFIED: "#22c55e", REJECTED: "#ef4444" } as const;
+const STATUS_COLOR = { PENDING: "#B54708", VERIFIED: "#0B6B4B", REJECTED: "#B42318" } as const;
 
 /**
  * An operator's documents and fees (docs/PLAN.md 3.7, 3.8).
@@ -89,7 +89,7 @@ export default function OperatorScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color="#f59e0b" />
+        <ActivityIndicator color="#0B6B4B" />
       </View>
     );
   }
@@ -97,9 +97,9 @@ export default function OperatorScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
       {statement && (
-        <View style={[styles.card, statement.paused && { borderColor: "#ef4444", borderWidth: 1 }]}>
+        <View style={[styles.card, statement.paused && { borderColor: "#B42318", borderWidth: 1 }]}>
           <Text style={styles.label}>Fees owed</Text>
-          <Text style={[styles.owed, statement.paused && { color: "#f87171" }]}>R{statement.owed.toFixed(2)}</Text>
+          <Text style={[styles.owed, statement.paused && { color: "#B42318" }]}>R{statement.owed.toFixed(2)}</Text>
           <Text style={styles.muted}>
             {statement.paused
               ? `Over the R${statement.limit} limit: settle it to take new work.`
@@ -111,7 +111,7 @@ export default function OperatorScreen() {
                 {sastDateTime(e.createdAt)} ·{" "}
                 {e.kind === "FEE_DUE" ? `fee, ${e.sourceType.toLowerCase().replace("_", " ")}` : e.kind === "FEE_PAID" ? "paid" : "correction"}
               </Text>
-              <Text style={{ color: e.kind === "FEE_PAID" ? "#22c55e" : "#f8fafc" }}>
+              <Text style={{ color: e.kind === "FEE_PAID" ? "#0B6B4B" : "#141414" }}>
                 {e.kind === "FEE_PAID" ? "−" : ""}R{e.amount.toFixed(2)}
               </Text>
             </View>
@@ -133,7 +133,7 @@ export default function OperatorScreen() {
                     <Text style={styles.muted}>
                       {doc ? `ending ${doc.referenceLast4}${doc.expiresOn ? ` · expires ${doc.expiresOn.slice(0, 10)}` : ""}` : "Not sent"}
                     </Text>
-                    {doc?.status === "REJECTED" && doc.note && <Text style={{ color: "#f87171", fontSize: 13 }}>{doc.note}</Text>}
+                    {doc?.status === "REJECTED" && doc.note && <Text style={{ color: "#B42318", fontSize: 13 }}>{doc.note}</Text>}
                   </View>
                   {doc ? (
                     <Text style={{ color: STATUS_COLOR[doc.status], fontWeight: "700", fontSize: 12 }}>{doc.status.toLowerCase()}</Text>
@@ -146,14 +146,14 @@ export default function OperatorScreen() {
                       onChangeText={setReference}
                       autoCapitalize="characters"
                       placeholder="Document number"
-                      placeholderTextColor="#475569"
+                      placeholderTextColor="#8A8B87"
                       style={styles.input}
                     />
                     <TextInput
                       value={expires}
                       onChangeText={setExpires}
                       placeholder="Expires (2027-03-31), if it does"
-                      placeholderTextColor="#475569"
+                      placeholderTextColor="#8A8B87"
                       style={[styles.input, { marginTop: 6 }]}
                     />
                     <TouchableOpacity style={styles.button} onPress={() => save(kind)} disabled={saving}>
@@ -175,18 +175,18 @@ export default function OperatorScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f172a" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#0f172a" },
-  card: { backgroundColor: "#1e293b", borderRadius: 14, padding: 16, marginBottom: 16 },
-  cardTitle: { color: "#f8fafc", fontWeight: "700", fontSize: 16 },
-  label: { color: "#64748b", fontSize: 11, textTransform: "uppercase", fontWeight: "700" },
-  owed: { color: "#f8fafc", fontSize: 32, fontWeight: "900", marginVertical: 4 },
-  muted: { color: "#94a3b8", fontSize: 13, marginTop: 2 },
-  value: { color: "#f8fafc", fontWeight: "600" },
-  entry: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: "#334155" },
-  doc: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#334155" },
-  input: { backgroundColor: "#0f172a", borderWidth: 1, borderColor: "#334155", borderRadius: 10, padding: 10, color: "#f8fafc" },
-  button: { backgroundColor: "#f59e0b", borderRadius: 10, paddingVertical: 12, alignItems: "center", marginTop: 8 },
-  buttonText: { color: "#0f172a", fontWeight: "800" },
-  linkText: { color: "#f59e0b", fontWeight: "600", marginTop: 6 },
+  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" },
+  card: { backgroundColor: "#F4F4F1", borderRadius: 14, padding: 16, marginBottom: 16 },
+  cardTitle: { color: "#141414", fontWeight: "700", fontSize: 16 },
+  label: { color: "#6E6F6C", fontSize: 11, textTransform: "uppercase", fontWeight: "700" },
+  owed: { color: "#141414", fontSize: 32, fontWeight: "900", marginVertical: 4 },
+  muted: { color: "#6E6F6C", fontSize: 13, marginTop: 2 },
+  value: { color: "#141414", fontWeight: "600" },
+  entry: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: "#E4E3DE" },
+  doc: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#E4E3DE" },
+  input: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E4E3DE", borderRadius: 10, padding: 10, color: "#141414" },
+  button: { backgroundColor: "#141414", borderRadius: 10, paddingVertical: 12, alignItems: "center", marginTop: 8 },
+  buttonText: { color: "#FFFFFF", fontWeight: "800" },
+  linkText: { color: "#0B6B4B", fontWeight: "600", marginTop: 6 },
 });

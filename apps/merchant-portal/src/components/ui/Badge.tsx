@@ -6,34 +6,34 @@ interface BadgeProps {
 }
 
 const variantMap = {
-  default: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-  success: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
-  warning: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-  danger: "bg-red-500/10 text-red-400 border-red-500/20",
-  info: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-  neutral: "bg-slate-700/40 text-slate-400 border-slate-600/30",
+  default: "bg-sunken text-ink-2",
+  success: "bg-ok-soft text-ok",
+  warning: "bg-warn-soft text-warn",
+  danger: "bg-danger-soft text-danger",
+  info: "bg-info-soft text-info",
+  neutral: "bg-sunken text-muted",
 };
 
 export function Badge({ children, variant = "default", dot = false, className = "" }: BadgeProps) {
   const colorMap: Record<string, string> = {
-    default: "bg-amber-400",
-    success: "bg-emerald-400",
-    warning: "bg-amber-400",
-    danger: "bg-red-400",
-    info: "bg-blue-400",
-    neutral: "bg-slate-500",
+    default: "bg-ink-2",
+    success: "bg-ok",
+    warning: "bg-warn",
+    danger: "bg-danger",
+    info: "bg-info",
+    neutral: "bg-subtle",
   };
 
   return (
     <span
       className={`
-        inline-flex items-center gap-1.5 text-[11px] font-semibold
-        px-2.5 py-1 rounded-full border
+        inline-flex items-center gap-1.5 text-xs font-medium
+        px-2 py-0.5 rounded-md
         ${variantMap[variant]}
         ${className}
       `}
     >
-      {dot && <span className={`w-1.5 h-1.5 rounded-full ${colorMap[variant]} animate-pulse`} />}
+      {dot && <span className={`w-1.5 h-1.5 rounded-full ${colorMap[variant]}`} />}
       {children}
     </span>
   );

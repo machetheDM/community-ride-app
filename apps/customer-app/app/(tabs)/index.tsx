@@ -9,19 +9,21 @@ import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
+import { color, radius, space, type } from "@/constants/theme";
 
-const QUICK_ACTIONS = [
-  { id: "ride",     label: "Book a Ride", icon: "car",        color: "#f59e0b", bg: "#f59e0b20", route: "/ride/book" },
-  { id: "food",     label: "Order Food",  icon: "fast-food",  color: "#3b82f6", bg: "#3b82f620", route: "/(tabs)/stores" },
-  { id: "grocery",  label: "Groceries",   icon: "basket",     color: "#10b981", bg: "#10b98120", route: "/(tabs)/stores" },
-  { id: "orders",   label: "My Orders",   icon: "bag-handle", color: "#8b5cf6", bg: "#8b5cf620", route: "/(tabs)/orders" },
-];
+/** What the app does, in the order people use it: a ride first, then food, shops and events. */
+const SERVICES = [
+  { id: "ride", label: "Ride", icon: "car-outline", route: "/ride/book" },
+  { id: "food", label: "Food", icon: "restaurant-outline", route: "/(tabs)/stores" },
+  { id: "shops", label: "Shops", icon: "basket-outline", route: "/(tabs)/stores" },
+  { id: "events", label: "Events", icon: "ticket-outline", route: "/(tabs)/events" },
+] as const;
 
 const RIDE_STATUS_LABEL: Record<string, string> = {
-  REQUESTED:      "Looking for a driver…",
-  ACCEPTED:       "Driver accepted your ride",
-  DRIVER_ARRIVED: "Driver has arrived!",
-  IN_PROGRESS:    "Ride in progress",
+  REQUESTED: "Finding you a driver",
+  ACCEPTED: "Your driver is on the way",
+  DRIVER_ARRIVED: "Your driver is outside",
+  IN_PROGRESS: "On your way",
 };
 
 interface ActiveRide {
@@ -33,28 +35,34 @@ interface ActiveRide {
   driver?: { user: { name: string } } | null;
 }
 
+interface StoreCard {
+  id: string;
+  name: string;
+  isOpen: boolean;
+  rating: number;
+  deliveryFee: string;
+  categories: { id: string; name: string }[];
+}
+
 export default function HomeScreen() {
   const router = useRouter();
   const { user, token } = useAuth();
   const [activeRide, setActiveRide] = useState<ActiveRide | null>(null);
+  const [stores, setStores] = useState<StoreCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const getGreeting = () => {
-    const h = new Date().getHours();
-    if (h < 12) return "Good morning";
-    if (h < 17) return "Good afternoon";
-    return "Good evening";
-  };
-
-  const fetchActiveRide = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!token) return;
     try {
-      const res = await authFetch(`${API_URL}/api/rides?active=true`, {
-      });
-      const json = await res.json();
-      const rides: ActiveRide[] = json.data?.items ?? [];
-      setActiveRide(rides[0] ?? null);
+      const [rideRes, storeRes] = await Promise.all([
+        authFetch(`${API_URL}/api/rides?active=true`, {}),
+        fetch(`${API_URL}/api/stores`),
+      ]);
+      const rideJson = await rideRes.json();
+      setActiveRide((rideJson.data?.items ?? [])[0] ?? null);
+      const storeJson = await storeRes.json();
+      if (storeJson.success) setStores(storeJson.data);
     } catch {
       setActiveRide(null);
     } finally {
@@ -62,220 +70,276 @@ export default function HomeScreen() {
     }
   }, [token]);
 
-  useEffect(() => { fetchActiveRide(); }, [fetchActiveRide]);
+  useEffect(() => { load(); }, [load]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await fetchActiveRide();
+    await load();
     setRefreshing(false);
-  }, [fetchActiveRide]);
+  }, [load]);
+
+  const firstName = user?.name?.split(" ")[0];
 
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loader}>
-          <ActivityIndicator size="large" color="#f59e0b" />
-          <Text style={styles.loaderText}>Loading your ride…</Text>
+          <ActivityIndicator size="large" color={color.ink} />
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#f59e0b" />}
+        contentContainerStyle={{ paddingBottom: space.xxl }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.ink} />}
       >
-        {/* Header */}
         <View style={styles.header}>
-          <View>
-            <Text style={styles.greeting}>{getGreeting()} 👋</Text>
-            <Text style={styles.subGreeting}>{user?.name ?? "Welcome back"}</Text>
-          </View>
-          <TouchableOpacity style={styles.avatar} onPress={() => router.push("/(tabs)/profile" as never)}>
+          <Text style={styles.wordmark}>Community Ride</Text>
+          <TouchableOpacity
+            style={styles.avatar}
+            onPress={() => router.push("/(tabs)/profile" as never)}
+            accessibilityLabel="Your profile"
+          >
             <Text style={styles.avatarText}>{user?.name?.charAt(0).toUpperCase() ?? "?"}</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Search Bar */}
-        <TouchableOpacity style={styles.searchBar} onPress={() => router.push("/ride/book" as never)} activeOpacity={0.8}>
-          <Ionicons name="search" size={18} color="#64748b" />
-          <Text style={styles.searchPlaceholder}>Search destination or store...</Text>
+        <Text style={styles.hello}>{firstName ? `Hi ${firstName}, where to?` : "Where to?"}</Text>
+
+        <TouchableOpacity
+          style={styles.whereTo}
+          onPress={() => router.push("/ride/book" as never)}
+          activeOpacity={0.85}
+          accessibilityRole="button"
+        >
+          <Ionicons name="search" size={20} color={color.ink} />
+          <Text style={styles.whereToText}>Where to?</Text>
+          <View style={styles.nowPill}>
+            <Ionicons name="time-outline" size={14} color={color.ink} />
+            <Text style={styles.nowText}>Now</Text>
+          </View>
         </TouchableOpacity>
 
-        {/* Quick Actions */}
-        <Text style={styles.sectionTitle}>Quick Actions</Text>
-        <View style={styles.quickActionsGrid}>
-          {QUICK_ACTIONS.map((action) => (
+        <View style={styles.services}>
+          {SERVICES.map((s) => (
             <TouchableOpacity
-              key={action.id}
-              style={[styles.actionCard, { backgroundColor: action.bg, borderColor: action.color + "40" }]}
-              activeOpacity={0.75}
-              onPress={() => router.push(action.route as never)}
+              key={s.id}
+              style={styles.service}
+              activeOpacity={0.8}
+              onPress={() => router.push(s.route as never)}
             >
-              <Ionicons name={action.icon as never} size={28} color={action.color} />
-              <Text style={[styles.actionLabel, { color: action.color }]}>{action.label}</Text>
+              <View style={styles.serviceTile}>
+                <Ionicons name={s.icon as never} size={26} color={color.ink} />
+              </View>
+              <Text style={styles.serviceLabel}>{s.label}</Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        {/* Active Ride Banner */}
-        {activeRide ? (
+        {activeRide && (
           <TouchableOpacity
-            style={[styles.activeBanner, styles.activeBannerLive]}
-            activeOpacity={0.85}
+            style={styles.liveCard}
+            activeOpacity={0.9}
             onPress={() => router.push({ pathname: "/ride/[id]", params: { id: activeRide.id } })}
           >
-            <View style={styles.activeBannerLeft}>
-              <View style={styles.activeDotLive} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.activeBannerTitle}>
-                  {RIDE_STATUS_LABEL[activeRide.status] ?? activeRide.status}
-                </Text>
-                <Text style={styles.activeBannerSub} numberOfLines={1}>
-                  To: {activeRide.dropoffAddress}
-                </Text>
-                {activeRide.driver && (
-                  <Text style={styles.activeBannerDriver}>Driver: {activeRide.driver.user.name}</Text>
-                )}
-              </View>
+            <View style={styles.liveDot} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.liveTitle}>{RIDE_STATUS_LABEL[activeRide.status] ?? activeRide.status}</Text>
+              <Text style={styles.liveSub} numberOfLines={1}>To {activeRide.dropoffAddress}</Text>
+              {activeRide.driver && <Text style={styles.liveSub}>{activeRide.driver.user.name}</Text>}
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#f59e0b" />
+            <Ionicons name="chevron-forward" size={20} color={color.onInk} />
           </TouchableOpacity>
-        ) : (
-          <View style={styles.activeBanner}>
-            <View style={styles.activeBannerLeft}>
-              <View style={styles.activeDot} />
-              <View>
-                <Text style={styles.activeBannerTitle}>No active ride</Text>
-                <Text style={styles.activeBannerSub}>Book a ride to get started</Text>
-              </View>
-            </View>
-            <TouchableOpacity style={styles.bookNowBtn} onPress={() => router.push("/ride/book" as never)}>
-              <Text style={styles.bookNowText}>Book Now</Text>
-            </TouchableOpacity>
-          </View>
         )}
 
-        {/* Nearby Stores */}
+        <TouchableOpacity
+          style={styles.eventsCard}
+          activeOpacity={0.9}
+          onPress={() => router.push("/(tabs)/events" as never)}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.eventsOverline}>Group trips</Text>
+            <Text style={styles.eventsTitle}>Going to an event?</Text>
+            <Text style={styles.eventsBody}>Share a minibus with others from your area. You say what you can pay a seat.</Text>
+          </View>
+          <View style={styles.eventsArrow}>
+            <Ionicons name="arrow-forward" size={20} color={color.ink} />
+          </View>
+        </TouchableOpacity>
+
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Nearby Stores</Text>
-          <TouchableOpacity onPress={() => router.push("/(tabs)/stores" as never)}>
+          <Text style={styles.sectionTitle}>Order from nearby</Text>
+          <TouchableOpacity onPress={() => router.push("/(tabs)/stores" as never)} hitSlop={8}>
             <Text style={styles.seeAll}>See all</Text>
           </TouchableOpacity>
         </View>
-        <View style={styles.emptyStores}>
-          <Ionicons name="storefront-outline" size={40} color="#334155" />
-          <Text style={styles.emptyText}>Pull down to refresh</Text>
-          <Text style={styles.emptySubText}>Or tap See all to browse stores</Text>
-        </View>
+
+        {stores.length === 0 ? (
+          <Text style={styles.emptyText}>No stores deliver here yet.</Text>
+        ) : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.storeRow}>
+            {stores.slice(0, 8).map((s) => (
+              <TouchableOpacity
+                key={s.id}
+                style={styles.storeCard}
+                activeOpacity={0.85}
+                onPress={() => router.push({ pathname: "/store/[id]", params: { id: s.id } })}
+              >
+                <View style={[styles.storeArt, !s.isOpen && styles.storeArtClosed]}>
+                  <Text style={styles.storeInitial}>{s.name.charAt(0).toUpperCase()}</Text>
+                  {!s.isOpen && (
+                    <View style={styles.closedTag}><Text style={styles.closedTagText}>Closed</Text></View>
+                  )}
+                </View>
+                <Text style={styles.storeName} numberOfLines={1}>{s.name}</Text>
+                <Text style={styles.storeMeta} numberOfLines={1}>
+                  {s.categories[0]?.name ?? "Store"} · R{Number(s.deliveryFee).toFixed(0)} delivery
+                </Text>
+                <View style={styles.ratingRow}>
+                  <Ionicons name="star" size={12} color={color.ink} />
+                  <Text style={styles.rating}>{Number(s.rating).toFixed(1)}</Text>
+                </View>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f172a" },
+  container: { flex: 1, backgroundColor: color.canvas },
   loader: { flex: 1, alignItems: "center", justifyContent: "center" },
-  loaderText: { marginTop: 16, color: "#94a3b8", fontSize: 14 },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 8,
+    paddingHorizontal: space.xl,
+    paddingTop: space.md,
   },
-  greeting: { fontSize: 22, fontWeight: "700", color: "#f8fafc" },
-  subGreeting: { fontSize: 14, color: "#64748b", marginTop: 2 },
+  wordmark: { fontSize: 18, fontWeight: "800", letterSpacing: -0.4, color: color.ink },
   avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#f59e0b20",
-    borderWidth: 1,
-    borderColor: "#f59e0b40",
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: color.surface,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { fontSize: 16, fontWeight: "800", color: "#f59e0b" },
-  searchBar: {
+  avatarText: { fontSize: 15, fontWeight: "700", color: color.ink },
+  hello: { ...type.display, paddingHorizontal: space.xl, marginTop: space.xl },
+  whereTo: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    backgroundColor: "#1e293b",
-    marginHorizontal: 20,
-    marginVertical: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#334155",
+    gap: space.md,
+    backgroundColor: color.surface,
+    marginHorizontal: space.xl,
+    marginTop: space.lg,
+    paddingLeft: space.lg,
+    paddingRight: space.sm,
+    height: 56,
+    borderRadius: radius.pill,
   },
-  searchPlaceholder: { color: "#475569", fontSize: 14, flex: 1 },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#f8fafc",
-    paddingHorizontal: 20,
-    marginTop: 16,
-    marginBottom: 12,
+  whereToText: { flex: 1, fontSize: 18, fontWeight: "600", color: color.ink },
+  nowPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: color.canvas,
+    paddingHorizontal: space.md,
+    height: 38,
+    borderRadius: radius.pill,
+  },
+  nowText: { fontSize: 14, fontWeight: "600", color: color.ink },
+  services: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: space.xl,
+    marginTop: space.xxl,
+  },
+  service: { alignItems: "center", width: "23%" },
+  serviceTile: {
+    width: "100%",
+    aspectRatio: 1.15,
+    borderRadius: radius.md,
+    backgroundColor: color.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  serviceLabel: { marginTop: space.sm, fontSize: 13, fontWeight: "600", color: color.ink },
+  liveCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    backgroundColor: color.ink,
+    marginHorizontal: space.xl,
+    marginTop: space.xxl,
+    padding: space.lg,
+    borderRadius: radius.lg,
+  },
+  liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#3FD18F" },
+  liveTitle: { fontSize: 16, fontWeight: "700", color: color.onInk },
+  liveSub: { fontSize: 13, color: "#C9C8C2", marginTop: 2 },
+  eventsCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.lg,
+    backgroundColor: color.brandSoft,
+    marginHorizontal: space.xl,
+    marginTop: space.xxl,
+    padding: space.xl,
+    borderRadius: radius.lg,
+  },
+  eventsOverline: { ...type.overline, color: color.brand },
+  eventsTitle: { ...type.title, marginTop: space.xs },
+  eventsBody: { ...type.body, marginTop: space.xs },
+  eventsArrow: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: color.canvas,
+    alignItems: "center",
+    justifyContent: "center",
   },
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
-    paddingRight: 20,
+    alignItems: "baseline",
+    paddingHorizontal: space.xl,
+    marginTop: space.xxl,
+    marginBottom: space.md,
   },
-  seeAll: { fontSize: 13, color: "#f59e0b", fontWeight: "600" },
-  quickActionsGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    paddingHorizontal: 16,
-    gap: 10,
-  },
-  actionCard: {
-    width: "47%",
+  sectionTitle: type.title,
+  seeAll: { fontSize: 14, fontWeight: "600", color: color.ink, textDecorationLine: "underline" },
+  emptyText: { ...type.body, paddingHorizontal: space.xl },
+  storeRow: { paddingHorizontal: space.xl, gap: space.md },
+  storeCard: { width: 168 },
+  storeArt: {
+    height: 104,
+    borderRadius: radius.md,
+    backgroundColor: color.sunken,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 20,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 8,
   },
-  actionLabel: { fontSize: 13, fontWeight: "600" },
-  activeBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#1e293b",
-    marginHorizontal: 20,
-    marginTop: 20,
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#334155",
+  storeArtClosed: { opacity: 0.55 },
+  storeInitial: { fontSize: 40, fontWeight: "800", color: color.ink, letterSpacing: -1 },
+  closedTag: {
+    position: "absolute",
+    left: space.sm,
+    top: space.sm,
+    backgroundColor: color.ink,
+    paddingHorizontal: space.sm,
+    paddingVertical: 2,
+    borderRadius: radius.sm,
   },
-  activeBannerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
-  activeDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#475569" },
-  activeDotLive: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#10b981" },
-  activeBannerLive: { borderColor: "#10b98140", backgroundColor: "#10b98108" },
-  activeBannerTitle: { fontSize: 14, fontWeight: "600", color: "#cbd5e1" },
-  activeBannerSub: { fontSize: 12, color: "#475569", marginTop: 2 },
-  activeBannerDriver: { fontSize: 11, color: "#10b981", marginTop: 2 },
-  bookNowBtn: {
-    backgroundColor: "#f59e0b",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  bookNowText: { fontSize: 13, fontWeight: "700", color: "#0f172a" },
-  emptyStores: {
-    alignItems: "center",
-    paddingVertical: 40,
-    gap: 8,
-  },
-  emptyText: { fontSize: 15, color: "#475569", fontWeight: "600" },
-  emptySubText: { fontSize: 12, color: "#334155" },
+  closedTagText: { fontSize: 11, fontWeight: "700", color: color.onInk },
+  storeName: { marginTop: space.sm, fontSize: 15, fontWeight: "700", color: color.ink },
+  storeMeta: { ...type.caption, marginTop: 2 },
+  ratingRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  rating: { fontSize: 12, fontWeight: "600", color: color.ink },
 });

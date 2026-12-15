@@ -19,6 +19,9 @@ const path = require("path");
  * bind to the root copy while the app binds to its own, and two Reacts in one
  * bundle break hooks with the "invalid hook call" error. So `react` and
  * `react-dom` are always resolved as if imported from this app's directory.
+ *
+ * In the desktop browser preview only (platform "web", docs/demo-guide.md), two native
+ * modules with no web build are swapped for the stand-ins in tools/web-preview.
  */
 const projectRoot = __dirname;
 
@@ -27,8 +30,15 @@ const config = getDefaultConfig(projectRoot);
 const SINGLETONS = ["react", "react-dom"];
 const fromApp = path.join(projectRoot, "package.json");
 const upstreamResolveRequest = config.resolver.resolveRequest;
+const WEB_STANDINS = {
+  "expo-secure-store": path.resolve(projectRoot, "../../tools/web-preview/secure-store.js"),
+  "react-native-maps": path.resolve(projectRoot, "../../tools/web-preview/react-native-maps.js"),
+};
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (platform === "web" && WEB_STANDINS[moduleName]) {
+    return { type: "sourceFile", filePath: WEB_STANDINS[moduleName] };
+  }
   const pinned = SINGLETONS.some((name) => moduleName === name || moduleName.startsWith(`${name}/`));
   const ctx = pinned ? { ...context, originModulePath: fromApp } : context;
   return (upstreamResolveRequest ?? context.resolveRequest)(ctx, moduleName, platform);

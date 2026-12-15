@@ -30,12 +30,12 @@ export default async function StoresPage() {
       header: "Store",
       cell: (store: typeof stores[number]) => (
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center shrink-0">
-            <Store size={18} className="text-amber-400" />
+          <div className="w-10 h-10 rounded-xl bg-brand-soft flex items-center justify-center shrink-0">
+            <Store size={18} className="text-brand" />
           </div>
           <div>
-            <p className="text-slate-100 font-semibold">{store.name}</p>
-            <p className="text-slate-500 text-xs flex items-center gap-1 mt-0.5">
+            <p className="text-ink font-semibold">{store.name}</p>
+            <p className="text-muted text-xs flex items-center gap-1 mt-0.5">
               <Phone size={11} /> {store.phone}
             </p>
           </div>
@@ -47,8 +47,8 @@ export default async function StoresPage() {
       header: "Merchant",
       cell: (store: typeof stores[number]) => (
         <div>
-          <p className="text-slate-200 text-sm font-medium">{store.merchant.user.name}</p>
-          <p className="text-slate-500 text-xs">{store.merchant.user.phone}</p>
+          <p className="text-ink text-sm font-medium">{store.merchant.user.name}</p>
+          <p className="text-muted text-xs">{store.merchant.user.phone}</p>
         </div>
       ),
     },
@@ -56,7 +56,7 @@ export default async function StoresPage() {
       key: "address",
       header: "Address",
       cell: (store: typeof stores[number]) => (
-        <div className="flex items-center gap-1.5 text-slate-400 text-xs max-w-[200px]">
+        <div className="flex items-center gap-1.5 text-muted text-xs max-w-[200px]">
           <MapPin size={12} className="shrink-0" />
           <span className="truncate">{store.address}</span>
         </div>
@@ -67,7 +67,7 @@ export default async function StoresPage() {
       header: "Products",
       align: "center" as const,
       cell: (store: typeof stores[number]) => (
-        <span className="text-slate-200 font-medium text-sm">{store._count.products}</span>
+        <span className="text-ink font-medium text-sm">{store._count.products}</span>
       ),
     },
     {
@@ -75,7 +75,7 @@ export default async function StoresPage() {
       header: "Orders",
       align: "center" as const,
       cell: (store: typeof stores[number]) => (
-        <span className="text-slate-200 font-medium text-sm">{store._count.orders}</span>
+        <span className="text-ink font-medium text-sm">{store._count.orders}</span>
       ),
     },
     {
@@ -84,8 +84,8 @@ export default async function StoresPage() {
       align: "center" as const,
       cell: (store: typeof stores[number]) => (
         <div className="flex items-center justify-center gap-1">
-          <Star size={13} className="text-amber-400 fill-amber-400" />
-          <span className="text-slate-200 font-medium">{store.rating.toFixed(1)}</span>
+          <Star size={13} className="text-ink fill-ink" />
+          <span className="text-ink font-medium">{store.rating.toFixed(1)}</span>
         </div>
       ),
     },
@@ -115,7 +115,7 @@ export default async function StoresPage() {
           columns={columns}
           rows={stores}
           keyExtractor={(store) => store.id}
-          empty={<EmptyState icon={<Store size={40} className="text-slate-600" />} title="No stores yet" description="Stores will appear here once merchants register." />}
+          empty={<EmptyState icon={<Store size={40} className="text-subtle" />} title="No stores yet" description="Stores will appear here once merchants register." />}
         />
       </Card>
     </div>

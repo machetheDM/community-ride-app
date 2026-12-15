@@ -20,12 +20,21 @@
   in Google Maps on a phone to copy it. Stores, the event and the TEST places are
   put around it, so the testers' phones are near them.
 
+.PARAMETER ResetSignInCodes
+  Deletes the sign-in codes in ride_phone and stops. The API allows a number only a few
+  codes a day, so a long session of testing can run out; this clears the count. Local
+  database only, and nothing else in it changes.
+
 .EXAMPLE
   .\scripts\phone-test.ps1 -Center "-25.5310,28.0950"
+
+.EXAMPLE
+  .\scripts\phone-test.ps1 -Center "-25.5310,28.0950" -ResetSignInCodes
 #>
 param(
   [Parameter(Mandatory = $true)][string]$Center,
-  [switch]$SkipSeed
+  [switch]$SkipSeed,
+  [switch]$ResetSignInCodes
 )
 
 # "Continue", not "Stop": Windows PowerShell 5.1 turns any stderr line from a native
@@ -66,6 +75,13 @@ if ("$exists".Trim() -ne "1") {
   if ($LASTEXITCODE -ne 0) { throw "Could not create the ride_phone database." }
 }
 
+if ($ResetSignInCodes) {
+  docker exec community-ride-db psql -U ride -d ride_phone -qc 'delete from ride."OtpCode"' | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Could not clear the sign-in codes in ride_phone." }
+  Write-Host "Sign-in codes cleared in ride_phone (local only). Every demo number can sign in again." -ForegroundColor Green
+  return
+}
+
 # ── 2. This window, and only this window, points at it ─────────────
 $localDb = "postgresql://ride:ride_secret@127.0.0.1:5432/ride_phone"
 $env:DATABASE_URL = $localDb
@@ -99,7 +115,7 @@ if (-not $wifi) {
 }
 
 # ── 5. What to run in each window ──────────────────────────────────
-$common = "`$env:DATABASE_URL = '$localDb'; `$env:DIRECT_URL = '$localDb'; `$env:MAPS_DEV_STANDIN = 'true'; `$env:DEV_CENTER = '$($env:DEV_CENTER)'"
+$common = "`$env:DATABASE_URL = '$localDb'; `$env:DIRECT_URL = '$localDb'; `$env:MAPS_DEV_STANDIN = 'true'; `$env:DEV_CENTER = '$($env:DEV_CENTER)'; `$env:CORS_ALLOWED_ORIGINS = 'http://localhost:8081,http://localhost:8082'"
 Write-Host ""
 Write-Host "Ready. Phones and this laptop must be on the same Wi-Fi or hotspot. Laptop Wi-Fi address: $ip" -ForegroundColor Green
 Write-Host ""
@@ -114,6 +130,10 @@ Write-Host "  cd apps/customer-app; `$env:EXPO_PUBLIC_API_URL = 'http://${ip}:30
 Write-Host ""
 Write-Host "Window 4, the driver and rider app (scan its QR code with Expo Go):" -ForegroundColor Cyan
 Write-Host "  cd apps/driver-app; `$env:EXPO_PUBLIC_API_URL = 'http://${ip}:3000'; npx expo start --lan --port 8082"
+Write-Host ""
+Write-Host "No phone? Run the apps in this laptop's browser instead of windows 3 and 4 (no map; see docs/demo-guide.md):" -ForegroundColor Cyan
+Write-Host "  cd apps/customer-app; `$env:EXPO_PUBLIC_API_URL = 'http://localhost:3000'; npx expo start --web --port 8081"
+Write-Host "  cd apps/driver-app; `$env:EXPO_PUBLIC_API_URL = 'http://localhost:3000'; npx expo start --web --port 8082"
 Write-Host ""
 Write-Host "Before the testers arrive, check the server end to end (in a fifth window, once the API is up):" -ForegroundColor Cyan
 Write-Host "  node scripts/rehearse-phone-flows.mjs http://127.0.0.1:3000"

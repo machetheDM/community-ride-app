@@ -69,12 +69,12 @@ export function PosterReading({
   return (
     <div className="space-y-4">
       {refusal ? (
-        <p className="text-sm text-slate-400">{refusal}. The event&apos;s details are typed in by hand.</p>
+        <p className="text-sm text-muted">{refusal}. The event&apos;s details are typed in by hand.</p>
       ) : (
         <button
           onClick={read}
           disabled={isPending}
-          className="bg-amber-500 hover:bg-amber-400 disabled:opacity-60 text-slate-900 font-semibold text-sm rounded-lg px-4 py-2.5"
+          className="bg-ink hover:bg-ink-2 disabled:opacity-60 text-on-ink font-semibold text-sm rounded-lg px-4 py-2.5"
         >
           {isPending ? "Working…" : reading ? "Read the poster again" : "Read the poster"}
         </button>
@@ -82,31 +82,31 @@ export function PosterReading({
 
       {reading && (
         <div className="space-y-3">
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             {reading.createdAt} · {reading.model} · {reading.promptVersion} · {reading.latencyMs} ms
             {reading.inputTokens !== null ? ` · ${reading.inputTokens} + ${reading.outputTokens} tokens` : ""}
             {reading.costUsd !== null ? ` · $${reading.costUsd}` : " · no price configured"}
           </p>
 
-          {reading.problem && <p className="text-sm text-red-400">{reading.problem}</p>}
-          {reading.stale && <p className="text-sm text-amber-400">The poster has changed since this reading. Read it again.</p>}
-          {reading.applied && <p className="text-sm text-emerald-400">Applied to the draft.</p>}
+          {reading.problem && <p className="text-sm text-danger">{reading.problem}</p>}
+          {reading.stale && <p className="text-sm text-brand">The poster has changed since this reading. Read it again.</p>}
+          {reading.applied && <p className="text-sm text-ok">Applied to the draft.</p>}
 
           {reading.outcome === "OK" && (
             <>
-              <p className="text-sm text-slate-300">
+              <p className="text-sm text-ink-2">
                 Check each field against the poster. Only ticked fields are applied, and only to the draft.
               </p>
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-left text-xs text-slate-400">
+                  <tr className="text-left text-xs text-muted">
                     <th className="py-1 w-8"></th>
                     <th className="py-1">Field</th>
                     <th className="py-1">Read from the poster</th>
                     <th className="py-1">On the draft now</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-700">
+                <tbody className="divide-y divide-line">
                   {reading.rows.map((r) => (
                     <tr key={r.field}>
                       <td className="py-2">
@@ -120,30 +120,30 @@ export function PosterReading({
                           />
                         )}
                       </td>
-                      <td className="py-2 text-slate-400">{r.label}</td>
-                      <td className="py-2 text-slate-100">
-                        {r.proposed ?? <span className="text-slate-500">nothing</span>}
+                      <td className="py-2 text-muted">{r.label}</td>
+                      <td className="py-2 text-ink">
+                        {r.proposed ?? <span className="text-muted">nothing</span>}
                         {!r.applicable && r.proposed !== null && (
-                          <span className="block text-xs text-slate-500">For checking only: the venue is the partner this event was made under.</span>
+                          <span className="block text-xs text-muted">For checking only: the venue is the partner this event was made under.</span>
                         )}
                       </td>
-                      <td className="py-2 text-slate-400">{r.current || "—"}</td>
+                      <td className="py-2 text-muted">{r.current || "—"}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
 
               {reading.setAside.length > 0 && (
-                <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
-                  <p className="text-sm font-semibold text-amber-300 mb-1">Set aside, not proposed</p>
-                  <ul className="space-y-1 text-xs text-slate-300">
+                <div className="rounded-lg border border-brand/30 bg-brand-soft p-3">
+                  <p className="text-sm font-semibold text-brand mb-1">Set aside, not proposed</p>
+                  <ul className="space-y-1 text-xs text-ink-2">
                     {reading.setAside.map((s, i) => (
                       <li key={`${s.field}-${i}`}>
-                        <span className="text-slate-400">{s.field}</span> {s.reason}: <q className="text-slate-500">{s.excerpt}</q>
+                        <span className="text-muted">{s.field}</span> {s.reason}: <q className="text-muted">{s.excerpt}</q>
                       </li>
                     ))}
                   </ul>
-                  <p className="text-xs text-slate-500 mt-2">If the poster really says it, type it in yourself.</p>
+                  <p className="text-xs text-muted mt-2">If the poster really says it, type it in yourself.</p>
                 </div>
               )}
 
@@ -151,7 +151,7 @@ export function PosterReading({
                 <button
                   onClick={apply}
                   disabled={isPending || ticked.length === 0}
-                  className="border border-amber-500 text-amber-400 hover:bg-amber-500/10 disabled:opacity-60 text-sm font-semibold rounded-lg px-4 py-2.5"
+                  className="border border-ink text-brand hover:bg-brand-soft disabled:opacity-60 text-sm font-semibold rounded-lg px-4 py-2.5"
                 >
                   Apply the ticked fields to the draft
                 </button>
@@ -162,11 +162,11 @@ export function PosterReading({
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-red-400">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
-      {done && <p className="text-sm text-emerald-400">{done}</p>}
+      {done && <p className="text-sm text-ok">{done}</p>}
     </div>
   );
 }

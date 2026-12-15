@@ -51,10 +51,10 @@ export default async function EventsPage() {
       header: "Event",
       cell: (e: (typeof events)[number]) => (
         <Link href={`/dashboard/events/${e.id}`} className="flex items-center gap-3 group">
-          <CalendarDays size={18} className="text-amber-400 shrink-0" />
+          <CalendarDays size={18} className="text-brand shrink-0" />
           <div>
-            <p className="text-slate-100 font-semibold group-hover:text-amber-400">{e.title}</p>
-            <p className="text-slate-500 text-xs">
+            <p className="text-ink font-semibold group-hover:text-brand">{e.title}</p>
+            <p className="text-muted text-xs">
               {e.venue.name} · {sast(e.startsAt)}
             </p>
           </div>
@@ -82,9 +82,9 @@ export default async function EventsPage() {
       />
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-100 mb-4">New event</h2>
+        <h2 className="text-sm font-semibold text-ink mb-4">New event</h2>
         {venues.length === 0 ? (
-          <p className="text-sm text-slate-400">Add a venue first, on the Venues page.</p>
+          <p className="text-sm text-muted">Add a venue first, on the Venues page.</p>
         ) : (
           <ActionForm
             action={createEvent}

@@ -14,11 +14,11 @@ export const metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
 
 const roleColors: Record<string, { variant: "default" | "success" | "warning" | "danger" | "info" | "neutral"; iconColor: string }> = {
-  CUSTOMER: { variant: "info", iconColor: "text-blue-400" },
-  DRIVER: { variant: "success", iconColor: "text-emerald-400" },
-  RIDER: { variant: "warning", iconColor: "text-orange-400" },
-  MERCHANT: { variant: "default", iconColor: "text-amber-400" },
-  ADMIN: { variant: "danger", iconColor: "text-purple-400" },
+  CUSTOMER: { variant: "info", iconColor: "text-info" },
+  DRIVER: { variant: "success", iconColor: "text-ok" },
+  RIDER: { variant: "warning", iconColor: "text-warn" },
+  MERCHANT: { variant: "default", iconColor: "text-brand" },
+  ADMIN: { variant: "danger", iconColor: "text-violet" },
 };
 
 // Badge variants and StatCard colours are separate vocabularies. Feeding a Badge
@@ -71,8 +71,8 @@ export default async function UsersPage() {
         <div className="flex items-center gap-3">
           <Avatar name={user.name} size="md" />
           <div>
-            <p className="text-slate-100 font-semibold">{user.name}</p>
-            {user.email && <p className="text-slate-500 text-xs">{user.email}</p>}
+            <p className="text-ink font-semibold">{user.name}</p>
+            {user.email && <p className="text-muted text-xs">{user.email}</p>}
           </div>
         </div>
       ),
@@ -81,7 +81,7 @@ export default async function UsersPage() {
       key: "phone",
       header: "Phone",
       cell: (user: typeof users[number]) => (
-        <span className="text-slate-300 text-xs font-mono">{user.phone}</span>
+        <span className="text-ink-2 text-xs font-mono">{user.phone}</span>
       ),
     },
     {
@@ -89,7 +89,7 @@ export default async function UsersPage() {
       header: "Role",
       align: "center" as const,
       cell: (user: typeof users[number]) => {
-        const config = roleColors[user.role] ?? { variant: "neutral" as const, iconColor: "text-slate-400" };
+        const config = roleColors[user.role] ?? { variant: "neutral" as const, iconColor: "text-muted" };
         return <Badge variant={config.variant}>{user.role}</Badge>;
       },
     },
@@ -118,7 +118,7 @@ export default async function UsersPage() {
       header: "Rides",
       align: "center" as const,
       cell: (user: typeof users[number]) => (
-        <span className="text-slate-200 font-medium text-sm">{user._count.rides}</span>
+        <span className="text-ink font-medium text-sm">{user._count.rides}</span>
       ),
     },
     {
@@ -126,7 +126,7 @@ export default async function UsersPage() {
       header: "Orders",
       align: "center" as const,
       cell: (user: typeof users[number]) => (
-        <span className="text-slate-200 font-medium text-sm">{user._count.orders}</span>
+        <span className="text-ink font-medium text-sm">{user._count.orders}</span>
       ),
     },
     {
@@ -134,7 +134,7 @@ export default async function UsersPage() {
       header: "Wallet",
       align: "right" as const,
       cell: (user: typeof users[number]) => (
-        <span className="text-slate-200 font-medium">R {Number(user.walletBalance).toFixed(2)}</span>
+        <span className="text-ink font-medium">R {Number(user.walletBalance).toFixed(2)}</span>
       ),
     },
   ];
@@ -156,7 +156,7 @@ export default async function UsersPage() {
           columns={columns}
           rows={users}
           keyExtractor={(user) => user.id}
-          empty={<EmptyState icon={<Users size={40} className="text-slate-600" />} title="No users yet" description="Users will appear once they sign up." />}
+          empty={<EmptyState icon={<Users size={40} className="text-subtle" />} title="No users yet" description="Users will appear once they sign up." />}
         />
       </Card>
     </div>

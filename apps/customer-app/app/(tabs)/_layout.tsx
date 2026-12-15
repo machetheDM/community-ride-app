@@ -1,3 +1,4 @@
+import { StyleSheet } from "react-native";
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -7,14 +8,15 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: "#1e293b",
-          borderTopColor: "#334155",
-          borderTopWidth: 1,
-          height: 60,
+          backgroundColor: "#FFFFFF",
+          borderTopColor: "#E4E3DE",
+          borderTopWidth: StyleSheet.hairlineWidth,
+          height: 64,
+          paddingTop: 4,
           paddingBottom: 8,
         },
-        tabBarActiveTintColor: "#f59e0b",
-        tabBarInactiveTintColor: "#64748b",
+        tabBarActiveTintColor: "#141414",
+        tabBarInactiveTintColor: "#8A8B87",
         tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
       }}
     >
@@ -22,8 +24,8 @@ export default function TabLayout() {
         name="index"
         options={{
           title: "Home",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home" size={size} color={color as string} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? "home" : "home-outline"} size={size - 2} color={color as string} />
           ),
         }}
       />
@@ -31,8 +33,8 @@ export default function TabLayout() {
         name="stores"
         options={{
           title: "Stores",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="storefront" size={size} color={color as string} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? "storefront" : "storefront-outline"} size={size - 2} color={color as string} />
           ),
         }}
       />
@@ -40,8 +42,8 @@ export default function TabLayout() {
         name="events"
         options={{
           title: "Events",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="ticket" size={size} color={color as string} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? "ticket" : "ticket-outline"} size={size - 2} color={color as string} />
           ),
         }}
       />
@@ -49,8 +51,8 @@ export default function TabLayout() {
         name="orders"
         options={{
           title: "Orders",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="bag-handle" size={size} color={color as string} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? "bag-handle" : "bag-handle-outline"} size={size - 2} color={color as string} />
           ),
         }}
       />
@@ -58,8 +60,8 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: "Profile",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person" size={size} color={color as string} />
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons name={focused ? "person" : "person-outline"} size={size - 2} color={color as string} />
           ),
         }}
       />
