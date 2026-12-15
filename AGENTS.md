@@ -315,6 +315,10 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Nothing deployed. No GCP project. No real users or data.
+- Fee (15 December 2026, the owner's decision): 30% of every ride, event trip and delivery fee,
+  from `PricingConfig.platformFeePercent` (seed, schema default and the `fare.ts` fallback agree).
+  The owed limit stays R500 (`OWED_LIMIT_RANDS`). The pamphlets in `marketing/pamphlets/` state
+  both: change them together.
 - Demo-ready (15 December 2026): a light, deliberate look for both apps and the portal; the
   browser preview; `docs/demo-guide.md`. The ride and the store-delivery flows were clicked through
   end to end in the browser previews and the portal, and the rehearsal passed 31 of 31. Sending a
