@@ -576,7 +576,7 @@ model PricingConfig {
   perKmRate          Decimal  @db.Decimal(10, 2)
   perMinuteRate      Decimal  @db.Decimal(10, 2)
   minimumFare        Decimal  @db.Decimal(10, 2)
-  platformFeePercent Float    @default(15)
+  platformFeePercent Float    @default(30)
   isActive           Boolean  @default(false)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt

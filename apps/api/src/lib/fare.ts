@@ -38,7 +38,8 @@ export interface PricingPolicy {
 const FALLBACK_POLICY: PricingPolicy = {
   perMinuteRate: 1.5,
   minimumFare: 25,
-  platformFeePercent: 10,
+  // The owner's decision (15 December 2026): 30% of every ride, event trip and delivery fee.
+  platformFeePercent: 30,
 };
 
 /** Prisma returns Decimal columns as Decimal instances, not numbers. */
