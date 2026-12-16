@@ -218,6 +218,10 @@ real personal data.
 - Prisma's schema engine (`prisma migrate`) cannot verify Cloud SQL's certificate: strict mode
   fails with "IP address mismatch" (it names the instance, not the IP), and every other mode
   checks nothing. The migration job runs it through `migrate-job.ts`'s verifying tunnel.
+- Prisma applies migrations in the text order of their folder names: `10_…` ran between `1_…` and
+  `2_…`. The fee migration is `9a_platform_fee_30`; name the next `9b_…`, `9c_…`.
+  `migration-order.test.ts` fails the build otherwise. A local database that recorded
+  `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
   under `.claude/worktrees/`): on Windows the backslash before `.claude` is read as a glob
   escape in `testMatch`. Run there with `-- "--testMatch=**/src/test/unit/**/*.test.ts"`.
