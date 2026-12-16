@@ -255,6 +255,9 @@ real personal data.
   on. `scripts/phone-test.ps1` reads the Wi-Fi adapter's address instead.
 - The local `community_ride` database in Docker predates the migrations (tables in `public`, from
   `db push`), so `migrate deploy` refuses it (P3005). The phone test uses its own `ride_phone`.
+- Windows PowerShell 5.1 strips double quotes inside a native command's argument, so
+  `psql -c 'select … from ride."OtpCode"'` reached psql as `ride.OtpCode` and failed. Pipe the SQL
+  into `docker exec -i … psql` instead (`scripts/phone-test.ps1 -ResetSignInCodes`).
 - Windows PowerShell 5.1 with `$ErrorActionPreference = "Stop"` treats any stderr line from a
   native command (a Docker or npm warning) as fatal. Scripts check `$LASTEXITCODE` instead.
 - promptfoo reads a file name ending `.ts` anywhere in a prompt line as a prompt file and fails
