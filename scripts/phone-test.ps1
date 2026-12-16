@@ -76,7 +76,9 @@ if ("$exists".Trim() -ne "1") {
 }
 
 if ($ResetSignInCodes) {
-  docker exec community-ride-db psql -U ride -d ride_phone -qc 'delete from ride."OtpCode"' | Out-Null
+  # Through stdin: Windows PowerShell 5.1 strips the inner double quotes from a native
+  # command's argument, so -c 'delete from ride."OtpCode"' reached psql as ride.OtpCode.
+  'delete from ride."OtpCode";' | docker exec -i community-ride-db psql -U ride -d ride_phone -q | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Could not clear the sign-in codes in ride_phone." }
   Write-Host "Sign-in codes cleared in ride_phone (local only). Every demo number can sign in again." -ForegroundColor Green
   return
