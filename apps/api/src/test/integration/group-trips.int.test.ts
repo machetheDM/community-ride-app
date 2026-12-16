@@ -193,7 +193,7 @@ describe("PLAN.md 3.6: accepting and countering", () => {
     const trip = await prisma.groupTrip.findUniqueOrThrow({ where: { id: tripId } });
     expect(trip.status).toBe("BOOKED");
     expect(trip.driverId).toBe(winner.driverId);
-    expect(trip.platformFeePercent).toBe(10);
+    expect(trip.platformFeePercent).toBe(30);
     const rows = await prisma.tripRequest.findMany({ where: { id: { in: requestIds } } });
     expect(rows.every((r) => r.status === "BOOKED" && r.checkInCodeEnc)).toBe(true);
   });
@@ -303,7 +303,7 @@ describe("PLAN.md 3.8 and 3.9: boarding, completion, the ledger and sharing", ()
 
     const done = await operatorCall(complete, tripId, operator);
     expect(done.status).toBe(200);
-    expect(data(done)).toMatchObject({ fares: 100, fee: 10, boarded: 1, noShows: 1 });
+    expect(data(done)).toMatchObject({ fares: 100, fee: 30, boarded: 1, noShows: 1 });
     expect((await operatorCall(complete, tripId, operator)).status).toBe(409);
 
     const statuses = await prisma.tripRequest.findMany({
@@ -317,7 +317,7 @@ describe("PLAN.md 3.8 and 3.9: boarding, completion, the ledger and sharing", ()
       data: { operatorUserId: operator.userId, kind: "FEE_PAID", amount: "4.00", sourceType: "PAYMENT", sourceId: `test-pay-${tripId}` },
     });
     const stmt = data(await call(statement, request("GET", "/api/operators/me/statement", { user: operator })));
-    expect(stmt.owed).toBe(6);
+    expect(stmt.owed).toBe(26);
     expect((stmt.entries as unknown[]).length).toBe(2);
   });
 
