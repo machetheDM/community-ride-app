@@ -337,5 +337,5 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).
 - No SMS transport exists for production, so a deployment can sign nobody in; the provider is an
   ADR to write (`docs/architecture/gaps.md` item 3). The audit gate's three exceptions expire on
-  20 December 2026 (item 1).
+  19 January 2027 (item 1), renewed once on 16 December 2026 because no Prisma 7 release fixes them.
 - GitHub's private vulnerability reporting was off on 6 December 2026; `SECURITY.md` relies on it.

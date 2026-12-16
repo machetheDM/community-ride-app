@@ -4,23 +4,23 @@
     {
       "package": "effect",
       "severity": "high",
-      "reason": "GHSA-7589-6fvf-x4pw, ReDoS in Schema.TemplateLiteral. Pinned at 3.20.0 by @prisma/config; used by the prisma CLI to load prisma.config.ts, our own file. Not in the API image.",
+      "reason": "GHSA-7589-6fvf-x4pw, ReDoS in Schema.TemplateLiteral. Pinned at 3.20.0 by @prisma/config (still so in 7.10.1, the newest Prisma 7, on 16 December 2026; Prisma 8 is a release candidate); used by the prisma CLI to load prisma.config.ts, our own file. Not in the API image.",
       "fix": "a prisma release whose @prisma/config takes effect >= 3.22.1",
-      "expires": "2026-12-20"
+      "expires": "2027-01-19"
     },
     {
       "package": "@prisma/config",
       "severity": "high",
       "reason": "Flagged only through effect (GHSA-7589-6fvf-x4pw). Loaded by the prisma CLI at generate and migrate time. Not in the API image.",
       "fix": "a prisma release whose @prisma/config takes effect >= 3.22.1",
-      "expires": "2026-12-20"
+      "expires": "2027-01-19"
     },
     {
       "package": "prisma",
       "severity": "high",
       "reason": "The Prisma CLI, flagged only through @prisma/config and effect (GHSA-7589-6fvf-x4pw). A devDependency of @ride/db that npm audit counts as runtime because @prisma/client names it as a peer. Not in the API image.",
       "fix": "a prisma release whose @prisma/config takes effect >= 3.22.1",
-      "expires": "2026-12-20"
+      "expires": "2027-01-19"
     }
   ]
 }
