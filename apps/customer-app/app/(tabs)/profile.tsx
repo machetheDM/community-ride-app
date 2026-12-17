@@ -4,11 +4,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 
+import { color } from "@/constants/theme";
 const MENU_ITEMS = [
-  { icon: "bag-handle-outline", label: "Your orders", color: "#141414", route: "/(tabs)/orders" },
-  { icon: "ticket-outline", label: "Event trips", color: "#141414", route: "/(tabs)/events" },
-  { icon: "phone-portrait-outline", label: "Sign out on all devices", color: "#B42318", route: undefined },
-  { icon: "log-out-outline", label: "Sign Out", color: "#B42318", route: undefined },
+  { icon: "bag-handle-outline", label: "Your orders", color: color.ink, route: "/(tabs)/orders" },
+  { icon: "ticket-outline", label: "Event trips", color: color.ink, route: "/(tabs)/events" },
+  { icon: "phone-portrait-outline", label: "Sign out on all devices", color: color.danger, route: undefined },
+  { icon: "log-out-outline", label: "Sign Out", color: color.danger, route: undefined },
 ];
 
 export default function ProfileScreen() {
@@ -51,7 +52,7 @@ export default function ProfileScreen() {
             {user ? (
               <Text style={styles.avatarInitial}>{user.name.charAt(0).toUpperCase()}</Text>
             ) : (
-              <Ionicons name="person" size={40} color="#6E6F6C" />
+              <Ionicons name="person" size={40} color={color.muted} />
             )}
           </View>
           <Text style={styles.userName}>{user?.name ?? "Guest User"}</Text>
@@ -78,10 +79,10 @@ export default function ProfileScreen() {
               <View style={styles.menuIcon}>
                 <Ionicons name={item.icon as never} size={20} color={item.color} />
               </View>
-              <Text style={[styles.menuLabel, item.color === "#B42318" && { color: "#B42318" }]}>
+              <Text style={[styles.menuLabel, item.color === color.danger && { color: color.danger }]}>
                 {item.label}
               </Text>
-              <Ionicons name="chevron-forward" size={16} color="#A9A9A4" />
+              <Ionicons name="chevron-forward" size={16} color={color.subtle} />
             </TouchableOpacity>
           ))}
         </View>
@@ -93,16 +94,16 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: color.canvas },
   header: {
     paddingHorizontal: 20,
     paddingTop: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#ECEBE6",
+    borderBottomColor: color.sunken,
   },
-  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: "#141414" },
-  avatarInitial: { fontSize: 32, fontWeight: "800", color: "#0B6B4B" },
+  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: color.ink },
+  avatarInitial: { fontSize: 32, fontWeight: "800", color: color.brand },
   avatarSection: {
     alignItems: "center",
     paddingVertical: 28,
@@ -113,28 +114,28 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: "#F4F4F1",
+    backgroundColor: color.surface,
     borderWidth: 2,
-    borderColor: "#E4E3DE",
+    borderColor: color.line,
     alignItems: "center",
     justifyContent: "center",
   },
-  userName: { fontSize: 18, fontWeight: "700", color: "#141414" },
-  userPhone: { fontSize: 13, color: "#6E6F6C" },
+  userName: { fontSize: 18, fontWeight: "700", color: color.ink },
+  userPhone: { fontSize: 13, color: color.muted },
   signInBtn: {
     marginTop: 4,
-    backgroundColor: "#141414",
+    backgroundColor: color.ink,
     paddingHorizontal: 24,
     paddingVertical: 10,
     borderRadius: 10,
   },
-  signInText: { fontSize: 14, fontWeight: "700", color: "#FFFFFF" },
+  signInText: { fontSize: 14, fontWeight: "700", color: color.onInk },
   menu: {
     marginHorizontal: 20,
-    backgroundColor: "#F4F4F1",
+    backgroundColor: color.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E4E3DE",
+    borderColor: color.line,
     overflow: "hidden",
   },
   menuItem: {
@@ -144,7 +145,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#FFFFFF",
+    borderBottomColor: color.canvas,
   },
   menuIcon: {
     width: 36,
@@ -153,6 +154,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  menuLabel: { flex: 1, fontSize: 15, color: "#141414", fontWeight: "500" },
-  version: { textAlign: "center", color: "#A9A9A4", fontSize: 12, marginTop: 24, marginBottom: 16 },
+  menuLabel: { flex: 1, fontSize: 15, color: color.ink, fontWeight: "500" },
+  version: { textAlign: "center", color: color.subtle, fontSize: 12, marginTop: 24, marginBottom: 16 },
 });

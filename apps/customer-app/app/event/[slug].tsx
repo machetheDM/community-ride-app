@@ -18,6 +18,7 @@ import { API_URL } from "@/constants/api";
 import { api, sastDateTime } from "@/lib/request";
 import type { MyTrip } from "@/lib/trips";
 
+import { color } from "@/constants/theme";
 /** One published event and where trips to it leave from (GET /api/events/{slug}). */
 interface EventDetail {
   id: string;
@@ -116,7 +117,7 @@ export default function EventScreen() {
   if (!event) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color="#141414" />
+        <ActivityIndicator color={color.ink} />
       </View>
     );
   }
@@ -167,7 +168,7 @@ export default function EventScreen() {
                   <Ionicons
                     name={pointId === p.id ? "radio-button-on" : "radio-button-off"}
                     size={18}
-                    color={pointId === p.id ? "#141414" : "#8A8B87"}
+                    color={pointId === p.id ? color.ink : color.subtle}
                   />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.pointName}>{p.name}</Text>
@@ -181,11 +182,11 @@ export default function EventScreen() {
               <Text style={styles.label}>Seats</Text>
               <View style={styles.row}>
                 <TouchableOpacity style={styles.step} onPress={() => setSeats((n) => Math.max(1, n - 1))} accessibilityLabel="One seat fewer">
-                  <Ionicons name="remove" size={20} color="#141414" />
+                  <Ionicons name="remove" size={20} color={color.ink} />
                 </TouchableOpacity>
                 <Text style={styles.seats}>{seats}</Text>
                 <TouchableOpacity style={styles.step} onPress={() => setSeats((n) => Math.min(MAX_SEATS, n + 1))} accessibilityLabel="One seat more">
-                  <Ionicons name="add" size={20} color="#141414" />
+                  <Ionicons name="add" size={20} color={color.ink} />
                 </TouchableOpacity>
               </View>
 
@@ -194,12 +195,12 @@ export default function EventScreen() {
                 value={price}
                 onChangeText={setPrice}
                 keyboardType="decimal-pad"
-                style={[styles.input, belowFloor && { borderColor: "#B42318" }]}
+                style={[styles.input, belowFloor && { borderColor: color.danger }]}
                 placeholder="e.g. 60"
-                placeholderTextColor="#8A8B87"
+                placeholderTextColor={color.subtle}
               />
               {point && (
-                <Text style={[styles.hint, belowFloor && { color: "#B42318" }]}>
+                <Text style={[styles.hint, belowFloor && { color: color.danger }]}>
                   {belowFloor
                     ? `The least a seat from here can go for is R${point.price.floor}.`
                     : `Operators usually take R${point.price.suggestedLow} to R${point.price.suggestedHigh} a seat from here.`}
@@ -212,7 +213,7 @@ export default function EventScreen() {
               {error && <Text style={styles.error}>{error}</Text>}
 
               <TouchableOpacity style={[styles.button, (sending || belowFloor) && { opacity: 0.6 }]} onPress={send} disabled={sending || belowFloor}>
-                {sending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>Ask for {seats === 1 ? "a seat" : `${seats} seats`}</Text>}
+                {sending ? <ActivityIndicator color={color.onInk} /> : <Text style={styles.buttonText}>Ask for {seats === 1 ? "a seat" : `${seats} seats`}</Text>}
               </TouchableOpacity>
               <Text style={styles.hint}>
                 Nothing is charged now. When an operator takes the trip you see their vehicle and plate, and get a code to
@@ -227,30 +228,30 @@ export default function EventScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", padding: 24 },
-  poster: { width: "100%", height: 360, borderRadius: 12, backgroundColor: "#F4F4F1", marginBottom: 16 },
-  title: { color: "#141414", fontSize: 24, fontWeight: "800" },
-  when: { color: "#0B6B4B", fontWeight: "700", marginTop: 6 },
-  muted: { color: "#6E6F6C", fontSize: 13, marginTop: 2 },
-  body: { color: "#3A3B3C", marginTop: 12, lineHeight: 21 },
-  card: { backgroundColor: "#F4F4F1", borderRadius: 14, padding: 16, marginTop: 20 },
-  cardTitle: { color: "#141414", fontSize: 18, fontWeight: "700" },
-  label: { color: "#3A3B3C", fontWeight: "600", marginTop: 16, marginBottom: 8 },
+  container: { flex: 1, backgroundColor: color.canvas },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.canvas, padding: 24 },
+  poster: { width: "100%", height: 360, borderRadius: 12, backgroundColor: color.surface, marginBottom: 16 },
+  title: { color: color.ink, fontSize: 24, fontWeight: "800" },
+  when: { color: color.brand, fontWeight: "700", marginTop: 6 },
+  muted: { color: color.muted, fontSize: 13, marginTop: 2 },
+  body: { color: color.ink2, marginTop: 12, lineHeight: 21 },
+  card: { backgroundColor: color.surface, borderRadius: 14, padding: 16, marginTop: 20 },
+  cardTitle: { color: color.ink, fontSize: 18, fontWeight: "700" },
+  label: { color: color.ink2, fontWeight: "600", marginTop: 16, marginBottom: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  chip: { borderWidth: 1, borderColor: "#E4E3DE", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
-  chipOn: { borderColor: "#141414", backgroundColor: "#141414" },
-  chipText: { color: "#6E6F6C", fontWeight: "600" },
-  chipTextOn: { color: "#FFFFFF" },
-  point: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: "#E4E3DE", marginBottom: 6 },
-  pointOn: { borderColor: "#141414" },
-  pointName: { color: "#141414", fontWeight: "600" },
-  step: { backgroundColor: "#E4E3DE", borderRadius: 10, padding: 10 },
-  seats: { color: "#141414", fontSize: 22, fontWeight: "800", minWidth: 32, textAlign: "center" },
-  input: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E4E3DE", borderRadius: 10, padding: 12, color: "#141414", fontSize: 18 },
-  hint: { color: "#6E6F6C", fontSize: 12, marginTop: 8, lineHeight: 18 },
-  total: { color: "#141414", marginTop: 10, fontWeight: "600" },
-  error: { color: "#B42318", marginTop: 12 },
-  button: { backgroundColor: "#141414", borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 16 },
-  buttonText: { color: "#FFFFFF", fontWeight: "800", fontSize: 16 },
+  chip: { borderWidth: 1, borderColor: color.line, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
+  chipOn: { borderColor: color.ink, backgroundColor: color.ink },
+  chipText: { color: color.muted, fontWeight: "600" },
+  chipTextOn: { color: color.onInk },
+  point: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: color.line, marginBottom: 6 },
+  pointOn: { borderColor: color.ink },
+  pointName: { color: color.ink, fontWeight: "600" },
+  step: { backgroundColor: color.line, borderRadius: 10, padding: 10 },
+  seats: { color: color.ink, fontSize: 22, fontWeight: "800", minWidth: 32, textAlign: "center" },
+  input: { backgroundColor: color.canvas, borderWidth: 1, borderColor: color.line, borderRadius: 10, padding: 12, color: color.ink, fontSize: 18 },
+  hint: { color: color.muted, fontSize: 12, marginTop: 8, lineHeight: 18 },
+  total: { color: color.ink, marginTop: 10, fontWeight: "600" },
+  error: { color: color.danger, marginTop: 12 },
+  button: { backgroundColor: color.ink, borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 16 },
+  buttonText: { color: color.onInk, fontWeight: "800", fontSize: 16 },
 });

@@ -10,6 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 
+import { color } from "@/constants/theme";
 const STATUS_TABS = [
   { key: "ALL", label: "All" },
   { key: "PENDING,CONFIRMED,PREPARING,READY_FOR_PICKUP,OUT_FOR_DELIVERY", label: "Active" },
@@ -18,13 +19,13 @@ const STATUS_TABS = [
 ];
 
 const STATUS_META: Record<string, { label: string; color: string; bg: string }> = {
-  PENDING:           { label: "Pending",        color: "#1F5FBF", bg: "#1F5FBF14" },
-  CONFIRMED:         { label: "Confirmed",       color: "#5B4BC4", bg: "#5B4BC414" },
-  PREPARING:         { label: "Preparing",       color: "#0B6B4B", bg: "#0B6B4B14" },
-  READY_FOR_PICKUP:  { label: "Ready",           color: "#B54708", bg: "#B5470814" },
-  OUT_FOR_DELIVERY:  { label: "On the way",      color: "#B54708", bg: "#B5470814" },
-  DELIVERED:         { label: "Delivered",       color: "#0B6B4B", bg: "#0B6B4B14" },
-  CANCELLED:         { label: "Cancelled",       color: "#B42318", bg: "#B4231814" },
+  PENDING:           { label: "Pending",        color: color.info, bg: color.infoSoft },
+  CONFIRMED:         { label: "Confirmed",       color: color.info, bg: color.infoSoft },
+  PREPARING:         { label: "Preparing",       color: color.brand, bg: color.brandSoft },
+  READY_FOR_PICKUP:  { label: "Ready",           color: color.warn, bg: color.warnSoft },
+  OUT_FOR_DELIVERY:  { label: "On the way",      color: color.warn, bg: color.warnSoft },
+  DELIVERED:         { label: "Delivered",       color: color.brand, bg: color.brandSoft },
+  CANCELLED:         { label: "Cancelled",       color: color.danger, bg: color.dangerSoft },
 };
 
 interface OrderItem {
@@ -87,7 +88,7 @@ export default function OrdersScreen() {
   };
 
   const renderOrder = ({ item }: { item: Order }) => {
-    const meta = STATUS_META[item.status] ?? { label: item.status, color: "#6E6F6C", bg: "#6E6F6C14" };
+    const meta = STATUS_META[item.status] ?? { label: item.status, color: color.muted, bg: color.sunken };
     const itemSummary = item.items.slice(0, 2).map((i) => `${i.quantity}× ${i.product.name}`).join(", ");
     const extra = item.items.length > 2 ? ` +${item.items.length - 2} more` : "";
 
@@ -123,7 +124,7 @@ export default function OrdersScreen() {
 
         {(item.status === "DELIVERED") && (
           <TouchableOpacity style={styles.reorderBtn}>
-            <Ionicons name="refresh-outline" size={14} color="#0B6B4B" />
+            <Ionicons name="refresh-outline" size={14} color={color.brand} />
             <Text style={styles.reorderText}>Reorder</Text>
           </TouchableOpacity>
         )}
@@ -150,18 +151,18 @@ export default function OrdersScreen() {
       </ScrollView>
 
       {loading && !refreshing ? (
-        <View style={styles.loader}><ActivityIndicator size="large" color="#0B6B4B" /></View>
+        <View style={styles.loader}><ActivityIndicator size="large" color={color.brand} /></View>
       ) : (
         <FlatList
           data={orders}
           keyExtractor={(item) => item.id}
           renderItem={renderOrder}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => fetchOrders(true)} tintColor="#0B6B4B" />
+            <RefreshControl refreshing={refreshing} onRefresh={() => fetchOrders(true)} tintColor={color.brand} />
           }
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Ionicons name="bag-handle-outline" size={56} color="#A9A9A4" />
+              <Ionicons name="bag-handle-outline" size={56} color={color.subtle} />
               <Text style={styles.emptyTitle}>No orders yet</Text>
               <Text style={styles.emptySub}>Your orders from local stores will appear here</Text>
               <TouchableOpacity style={styles.shopBtn} onPress={() => router.push("/(tabs)/stores" as never)}>
@@ -178,47 +179,47 @@ export default function OrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "#ECEBE6" },
-  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: "#141414" },
+  container: { flex: 1, backgroundColor: color.canvas },
+  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: color.sunken },
+  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: color.ink },
   tabScroll: { maxHeight: 48 },
   tabs: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
   tab: {
     paddingHorizontal: 18, paddingVertical: 7, borderRadius: 20,
-    backgroundColor: "#F4F4F1", borderWidth: 1, borderColor: "#E4E3DE",
+    backgroundColor: color.surface, borderWidth: 1, borderColor: color.line,
   },
-  tabActive: { backgroundColor: "#141414", borderColor: "#141414" },
-  tabText: { fontSize: 13, color: "#6E6F6C", fontWeight: "500" },
-  tabTextActive: { color: "#FFFFFF", fontWeight: "700" },
+  tabActive: { backgroundColor: color.ink, borderColor: color.ink },
+  tabText: { fontSize: 13, color: color.muted, fontWeight: "500" },
+  tabTextActive: { color: color.onInk, fontWeight: "700" },
   loader: { flex: 1, alignItems: "center", justifyContent: "center" },
   card: {
-    marginHorizontal: 16, marginTop: 12, backgroundColor: "#F4F4F1",
-    borderRadius: 16, borderWidth: 1, borderColor: "#E4E3DE", padding: 14, gap: 8,
+    marginHorizontal: 16, marginTop: 12, backgroundColor: color.surface,
+    borderRadius: 16, borderWidth: 1, borderColor: color.line, padding: 14, gap: 8,
   },
   cardTop: { flexDirection: "row", alignItems: "center", gap: 10 },
   storeLogoBox: {
-    width: 40, height: 40, borderRadius: 12, backgroundColor: "#0B6B4B20",
-    borderWidth: 1, borderColor: "#0B6B4B40", alignItems: "center", justifyContent: "center",
+    width: 40, height: 40, borderRadius: 12, backgroundColor: color.brandSoft,
+    borderWidth: 1, borderColor: color.brandSoft, alignItems: "center", justifyContent: "center",
   },
-  storeLogoText: { fontSize: 16, fontWeight: "800", color: "#0B6B4B" },
+  storeLogoText: { fontSize: 16, fontWeight: "800", color: color.brand },
   cardMain: { flex: 1 },
-  storeName: { fontSize: 14, fontWeight: "700", color: "#141414" },
-  orderDate: { fontSize: 12, color: "#8A8B87", marginTop: 2 },
+  storeName: { fontSize: 14, fontWeight: "700", color: color.ink },
+  orderDate: { fontSize: 12, color: color.subtle, marginTop: 2 },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   statusText: { fontSize: 11, fontWeight: "700" },
-  itemSummary: { fontSize: 12, color: "#6E6F6C" },
+  itemSummary: { fontSize: 12, color: color.muted },
   cardFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 2 },
-  totalLabel: { fontSize: 12, color: "#8A8B87" },
-  totalAmount: { fontSize: 15, fontWeight: "800", color: "#0B6B4B" },
+  totalLabel: { fontSize: 12, color: color.subtle },
+  totalAmount: { fontSize: 15, fontWeight: "800", color: color.brand },
   reorderBtn: {
     flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start",
-    borderWidth: 1, borderColor: "#0B6B4B40", borderRadius: 8,
+    borderWidth: 1, borderColor: color.brandSoft, borderRadius: 8,
     paddingHorizontal: 12, paddingVertical: 6, marginTop: 2,
   },
-  reorderText: { fontSize: 12, fontWeight: "700", color: "#0B6B4B" },
+  reorderText: { fontSize: 12, fontWeight: "700", color: color.brand },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 40, paddingTop: 80 },
-  emptyTitle: { fontSize: 17, fontWeight: "700", color: "#8A8B87" },
-  emptySub: { fontSize: 13, color: "#A9A9A4", textAlign: "center", lineHeight: 20 },
-  shopBtn: { marginTop: 8, backgroundColor: "#141414", paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 },
-  shopBtnText: { fontSize: 14, fontWeight: "700", color: "#FFFFFF" },
+  emptyTitle: { fontSize: 17, fontWeight: "700", color: color.subtle },
+  emptySub: { fontSize: 13, color: color.subtle, textAlign: "center", lineHeight: 20 },
+  shopBtn: { marginTop: 8, backgroundColor: color.ink, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 },
+  shopBtnText: { fontSize: 14, fontWeight: "700", color: color.onInk },
 });

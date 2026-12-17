@@ -2,6 +2,7 @@ import { View, Text, StyleSheet, FlatList } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
+import { color } from "@/constants/theme";
 export default function HistoryScreen() {
   return (
     <SafeAreaView style={styles.container}>
@@ -14,7 +15,7 @@ export default function HistoryScreen() {
         renderItem={() => null}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Ionicons name="time-outline" size={56} color="#A9A9A4" />
+            <Ionicons name="time-outline" size={56} color={color.subtle} />
             <Text style={styles.emptyTitle}>No trips yet</Text>
             <Text style={styles.emptySub}>Your completed rides and deliveries will appear here</Text>
           </View>
@@ -26,10 +27,10 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "#ECEBE6" },
-  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: "#141414" },
+  container: { flex: 1, backgroundColor: color.canvas },
+  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: color.sunken },
+  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: color.ink },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 40 },
-  emptyTitle: { fontSize: 17, fontWeight: "700", color: "#8A8B87" },
-  emptySub: { fontSize: 13, color: "#A9A9A4", textAlign: "center", lineHeight: 20 },
+  emptyTitle: { fontSize: 17, fontWeight: "700", color: color.subtle },
+  emptySub: { fontSize: 13, color: color.subtle, textAlign: "center", lineHeight: 20 },
 });

@@ -13,6 +13,7 @@ import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 
+import { color } from "@/constants/theme";
 const VEHICLES = [
   { type: "SEDAN",   label: "Sedan",   icon: "car-outline",       seats: 4 },
   { type: "MINIVAN", label: "Minivan", icon: "bus-outline",       seats: 8 },
@@ -170,7 +171,7 @@ export default function BookRideScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <View style={styles.header}>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={20} color="#141414" />
+            <Ionicons name="arrow-back" size={20} color={color.ink} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Book a Ride</Text>
           <View style={{ width: 36 }} />
@@ -234,7 +235,7 @@ export default function BookRideScreen() {
                   <Ionicons
                     name={v.icon as never}
                     size={28}
-                    color={selectedVehicle === idx ? "#141414" : "#8A8B87"}
+                    color={selectedVehicle === idx ? color.ink : color.subtle}
                   />
                   <Text style={[styles.vehicleLabel, selectedVehicle === idx && styles.vehicleLabelActive]}>
                     {v.label}
@@ -252,12 +253,12 @@ export default function BookRideScreen() {
           <View style={styles.fareCard}>
             {quoting ? (
               <View style={styles.fareCentered}>
-                <ActivityIndicator color="#0B6B4B" />
+                <ActivityIndicator color={color.brand} />
                 <Text style={styles.fareSub}>Calculating your route…</Text>
               </View>
             ) : quoteError ? (
               <View style={styles.fareCentered}>
-                <Ionicons name="alert-circle-outline" size={20} color="#B42318" />
+                <Ionicons name="alert-circle-outline" size={20} color={color.danger} />
                 <Text style={styles.fareError}>{quoteError}</Text>
                 {pickup && dropoff ? (
                   <TouchableOpacity onPress={() => fetchQuote(pickup, dropoff)}>
@@ -305,7 +306,7 @@ export default function BookRideScreen() {
                 style={[styles.payOption, payment === m.key && styles.payOptionActive]}
                 onPress={() => setPayment(m.key)}
               >
-                <Ionicons name={m.icon as never} size={18} color={payment === m.key ? "#141414" : "#8A8B87"} />
+                <Ionicons name={m.icon as never} size={18} color={payment === m.key ? color.ink : color.subtle} />
                 <Text style={[styles.payLabel, payment === m.key && styles.payLabelActive]}>{m.label}</Text>
               </TouchableOpacity>
             ))}
@@ -321,7 +322,7 @@ export default function BookRideScreen() {
             activeOpacity={0.85}
           >
             {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={color.onInk} />
             ) : (
               <>
                 <Text style={styles.requestBtnText}>Request {vehicle.label}</Text>
@@ -338,74 +339,74 @@ export default function BookRideScreen() {
 }
 
 const styles = StyleSheet.create({
-  payNote: { fontSize: 12, color: "#6E6F6C", marginHorizontal: 20, marginTop: 8 },
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  payNote: { fontSize: 12, color: color.muted, marginHorizontal: 20, marginTop: 8 },
+  container: { flex: 1, backgroundColor: color.canvas },
   header: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#ECEBE6",
+    paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: color.sunken,
   },
   backBtn: {
-    width: 36, height: 36, borderRadius: 10, backgroundColor: "#F4F4F1",
+    width: 36, height: 36, borderRadius: 10, backgroundColor: color.surface,
     alignItems: "center", justifyContent: "center",
   },
-  headerTitle: { fontSize: 17, fontWeight: "700", color: "#141414" },
+  headerTitle: { fontSize: 17, fontWeight: "700", color: color.ink },
   routeCard: {
-    margin: 20, backgroundColor: "#F4F4F1", borderRadius: 16,
-    borderWidth: 1, borderColor: "#E4E3DE",
+    margin: 20, backgroundColor: color.surface, borderRadius: 16,
+    borderWidth: 1, borderColor: color.line,
   },
   routeRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
-  dotGreen: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#0B6B4B" },
-  dotRed: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#B42318" },
-  routeDivider: { height: 1, backgroundColor: "#FFFFFF", marginLeft: 40 },
+  dotGreen: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.brand },
+  dotRed: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.danger },
+  routeDivider: { height: 1, backgroundColor: color.canvas, marginLeft: 40 },
   map: { height: 180, marginHorizontal: 20, marginBottom: 16, borderRadius: 16 },
   sectionLabel: {
-    fontSize: 12, fontWeight: "700", color: "#6E6F6C", textTransform: "uppercase",
+    fontSize: 12, fontWeight: "700", color: color.muted, textTransform: "uppercase",
     letterSpacing: 0.5, paddingHorizontal: 20, marginBottom: 10,
   },
   vehicleList: { paddingHorizontal: 16, gap: 10, paddingBottom: 4 },
   vehicleCard: {
     width: 92, alignItems: "center", gap: 4, padding: 14, borderRadius: 16,
-    backgroundColor: "#F4F4F1", borderWidth: 1, borderColor: "#E4E3DE",
+    backgroundColor: color.surface, borderWidth: 1, borderColor: color.line,
   },
-  vehicleCardActive: { borderColor: "#141414", backgroundColor: "#FFFFFF" },
-  vehicleLabel: { fontSize: 13, fontWeight: "600", color: "#6E6F6C" },
-  vehicleLabelActive: { color: "#141414" },
-  vehicleSeats: { fontSize: 11, color: "#8A8B87" },
-  vehiclePrice: { fontSize: 12, color: "#6E6F6C", fontWeight: "700" },
+  vehicleCardActive: { borderColor: color.ink, backgroundColor: color.canvas },
+  vehicleLabel: { fontSize: 13, fontWeight: "600", color: color.muted },
+  vehicleLabelActive: { color: color.ink },
+  vehicleSeats: { fontSize: 11, color: color.subtle },
+  vehiclePrice: { fontSize: 12, color: color.muted, fontWeight: "700" },
   fareCard: {
-    marginHorizontal: 20, marginVertical: 16, backgroundColor: "#F4F4F1",
-    borderRadius: 16, padding: 16, borderWidth: 1, borderColor: "#E4E3DE", gap: 10,
+    marginHorizontal: 20, marginVertical: 16, backgroundColor: color.surface,
+    borderRadius: 16, padding: 16, borderWidth: 1, borderColor: color.line, gap: 10,
     minHeight: 92, justifyContent: "center",
   },
   fareCentered: { alignItems: "center", gap: 8 },
   fareRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  fareLabel: { fontSize: 15, fontWeight: "700", color: "#141414" },
-  fareSub: { fontSize: 12, color: "#6E6F6C", marginTop: 2 },
-  fareError: { fontSize: 13, color: "#B42318", textAlign: "center" },
-  retryText: { fontSize: 13, color: "#0B6B4B", fontWeight: "700" },
-  fareAmount: { fontSize: 26, fontWeight: "800", color: "#0B6B4B" },
+  fareLabel: { fontSize: 15, fontWeight: "700", color: color.ink },
+  fareSub: { fontSize: 12, color: color.muted, marginTop: 2 },
+  fareError: { fontSize: 13, color: color.danger, textAlign: "center" },
+  retryText: { fontSize: 13, color: color.brand, fontWeight: "700" },
+  fareAmount: { fontSize: 26, fontWeight: "800", color: color.brand },
   fareBreakdown: { flexDirection: "row", justifyContent: "space-between" },
-  fareBreakdownText: { fontSize: 12, color: "#8A8B87" },
-  fareNote: { fontSize: 11, color: "#6E6F6C", fontStyle: "italic" },
+  fareBreakdownText: { fontSize: 12, color: color.subtle },
+  fareNote: { fontSize: 11, color: color.muted, fontStyle: "italic" },
   payRow: { flexDirection: "row", gap: 10, paddingHorizontal: 20, marginBottom: 8 },
   payOption: {
     flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6,
-    backgroundColor: "#F4F4F1", borderRadius: 12, paddingVertical: 12,
-    borderWidth: 1, borderColor: "#E4E3DE",
+    backgroundColor: color.surface, borderRadius: 12, paddingVertical: 12,
+    borderWidth: 1, borderColor: color.line,
   },
-  payOptionActive: { borderColor: "#141414", backgroundColor: "#FFFFFF" },
-  payLabel: { fontSize: 13, fontWeight: "600", color: "#6E6F6C" },
-  payLabelActive: { color: "#141414" },
+  payOptionActive: { borderColor: color.ink, backgroundColor: color.canvas },
+  payLabel: { fontSize: 13, fontWeight: "600", color: color.muted },
+  payLabelActive: { color: color.ink },
   footer: {
     position: "absolute", bottom: 0, left: 0, right: 0,
-    backgroundColor: "#FFFFFF", paddingHorizontal: 20, paddingVertical: 16,
-    borderTopWidth: 1, borderTopColor: "#ECEBE6",
+    backgroundColor: color.canvas, paddingHorizontal: 20, paddingVertical: 16,
+    borderTopWidth: 1, borderTopColor: color.sunken,
   },
   requestBtn: {
-    backgroundColor: "#141414", borderRadius: 16, paddingVertical: 16,
+    backgroundColor: color.ink, borderRadius: 16, paddingVertical: 16,
     flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24,
   },
   requestBtnDisabled: { opacity: 0.5 },
-  requestBtnText: { fontSize: 16, fontWeight: "800", color: "#FFFFFF" },
-  requestBtnFare: { fontSize: 16, fontWeight: "800", color: "#FFFFFF" },
+  requestBtnText: { fontSize: 16, fontWeight: "800", color: color.onInk },
+  requestBtnFare: { fontSize: 16, fontWeight: "800", color: color.onInk },
 });

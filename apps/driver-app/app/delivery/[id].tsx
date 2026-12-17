@@ -9,6 +9,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api, openNavigation } from "@/lib/request";
 
+import { color } from "@/constants/theme";
 /** The order as its assigned rider sees it (GET /api/orders/{id}). */
 interface RiderOrder {
   id: string;
@@ -105,7 +106,7 @@ export default function RiderDeliveryScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <ActivityIndicator style={{ flex: 1 }} color="#0B6B4B" />
+        <ActivityIndicator style={{ flex: 1 }} color={color.brand} />
       </SafeAreaView>
     );
   }
@@ -154,7 +155,7 @@ export default function RiderDeliveryScreen() {
                 style={styles.navBtn}
                 onPress={() => openNavigation({ lat: order.store.lat, lng: order.store.lng, label: order.store.address })}
               >
-                <Ionicons name="navigate" size={16} color="#0B6B4B" />
+                <Ionicons name="navigate" size={16} color={color.brand} />
                 <Text style={styles.navText}>Navigate to the store</Text>
               </TouchableOpacity>
             ) : null}
@@ -174,7 +175,7 @@ export default function RiderDeliveryScreen() {
                   onPress={() => Linking.openURL(`tel:${order.customer.phone}`)}
                   accessibilityLabel="Call the customer"
                 >
-                  <Ionicons name="call" size={18} color="#0B6B4B" />
+                  <Ionicons name="call" size={18} color={color.brand} />
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -186,7 +187,7 @@ export default function RiderDeliveryScreen() {
                   openNavigation({ lat: order.deliveryLat, lng: order.deliveryLng, label: order.deliveryAddress })
                 }
               >
-                <Ionicons name="navigate" size={16} color="#0B6B4B" />
+                <Ionicons name="navigate" size={16} color={color.brand} />
                 <Text style={styles.navText}>Navigate to the customer</Text>
               </TouchableOpacity>
             ) : null}
@@ -252,7 +253,7 @@ export default function RiderDeliveryScreen() {
                 keyboardType="number-pad"
                 maxLength={4}
                 placeholder="• • • •"
-                placeholderTextColor="#8A8B87"
+                placeholderTextColor={color.subtle}
                 testID="handover-code-input"
               />
               <TouchableOpacity
@@ -275,7 +276,7 @@ export default function RiderDeliveryScreen() {
                   value={reason}
                   onChangeText={setReason}
                   placeholder="e.g. nobody at the address, phone off"
-                  placeholderTextColor="#8A8B87"
+                  placeholderTextColor={color.subtle}
                   multiline
                   maxLength={300}
                 />
@@ -314,53 +315,53 @@ export default function RiderDeliveryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: color.canvas },
   scroll: { padding: 20, paddingBottom: 40, gap: 12 },
   stageBar: {
-    backgroundColor: "#0B6B4B12", borderRadius: 14, borderWidth: 1, borderColor: "#0B6B4B40", padding: 16,
+    backgroundColor: color.brandSoft, borderRadius: 14, borderWidth: 1, borderColor: color.brandSoft, padding: 16,
   },
-  stageTitle: { fontSize: 17, fontWeight: "800", color: "#0B6B4B" },
-  stageHint: { fontSize: 13, color: "#6E6F6C", marginTop: 4, lineHeight: 18 },
+  stageTitle: { fontSize: 17, fontWeight: "800", color: color.brand },
+  stageHint: { fontSize: 13, color: color.muted, marginTop: 4, lineHeight: 18 },
   card: {
-    backgroundColor: "#F4F4F1", borderRadius: 16, borderWidth: 1, borderColor: "#E4E3DE", padding: 16, gap: 6,
+    backgroundColor: color.surface, borderRadius: 16, borderWidth: 1, borderColor: color.line, padding: 16, gap: 6,
   },
-  label: { fontSize: 11, fontWeight: "700", color: "#6E6F6C", textTransform: "uppercase", letterSpacing: 0.6 },
-  cardTitle: { fontSize: 16, fontWeight: "700", color: "#141414" },
-  muted: { fontSize: 13, color: "#6E6F6C", lineHeight: 19 },
-  storeStage: { fontSize: 13, color: "#B54708", fontWeight: "600", marginTop: 4 },
-  storeStageReady: { color: "#0B6B4B" },
+  label: { fontSize: 11, fontWeight: "700", color: color.muted, textTransform: "uppercase", letterSpacing: 0.6 },
+  cardTitle: { fontSize: 16, fontWeight: "700", color: color.ink },
+  muted: { fontSize: 13, color: color.muted, lineHeight: 19 },
+  storeStage: { fontSize: 13, color: color.warn, fontWeight: "600", marginTop: 4 },
+  storeStageReady: { color: color.brand },
   navBtn: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingVertical: 6 },
-  navText: { color: "#0B6B4B", fontSize: 14, fontWeight: "600" },
+  navText: { color: color.brand, fontSize: 14, fontWeight: "600" },
   customerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   callBtn: {
-    width: 42, height: 42, borderRadius: 21, backgroundColor: "#0B6B4B15", borderWidth: 1, borderColor: "#0B6B4B40",
+    width: 42, height: 42, borderRadius: 21, backgroundColor: color.brandSoft, borderWidth: 1, borderColor: color.brandSoft,
     alignItems: "center", justifyContent: "center",
   },
-  notes: { fontSize: 13, color: "#3A3B3C", fontStyle: "italic", marginTop: 4 },
-  item: { fontSize: 14, color: "#141414" },
+  notes: { fontSize: 13, color: color.ink2, fontStyle: "italic", marginTop: 4 },
+  item: { fontSize: 14, color: color.ink },
   totalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 8 },
-  total: { fontSize: 18, fontWeight: "800", color: "#141414" },
-  errorBox: { backgroundColor: "#B4231815", borderRadius: 12, borderWidth: 1, borderColor: "#B4231850", padding: 12 },
-  errorText: { color: "#B42318", fontSize: 14, lineHeight: 20 },
-  primaryBtn: { backgroundColor: "#0B6B4B", borderRadius: 14, paddingVertical: 16, alignItems: "center" },
+  total: { fontSize: 18, fontWeight: "800", color: color.ink },
+  errorBox: { backgroundColor: color.dangerSoft, borderRadius: 12, borderWidth: 1, borderColor: color.danger, padding: 12 },
+  errorText: { color: color.danger, fontSize: 14, lineHeight: 20 },
+  primaryBtn: { backgroundColor: color.brand, borderRadius: 14, paddingVertical: 16, alignItems: "center" },
   inCard: { marginTop: 8 },
-  primaryText: { color: "#FFFFFF", fontSize: 16, fontWeight: "800" },
+  primaryText: { color: color.onInk, fontSize: 16, fontWeight: "800" },
   btnDisabled: { opacity: 0.5 },
   codeInput: {
-    marginTop: 8, backgroundColor: "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: "#E4E3DE",
-    color: "#141414", fontSize: 28, fontWeight: "800", letterSpacing: 12, textAlign: "center", paddingVertical: 12,
+    marginTop: 8, backgroundColor: color.canvas, borderRadius: 12, borderWidth: 1, borderColor: color.line,
+    color: color.ink, fontSize: 28, fontWeight: "800", letterSpacing: 12, textAlign: "center", paddingVertical: 12,
   },
   reasonInput: {
-    backgroundColor: "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: "#E4E3DE", color: "#141414",
+    backgroundColor: color.canvas, borderRadius: 12, borderWidth: 1, borderColor: color.line, color: color.ink,
     fontSize: 14, padding: 12, minHeight: 70, textAlignVertical: "top",
   },
   dangerBtn: {
-    marginTop: 8, borderRadius: 12, borderWidth: 1, borderColor: "#B4231880", paddingVertical: 12, alignItems: "center",
+    marginTop: 8, borderRadius: 12, borderWidth: 1, borderColor: color.danger, paddingVertical: 12, alignItems: "center",
   },
-  dangerText: { color: "#B42318", fontSize: 14, fontWeight: "700" },
-  link: { color: "#6E6F6C", fontSize: 13, textAlign: "center", paddingVertical: 10, textDecorationLine: "underline" },
+  dangerText: { color: color.danger, fontSize: 14, fontWeight: "700" },
+  link: { color: color.muted, fontSize: 13, textAlign: "center", paddingVertical: 10, textDecorationLine: "underline" },
   secondaryBtn: {
-    borderRadius: 14, borderWidth: 1, borderColor: "#E4E3DE", paddingVertical: 14, alignItems: "center", marginTop: 8,
+    borderRadius: 14, borderWidth: 1, borderColor: color.line, paddingVertical: 14, alignItems: "center", marginTop: 8,
   },
-  secondaryText: { color: "#141414", fontSize: 15, fontWeight: "600" },
+  secondaryText: { color: color.ink, fontSize: 15, fontWeight: "600" },
 });

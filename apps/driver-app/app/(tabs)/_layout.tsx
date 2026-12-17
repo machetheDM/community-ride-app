@@ -3,6 +3,7 @@ import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/context/AuthContext";
 
+import { color } from "@/constants/theme";
 export default function TabLayout() {
   // Event trips are for drivers; a scooter rider never sees the tab.
   const { user } = useAuth();
@@ -12,15 +13,15 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: "#FFFFFF",
-          borderTopColor: "#E4E3DE",
+          backgroundColor: color.canvas,
+          borderTopColor: color.line,
           borderTopWidth: StyleSheet.hairlineWidth,
           height: 64,
           paddingTop: 4,
           paddingBottom: 8,
         },
-        tabBarActiveTintColor: "#141414",
-        tabBarInactiveTintColor: "#8A8B87",
+        tabBarActiveTintColor: color.ink,
+        tabBarInactiveTintColor: color.subtle,
         tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
       }}
     >

@@ -12,6 +12,7 @@ import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 
+import { color } from "@/constants/theme";
 // Maps the current status to the next action a driver can take.
 const NEXT_ACTION: Record<string, { label: string; next: string } | null> = {
   ACCEPTED:       { label: "I've Arrived at Pickup", next: "DRIVER_ARRIVED" },
@@ -145,7 +146,7 @@ export default function DriverRideScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <View style={styles.loader}><ActivityIndicator size="large" color="#0B6B4B" /></View>
+        <View style={styles.loader}><ActivityIndicator size="large" color={color.brand} /></View>
       </SafeAreaView>
     );
   }
@@ -194,7 +195,7 @@ export default function DriverRideScreen() {
               }
               activeOpacity={0.85}
             >
-              <Ionicons name="navigate" size={18} color="#FFFFFF" />
+              <Ionicons name="navigate" size={18} color={color.onInk} />
               <Text style={styles.navBtnText}>
                 {ride.status === "IN_PROGRESS" ? "Navigate to dropoff" : "Navigate to pickup"}
               </Text>
@@ -215,7 +216,7 @@ export default function DriverRideScreen() {
             </View>
             {ride.customer.phone ? (
               <TouchableOpacity style={styles.callBtn} onPress={() => Linking.openURL(`tel:${ride.customer.phone}`)}>
-                <Ionicons name="call" size={18} color="#0B6B4B" />
+                <Ionicons name="call" size={18} color={color.brand} />
               </TouchableOpacity>
             ) : null}
           </View>
@@ -228,7 +229,7 @@ export default function DriverRideScreen() {
             }
             style={{ marginTop: 12 }}
           >
-            <Text style={{ color: "#B42318", fontWeight: "600" }}>Report the customer</Text>
+            <Text style={{ color: color.danger, fontWeight: "600" }}>Report the customer</Text>
           </TouchableOpacity>
         </View>
 
@@ -282,7 +283,7 @@ export default function DriverRideScreen() {
             disabled={updating}
             activeOpacity={0.85}
           >
-            {updating ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.actionBtnText}>{action.label}</Text>}
+            {updating ? <ActivityIndicator color={color.onInk} /> : <Text style={styles.actionBtnText}>{action.label}</Text>}
           </TouchableOpacity>
         </View>
       )}
@@ -295,53 +296,53 @@ const styles = StyleSheet.create({
   navBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
     marginHorizontal: 20, marginTop: 12, marginBottom: 2,
-    backgroundColor: "#0B6B4B", borderRadius: 14, paddingVertical: 14,
+    backgroundColor: color.brand, borderRadius: 14, paddingVertical: 14,
   },
-  navBtnText: { fontSize: 15, fontWeight: "800", color: "#FFFFFF" },
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  navBtnText: { fontSize: 15, fontWeight: "800", color: color.onInk },
+  container: { flex: 1, backgroundColor: color.canvas },
   loader: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
-  errorText: { fontSize: 16, color: "#8A8B87" },
+  errorText: { fontSize: 16, color: color.subtle },
   statusBar: {
-    backgroundColor: "#0B6B4B15", borderBottomWidth: 1, borderBottomColor: "#0B6B4B30",
+    backgroundColor: color.brandSoft, borderBottomWidth: 1, borderBottomColor: color.brandSoft,
     paddingVertical: 14, alignItems: "center",
   },
-  statusText: { fontSize: 15, fontWeight: "700", color: "#0B6B4B" },
+  statusText: { fontSize: 15, fontWeight: "700", color: color.brand },
   card: {
-    marginHorizontal: 20, marginTop: 14, backgroundColor: "#F4F4F1",
-    borderRadius: 16, borderWidth: 1, borderColor: "#E4E3DE", padding: 16,
+    marginHorizontal: 20, marginTop: 14, backgroundColor: color.surface,
+    borderRadius: 16, borderWidth: 1, borderColor: color.line, padding: 16,
   },
-  cardTitle: { fontSize: 12, fontWeight: "700", color: "#6E6F6C", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 12 },
+  cardTitle: { fontSize: 12, fontWeight: "700", color: color.muted, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 12 },
   custRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   custAvatar: {
-    width: 48, height: 48, borderRadius: 24, backgroundColor: "#E4E3DE",
+    width: 48, height: 48, borderRadius: 24, backgroundColor: color.line,
     alignItems: "center", justifyContent: "center",
   },
-  custAvatarText: { fontSize: 18, fontWeight: "800", color: "#3A3B3C" },
-  custName: { fontSize: 15, fontWeight: "700", color: "#141414" },
-  custPhone: { fontSize: 13, color: "#6E6F6C", marginTop: 2 },
+  custAvatarText: { fontSize: 18, fontWeight: "800", color: color.ink2 },
+  custName: { fontSize: 15, fontWeight: "700", color: color.ink },
+  custPhone: { fontSize: 13, color: color.muted, marginTop: 2 },
   callBtn: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: "#0B6B4B20",
-    borderWidth: 1, borderColor: "#0B6B4B40", alignItems: "center", justifyContent: "center",
+    width: 44, height: 44, borderRadius: 22, backgroundColor: color.brandSoft,
+    borderWidth: 1, borderColor: color.brandSoft, alignItems: "center", justifyContent: "center",
   },
   routeRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 4 },
-  dotGreen: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#0B6B4B", marginTop: 4 },
-  dotRed: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#B42318", marginTop: 4 },
-  routeLabel: { fontSize: 10, fontWeight: "700", color: "#8A8B87", letterSpacing: 0.5 },
-  routeText: { fontSize: 14, color: "#141414", marginTop: 2 },
-  routeDivider: { height: 1, backgroundColor: "#FFFFFF", marginVertical: 10, marginLeft: 22 },
+  dotGreen: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.brand, marginTop: 4 },
+  dotRed: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.danger, marginTop: 4 },
+  routeLabel: { fontSize: 10, fontWeight: "700", color: color.subtle, letterSpacing: 0.5 },
+  routeText: { fontSize: 14, color: color.ink, marginTop: 2 },
+  routeDivider: { height: 1, backgroundColor: color.canvas, marginVertical: 10, marginLeft: 22 },
   fareRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 5 },
-  fareLabel: { fontSize: 15, fontWeight: "700", color: "#141414" },
-  fareAmount: { fontSize: 20, fontWeight: "800", color: "#0B6B4B" },
-  fareSub: { fontSize: 13, color: "#6E6F6C" },
+  fareLabel: { fontSize: 15, fontWeight: "700", color: color.ink },
+  fareAmount: { fontSize: 20, fontWeight: "800", color: color.brand },
+  fareSub: { fontSize: 13, color: color.muted },
   footer: {
     position: "absolute", bottom: 0, left: 0, right: 0,
-    backgroundColor: "#FFFFFF", paddingHorizontal: 20, paddingVertical: 16,
-    borderTopWidth: 1, borderTopColor: "#ECEBE6",
+    backgroundColor: color.canvas, paddingHorizontal: 20, paddingVertical: 16,
+    borderTopWidth: 1, borderTopColor: color.sunken,
   },
   actionBtn: {
-    backgroundColor: "#0B6B4B", borderRadius: 16, paddingVertical: 16, alignItems: "center",
+    backgroundColor: color.brand, borderRadius: 16, paddingVertical: 16, alignItems: "center",
   },
-  actionBtnText: { fontSize: 16, fontWeight: "800", color: "#FFFFFF" },
-  homeBtn: { backgroundColor: "#0B6B4B", paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 },
-  homeBtnText: { fontSize: 14, fontWeight: "700", color: "#FFFFFF" },
+  actionBtnText: { fontSize: 16, fontWeight: "800", color: color.onInk },
+  homeBtn: { backgroundColor: color.brand, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 10 },
+  homeBtnText: { fontSize: 14, fontWeight: "700", color: color.onInk },
 });

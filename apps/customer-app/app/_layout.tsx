@@ -7,6 +7,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LoadingScreen } from "@/components/LoadingScreen";
 
+import { color } from "@/constants/theme";
 function NavigationGuard() {
   const { user, token, isLoading } = useAuth();
   const segments = useSegments();
@@ -34,8 +35,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Ride Details",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
@@ -43,8 +44,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Store",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
@@ -52,8 +53,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Your order",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
@@ -61,8 +62,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Event",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
@@ -70,8 +71,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Your trip",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
@@ -79,8 +80,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Report",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen name="ride/book" options={{ headerShown: false }} />

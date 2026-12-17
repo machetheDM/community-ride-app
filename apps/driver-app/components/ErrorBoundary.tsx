@@ -1,6 +1,7 @@
 import { Component, ReactNode } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 
+import { color } from "@/constants/theme";
 interface Props {
   children: ReactNode;
   fallback?: ReactNode;
@@ -42,9 +43,9 @@ export class ErrorBoundary extends Component<Props, State> {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", padding: 24 },
-  title: { color: "#141414", fontSize: 20, fontWeight: "700", marginBottom: 8 },
-  message: { color: "#6E6F6C", fontSize: 14, textAlign: "center", marginBottom: 24 },
-  button: { backgroundColor: "#0B6B4B", paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 },
-  buttonText: { color: "#FFFFFF", fontWeight: "700" },
+  container: { flex: 1, backgroundColor: color.canvas, alignItems: "center", justifyContent: "center", padding: 24 },
+  title: { color: color.ink, fontSize: 20, fontWeight: "700", marginBottom: 8 },
+  message: { color: color.muted, fontSize: 14, textAlign: "center", marginBottom: 24 },
+  button: { backgroundColor: color.brand, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 },
+  buttonText: { color: color.onInk, fontWeight: "700" },
 });

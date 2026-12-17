@@ -282,9 +282,9 @@ const styles = StyleSheet.create({
     padding: space.lg,
     borderRadius: radius.lg,
   },
-  liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#3FD18F" },
+  liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.live },
   liveTitle: { fontSize: 16, fontWeight: "700", color: color.onInk },
-  liveSub: { fontSize: 13, color: "#C9C8C2", marginTop: 2 },
+  liveSub: { fontSize: 13, color: color.onInkMuted, marginTop: 2 },
   eventsCard: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,4 +1,5 @@
-/** Group trips to events as the customer app sees them (docs/PLAN.md Phase 3). */
+
+import { color } from "@/constants/theme";/** Group trips to events as the customer app sees them (docs/PLAN.md Phase 3). */
 
 /** One of my seat requests (GET /api/trip-requests). */
 export interface MyTrip {
@@ -27,12 +28,12 @@ export interface MyTrip {
 export const REPORTABLE_TRIP_STATUSES = ["BOOKED", "BOARDED", "COMPLETED", "NO_SHOW"];
 
 export const TRIP_STATUS: Record<string, { label: string; color: string }> = {
-  WAITING: { label: "Waiting for an operator", color: "#B54708" },
-  CONFIRMING: { label: "Counter-offer: answer it", color: "#1F5FBF" },
-  BOOKED: { label: "Booked", color: "#0B6B4B" },
-  BOARDED: { label: "On board", color: "#0B6B4B" },
-  COMPLETED: { label: "Done", color: "#6E6F6C" },
-  NO_SHOW: { label: "Missed", color: "#B42318" },
-  DECLINED: { label: "You declined", color: "#6E6F6C" },
-  CANCELLED: { label: "Cancelled", color: "#6E6F6C" },
+  WAITING: { label: "Waiting for an operator", color: color.warn },
+  CONFIRMING: { label: "Counter-offer: answer it", color: color.info },
+  BOOKED: { label: "Booked", color: color.brand },
+  BOARDED: { label: "On board", color: color.brand },
+  COMPLETED: { label: "Done", color: color.muted },
+  NO_SHOW: { label: "Missed", color: color.danger },
+  DECLINED: { label: "You declined", color: color.muted },
+  CANCELLED: { label: "Cancelled", color: color.muted },
 };

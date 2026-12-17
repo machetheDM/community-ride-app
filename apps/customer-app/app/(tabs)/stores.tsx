@@ -10,6 +10,7 @@ import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 
+import { color } from "@/constants/theme";
 const CATEGORIES = ["All", "Food", "Grocery", "Pharmacy", "Fashion", "Hardware"];
 
 interface Store {
@@ -80,11 +81,11 @@ export default function StoresScreen() {
             </View>
           </View>
           <Text style={styles.storeAddress} numberOfLines={1}>
-            <Ionicons name="location-outline" size={11} color="#6E6F6C" /> {item.address}
+            <Ionicons name="location-outline" size={11} color={color.muted} /> {item.address}
           </Text>
           <View style={styles.cardMeta}>
             <View style={styles.metaItem}>
-              <Ionicons name="star" size={12} color="#0B6B4B" />
+              <Ionicons name="star" size={12} color={color.brand} />
               <Text style={styles.metaText}>{item.rating.toFixed(1)}</Text>
             </View>
             <Text style={styles.metaDot}>·</Text>
@@ -112,18 +113,18 @@ export default function StoresScreen() {
       <View style={styles.header}>
         <Text style={styles.title}>Local Stores</Text>
         <View style={styles.searchBar}>
-          <Ionicons name="search" size={16} color="#6E6F6C" />
+          <Ionicons name="search" size={16} color={color.muted} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search stores or products..."
-            placeholderTextColor="#8A8B87"
+            placeholderTextColor={color.subtle}
             value={search}
             onChangeText={setSearch}
             returnKeyType="search"
           />
           {search.length > 0 && (
             <TouchableOpacity onPress={() => setSearch("")}>
-              <Ionicons name="close-circle" size={16} color="#8A8B87" />
+              <Ionicons name="close-circle" size={16} color={color.subtle} />
             </TouchableOpacity>
           )}
         </View>
@@ -143,7 +144,7 @@ export default function StoresScreen() {
 
       {loading && !refreshing ? (
         <View style={styles.loader}>
-          <ActivityIndicator size="large" color="#0B6B4B" />
+          <ActivityIndicator size="large" color={color.brand} />
         </View>
       ) : (
         <FlatList
@@ -154,12 +155,12 @@ export default function StoresScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => fetchStores(search, activeCategory, true)}
-              tintColor="#0B6B4B"
+              tintColor={color.brand}
             />
           }
           ListEmptyComponent={
             <View style={styles.empty}>
-              <Ionicons name="storefront-outline" size={56} color="#A9A9A4" />
+              <Ionicons name="storefront-outline" size={56} color={color.subtle} />
               <Text style={styles.emptyTitle}>
                 {search ? "No stores found" : "No stores yet"}
               </Text>
@@ -177,53 +178,53 @@ export default function StoresScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: color.canvas },
   header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, gap: 12 },
-  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: "#141414" },
+  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: color.ink },
   searchBar: {
-    flexDirection: "row", alignItems: "center", backgroundColor: "#F4F4F1",
+    flexDirection: "row", alignItems: "center", backgroundColor: color.surface,
     borderRadius: 999, paddingHorizontal: 16, paddingVertical: 12, gap: 8,
   },
-  searchInput: { flex: 1, color: "#141414", fontSize: 14 },
+  searchInput: { flex: 1, color: color.ink, fontSize: 14 },
   catScroll: { maxHeight: 48 },
   categories: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
   catChip: {
     paddingHorizontal: 16, paddingVertical: 7, borderRadius: 20,
-    backgroundColor: "#F4F4F1", borderWidth: 1, borderColor: "#E4E3DE",
+    backgroundColor: color.surface, borderWidth: 1, borderColor: color.line,
   },
-  catChipActive: { backgroundColor: "#141414", borderColor: "#141414" },
-  catText: { fontSize: 13, color: "#6E6F6C", fontWeight: "500" },
-  catTextActive: { color: "#FFFFFF", fontWeight: "700" },
+  catChipActive: { backgroundColor: color.ink, borderColor: color.ink },
+  catText: { fontSize: 13, color: color.muted, fontWeight: "500" },
+  catTextActive: { color: color.onInk, fontWeight: "700" },
   loader: { flex: 1, alignItems: "center", justifyContent: "center" },
   card: {
-    marginHorizontal: 16, marginTop: 12, backgroundColor: "#FFFFFF",
-    borderRadius: 16, borderWidth: 1, borderColor: "#E4E3DE", padding: 14, gap: 10,
+    marginHorizontal: 16, marginTop: 12, backgroundColor: color.canvas,
+    borderRadius: 16, borderWidth: 1, borderColor: color.line, padding: 14, gap: 10,
   },
   cardHeader: { flexDirection: "row", gap: 12 },
   logo: {
-    width: 56, height: 56, borderRadius: 12, backgroundColor: "#ECEBE6",
+    width: 56, height: 56, borderRadius: 12, backgroundColor: color.sunken,
     alignItems: "center", justifyContent: "center",
   },
-  logoText: { fontSize: 24, fontWeight: "800", color: "#141414" },
+  logoText: { fontSize: 24, fontWeight: "800", color: color.ink },
   cardInfo: { flex: 1, gap: 4 },
   cardTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  storeName: { flex: 1, fontSize: 15, fontWeight: "700", color: "#141414" },
+  storeName: { flex: 1, fontSize: 15, fontWeight: "700", color: color.ink },
   badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
-  badgeOpen: { backgroundColor: "#0B6B4B20" },
-  badgeClosed: { backgroundColor: "#B4231820" },
+  badgeOpen: { backgroundColor: color.brandSoft },
+  badgeClosed: { backgroundColor: color.dangerSoft },
   badgeText: { fontSize: 11, fontWeight: "700" },
-  badgeOpenText: { color: "#0B6B4B" },
-  badgeClosedText: { color: "#B42318" },
-  storeAddress: { fontSize: 12, color: "#6E6F6C" },
+  badgeOpenText: { color: color.brand },
+  badgeClosedText: { color: color.danger },
+  storeAddress: { fontSize: 12, color: color.muted },
   cardMeta: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
   metaItem: { flexDirection: "row", alignItems: "center", gap: 3 },
-  metaText: { fontSize: 12, color: "#6E6F6C" },
-  metaDot: { color: "#8A8B87", fontSize: 12 },
+  metaText: { fontSize: 12, color: color.muted },
+  metaDot: { color: color.subtle, fontSize: 12 },
   catRow: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
-  catTag: { backgroundColor: "#F4F4F1", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  catTagText: { fontSize: 11, color: "#6E6F6C" },
-  productCount: { marginLeft: "auto" as never, fontSize: 11, color: "#8A8B87" },
+  catTag: { backgroundColor: color.surface, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
+  catTagText: { fontSize: 11, color: color.muted },
+  productCount: { marginLeft: "auto" as never, fontSize: 11, color: color.subtle },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 40, paddingTop: 80 },
-  emptyTitle: { fontSize: 17, fontWeight: "700", color: "#8A8B87" },
-  emptySub: { fontSize: 13, color: "#A9A9A4", textAlign: "center", lineHeight: 20 },
+  emptyTitle: { fontSize: 17, fontWeight: "700", color: color.subtle },
+  emptySub: { fontSize: 13, color: color.subtle, textAlign: "center", lineHeight: 20 },
 });

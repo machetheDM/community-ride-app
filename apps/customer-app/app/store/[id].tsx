@@ -13,6 +13,7 @@ import { authFetch } from "@/lib/session";
 import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 
+import { color } from "@/constants/theme";
 interface Product {
   id: string;
   name: string;
@@ -152,7 +153,7 @@ export default function StoreDetailScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <View style={styles.loader}><ActivityIndicator size="large" color="#0B6B4B" /></View>
+        <View style={styles.loader}><ActivityIndicator size="large" color={color.brand} /></View>
       </SafeAreaView>
     );
   }
@@ -161,7 +162,7 @@ export default function StoreDetailScreen() {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.loader}>
-          <Ionicons name="storefront-outline" size={48} color="#A9A9A4" />
+          <Ionicons name="storefront-outline" size={48} color={color.subtle} />
           <Text style={styles.errorText}>Store not found</Text>
           <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
             <Text style={styles.backBtnText}>Go Back</Text>
@@ -177,7 +178,7 @@ export default function StoreDetailScreen() {
         sections={sections}
         keyExtractor={(item) => item.id}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => fetchStore(true)} tintColor="#0B6B4B" />
+          <RefreshControl refreshing={refreshing} onRefresh={() => fetchStore(true)} tintColor={color.brand} />
         }
         ListHeaderComponent={
           <View style={styles.storeHeader}>
@@ -194,7 +195,7 @@ export default function StoreDetailScreen() {
                 </Text>
               </View>
               <View style={styles.metaItem}>
-                <Ionicons name="star" size={13} color="#0B6B4B" />
+                <Ionicons name="star" size={13} color={color.brand} />
                 <Text style={styles.metaText}>{store.rating.toFixed(1)}</Text>
               </View>
               <Text style={styles.metaDot}>·</Text>
@@ -202,15 +203,15 @@ export default function StoreDetailScreen() {
             </View>
             <View style={styles.infoRow}>
               <View style={styles.infoItem}>
-                <Ionicons name="bicycle-outline" size={16} color="#6E6F6C" />
+                <Ionicons name="bicycle-outline" size={16} color={color.muted} />
                 <Text style={styles.infoText}>R{Number(store.deliveryFee).toFixed(0)} delivery</Text>
               </View>
               <View style={styles.infoItem}>
-                <Ionicons name="cart-outline" size={16} color="#6E6F6C" />
+                <Ionicons name="cart-outline" size={16} color={color.muted} />
                 <Text style={styles.infoText}>Min R{Number(store.minimumOrder).toFixed(0)}</Text>
               </View>
               <View style={styles.infoItem}>
-                <Ionicons name="location-outline" size={16} color="#6E6F6C" />
+                <Ionicons name="location-outline" size={16} color={color.muted} />
                 <Text style={styles.infoText} numberOfLines={1}>{store.address}</Text>
               </View>
             </View>
@@ -237,13 +238,13 @@ export default function StoreDetailScreen() {
                 {qty > 0 ? (
                   <>
                     <TouchableOpacity style={styles.qtyBtn} onPress={() => removeFromCart(item.id)} accessibilityLabel={`Remove one ${item.name}`}>
-                      <Ionicons name="remove" size={16} color="#0B6B4B" />
+                      <Ionicons name="remove" size={16} color={color.brand} />
                     </TouchableOpacity>
                     <Text style={styles.qtyText}>{qty}</Text>
                   </>
                 ) : null}
                 <TouchableOpacity style={styles.addBtn} onPress={() => addToCart(item)} accessibilityLabel={`Add ${item.name}`}>
-                  <Ionicons name="add" size={18} color="#FFFFFF" />
+                  <Ionicons name="add" size={18} color={color.onInk} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -251,7 +252,7 @@ export default function StoreDetailScreen() {
         }}
         ListEmptyComponent={
           <View style={styles.emptyMenu}>
-            <Ionicons name="fast-food-outline" size={48} color="#A9A9A4" />
+            <Ionicons name="fast-food-outline" size={48} color={color.subtle} />
             <Text style={styles.emptyText}>No products yet</Text>
           </View>
         }
@@ -276,7 +277,7 @@ export default function StoreDetailScreen() {
             {orderSuccess ? (
               <View style={styles.successBox}>
                 <View style={styles.successIcon}>
-                  <Ionicons name="checkmark" size={36} color="#0B6B4B" />
+                  <Ionicons name="checkmark" size={36} color={color.brand} />
                 </View>
                 <Text style={styles.successTitle}>Order Placed!</Text>
                 <Text style={styles.successSub}>Taking you to your orders…</Text>
@@ -287,7 +288,7 @@ export default function StoreDetailScreen() {
                 <View style={styles.sheetHeader}>
                   <Text style={styles.sheetTitle}>Checkout</Text>
                   <TouchableOpacity onPress={() => setCheckoutOpen(false)} disabled={placing}>
-                    <Ionicons name="close" size={22} color="#6E6F6C" />
+                    <Ionicons name="close" size={22} color={color.muted} />
                   </TouchableOpacity>
                 </View>
 
@@ -317,7 +318,7 @@ export default function StoreDetailScreen() {
                   {/* Delivery address */}
                   <Text style={styles.sectionLabel}>Delivery address</Text>
                   <View style={[styles.inputBox, { zIndex: 30 }]}>
-                    <Ionicons name="location-outline" size={16} color="#6E6F6C" />
+                    <Ionicons name="location-outline" size={16} color={color.muted} />
                     <AddressAutocomplete
                       testID="delivery-address-input"
                       client={mapsClient}
@@ -348,7 +349,7 @@ export default function StoreDetailScreen() {
                         <Ionicons
                           name={m === "CASH" ? "cash-outline" : "card-outline"}
                           size={18}
-                          color={paymentMethod === m ? "#141414" : "#8A8B87"}
+                          color={paymentMethod === m ? color.ink : color.subtle}
                         />
                         <Text style={[styles.payLabel, paymentMethod === m && styles.payLabelActive]}>Cash</Text>
                       </TouchableOpacity>
@@ -364,7 +365,7 @@ export default function StoreDetailScreen() {
                   disabled={placing}
                 >
                   {placing ? (
-                    <ActivityIndicator color="#FFFFFF" />
+                    <ActivityIndicator color={color.onInk} />
                   ) : (
                     <Text style={styles.placeBtnText}>Place Order · R{orderTotal.toFixed(2)}</Text>
                   )}
@@ -379,113 +380,113 @@ export default function StoreDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  payNote: { fontSize: 12, color: "#6E6F6C", marginTop: 8 },
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  payNote: { fontSize: 12, color: color.muted, marginTop: 8 },
+  container: { flex: 1, backgroundColor: color.canvas },
   loader: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
-  errorText: { fontSize: 16, color: "#8A8B87" },
-  backBtn: { backgroundColor: "#F4F4F1", paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10 },
-  backBtnText: { color: "#141414", fontWeight: "600" },
+  errorText: { fontSize: 16, color: color.subtle },
+  backBtn: { backgroundColor: color.surface, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 10 },
+  backBtnText: { color: color.ink, fontWeight: "600" },
   storeHeader: { padding: 20, gap: 10 },
   heroLogo: {
-    width: 72, height: 72, borderRadius: 20, backgroundColor: "#0B6B4B20",
-    borderWidth: 1, borderColor: "#0B6B4B40", alignItems: "center", justifyContent: "center",
+    width: 72, height: 72, borderRadius: 20, backgroundColor: color.brandSoft,
+    borderWidth: 1, borderColor: color.brandSoft, alignItems: "center", justifyContent: "center",
   },
-  heroLogoText: { fontSize: 30, fontWeight: "800", color: "#0B6B4B" },
-  storeName: { fontSize: 22, fontWeight: "800", color: "#141414" },
-  storeDesc: { fontSize: 13, color: "#6E6F6C", lineHeight: 18 },
+  heroLogoText: { fontSize: 30, fontWeight: "800", color: color.brand },
+  storeName: { fontSize: 22, fontWeight: "800", color: color.ink },
+  storeDesc: { fontSize: 13, color: color.muted, lineHeight: 18 },
   metaRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
-  badgeOpen: { backgroundColor: "#0B6B4B20" },
-  badgeClosed: { backgroundColor: "#B4231820" },
+  badgeOpen: { backgroundColor: color.brandSoft },
+  badgeClosed: { backgroundColor: color.dangerSoft },
   badgeText: { fontSize: 12, fontWeight: "700" },
-  badgeOpenText: { color: "#0B6B4B" },
-  badgeClosedText: { color: "#B42318" },
+  badgeOpenText: { color: color.brand },
+  badgeClosedText: { color: color.danger },
   metaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
-  metaText: { fontSize: 13, color: "#6E6F6C" },
-  metaDot: { color: "#8A8B87" },
+  metaText: { fontSize: 13, color: color.muted },
+  metaDot: { color: color.subtle },
   infoRow: { gap: 6 },
   infoItem: { flexDirection: "row", alignItems: "center", gap: 6 },
-  infoText: { fontSize: 13, color: "#6E6F6C", flex: 1 },
-  menuLabel: { fontSize: 18, fontWeight: "800", color: "#141414", marginTop: 8 },
+  infoText: { fontSize: 13, color: color.muted, flex: 1 },
+  menuLabel: { fontSize: 18, fontWeight: "800", color: color.ink, marginTop: 8 },
   sectionHeader: {
-    backgroundColor: "#FFFFFF", paddingHorizontal: 20, paddingVertical: 8,
-    borderBottomWidth: 1, borderBottomColor: "#ECEBE6",
+    backgroundColor: color.canvas, paddingHorizontal: 20, paddingVertical: 8,
+    borderBottomWidth: 1, borderBottomColor: color.sunken,
   },
-  sectionTitle: { fontSize: 14, fontWeight: "700", color: "#6E6F6C", textTransform: "uppercase", letterSpacing: 0.5 },
+  sectionTitle: { fontSize: 14, fontWeight: "700", color: color.muted, textTransform: "uppercase", letterSpacing: 0.5 },
   productCard: {
     flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingVertical: 14,
-    borderBottomWidth: 1, borderBottomColor: "#ECEBE6", gap: 12,
+    borderBottomWidth: 1, borderBottomColor: color.sunken, gap: 12,
   },
   productInfo: { flex: 1, gap: 3 },
-  productName: { fontSize: 14, fontWeight: "600", color: "#141414" },
-  productDesc: { fontSize: 12, color: "#6E6F6C", lineHeight: 16 },
-  productPrice: { fontSize: 14, fontWeight: "700", color: "#0B6B4B", marginTop: 2 },
+  productName: { fontSize: 14, fontWeight: "600", color: color.ink },
+  productDesc: { fontSize: 12, color: color.muted, lineHeight: 16 },
+  productPrice: { fontSize: 14, fontWeight: "700", color: color.brand, marginTop: 2 },
   qtyControl: { flexDirection: "row", alignItems: "center", gap: 8 },
   qtyBtn: {
-    width: 28, height: 28, borderRadius: 8, borderWidth: 1, borderColor: "#0B6B4B60",
+    width: 28, height: 28, borderRadius: 8, borderWidth: 1, borderColor: color.brand,
     alignItems: "center", justifyContent: "center",
   },
-  qtyText: { fontSize: 14, fontWeight: "700", color: "#141414", minWidth: 16, textAlign: "center" },
+  qtyText: { fontSize: 14, fontWeight: "700", color: color.ink, minWidth: 16, textAlign: "center" },
   addBtn: {
-    width: 32, height: 32, borderRadius: 10, backgroundColor: "#141414",
+    width: 32, height: 32, borderRadius: 10, backgroundColor: color.ink,
     alignItems: "center", justifyContent: "center",
   },
   emptyMenu: { alignItems: "center", paddingTop: 60, gap: 10 },
-  emptyText: { fontSize: 15, color: "#8A8B87" },
+  emptyText: { fontSize: 15, color: color.subtle },
   cartBar: {
     position: "absolute", bottom: 16, left: 16, right: 16,
-    backgroundColor: "#141414", borderRadius: 16, paddingHorizontal: 20, paddingVertical: 14,
+    backgroundColor: color.ink, borderRadius: 16, paddingHorizontal: 20, paddingVertical: 14,
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
   },
   cartLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
   cartBadge: {
-    backgroundColor: "#FFFFFF", width: 24, height: 24, borderRadius: 12,
+    backgroundColor: color.canvas, width: 24, height: 24, borderRadius: 12,
     alignItems: "center", justifyContent: "center",
   },
-  cartBadgeText: { fontSize: 12, fontWeight: "800", color: "#0B6B4B" },
-  cartBarText: { fontSize: 15, fontWeight: "700", color: "#FFFFFF" },
-  cartTotal: { fontSize: 15, fontWeight: "800", color: "#FFFFFF" },
-  modalOverlay: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(20,20,20,0.45)" },
+  cartBadgeText: { fontSize: 12, fontWeight: "800", color: color.brand },
+  cartBarText: { fontSize: 15, fontWeight: "700", color: color.onInk },
+  cartTotal: { fontSize: 15, fontWeight: "800", color: color.onInk },
+  modalOverlay: { flex: 1, justifyContent: "flex-end", backgroundColor: color.scrim },
   modalSheet: {
-    backgroundColor: "#F4F4F1", borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    backgroundColor: color.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24,
     paddingHorizontal: 20, paddingBottom: 36, maxHeight: "85%", paddingTop: 8,
   },
-  sheetHandle: { width: 36, height: 4, backgroundColor: "#E4E3DE", borderRadius: 2, alignSelf: "center", marginBottom: 16 },
+  sheetHandle: { width: 36, height: 4, backgroundColor: color.line, borderRadius: 2, alignSelf: "center", marginBottom: 16 },
   sheetHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
-  sheetTitle: { fontSize: 18, fontWeight: "800", color: "#141414" },
-  sectionLabel: { fontSize: 12, fontWeight: "700", color: "#6E6F6C", textTransform: "uppercase", letterSpacing: 0.5, marginTop: 16, marginBottom: 8 },
+  sheetTitle: { fontSize: 18, fontWeight: "800", color: color.ink },
+  sectionLabel: { fontSize: 12, fontWeight: "700", color: color.muted, textTransform: "uppercase", letterSpacing: 0.5, marginTop: 16, marginBottom: 8 },
   cartLine: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 6 },
-  cartLineName: { flex: 1, fontSize: 14, color: "#141414", marginRight: 8 },
-  cartLinePrice: { fontSize: 14, fontWeight: "600", color: "#141414" },
-  cartLineSub: { fontSize: 13, color: "#6E6F6C" },
-  cartLineTotal: { fontSize: 15, fontWeight: "800", color: "#0B6B4B" },
-  divider: { height: 1, backgroundColor: "#E4E3DE", marginVertical: 8 },
+  cartLineName: { flex: 1, fontSize: 14, color: color.ink, marginRight: 8 },
+  cartLinePrice: { fontSize: 14, fontWeight: "600", color: color.ink },
+  cartLineSub: { fontSize: 13, color: color.muted },
+  cartLineTotal: { fontSize: 15, fontWeight: "800", color: color.brand },
+  divider: { height: 1, backgroundColor: color.line, marginVertical: 8 },
   inputBox: {
     flexDirection: "row", alignItems: "center", gap: 10,
-    backgroundColor: "#FFFFFF", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12,
-    borderWidth: 1, borderColor: "#E4E3DE",
+    backgroundColor: color.canvas, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12,
+    borderWidth: 1, borderColor: color.line,
   },
-  input: { flex: 1, color: "#141414", fontSize: 14 },
-  zoneNote: { color: "#6E6F6C", fontSize: 12, marginTop: 6 },
+  input: { flex: 1, color: color.ink, fontSize: 14 },
+  zoneNote: { color: color.muted, fontSize: 12, marginTop: 6 },
   payRow: { flexDirection: "row", gap: 12, marginBottom: 8 },
   payOption: {
     flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-    backgroundColor: "#FFFFFF", borderRadius: 12, paddingVertical: 12,
-    borderWidth: 1, borderColor: "#E4E3DE",
+    backgroundColor: color.canvas, borderRadius: 12, paddingVertical: 12,
+    borderWidth: 1, borderColor: color.line,
   },
-  payOptionActive: { borderColor: "#141414", backgroundColor: "#FFFFFF" },
-  payLabel: { fontSize: 14, fontWeight: "600", color: "#6E6F6C" },
-  payLabelActive: { color: "#141414" },
+  payOptionActive: { borderColor: color.ink, backgroundColor: color.canvas },
+  payLabel: { fontSize: 14, fontWeight: "600", color: color.muted },
+  payLabelActive: { color: color.ink },
   placeBtn: {
-    backgroundColor: "#141414", borderRadius: 16, paddingVertical: 16,
+    backgroundColor: color.ink, borderRadius: 16, paddingVertical: 16,
     alignItems: "center", marginTop: 20,
   },
-  placeBtnText: { fontSize: 16, fontWeight: "800", color: "#FFFFFF" },
+  placeBtnText: { fontSize: 16, fontWeight: "800", color: color.onInk },
   successBox: { alignItems: "center", paddingVertical: 48, gap: 12 },
   successIcon: {
-    width: 72, height: 72, borderRadius: 36, backgroundColor: "#0B6B4B20",
-    borderWidth: 2, borderColor: "#0B6B4B50", alignItems: "center", justifyContent: "center",
+    width: 72, height: 72, borderRadius: 36, backgroundColor: color.brandSoft,
+    borderWidth: 2, borderColor: color.brand, alignItems: "center", justifyContent: "center",
   },
-  successTitle: { fontSize: 22, fontWeight: "800", color: "#141414" },
-  successSub: { fontSize: 14, color: "#6E6F6C" },
+  successTitle: { fontSize: 22, fontWeight: "800", color: color.ink },
+  successSub: { fontSize: 14, color: color.muted },
 });

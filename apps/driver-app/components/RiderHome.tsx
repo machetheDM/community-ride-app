@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { positionMessage, useReportPosition } from "@/hooks/useReportPosition";
 
+import { color } from "@/constants/theme";
 interface RiderProfile {
   id: string;
   isOnline: boolean;
@@ -146,7 +147,7 @@ export function RiderHome() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <ActivityIndicator style={styles.loader} color="#0B6B4B" />
+        <ActivityIndicator style={styles.loader} color={color.brand} />
       </SafeAreaView>
     );
   }
@@ -159,7 +160,7 @@ export function RiderHome() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            tintColor="#0B6B4B"
+            tintColor={color.brand}
             onRefresh={async () => {
               setRefreshing(true);
               await loadAll();
@@ -179,7 +180,7 @@ export function RiderHome() {
             </Text>
           </View>
           <View style={styles.statPill}>
-            <Ionicons name="bicycle" size={14} color="#0B6B4B" />
+            <Ionicons name="bicycle" size={14} color={color.brand} />
             <Text style={styles.statPillText}>{rider?.totalDeliveries ?? 0} delivered</Text>
           </View>
         </View>
@@ -212,13 +213,13 @@ export function RiderHome() {
                 activeOpacity={0.85}
                 accessibilityRole="button"
               >
-                {toggling ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.goOnlineText}>Go online</Text>}
+                {toggling ? <ActivityIndicator color={color.onInk} /> : <Text style={styles.goOnlineText}>Go online</Text>}
               </TouchableOpacity>
             )}
 
             {locationNote ? (
               <View style={styles.warning}>
-                <Ionicons name="location-outline" size={16} color="#0B6B4B" />
+                <Ionicons name="location-outline" size={16} color={color.brand} />
                 <Text style={styles.warningText}>{locationNote}</Text>
               </View>
             ) : null}
@@ -236,7 +237,7 @@ export function RiderHome() {
                     <Text style={styles.cardTitle} numberOfLines={1}>{active.store.name}</Text>
                     <Text style={styles.cardSub} numberOfLines={1}>→ {active.deliveryAddress}</Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={20} color="#0B6B4B" />
+                  <Ionicons name="chevron-forward" size={20} color={color.brand} />
                 </TouchableOpacity>
               </>
             ) : online ? (
@@ -296,63 +297,63 @@ export function RiderHome() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: color.canvas },
   scroll: { paddingBottom: 32 },
   loader: { flex: 1 },
   header: {
     flexDirection: "row", justifyContent: "space-between", alignItems: "center",
     paddingHorizontal: 20, paddingTop: 16,
   },
-  greeting: { fontSize: 20, fontWeight: "700", color: "#141414" },
-  sub: { fontSize: 13, color: "#6E6F6C", marginTop: 2 },
+  greeting: { fontSize: 20, fontWeight: "700", color: color.ink },
+  sub: { fontSize: 13, color: color.muted, marginTop: 2 },
   statPill: {
-    flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#0B6B4B15",
+    flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: color.brandSoft,
     borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6,
   },
-  statPillText: { color: "#0B6B4B", fontSize: 12, fontWeight: "600" },
+  statPillText: { color: color.brand, fontSize: 12, fontWeight: "600" },
   card: {
-    marginHorizontal: 20, marginTop: 12, padding: 18, backgroundColor: "#F4F4F1",
-    borderRadius: 16, borderWidth: 1, borderColor: "#E4E3DE", gap: 6,
+    marginHorizontal: 20, marginTop: 12, padding: 18, backgroundColor: color.surface,
+    borderRadius: 16, borderWidth: 1, borderColor: color.line, gap: 6,
   },
-  cardTitle: { fontSize: 15, fontWeight: "700", color: "#141414" },
-  cardSub: { fontSize: 13, color: "#6E6F6C", lineHeight: 19 },
+  cardTitle: { fontSize: 15, fontWeight: "700", color: color.ink },
+  cardSub: { fontSize: 13, color: color.muted, lineHeight: 19 },
   onlineCard: {
     flexDirection: "row", alignItems: "center", gap: 12,
     marginHorizontal: 20, marginTop: 16, padding: 16, borderRadius: 16,
   },
-  onlineCardActive: { backgroundColor: "#E4F1EA" },
-  goOffline: { fontSize: 14, fontWeight: "700", color: "#141414", textDecorationLine: "underline" },
+  onlineCardActive: { backgroundColor: color.brandSoft },
+  goOffline: { fontSize: 14, fontWeight: "700", color: color.ink, textDecorationLine: "underline" },
   goOnline: {
     marginHorizontal: 20, marginTop: 16, height: 60, borderRadius: 16,
-    backgroundColor: "#141414", alignItems: "center", justifyContent: "center",
+    backgroundColor: color.ink, alignItems: "center", justifyContent: "center",
   },
-  goOnlineText: { fontSize: 18, fontWeight: "800", color: "#FFFFFF", letterSpacing: -0.2 },
+  goOnlineText: { fontSize: 18, fontWeight: "800", color: color.onInk, letterSpacing: -0.2 },
   onlineLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
-  onlineTitle: { fontSize: 15, fontWeight: "700", color: "#141414" },
-  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: "#D6D5CF" },
-  dotActive: { backgroundColor: "#0B6B4B" },
+  onlineTitle: { fontSize: 15, fontWeight: "700", color: color.ink },
+  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: color.lineStrong },
+  dotActive: { backgroundColor: color.brand },
   warning: {
     flexDirection: "row", gap: 8, alignItems: "flex-start", marginHorizontal: 20, marginTop: 12,
-    padding: 12, borderRadius: 12, backgroundColor: "#FEF3E2",
+    padding: 12, borderRadius: 12, backgroundColor: color.warnSoft,
   },
-  warningText: { flex: 1, color: "#B54708", fontSize: 13, lineHeight: 18 },
-  sectionTitle: { fontSize: 15, fontWeight: "700", color: "#141414", marginHorizontal: 20, marginTop: 24 },
+  warningText: { flex: 1, color: color.warn, fontSize: 13, lineHeight: 18 },
+  sectionTitle: { fontSize: 15, fontWeight: "700", color: color.ink, marginHorizontal: 20, marginTop: 24 },
   activeCard: {
     flexDirection: "row", alignItems: "center", marginHorizontal: 20, marginTop: 12, padding: 18,
-    backgroundColor: "#0B6B4B10", borderRadius: 16, borderWidth: 1, borderColor: "#0B6B4B60",
+    backgroundColor: color.brandSoft, borderRadius: 16, borderWidth: 1, borderColor: color.brand,
   },
-  activeStage: { color: "#0B6B4B", fontSize: 12, fontWeight: "700", marginBottom: 4 },
+  activeStage: { color: color.brand, fontSize: 12, fontWeight: "700", marginBottom: 4 },
   jobCard: {
-    marginHorizontal: 20, marginTop: 12, padding: 16, backgroundColor: "#F4F4F1",
-    borderRadius: 16, borderWidth: 1, borderColor: "#E4E3DE",
+    marginHorizontal: 20, marginTop: 12, padding: 16, backgroundColor: color.surface,
+    borderRadius: 16, borderWidth: 1, borderColor: color.line,
   },
   jobTop: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  fee: { color: "#0B6B4B", fontSize: 18, fontWeight: "800" },
+  fee: { color: color.brand, fontSize: 18, fontWeight: "800" },
   jobFacts: { marginTop: 10, gap: 4 },
-  fact: { color: "#3A3B3C", fontSize: 13 },
+  fact: { color: color.ink2, fontSize: 13 },
   acceptBtn: {
-    marginTop: 14, backgroundColor: "#0B6B4B", borderRadius: 12, paddingVertical: 12, alignItems: "center",
+    marginTop: 14, backgroundColor: color.brand, borderRadius: 12, paddingVertical: 12, alignItems: "center",
   },
   acceptBtnBusy: { opacity: 0.6 },
-  acceptText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
+  acceptText: { color: color.onInk, fontSize: 15, fontWeight: "700" },
 });

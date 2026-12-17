@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "expo-router";
 
+import { color } from "@/constants/theme";
 export default function DriverProfileScreen() {
   const { user, signOut, signOutEverywhere } = useAuth();
   const router = useRouter();
@@ -33,9 +34,9 @@ export default function DriverProfileScreen() {
   };
 
   const menuItems = [
-    { icon: "document-text-outline", label: "Documents and fees", color: "#141414", onPress: () => router.push("/operator" as never) },
-    { icon: "phone-portrait-outline", label: "Sign out on all devices", color: "#B42318", onPress: confirmSignOutEverywhere },
-    { icon: "log-out-outline", label: "Sign out", color: "#B42318", onPress: confirmSignOut },
+    { icon: "document-text-outline", label: "Documents and fees", color: color.ink, onPress: () => router.push("/operator" as never) },
+    { icon: "phone-portrait-outline", label: "Sign out on all devices", color: color.danger, onPress: confirmSignOutEverywhere },
+    { icon: "log-out-outline", label: "Sign out", color: color.danger, onPress: confirmSignOut },
   ];
 
   return (
@@ -52,7 +53,7 @@ export default function DriverProfileScreen() {
           <Text style={styles.userName}>{user?.name ?? "Driver Account"}</Text>
           <Text style={styles.userPhone}>{user?.phone ?? "Not signed in"}</Text>
           <View style={styles.roleBadge}>
-            <Ionicons name="car-sport" size={12} color="#0B6B4B" />
+            <Ionicons name="car-sport" size={12} color={color.brand} />
             <Text style={styles.roleText}>Driver Partner</Text>
           </View>
         </View>
@@ -65,7 +66,7 @@ export default function DriverProfileScreen() {
                 <Ionicons name={item.icon as never} size={20} color={item.color} />
               </View>
               <Text style={styles.menuLabel}>{item.label}</Text>
-              <Ionicons name="chevron-forward" size={16} color="#A9A9A4" />
+              <Ionicons name="chevron-forward" size={16} color={color.subtle} />
             </TouchableOpacity>
           ))}
         </View>
@@ -76,30 +77,30 @@ export default function DriverProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "#ECEBE6" },
-  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: "#141414" },
+  container: { flex: 1, backgroundColor: color.canvas },
+  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: color.sunken },
+  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: color.ink },
   avatarSection: { alignItems: "center", paddingVertical: 24, gap: 8 },
   avatarCircle: {
-    width: 80, height: 80, borderRadius: 40, backgroundColor: "#0B6B4B20",
-    borderWidth: 2, borderColor: "#0B6B4B40", alignItems: "center", justifyContent: "center",
+    width: 80, height: 80, borderRadius: 40, backgroundColor: color.brandSoft,
+    borderWidth: 2, borderColor: color.brandSoft, alignItems: "center", justifyContent: "center",
   },
-  avatarInitial: { fontSize: 32, fontWeight: "800", color: "#0B6B4B" },
-  userName: { fontSize: 18, fontWeight: "700", color: "#141414" },
-  userPhone: { fontSize: 13, color: "#6E6F6C" },
+  avatarInitial: { fontSize: 32, fontWeight: "800", color: color.brand },
+  userName: { fontSize: 18, fontWeight: "700", color: color.ink },
+  userPhone: { fontSize: 13, color: color.muted },
   roleBadge: {
     flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6,
-    backgroundColor: "#0B6B4B15", borderWidth: 1, borderColor: "#0B6B4B40",
+    backgroundColor: color.brandSoft, borderWidth: 1, borderColor: color.brandSoft,
     paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20,
   },
-  roleText: { fontSize: 12, fontWeight: "700", color: "#0B6B4B" },
-  menu: { marginHorizontal: 20, backgroundColor: "#F4F4F1", borderRadius: 14, borderWidth: 1, borderColor: "#E4E3DE", overflow: "hidden" },
+  roleText: { fontSize: 12, fontWeight: "700", color: color.brand },
+  menu: { marginHorizontal: 20, backgroundColor: color.surface, borderRadius: 14, borderWidth: 1, borderColor: color.line, overflow: "hidden" },
   menuItem: {
     flexDirection: "row", alignItems: "center", gap: 14,
     paddingHorizontal: 16, paddingVertical: 14,
-    borderBottomWidth: 1, borderBottomColor: "#FFFFFF",
+    borderBottomWidth: 1, borderBottomColor: color.canvas,
   },
   menuIcon: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  menuLabel: { flex: 1, fontSize: 15, color: "#141414", fontWeight: "500" },
-  version: { textAlign: "center", color: "#A9A9A4", fontSize: 12, marginTop: 24, marginBottom: 16 },
+  menuLabel: { flex: 1, fontSize: 15, color: color.ink, fontWeight: "500" },
+  version: { textAlign: "center", color: color.subtle, fontSize: 12, marginTop: 24, marginBottom: 16 },
 });

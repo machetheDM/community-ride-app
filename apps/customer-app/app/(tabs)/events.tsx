@@ -8,6 +8,7 @@ import { API_URL } from "@/constants/api";
 import { api, sastDateTime } from "@/lib/request";
 import { TRIP_STATUS, type MyTrip } from "@/lib/trips";
 
+import { color } from "@/constants/theme";
 /** An upcoming event (GET /api/events). */
 interface PublicEvent {
   id: string;
@@ -57,7 +58,7 @@ export default function EventsScreen() {
         data={events}
         keyExtractor={(e) => e.id}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#0B6B4B" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.brand} />}
         ListHeaderComponent={
           <View>
             <Text style={styles.title}>Events</Text>
@@ -66,7 +67,7 @@ export default function EventsScreen() {
               <View style={{ marginTop: 16 }}>
                 <Text style={styles.section}>My trips</Text>
                 {trips.map((t) => {
-                  const s = TRIP_STATUS[t.status] ?? { label: t.status, color: "#6E6F6C" };
+                  const s = TRIP_STATUS[t.status] ?? { label: t.status, color: color.muted };
                   return (
                     <TouchableOpacity
                       key={t.id}
@@ -101,7 +102,7 @@ export default function EventsScreen() {
               <Image source={{ uri: `${API_URL}/api/events/${item.slug}/poster` }} style={styles.poster} resizeMode="cover" />
             ) : (
               <View style={[styles.poster, styles.posterEmpty]}>
-                <Ionicons name="calendar" size={28} color="#8A8B87" />
+                <Ionicons name="calendar" size={28} color={color.subtle} />
               </View>
             )}
             <View style={{ flex: 1 }}>
@@ -114,7 +115,7 @@ export default function EventsScreen() {
                 {item.venue.area ? `, ${item.venue.area}` : ""}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color="#8A8B87" />
+            <Ionicons name="chevron-forward" size={18} color={color.subtle} />
           </TouchableOpacity>
         )}
       />
@@ -123,35 +124,35 @@ export default function EventsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: color.canvas },
   list: { padding: 16, paddingBottom: 32 },
-  title: { color: "#141414", fontSize: 26, fontWeight: "800" },
-  subtitle: { color: "#6E6F6C", marginTop: 4, lineHeight: 20 },
-  section: { color: "#3A3B3C", fontWeight: "700", fontSize: 13, textTransform: "uppercase", marginBottom: 8 },
+  title: { color: color.ink, fontSize: 26, fontWeight: "800" },
+  subtitle: { color: color.muted, marginTop: 4, lineHeight: 20 },
+  section: { color: color.ink2, fontWeight: "700", fontSize: 13, textTransform: "uppercase", marginBottom: 8 },
   tripCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    backgroundColor: "#F4F4F1",
+    backgroundColor: color.surface,
     borderRadius: 12,
     padding: 14,
     marginBottom: 8,
   },
-  tripTitle: { color: "#141414", fontWeight: "700" },
+  tripTitle: { color: color.ink, fontWeight: "700" },
   badge: { fontSize: 11, fontWeight: "700", borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, maxWidth: 130 },
   eventCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "#F4F4F1",
+    backgroundColor: color.surface,
     borderRadius: 12,
     padding: 10,
     marginBottom: 10,
   },
-  poster: { width: 72, height: 96, borderRadius: 8, backgroundColor: "#FFFFFF" },
+  poster: { width: 72, height: 96, borderRadius: 8, backgroundColor: color.canvas },
   posterEmpty: { alignItems: "center", justifyContent: "center" },
-  eventTitle: { color: "#141414", fontWeight: "700", fontSize: 16 },
-  when: { color: "#0B6B4B", fontWeight: "600", marginTop: 4 },
-  muted: { color: "#6E6F6C", fontSize: 13, marginTop: 2 },
-  error: { color: "#B42318", marginBottom: 8 },
+  eventTitle: { color: color.ink, fontWeight: "700", fontSize: 16 },
+  when: { color: color.brand, fontWeight: "600", marginTop: 4 },
+  muted: { color: color.muted, fontSize: 13, marginTop: 2 },
+  error: { color: color.danger, marginBottom: 8 },
 });

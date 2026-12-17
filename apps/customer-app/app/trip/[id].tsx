@@ -7,6 +7,7 @@ import { API_URL } from "@/constants/api";
 import { api, sastDateTime } from "@/lib/request";
 import { REPORTABLE_TRIP_STATUSES, TRIP_STATUS, type MyTrip } from "@/lib/trips";
 
+import { color } from "@/constants/theme";
 /**
  * One group trip from the passenger's side (docs/PLAN.md 3.6 and 3.9): where it
  * stands, a counter-offer to answer, and once booked the vehicle, the boarding
@@ -72,7 +73,7 @@ export default function TripScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color="#0B6B4B" />
+        <ActivityIndicator color={color.brand} />
       </View>
     );
   }
@@ -84,7 +85,7 @@ export default function TripScreen() {
     );
   }
 
-  const status = TRIP_STATUS[trip.status] ?? { label: trip.status, color: "#6E6F6C" };
+  const status = TRIP_STATUS[trip.status] ?? { label: trip.status, color: color.muted };
   const v = trip.operator?.vehicle ?? null;
 
   return (
@@ -108,7 +109,7 @@ export default function TripScreen() {
       )}
 
       {trip.counter && (
-        <View style={[styles.card, { borderColor: "#1F5FBF", borderWidth: 1 }]}>
+        <View style={[styles.card, { borderColor: color.info, borderWidth: 1 }]}>
           <Text style={styles.cardTitle}>An operator offers R{trip.counter.pricePerSeat} a seat</Text>
           <Text style={styles.muted}>
             Everyone on this trip pays the same. Answer by {sastDateTime(trip.counter.expiresAt)}, or the offer lapses and
@@ -161,7 +162,7 @@ export default function TripScreen() {
 
       {trip.sharePath && (
         <TouchableOpacity style={styles.ghost} onPress={share}>
-          <Ionicons name="share-social" size={18} color="#0B6B4B" />
+          <Ionicons name="share-social" size={18} color={color.brand} />
           <Text style={styles.ghostText}>Send the trip details to family</Text>
         </TouchableOpacity>
       )}
@@ -176,13 +177,13 @@ export default function TripScreen() {
           }
           style={{ marginTop: 20, alignItems: "center" }}
         >
-          <Text style={{ color: "#B42318", fontWeight: "600" }}>Report the operator</Text>
+          <Text style={{ color: color.danger, fontWeight: "600" }}>Report the operator</Text>
         </TouchableOpacity>
       )}
 
       {["WAITING", "CONFIRMING", "BOOKED"].includes(trip.status) && (
         <TouchableOpacity onPress={cancel} disabled={busy} style={{ marginTop: 20, alignItems: "center" }}>
-          <Text style={{ color: "#B42318", fontWeight: "600" }}>Cancel my seats</Text>
+          <Text style={{ color: color.danger, fontWeight: "600" }}>Cancel my seats</Text>
         </TouchableOpacity>
       )}
     </ScrollView>
@@ -192,7 +193,7 @@ export default function TripScreen() {
 function Row({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
   return (
     <View style={[styles.row, { alignItems: "flex-start", marginBottom: 10 }]}>
-      <Ionicons name={icon} size={18} color="#0B6B4B" style={{ marginTop: 2 }} />
+      <Ionicons name={icon} size={18} color={color.brand} style={{ marginTop: 2 }} />
       <View style={{ flex: 1 }}>
         <Text style={styles.label}>{label}</Text>
         <Text style={styles.value}>{value}</Text>
@@ -202,31 +203,31 @@ function Row({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; lab
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", padding: 24 },
+  container: { flex: 1, backgroundColor: color.canvas },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.canvas, padding: 24 },
   status: { fontWeight: "800", textTransform: "uppercase", fontSize: 12 },
-  title: { color: "#141414", fontSize: 22, fontWeight: "800", marginTop: 4 },
-  muted: { color: "#6E6F6C", fontSize: 13, marginTop: 2 },
-  note: { color: "#3A3B3C", marginTop: 12, lineHeight: 20 },
-  card: { backgroundColor: "#F4F4F1", borderRadius: 14, padding: 16, marginTop: 16 },
-  cardTitle: { color: "#141414", fontSize: 17, fontWeight: "700", marginBottom: 4 },
+  title: { color: color.ink, fontSize: 22, fontWeight: "800", marginTop: 4 },
+  muted: { color: color.muted, fontSize: 13, marginTop: 2 },
+  note: { color: color.ink2, marginTop: 12, lineHeight: 20 },
+  card: { backgroundColor: color.surface, borderRadius: 14, padding: 16, marginTop: 16 },
+  cardTitle: { color: color.ink, fontSize: 17, fontWeight: "700", marginBottom: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  label: { color: "#6E6F6C", fontSize: 11, textTransform: "uppercase", fontWeight: "700" },
-  value: { color: "#141414", fontSize: 15, marginTop: 2 },
-  plate: { color: "#0B6B4B", fontSize: 28, fontWeight: "900", letterSpacing: 3, marginVertical: 6 },
-  code: { color: "#141414", fontSize: 48, fontWeight: "900", letterSpacing: 12, marginVertical: 8 },
-  button: { backgroundColor: "#141414", borderRadius: 12, paddingVertical: 13, alignItems: "center" },
-  buttonText: { color: "#FFFFFF", fontWeight: "800" },
+  label: { color: color.muted, fontSize: 11, textTransform: "uppercase", fontWeight: "700" },
+  value: { color: color.ink, fontSize: 15, marginTop: 2 },
+  plate: { color: color.brand, fontSize: 28, fontWeight: "900", letterSpacing: 3, marginVertical: 6 },
+  code: { color: color.ink, fontSize: 48, fontWeight: "900", letterSpacing: 12, marginVertical: 8 },
+  button: { backgroundColor: color.ink, borderRadius: 12, paddingVertical: 13, alignItems: "center" },
+  buttonText: { color: color.onInk, fontWeight: "800" },
   ghost: {
     flexDirection: "row",
     gap: 8,
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#141414",
+    borderColor: color.ink,
     borderRadius: 12,
     paddingVertical: 12,
     marginTop: 16,
   },
-  ghostText: { color: "#0B6B4B", fontWeight: "700" },
+  ghostText: { color: color.brand, fontWeight: "700" },
 });

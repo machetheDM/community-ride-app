@@ -7,6 +7,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { useNotifications } from "@/hooks/useNotifications";
 
+import { color } from "@/constants/theme";
 function NavigationGuard() {
   const { user, isLoading, token } = useAuth();
   useNotifications(token);
@@ -34,8 +35,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Active Ride",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
@@ -43,8 +44,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Event trip",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
@@ -52,8 +53,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Documents and fees",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
@@ -61,8 +62,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Delivery",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
@@ -70,8 +71,8 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Report",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerTintColor: color.ink,
         }}
       />
     </Stack>

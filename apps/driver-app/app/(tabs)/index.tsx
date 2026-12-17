@@ -12,6 +12,7 @@ import { authFetch } from "@/lib/session";
 import { RiderHome } from "@/components/RiderHome";
 import { positionMessage, useReportPosition } from "@/hooks/useReportPosition";
 
+import { color } from "@/constants/theme";
 interface DriverProfile {
   id: string;
   isOnline: boolean;
@@ -161,7 +162,7 @@ function DriverDashboard() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <View style={styles.loader}><ActivityIndicator size="large" color="#0B6B4B" /></View>
+        <View style={styles.loader}><ActivityIndicator size="large" color={color.brand} /></View>
       </SafeAreaView>
     );
   }
@@ -173,7 +174,7 @@ function DriverDashboard() {
     <SafeAreaView style={styles.container}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0B6B4B" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.brand} />}
       >
         {/* Header */}
         <View style={styles.header}>
@@ -188,7 +189,7 @@ function DriverDashboard() {
 
         {notDriver ? (
           <View style={styles.notDriverCard}>
-            <Ionicons name="alert-circle-outline" size={40} color="#0B6B4B" />
+            <Ionicons name="alert-circle-outline" size={40} color={color.brand} />
             <Text style={styles.notDriverTitle}>Not a registered driver</Text>
             <Text style={styles.notDriverSub}>This account is not set up as a driver yet. An admin registers drivers in the portal.</Text>
           </View>
@@ -214,7 +215,7 @@ function DriverDashboard() {
                 activeOpacity={0.85}
                 accessibilityRole="button"
               >
-                {toggling ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.goOnlineText}>Go online</Text>}
+                {toggling ? <ActivityIndicator color={color.onInk} /> : <Text style={styles.goOnlineText}>Go online</Text>}
               </TouchableOpacity>
             )}
 
@@ -224,9 +225,9 @@ function DriverDashboard() {
             <Text style={styles.sectionTitle}>Your stats</Text>
             <View style={styles.statsGrid}>
               {[
-                { label: "Rides", value: String(driver?.totalRides ?? 0), icon: "car-outline", color: "#141414" },
-                { label: "Rating", value: driver?.rating ? driver.rating.toFixed(1) : "—", icon: "star-outline", color: "#141414" },
-                { label: "Account", value: driver?.isApproved ? "Approved" : "Pending", icon: "shield-checkmark-outline", color: "#141414" },
+                { label: "Rides", value: String(driver?.totalRides ?? 0), icon: "car-outline", color: color.ink },
+                { label: "Rating", value: driver?.rating ? driver.rating.toFixed(1) : "—", icon: "star-outline", color: color.ink },
+                { label: "Account", value: driver?.isApproved ? "Approved" : "Pending", icon: "shield-checkmark-outline", color: color.ink },
               ].map((stat) => (
                 <View key={stat.label} style={styles.statCard}>
                   <Ionicons name={stat.icon as never} size={20} color={stat.color} />
@@ -259,7 +260,7 @@ function DriverDashboard() {
             <Text style={styles.sectionTitle}>Ride requests</Text>
             {!isOnline ? (
               <View style={styles.emptyRequests}>
-                <Ionicons name="car-outline" size={48} color="#A9A9A4" />
+                <Ionicons name="car-outline" size={48} color={color.subtle} />
                 <Text style={styles.offlineText}>Go online to see requests</Text>
               </View>
             ) : rides.length === 0 ? (
@@ -274,7 +275,7 @@ function DriverDashboard() {
                   <View style={styles.requestTop}>
                     <View style={styles.requestCustomer}>
                       <View style={styles.custAvatar}>
-                        <Ionicons name="navigate" size={16} color="#0B6B4B" />
+                        <Ionicons name="navigate" size={16} color={color.brand} />
                       </View>
                       <View>
                         <Text style={styles.custName}>
@@ -312,7 +313,7 @@ function DriverDashboard() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: color.canvas },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -321,26 +322,26 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 8,
   },
-  greeting: { fontSize: 20, fontWeight: "700", color: "#141414" },
-  sub: { fontSize: 13, color: "#6E6F6C", marginTop: 2 },
+  greeting: { fontSize: 20, fontWeight: "700", color: color.ink },
+  sub: { fontSize: 13, color: color.muted, marginTop: 2 },
   loader: { flex: 1, alignItems: "center", justifyContent: "center" },
   avatar: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: "#0B6B4B20",
+    backgroundColor: color.brandSoft,
     borderWidth: 1,
-    borderColor: "#0B6B4B40",
+    borderColor: color.brandSoft,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { fontSize: 16, fontWeight: "800", color: "#0B6B4B" },
+  avatarText: { fontSize: 16, fontWeight: "800", color: color.brand },
   notDriverCard: {
-    margin: 20, padding: 24, backgroundColor: "#F4F4F1", borderRadius: 16,
-    borderWidth: 1, borderColor: "#E4E3DE", alignItems: "center", gap: 8,
+    margin: 20, padding: 24, backgroundColor: color.surface, borderRadius: 16,
+    borderWidth: 1, borderColor: color.line, alignItems: "center", gap: 8,
   },
-  notDriverTitle: { fontSize: 16, fontWeight: "700", color: "#141414" },
-  notDriverSub: { fontSize: 13, color: "#6E6F6C", textAlign: "center", lineHeight: 19 },
+  notDriverTitle: { fontSize: 16, fontWeight: "700", color: color.ink },
+  notDriverSub: { fontSize: 13, color: color.muted, textAlign: "center", lineHeight: 19 },
   onlineCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -349,27 +350,27 @@ const styles = StyleSheet.create({
     marginTop: 8,
     padding: 16,
     borderRadius: 16,
-    backgroundColor: "#E4F1EA",
+    backgroundColor: color.brandSoft,
   },
-  statusDotActive: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#0B6B4B" },
-  onlineTitle: { fontSize: 17, fontWeight: "700", color: "#141414" },
-  onlineSub: { fontSize: 13, color: "#3A3B3C", marginTop: 2 },
-  goOffline: { fontSize: 14, fontWeight: "700", color: "#141414", textDecorationLine: "underline" },
+  statusDotActive: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.brand },
+  onlineTitle: { fontSize: 17, fontWeight: "700", color: color.ink },
+  onlineSub: { fontSize: 13, color: color.ink2, marginTop: 2 },
+  goOffline: { fontSize: 14, fontWeight: "700", color: color.ink, textDecorationLine: "underline" },
   goOnline: {
     marginHorizontal: 20,
     marginTop: 8,
     height: 60,
     borderRadius: 16,
-    backgroundColor: "#141414",
+    backgroundColor: color.ink,
     alignItems: "center",
     justifyContent: "center",
   },
-  goOnlineText: { fontSize: 18, fontWeight: "800", color: "#FFFFFF", letterSpacing: -0.2 },
-  locationNote: { color: "#B54708", fontSize: 13, lineHeight: 18, marginHorizontal: 20, marginTop: 10 },
+  goOnlineText: { fontSize: 18, fontWeight: "800", color: color.onInk, letterSpacing: -0.2 },
+  locationNote: { color: color.warn, fontSize: 13, lineHeight: 18, marginHorizontal: 20, marginTop: 10 },
   sectionTitle: {
     fontSize: 15,
     fontWeight: "700",
-    color: "#141414",
+    color: color.ink,
     paddingHorizontal: 20,
     marginTop: 20,
     marginBottom: 12,
@@ -381,65 +382,65 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
-    backgroundColor: "#F4F4F1",
+    backgroundColor: color.surface,
     borderRadius: 12,
     padding: 14,
     alignItems: "center",
     gap: 6,
     borderWidth: 1,
-    borderColor: "#E4E3DE",
+    borderColor: color.line,
   },
-  statValue: { fontSize: 18, fontWeight: "700", color: "#141414" },
-  statLabel: { fontSize: 11, color: "#6E6F6C" },
+  statValue: { fontSize: 18, fontWeight: "700", color: color.ink },
+  statLabel: { fontSize: 11, color: color.muted },
   emptyRequests: {
     alignItems: "center",
     justifyContent: "center",
     marginHorizontal: 20,
     paddingVertical: 40,
-    backgroundColor: "#F4F4F1",
+    backgroundColor: color.surface,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: "#E4E3DE",
+    borderColor: color.line,
     gap: 8,
   },
   pulseDot: {
     width: 16,
     height: 16,
     borderRadius: 8,
-    backgroundColor: "#0B6B4B",
+    backgroundColor: color.brand,
   },
-  waitingText: { fontSize: 15, fontWeight: "600", color: "#3A3B3C" },
-  waitingSub: { fontSize: 12, color: "#8A8B87" },
-  offlineText: { fontSize: 14, color: "#8A8B87" },
+  waitingText: { fontSize: 15, fontWeight: "600", color: color.ink2 },
+  waitingSub: { fontSize: 12, color: color.subtle },
+  offlineText: { fontSize: 14, color: color.subtle },
   activeCard: {
-    marginHorizontal: 20, backgroundColor: "#0B6B4B10", borderRadius: 16,
-    borderWidth: 1, borderColor: "#0B6B4B40", padding: 16, gap: 6,
+    marginHorizontal: 20, backgroundColor: color.brandSoft, borderRadius: 16,
+    borderWidth: 1, borderColor: color.brandSoft, padding: 16, gap: 6,
   },
   activeTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  activeBadge: { backgroundColor: "#0B6B4B20", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  activeBadgeText: { fontSize: 11, fontWeight: "700", color: "#0B6B4B" },
-  activeFare: { fontSize: 18, fontWeight: "800", color: "#0B6B4B" },
-  activeRoute: { fontSize: 14, color: "#141414", fontWeight: "600" },
-  activeCustomer: { fontSize: 12, color: "#6E6F6C" },
+  activeBadge: { backgroundColor: color.brandSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  activeBadgeText: { fontSize: 11, fontWeight: "700", color: color.brand },
+  activeFare: { fontSize: 18, fontWeight: "800", color: color.brand },
+  activeRoute: { fontSize: 14, color: color.ink, fontWeight: "600" },
+  activeCustomer: { fontSize: 12, color: color.muted },
   requestCard: {
-    marginHorizontal: 20, marginBottom: 12, backgroundColor: "#F4F4F1", borderRadius: 16,
-    borderWidth: 1, borderColor: "#E4E3DE", padding: 16, gap: 12,
+    marginHorizontal: 20, marginBottom: 12, backgroundColor: color.surface, borderRadius: 16,
+    borderWidth: 1, borderColor: color.line, padding: 16, gap: 12,
   },
   requestTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   requestCustomer: { flexDirection: "row", alignItems: "center", gap: 10 },
   custAvatar: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: "#E4E3DE",
+    width: 40, height: 40, borderRadius: 20, backgroundColor: color.line,
     alignItems: "center", justifyContent: "center",
   },
-  custAvatarText: { fontSize: 16, fontWeight: "800", color: "#3A3B3C" },
-  custName: { fontSize: 14, fontWeight: "700", color: "#141414" },
-  vehicleTag: { fontSize: 11, color: "#6E6F6C", marginTop: 2 },
-  requestFare: { fontSize: 20, fontWeight: "800", color: "#0B6B4B" },
+  custAvatarText: { fontSize: 16, fontWeight: "800", color: color.ink2 },
+  custName: { fontSize: 14, fontWeight: "700", color: color.ink },
+  vehicleTag: { fontSize: 11, color: color.muted, marginTop: 2 },
+  requestFare: { fontSize: 20, fontWeight: "800", color: color.brand },
   routeBlock: { gap: 8 },
   routeRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  dotGreen: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#0B6B4B" },
-  dotRed: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#B42318" },
-  routeText: { flex: 1, fontSize: 13, color: "#3A3B3C" },
-  acceptBtn: { backgroundColor: "#0B6B4B", borderRadius: 12, paddingVertical: 13, alignItems: "center" },
-  acceptBtnText: { fontSize: 15, fontWeight: "800", color: "#FFFFFF" },
+  dotGreen: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.brand },
+  dotRed: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.danger },
+  routeText: { flex: 1, fontSize: 13, color: color.ink2 },
+  acceptBtn: { backgroundColor: color.brand, borderRadius: 12, paddingVertical: 13, alignItems: "center" },
+  acceptBtnText: { fontSize: 15, fontWeight: "800", color: color.onInk },
 });

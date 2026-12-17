@@ -12,6 +12,7 @@ import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 
+import { color } from "@/constants/theme";
 const STAGES = ["REQUESTED", "ACCEPTED", "DRIVER_ARRIVED", "IN_PROGRESS", "COMPLETED"];
 
 const STAGE_META: Record<string, { label: string; sub: string; icon: string }> = {
@@ -140,7 +141,7 @@ export default function RideDetailScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <View style={styles.loader}><ActivityIndicator size="large" color="#0B6B4B" /></View>
+        <View style={styles.loader}><ActivityIndicator size="large" color={color.brand} /></View>
       </SafeAreaView>
     );
   }
@@ -182,8 +183,8 @@ export default function RideDetailScreen() {
 
         {/* Status hero */}
         <View style={[styles.hero, isCancelled && styles.heroCancelled]}>
-          <View style={[styles.heroIcon, isCancelled && { backgroundColor: "#B4231820", borderColor: "#B4231850" }]}>
-            <Ionicons name={meta.icon as never} size={32} color={isCancelled ? "#B42318" : "#0B6B4B"} />
+          <View style={[styles.heroIcon, isCancelled && { backgroundColor: color.dangerSoft, borderColor: color.danger }]}>
+            <Ionicons name={meta.icon as never} size={32} color={isCancelled ? color.danger : color.brand} />
           </View>
           <Text style={styles.heroTitle}>{meta.label}</Text>
           <Text style={styles.heroSub}>{meta.sub}</Text>
@@ -198,7 +199,7 @@ export default function RideDetailScreen() {
               return (
                 <View key={stage} style={styles.timelineItem}>
                   <View style={[styles.timelineDot, done && styles.timelineDotDone, active && styles.timelineDotActive]}>
-                    {done && <Ionicons name="checkmark" size={12} color="#FFFFFF" />}
+                    {done && <Ionicons name="checkmark" size={12} color={color.onInk} />}
                   </View>
                   {idx < 3 && <View style={[styles.timelineLine, done && styles.timelineLineDone]} />}
                 </View>
@@ -246,7 +247,7 @@ export default function RideDetailScreen() {
                 style={styles.callBtn}
                 onPress={() => Linking.openURL(`tel:${ride.driver?.user.phone}`)}
               >
-                <Ionicons name="call" size={18} color="#0B6B4B" />
+                <Ionicons name="call" size={18} color={color.brand} />
               </TouchableOpacity>
             </View>
             <TouchableOpacity
@@ -258,13 +259,13 @@ export default function RideDetailScreen() {
               }
               style={{ marginTop: 12 }}
             >
-              <Text style={{ color: "#B42318", fontWeight: "600" }}>Report the driver</Text>
+              <Text style={{ color: color.danger, fontWeight: "600" }}>Report the driver</Text>
             </TouchableOpacity>
           </View>
         ) : !isCancelled && ride.status === "REQUESTED" ? (
           <View style={styles.card}>
             <View style={styles.searchingRow}>
-              <ActivityIndicator color="#0B6B4B" />
+              <ActivityIndicator color={color.brand} />
               <Text style={styles.searchingText}>Searching for a driver nearby…</Text>
             </View>
           </View>
@@ -300,7 +301,7 @@ export default function RideDetailScreen() {
         {/* Actions */}
         {canCancel && (
           <TouchableOpacity style={styles.cancelBtn} onPress={cancelRide} disabled={cancelling}>
-            {cancelling ? <ActivityIndicator color="#B42318" /> : <Text style={styles.cancelBtnText}>Cancel Ride</Text>}
+            {cancelling ? <ActivityIndicator color={color.danger} /> : <Text style={styles.cancelBtnText}>Cancel Ride</Text>}
           </TouchableOpacity>
         )}
         {(ride.status === "COMPLETED" || isCancelled) && (
@@ -314,65 +315,65 @@ export default function RideDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: color.canvas },
   loader: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
-  errorText: { fontSize: 16, color: "#8A8B87" },
+  errorText: { fontSize: 16, color: color.subtle },
   map: { height: 220, marginHorizontal: 20, marginTop: 16, borderRadius: 16 },
   hero: { alignItems: "center", paddingVertical: 28, gap: 8 },
   heroCancelled: {},
   heroIcon: {
-    width: 72, height: 72, borderRadius: 36, backgroundColor: "#0B6B4B20",
-    borderWidth: 2, borderColor: "#0B6B4B50", alignItems: "center", justifyContent: "center", marginBottom: 6,
+    width: 72, height: 72, borderRadius: 36, backgroundColor: color.brandSoft,
+    borderWidth: 2, borderColor: color.brand, alignItems: "center", justifyContent: "center", marginBottom: 6,
   },
-  heroTitle: { fontSize: 20, fontWeight: "800", color: "#141414" },
-  heroSub: { fontSize: 14, color: "#6E6F6C", textAlign: "center", paddingHorizontal: 40 },
+  heroTitle: { fontSize: 20, fontWeight: "800", color: color.ink },
+  heroSub: { fontSize: 14, color: color.muted, textAlign: "center", paddingHorizontal: 40 },
   timeline: { flexDirection: "row", alignItems: "center", justifyContent: "center", paddingHorizontal: 40, marginBottom: 20 },
   timelineItem: { flexDirection: "row", alignItems: "center" },
   timelineDot: {
-    width: 24, height: 24, borderRadius: 12, backgroundColor: "#F4F4F1",
-    borderWidth: 2, borderColor: "#E4E3DE", alignItems: "center", justifyContent: "center",
+    width: 24, height: 24, borderRadius: 12, backgroundColor: color.surface,
+    borderWidth: 2, borderColor: color.line, alignItems: "center", justifyContent: "center",
   },
-  timelineDotDone: { backgroundColor: "#141414", borderColor: "#141414" },
-  timelineDotActive: { borderColor: "#141414", backgroundColor: "#141414" },
-  timelineLine: { width: 40, height: 2, backgroundColor: "#E4E3DE" },
-  timelineLineDone: { backgroundColor: "#141414" },
+  timelineDotDone: { backgroundColor: color.ink, borderColor: color.ink },
+  timelineDotActive: { borderColor: color.ink, backgroundColor: color.ink },
+  timelineLine: { width: 40, height: 2, backgroundColor: color.line },
+  timelineLineDone: { backgroundColor: color.ink },
   card: {
-    marginHorizontal: 20, marginBottom: 14, backgroundColor: "#F4F4F1",
-    borderRadius: 16, borderWidth: 1, borderColor: "#E4E3DE", padding: 16,
+    marginHorizontal: 20, marginBottom: 14, backgroundColor: color.surface,
+    borderRadius: 16, borderWidth: 1, borderColor: color.line, padding: 16,
   },
-  cardTitle: { fontSize: 13, fontWeight: "700", color: "#6E6F6C", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 12 },
+  cardTitle: { fontSize: 13, fontWeight: "700", color: color.muted, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 12 },
   routeRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 4 },
-  dotGreen: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#0B6B4B", marginTop: 4 },
-  dotRed: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#B42318", marginTop: 4 },
-  routeLabel: { fontSize: 10, fontWeight: "700", color: "#8A8B87", letterSpacing: 0.5 },
-  routeText: { fontSize: 14, color: "#141414", marginTop: 2 },
-  routeDivider: { height: 1, backgroundColor: "#FFFFFF", marginVertical: 10, marginLeft: 22 },
+  dotGreen: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.brand, marginTop: 4 },
+  dotRed: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.danger, marginTop: 4 },
+  routeLabel: { fontSize: 10, fontWeight: "700", color: color.subtle, letterSpacing: 0.5 },
+  routeText: { fontSize: 14, color: color.ink, marginTop: 2 },
+  routeDivider: { height: 1, backgroundColor: color.canvas, marginVertical: 10, marginLeft: 22 },
   driverRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   driverAvatar: {
-    width: 48, height: 48, borderRadius: 24, backgroundColor: "#0B6B4B20",
-    borderWidth: 1, borderColor: "#0B6B4B40", alignItems: "center", justifyContent: "center",
+    width: 48, height: 48, borderRadius: 24, backgroundColor: color.brandSoft,
+    borderWidth: 1, borderColor: color.brandSoft, alignItems: "center", justifyContent: "center",
   },
-  driverAvatarText: { fontSize: 18, fontWeight: "800", color: "#0B6B4B" },
-  driverName: { fontSize: 15, fontWeight: "700", color: "#141414" },
-  driverVehicle: { fontSize: 12, color: "#6E6F6C", marginTop: 2 },
+  driverAvatarText: { fontSize: 18, fontWeight: "800", color: color.brand },
+  driverName: { fontSize: 15, fontWeight: "700", color: color.ink },
+  driverVehicle: { fontSize: 12, color: color.muted, marginTop: 2 },
   callBtn: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: "#0B6B4B20",
-    borderWidth: 1, borderColor: "#0B6B4B40", alignItems: "center", justifyContent: "center",
+    width: 44, height: 44, borderRadius: 22, backgroundColor: color.brandSoft,
+    borderWidth: 1, borderColor: color.brandSoft, alignItems: "center", justifyContent: "center",
   },
   searchingRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  searchingText: { fontSize: 14, color: "#6E6F6C" },
+  searchingText: { fontSize: 14, color: color.muted },
   fareRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 5 },
-  fareLabel: { fontSize: 15, fontWeight: "700", color: "#141414" },
-  fareAmount: { fontSize: 20, fontWeight: "800", color: "#0B6B4B" },
-  fareSub: { fontSize: 13, color: "#6E6F6C" },
+  fareLabel: { fontSize: 15, fontWeight: "700", color: color.ink },
+  fareAmount: { fontSize: 20, fontWeight: "800", color: color.brand },
+  fareSub: { fontSize: 13, color: color.muted },
   cancelBtn: {
     marginHorizontal: 20, marginTop: 6, borderRadius: 14, paddingVertical: 15,
-    borderWidth: 1, borderColor: "#B4231850", alignItems: "center",
+    borderWidth: 1, borderColor: color.danger, alignItems: "center",
   },
-  cancelBtnText: { fontSize: 15, fontWeight: "700", color: "#B42318" },
+  cancelBtnText: { fontSize: 15, fontWeight: "700", color: color.danger },
   homeBtn: {
     marginHorizontal: 20, marginTop: 6, borderRadius: 14, paddingVertical: 15,
-    backgroundColor: "#141414", alignItems: "center",
+    backgroundColor: color.ink, alignItems: "center",
   },
-  homeBtnText: { fontSize: 15, fontWeight: "800", color: "#FFFFFF" },
+  homeBtnText: { fontSize: 15, fontWeight: "800", color: color.onInk },
 });
