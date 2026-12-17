@@ -240,7 +240,8 @@ export default function RideDetailScreen() {
                 />
               ) : null}
             </View>
-            {ride.driver.vehicle ? (
+            {/* The server sends the plate only while the trip is active. */}
+            {ride.driver.vehicle?.licensePlate ? (
               <View style={styles.plate}>
                 <Text style={styles.plateText}>{ride.driver.vehicle.licensePlate}</Text>
               </View>

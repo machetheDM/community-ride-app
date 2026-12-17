@@ -69,6 +69,10 @@ database only.
 | Merchant (all four demo stores) | Portal | `0810000001` |
 | Admin | Portal | `0810000000` |
 
+In the browser, a step that asks you to confirm (sign out, cancel an order, complete a trip) uses
+the browser's own OK and Cancel box; on a phone it is the phone's dialog. The portal works at phone
+width too: its menu is behind the button at the top left.
+
 The portal asks for the number with its leading 0. Its code prints in the portal's window
 (`code is 123456`).
 
@@ -81,7 +85,7 @@ The portal asks for the number with its leading 0. Its code prints in the portal
 4. **Driver app**, signed in as Sipho: tap **Go online**. Allow location when asked. The request
    appears; tap **Accept ride**.
 5. The customer's screen changes to "Driver on the way" by itself within a few seconds.
-6. As the driver, tap in turn **I've Arrived at Pickup**, **Start Trip**, **Complete Trip**.
+6. As the driver, tap in turn **I have arrived at the pickup**, **Start the trip**, **Complete the trip**.
 7. The customer sees **Ride completed** with the fare. The driver's **Earnings** tab now counts it,
    and the fee owed on it shows there and under Profile, **Documents and fees**.
 8. As the driver, tap **Go offline** on the home screen when done.
@@ -89,11 +93,12 @@ The portal asks for the number with its leading 0. Its code prints in the portal
 ## Flow 2: an order from a store, delivered by scooter
 
 1. **Customer app** as Lerato: tap **Food** (or the **Stores** tab), open **Mama's Kitchen**, add
-   two or three items with **+**, and tap **View Cart**.
+   two or three items with **+**, and tap **View basket**. The store's minimum order must be reached first;
+   the bar says how much more is needed.
 2. Delivery address: type `Clinic` and choose **TEST Clinic**. Payment is cash. Tap
-   **Place Order**.
+   **Place order**.
 3. **Portal** as the merchant (`0810000001`): open **Orders**. The new order is at the top. Click
-   **Accept**, then **Start Preparing**, then **Mark Ready for Pickup**.
+   **Accept**, then **Start preparing**, then **Ready for pickup**.
 4. **Driver app** as Thandi (`820000003`): tap **Go online**. The order appears under "Deliveries
    near you"; tap **Take this delivery**.
 5. Tap **I have collected the order**, then **I am on my way**.
