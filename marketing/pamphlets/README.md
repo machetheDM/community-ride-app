@@ -10,9 +10,22 @@ again.
 
 Previews of every side are in [`preview/`](preview/).
 
-**Status, as the pamphlets say it:** Community Ride is in development. Nothing is deployed and
-nobody uses it yet. The pamphlets ask people to register their interest; they never say live,
-launched, available or download.
+**Status, as the pamphlets say it:** Community Ride is still being built. Nothing is deployed and
+nobody uses it yet. The pamphlets ask people to join early; they never say live, launched or
+download, and answer "Can I get the app now?" with "Not yet".
+
+## How the words are written
+
+The readers are drivers at a rank, shop owners behind a counter and scooter riders, many of them
+reading English as a second or third language. So the pamphlets:
+
+- talk to the reader as "you" and about the team as "we", the way a person would say it face to face;
+- use everyday words: "join early", not "register your interest"; "ask for more once", not
+  "counter-offer"; "locks your document numbers away", not "encrypted"; the "shop portal" is
+  explained the first time it appears;
+- keep sentences short, about 15 words or fewer, and put one idea in each;
+- answer the reader's own questions as headings: "How you get paid", "Can I get the app now?";
+- never promise more than the code does. Every sentence still has its evidence below.
 
 ## Before you print: fill the orange boxes
 
@@ -36,24 +49,28 @@ with it (`AGENTS.md`, "State").
 
 These are choices I made; change any of them in the HTML.
 
-1. **The status line on both covers:** "In development · Register your interest".
+1. **The status line on both covers:** "Still being built · Join early".
 2. **The headlines:** "Your vehicle. Your town. Our app." (drivers) and "Local shops. Local riders.
    Delivered." (delivery).
-3. **"…the townships and small towns that the big apps don't serve."** It follows `docs/PLAN.md`.
-   It names no competitor.
-4. **The back panels' invitation:** "Community Ride is still being built, and nobody is using it
-   yet." It is plain on purpose. Soften it only if it stays true.
+3. **"A ride app for townships and small towns, where the big apps don't come."** It follows
+   `docs/PLAN.md`. It names no competitor.
+4. **The back panels' invitation:** "We are still building Community Ride, and nobody is using it
+   yet. We want to meet drivers now, before we start in your area." It is plain on purpose. Soften
+   it only if it stays true.
 5. **"What happens next":** contact us, we meet you and check your vehicle and documents, and we
    set up your account before we start in your area. That is a promise of a manual process.
-   Nothing in the app does it.
-6. **"We add your shop, products and prices for you."** The portal has no product editor, so
+   Nothing in the app does it. The same goes for "Can I get the app now? Not yet… we will contact
+   you first": someone has to keep the list of people who asked, and call them.
+6. **"We put your products and prices in for you. You don't type them in."** The portal has no product editor, so
    this is true only because we would do it by hand (products are rows in the database).
 7. **"Riders… we look at your scooter."** The app needs an approved rider and an approved vehicle
    before it shows any delivery. It asks for no rider documents, so the pamphlet names none.
 8. **Cash only.** The pamphlets say passengers and customers pay in cash. ADR 0002 also allows
    EFT to the operator. The booking screens offer cash only since PR #42.
-9. **"Coming later: parcels between people."** It is planned (`docs/PLAN.md`, Lane 2, "Small
+9. **"Coming later: sending parcels to people."** It is planned (`docs/PLAN.md`, Lane 2, "Small
    extension") and not built. Remove the box if you would rather not mention it.
+10. **"A person on our team reads every report."** True only while a person does: reports go to
+    `/dashboard/reports` and nothing reads them automatically (ADR 0011).
 
 ## Every claim, and the file behind it
 
@@ -113,8 +130,10 @@ These are choices I made; change any of them in the HTML.
 The screenshots are real screens of the app, run locally on the fictional demo data (the light UI
 of PR #42). `make.py` lists exactly how each image in `img/` was cut.
 
-- **Every rand amount is covered** with a plain grey pill, because no fare, fee or delivery price
-  is set. A printed amount would read as a promise. Each pamphlet says amounts are hidden.
+- **Every rand amount is covered** with a plain grey pill, because no fare or delivery price is
+  set. A printed amount would read as a promise. Each pamphlet says amounts are hidden. The one
+  exception is "Paid work pauses above R500.00" on the fees card: that limit is decided and the
+  page beside it prints it.
 - **No screen shows a phone number.** The demo numbers fall in real South African mobile ranges,
   so the sign-in, profile and "driver accepted" screens are never used. `make.py` refuses them.
 - **Names and places are made up:** "Sipho Driver", "Lerato", "Thandi", "Mama's Kitchen", "Demo
@@ -141,7 +160,9 @@ python make.py --screens "C:\path\to\ui-review"
 ```
 
 `print.mjs` drives Chrome over its DevTools protocol, because Chrome's own `--print-to-pdf`
-switch ignores the page size the CSS asks for and prints US Letter.
+switch ignores the page size the CSS asks for and prints US Letter. It also refuses to print
+when text runs past the bottom of a panel: panels clip what does not fit, so a long sentence would
+otherwise vanish from the PDF without a word.
 
 To edit in a browser, open `drivers.html` or `delivery.html`. Add `class="guides"` to `<body>` to
 see the folds.
