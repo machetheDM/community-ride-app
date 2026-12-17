@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { DOCUMENT_LABELS, sastDateTime } from "@/lib/group-trips";

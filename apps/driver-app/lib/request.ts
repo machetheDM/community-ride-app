@@ -1,4 +1,5 @@
-import { Alert, Linking, Platform } from "react-native";
+import { Linking, Platform } from "react-native";
+import { Alert } from "@/components/ui";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 

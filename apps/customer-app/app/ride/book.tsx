@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from "react-native";
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -10,7 +10,7 @@ import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, space, type, rands } from "@/constants/theme";
-import { Banner, BottomBar, Button, FadeIn, OptionRow, ScreenHeader } from "@/components/ui";
+import { Banner, BottomBar, Button, FadeIn, OptionRow, ScreenHeader, Alert } from "@/components/ui";
 
 const VEHICLES = [
   { type: "SEDAN",   label: "Sedan",   icon: "car-outline",       seats: 4, hint: "Everyday rides" },

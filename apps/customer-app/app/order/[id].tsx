@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -8,7 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, space, type, rands } from "@/constants/theme";
-import { Button, EmptyState, FadeIn, KeyValue, Skeleton } from "@/components/ui";
+import { Button, EmptyState, FadeIn, KeyValue, Skeleton, Alert } from "@/components/ui";
 
 /** The order as its customer sees it (GET /api/orders/{id}). */
 interface CustomerOrder {

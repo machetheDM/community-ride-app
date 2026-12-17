@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { Alert, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -9,7 +9,7 @@ import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, size, space, type, rands } from "@/constants/theme";
-import { Badge, Button, Card, EmptyState, IconButton, KeyValue, PulseDot, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, IconButton, KeyValue, PulseDot, Skeleton, Alert } from "@/components/ui";
 
 const STAGES = ["REQUESTED", "ACCEPTED", "DRIVER_ARRIVED", "IN_PROGRESS", "COMPLETED"];
 

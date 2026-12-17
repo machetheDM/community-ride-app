@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import {
-  View, Text, StyleSheet, TouchableOpacity,
-  ActivityIndicator, Alert, Linking, ScrollView, Platform,
-} from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Linking, ScrollView, Platform } from "react-native";
+import { Alert } from "@/components/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";

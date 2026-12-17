@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, StyleSheet, SectionList, Pressable, RefreshControl, Alert } from "react-native";
+import { View, Text, StyleSheet, SectionList, Pressable, RefreshControl } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -10,7 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { color, radius, size, space, type, rands } from "@/constants/theme";
 import {
-  Badge, Banner, BottomBar, Button, Divider, EmptyState, Field, KeyValue, Sheet, Skeleton,
+  Badge, Banner, BottomBar, Button, Divider, EmptyState, Field, KeyValue, Sheet, Skeleton, Alert,
 } from "@/components/ui";
 
 interface Product {
@@ -190,7 +190,7 @@ export default function StoreDetailScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <Stack.Screen options={{ title: store.name }} />
+      <Stack.Screen options={{ headerTitle: store.name }} />
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.id}
@@ -215,7 +215,7 @@ export default function StoreDetailScreen() {
                 <Ionicons name="star" size={13} color={color.ink} />
                 <Text style={styles.metaText}>{store.rating.toFixed(1)}</Text>
               </View>
-              <Text style={styles.metaText}>· {store._count.orders} orders</Text>
+              <Text style={styles.metaText}>· {store._count.orders} {store._count.orders === 1 ? "order" : "orders"}</Text>
             </View>
             <View style={styles.facts}>
               <View style={styles.fact}>
