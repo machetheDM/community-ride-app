@@ -1,20 +1,27 @@
 import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from "react-native";
-import { Alert } from "@/components/ui";
+import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "expo-router";
+import { color, radius, space, type } from "@/constants/theme";
+import { Alert, Badge, ListRow, PageTitle } from "@/components/ui";
 
-import { color } from "@/constants/theme";
+/** "+27820000002" as people write it: "082 000 0002". */
+function localNumber(phone?: string | null): string {
+  if (!phone) return "";
+  const d = phone.replace(/^\+27/, "0");
+  return d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : phone;
+}
+
 export default function DriverProfileScreen() {
   const { user, signOut, signOutEverywhere } = useAuth();
   const router = useRouter();
+  const isRider = user?.role === "RIDER";
 
   const confirmSignOut = () => {
     Alert.alert("Sign out?", "You'll need to verify your number again to sign back in.", [
       { text: "Cancel", style: "cancel" },
-      { text: "Sign Out", style: "destructive", onPress: () => signOut() },
+      { text: "Sign out", style: "destructive", onPress: () => signOut() },
     ]);
   };
 
@@ -34,42 +41,45 @@ export default function DriverProfileScreen() {
     ]);
   };
 
-  const menuItems = [
-    { icon: "document-text-outline", label: "Documents and fees", color: color.ink, onPress: () => router.push("/operator" as never) },
-    { icon: "phone-portrait-outline", label: "Sign out on all devices", color: color.danger, onPress: confirmSignOutEverywhere },
-    { icon: "log-out-outline", label: "Sign out", color: color.danger, onPress: confirmSignOut },
-  ];
-
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <Text style={styles.title}>My Profile</Text>
-        </View>
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: space.xxxl }}>
+        <PageTitle title="Profile" />
 
-        <View style={styles.avatarSection}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarInitial}>{user?.name?.charAt(0).toUpperCase() ?? "D"}</Text>
+        <View style={styles.who}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarInitial}>{user?.name?.charAt(0).toUpperCase() ?? "?"}</Text>
           </View>
-          <Text style={styles.userName}>{user?.name ?? "Driver Account"}</Text>
-          <Text style={styles.userPhone}>{user?.phone ?? "Not signed in"}</Text>
-          <View style={styles.roleBadge}>
-            <Ionicons name="car-sport" size={12} color={color.brand} />
-            <Text style={styles.roleText}>Driver Partner</Text>
+          <View style={{ flex: 1, gap: space.xs }}>
+            <Text style={type.title}>{user?.name ?? "Signed out"}</Text>
+            <Text style={[type.body, { color: color.muted }]}>{localNumber(user?.phone)}</Text>
+            {/* The role the server gave this account; a rider was labelled "Driver Partner". */}
+            <Badge label={isRider ? "Scooter rider" : "Driver"} tone="brand" dot />
           </View>
         </View>
 
-        {/* Menu */}
-        <View style={styles.menu}>
-          {menuItems.map((item) => (
-            <TouchableOpacity key={item.label} style={styles.menuItem} activeOpacity={0.7} onPress={item.onPress}>
-              <View style={styles.menuIcon}>
-                <Ionicons name={item.icon as never} size={20} color={item.color} />
-              </View>
-              <Text style={styles.menuLabel}>{item.label}</Text>
-              <Ionicons name="chevron-forward" size={16} color={color.subtle} />
-            </TouchableOpacity>
-          ))}
+        <Text style={styles.group}>Work</Text>
+        <View style={styles.card}>
+          <ListRow
+            icon="document-text-outline"
+            title="Documents and fees"
+            subtitle="Your papers, and what you owe Community Ride"
+            onPress={() => router.push("/operator" as never)}
+            last
+          />
+        </View>
+
+        <Text style={styles.group}>Account</Text>
+        <View style={styles.card}>
+          <ListRow icon="log-out-outline" title="Sign out" subtitle="On this phone only" onPress={confirmSignOut} />
+          <ListRow
+            icon="phone-portrait-outline"
+            title="Sign out on all devices"
+            subtitle="If your phone was lost or stolen"
+            onPress={confirmSignOutEverywhere}
+            destructive
+            last
+          />
         </View>
         <Text style={styles.version}>Community Ride for operators · in development</Text>
       </ScrollView>
@@ -79,29 +89,13 @@ export default function DriverProfileScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.canvas },
-  header: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: color.sunken },
-  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: color.ink },
-  avatarSection: { alignItems: "center", paddingVertical: 24, gap: 8 },
-  avatarCircle: {
-    width: 80, height: 80, borderRadius: 40, backgroundColor: color.brandSoft,
-    borderWidth: 2, borderColor: color.brandSoft, alignItems: "center", justifyContent: "center",
+  who: { flexDirection: "row", alignItems: "center", gap: space.lg, paddingHorizontal: space.xl, paddingVertical: space.lg },
+  avatar: {
+    width: 64, height: 64, borderRadius: 32, backgroundColor: color.ink,
+    alignItems: "center", justifyContent: "center",
   },
-  avatarInitial: { fontSize: 32, fontWeight: "800", color: color.brand },
-  userName: { fontSize: 18, fontWeight: "700", color: color.ink },
-  userPhone: { fontSize: 13, color: color.muted },
-  roleBadge: {
-    flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6,
-    backgroundColor: color.brandSoft, borderWidth: 1, borderColor: color.brandSoft,
-    paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20,
-  },
-  roleText: { fontSize: 12, fontWeight: "700", color: color.brand },
-  menu: { marginHorizontal: 20, backgroundColor: color.surface, borderRadius: 14, borderWidth: 1, borderColor: color.line, overflow: "hidden" },
-  menuItem: {
-    flexDirection: "row", alignItems: "center", gap: 14,
-    paddingHorizontal: 16, paddingVertical: 14,
-    borderBottomWidth: 1, borderBottomColor: color.canvas,
-  },
-  menuIcon: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  menuLabel: { flex: 1, fontSize: 15, color: color.ink, fontWeight: "500" },
-  version: { textAlign: "center", color: color.subtle, fontSize: 12, marginTop: 24, marginBottom: 16 },
+  avatarInitial: { fontSize: 26, fontWeight: "800", color: color.onInk },
+  group: { ...type.overline, paddingHorizontal: space.xl, marginTop: space.xl, marginBottom: space.sm },
+  card: { marginHorizontal: space.xl, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, overflow: "hidden" },
+  version: { ...type.caption, textAlign: "center", marginTop: space.xxl },
 });

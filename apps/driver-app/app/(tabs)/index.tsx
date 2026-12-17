@@ -1,16 +1,26 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator, RefreshControl } from "react-native";
-import { Alert } from "@/components/ui";
+import { StyleSheet, ScrollView, RefreshControl } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { RiderHome } from "@/components/RiderHome";
 import { positionMessage, useReportPosition } from "@/hooks/useReportPosition";
+import { color, space, rands } from "@/constants/theme";
+import { Alert, Banner, EmptyState, SectionHeader } from "@/components/ui";
+import { CurrentJob, HomeSkeleton, JobCard, OnlineSwitch, OperatorHeader, StatStrip } from "@/components/OperatorKit";
 
-import { color } from "@/constants/theme";
+const RIDE_STAGE: Record<string, string> = {
+  ACCEPTED: "Go to the pickup",
+  DRIVER_ARRIVED: "Waiting at the pickup",
+  IN_PROGRESS: "Trip in progress",
+};
+
+const VEHICLE_LABEL: Record<string, string> = {
+  SEDAN: "Sedan", MINIVAN: "Minivan", BAKKIE: "Bakkie", SCOOTER: "Scooter", BICYCLE: "Bicycle",
+};
+
 interface DriverProfile {
   id: string;
   isOnline: boolean;
@@ -136,7 +146,10 @@ function DriverDashboard() {
     }
   };
 
+  const [accepting, setAccepting] = useState<string | null>(null);
+
   const acceptRide = async (rideId: string) => {
+    setAccepting(rideId);
     try {
       const res = await authFetch(`${API_URL}/api/rides/${rideId}`, {
         method: "PATCH",
@@ -148,6 +161,9 @@ function DriverDashboard() {
       router.push({ pathname: "/ride/[id]", params: { id: rideId } });
     } catch (e: unknown) {
       Alert.alert("Could not accept", e instanceof Error ? e.message : "Try again");
+      void fetchRides();
+    } finally {
+      setAccepting(null);
     }
   };
 
@@ -160,147 +176,108 @@ function DriverDashboard() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <View style={styles.loader}><ActivityIndicator size="large" color={color.brand} /></View>
+        <HomeSkeleton />
       </SafeAreaView>
     );
   }
 
-  const notDriver = !driver;
   const isOnline = driver?.isOnline ?? false;
+  const firstName = (driver?.user.name ?? user?.name ?? "Driver").split(" ")[0];
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.brand} />}
+        contentContainerStyle={styles.scroll}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.ink} />}
       >
-        {/* Header */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.greeting}>Hi, {user?.name ?? "Driver"}</Text>
-            <Text style={styles.sub}>{driver?.vehicle ? `${driver.vehicle.color} ${driver.vehicle.make} ${driver.vehicle.model}` : "Manage your rides & status"}</Text>
-          </View>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{user?.name?.charAt(0).toUpperCase() ?? "D"}</Text>
-          </View>
-        </View>
+        <OperatorHeader
+          name={firstName}
+          detail={driver?.vehicle ? `${driver.vehicle.color} ${driver.vehicle.make} ${driver.vehicle.model} · ${driver.vehicle.licensePlate}` : "Rides near you"}
+          onProfile={() => router.push("/(tabs)/profile" as never)}
+        />
 
-        {notDriver ? (
-          <View style={styles.notDriverCard}>
-            <Ionicons name="alert-circle-outline" size={40} color={color.brand} />
-            <Text style={styles.notDriverTitle}>Not a registered driver</Text>
-            <Text style={styles.notDriverSub}>This account is not set up as a driver yet. An admin registers drivers in the portal.</Text>
-          </View>
+        {!driver ? (
+          <EmptyState
+            icon="car-outline"
+            title="Not a registered driver"
+            body="This account is not set up as a driver yet. An admin registers drivers in the portal."
+          />
         ) : (
           <>
-            {/* Going online is the one thing this screen is for, so it is the one big button. */}
-            {isOnline ? (
-              <View style={styles.onlineCard}>
-                <View style={styles.statusDotActive} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.onlineTitle}>You're online</Text>
-                  <Text style={styles.onlineSub}>Looking for ride requests near you</Text>
-                </View>
-                <TouchableOpacity onPress={() => toggleOnline(false)} disabled={toggling} hitSlop={8}>
-                  <Text style={styles.goOffline}>{toggling ? "…" : "Go offline"}</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <TouchableOpacity
-                style={[styles.goOnline, toggling && { opacity: 0.6 }]}
-                onPress={() => toggleOnline(true)}
-                disabled={toggling}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-              >
-                {toggling ? <ActivityIndicator color={color.onInk} /> : <Text style={styles.goOnlineText}>Go online</Text>}
-              </TouchableOpacity>
-            )}
+            {!driver.isApproved ? (
+              <Banner
+                tone="warn"
+                title="Waiting for approval"
+                body="An admin checks your documents before you can take rides."
+                style={styles.inset}
+              />
+            ) : null}
 
-            {locationNote ? <Text style={styles.locationNote}>{locationNote}</Text> : null}
+            <OnlineSwitch
+              online={isOnline}
+              busy={toggling}
+              onToggle={toggleOnline}
+              offlineHint="Go online to see ride requests near you."
+              onlineHint="Ride requests near you show below"
+              locationNote={locationNote}
+            />
 
-            {/* Today's Stats */}
-            <Text style={styles.sectionTitle}>Your stats</Text>
-            <View style={styles.statsGrid}>
-              {[
-                { label: "Rides", value: String(driver?.totalRides ?? 0), icon: "car-outline", color: color.ink },
-                { label: "Rating", value: driver?.rating ? driver.rating.toFixed(1) : "—", icon: "star-outline", color: color.ink },
-                { label: "Account", value: driver?.isApproved ? "Approved" : "Pending", icon: "shield-checkmark-outline", color: color.ink },
-              ].map((stat) => (
-                <View key={stat.label} style={styles.statCard}>
-                  <Ionicons name={stat.icon as never} size={20} color={stat.color} />
-                  <Text style={styles.statValue}>{stat.value}</Text>
-                  <Text style={styles.statLabel}>{stat.label}</Text>
-                </View>
-              ))}
-            </View>
+            <StatStrip
+              items={[
+                { label: "Rides", value: String(driver.totalRides ?? 0) },
+                { label: "Rating", value: driver.rating ? driver.rating.toFixed(1) : "New" },
+              ]}
+            />
 
-            {/* Active ride */}
             {activeRide && (
               <>
-                <Text style={styles.sectionTitle}>Current trip</Text>
-                <TouchableOpacity
-                  style={styles.activeCard}
-                  activeOpacity={0.85}
+                <SectionHeader title="Current trip" />
+                <CurrentJob
+                  stage={RIDE_STAGE[activeRide.status] ?? activeRide.status}
+                  title={activeRide.customer.name}
+                  detail={`To ${activeRide.dropoffAddress}`}
+                  amount={rands(activeRide.fareEstimate)}
                   onPress={() => router.push({ pathname: "/ride/[id]", params: { id: activeRide.id } })}
-                >
-                  <View style={styles.activeTop}>
-                    <View style={styles.activeBadge}><Text style={styles.activeBadgeText}>IN PROGRESS</Text></View>
-                    <Text style={styles.activeFare}>R{activeRide.fareEstimate}</Text>
-                  </View>
-                  <Text style={styles.activeRoute} numberOfLines={1}>→ {activeRide.dropoffAddress}</Text>
-                  <Text style={styles.activeCustomer}>{activeRide.customer.name}</Text>
-                </TouchableOpacity>
+                />
               </>
             )}
 
-            {/* Ride Requests */}
-            <Text style={styles.sectionTitle}>Ride requests</Text>
+            <SectionHeader title="Ride requests" />
             {!isOnline ? (
-              <View style={styles.emptyRequests}>
-                <Ionicons name="car-outline" size={48} color={color.subtle} />
-                <Text style={styles.offlineText}>Go online to see requests</Text>
-              </View>
+              <EmptyState
+                icon="moon-outline"
+                title="You are offline"
+                body="Customers cannot send you rides until you go online."
+                compact
+              />
             ) : rides.length === 0 ? (
-              <View style={styles.emptyRequests}>
-                <View style={styles.pulseDot} />
-                <Text style={styles.waitingText}>Waiting for requests...</Text>
-                <Text style={styles.waitingSub}>New ride requests will appear here</Text>
-              </View>
+              <EmptyState
+                icon="radio-outline"
+                title="Waiting for requests"
+                body="New ride requests near you appear here by themselves. Keep the app open."
+                compact
+              />
             ) : (
               rides.map((ride) => (
-                <View key={ride.id} style={styles.requestCard}>
-                  <View style={styles.requestTop}>
-                    <View style={styles.requestCustomer}>
-                      <View style={styles.custAvatar}>
-                        <Ionicons name="navigate" size={16} color={color.brand} />
-                      </View>
-                      <View>
-                        <Text style={styles.custName}>
-                          {ride.pickupDistanceKm !== null ? `${ride.pickupDistanceKm} km away` : "Nearby"}
-                        </Text>
-                        <Text style={styles.vehicleTag}>
-                          {ride.vehicleType} · {Number(ride.distanceKm).toFixed(1)} km trip
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={styles.requestFare}>R{Number(ride.fareEstimate).toFixed(2)}</Text>
-                  </View>
-                  {/* Suburbs only until the ride is accepted; the address comes with it. */}
-                  <View style={styles.routeBlock}>
-                    <View style={styles.routeRow}>
-                      <View style={styles.dotGreen} />
-                      <Text style={styles.routeText} numberOfLines={1}>{ride.pickupArea ?? "Pickup area not shown"}</Text>
-                    </View>
-                    <View style={styles.routeRow}>
-                      <View style={styles.dotRed} />
-                      <Text style={styles.routeText} numberOfLines={1}>{ride.dropoffArea ?? "Drop-off area not shown"}</Text>
-                    </View>
-                  </View>
-                  <TouchableOpacity style={styles.acceptBtn} onPress={() => acceptRide(ride.id)} activeOpacity={0.85}>
-                    <Text style={styles.acceptBtnText}>Accept ride</Text>
-                  </TouchableOpacity>
-                </View>
+                <JobCard
+                  key={ride.id}
+                  testID={`accept-${ride.id}`}
+                  title={ride.pickupDistanceKm !== null ? `${ride.pickupDistanceKm} km to pickup` : "Nearby"}
+                  subtitle={`${VEHICLE_LABEL[ride.vehicleType] ?? ride.vehicleType} · ${Number(ride.distanceKm).toFixed(1)} km trip · cash`}
+                  amount={rands(ride.fareEstimate)}
+                  /* Suburbs only until the ride is accepted; the address comes with it (RD-7). */
+                  stops={[
+                    { label: "Pickup", text: ride.pickupArea ?? "Area shown once you accept" },
+                    { label: "Drop-off", text: ride.dropoffArea ?? "Area shown once you accept" },
+                  ]}
+                  action={{
+                    title: "Accept ride",
+                    onPress: () => acceptRide(ride.id),
+                    loading: accepting === ride.id,
+                    disabled: accepting !== null && accepting !== ride.id,
+                  }}
+                />
               ))
             )}
           </>
@@ -312,133 +289,6 @@ function DriverDashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.canvas },
-  header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 8,
-  },
-  greeting: { fontSize: 20, fontWeight: "700", color: color.ink },
-  sub: { fontSize: 13, color: color.muted, marginTop: 2 },
-  loader: { flex: 1, alignItems: "center", justifyContent: "center" },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: color.brandSoft,
-    borderWidth: 1,
-    borderColor: color.brandSoft,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: { fontSize: 16, fontWeight: "800", color: color.brand },
-  notDriverCard: {
-    margin: 20, padding: 24, backgroundColor: color.surface, borderRadius: 16,
-    borderWidth: 1, borderColor: color.line, alignItems: "center", gap: 8,
-  },
-  notDriverTitle: { fontSize: 16, fontWeight: "700", color: color.ink },
-  notDriverSub: { fontSize: 13, color: color.muted, textAlign: "center", lineHeight: 19 },
-  onlineCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    marginHorizontal: 20,
-    marginTop: 8,
-    padding: 16,
-    borderRadius: 16,
-    backgroundColor: color.brandSoft,
-  },
-  statusDotActive: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.brand },
-  onlineTitle: { fontSize: 17, fontWeight: "700", color: color.ink },
-  onlineSub: { fontSize: 13, color: color.ink2, marginTop: 2 },
-  goOffline: { fontSize: 14, fontWeight: "700", color: color.ink, textDecorationLine: "underline" },
-  goOnline: {
-    marginHorizontal: 20,
-    marginTop: 8,
-    height: 60,
-    borderRadius: 16,
-    backgroundColor: color.ink,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  goOnlineText: { fontSize: 18, fontWeight: "800", color: color.onInk, letterSpacing: -0.2 },
-  locationNote: { color: color.warn, fontSize: 13, lineHeight: 18, marginHorizontal: 20, marginTop: 10 },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: color.ink,
-    paddingHorizontal: 20,
-    marginTop: 20,
-    marginBottom: 12,
-  },
-  statsGrid: {
-    flexDirection: "row",
-    paddingHorizontal: 16,
-    gap: 10,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: color.surface,
-    borderRadius: 12,
-    padding: 14,
-    alignItems: "center",
-    gap: 6,
-    borderWidth: 1,
-    borderColor: color.line,
-  },
-  statValue: { fontSize: 18, fontWeight: "700", color: color.ink },
-  statLabel: { fontSize: 11, color: color.muted },
-  emptyRequests: {
-    alignItems: "center",
-    justifyContent: "center",
-    marginHorizontal: 20,
-    paddingVertical: 40,
-    backgroundColor: color.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: color.line,
-    gap: 8,
-  },
-  pulseDot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: color.brand,
-  },
-  waitingText: { fontSize: 15, fontWeight: "600", color: color.ink2 },
-  waitingSub: { fontSize: 12, color: color.subtle },
-  offlineText: { fontSize: 14, color: color.subtle },
-  activeCard: {
-    marginHorizontal: 20, backgroundColor: color.brandSoft, borderRadius: 16,
-    borderWidth: 1, borderColor: color.brandSoft, padding: 16, gap: 6,
-  },
-  activeTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  activeBadge: { backgroundColor: color.brandSoft, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  activeBadgeText: { fontSize: 11, fontWeight: "700", color: color.brand },
-  activeFare: { fontSize: 18, fontWeight: "800", color: color.brand },
-  activeRoute: { fontSize: 14, color: color.ink, fontWeight: "600" },
-  activeCustomer: { fontSize: 12, color: color.muted },
-  requestCard: {
-    marginHorizontal: 20, marginBottom: 12, backgroundColor: color.surface, borderRadius: 16,
-    borderWidth: 1, borderColor: color.line, padding: 16, gap: 12,
-  },
-  requestTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  requestCustomer: { flexDirection: "row", alignItems: "center", gap: 10 },
-  custAvatar: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: color.line,
-    alignItems: "center", justifyContent: "center",
-  },
-  custAvatarText: { fontSize: 16, fontWeight: "800", color: color.ink2 },
-  custName: { fontSize: 14, fontWeight: "700", color: color.ink },
-  vehicleTag: { fontSize: 11, color: color.muted, marginTop: 2 },
-  requestFare: { fontSize: 20, fontWeight: "800", color: color.brand },
-  routeBlock: { gap: 8 },
-  routeRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  dotGreen: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.brand },
-  dotRed: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.danger },
-  routeText: { flex: 1, fontSize: 13, color: color.ink2 },
-  acceptBtn: { backgroundColor: color.brand, borderRadius: 12, paddingVertical: 13, alignItems: "center" },
-  acceptBtnText: { fontSize: 15, fontWeight: "800", color: color.onInk },
+  scroll: { paddingBottom: space.xxxl },
+  inset: { marginHorizontal: space.xl, marginTop: space.lg },
 });
