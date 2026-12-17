@@ -23,11 +23,14 @@ Every orange, dashed box is a placeholder. None may go to print as it is.
 | `[WhatsApp number]`, `[Phone number]`, `[Website address]` | Both, back panel | The contact details for registering |
 | `[QR code: link to …]` | Both, back panel | Where the QR code points (a WhatsApp link or a sign-up page), then put the code in its place |
 | `[Company name, reg. no.]` | Both, back panel | Who runs Community Ride. It is also who holds the details people register with, under POPIA |
-| `[__]%` | Drivers inside (Money); delivery inside (Money) | Our fee: a share of each completed trip, and a share of each delivery fee. The code has a default (`PricingConfig.platformFeePercent`), but no recorded decision sets it |
-| `[R___]` | Drivers inside; delivery inside | What an operator may owe before new work pauses. ADR 0002 and `OWED_LIMIT_RANDS` set R500: put that in if it stands |
 | `[R___ per order]` | Delivery inside (Money) | The delivery fee customers pay. It is set per shopping centre (`StoreComplex.deliveryFee`) and no figure is decided |
 | `[to agree with each shop]` | Delivery inside (Money) | How a shop gets paid for its goods. The rider collects the cash; the repository records nothing about passing the shop its share |
 | `[to decide]` | Delivery inside (Money) | What it costs a shop to join, if anything |
+
+Already decided and printed: our fee is 30% of each completed trip and of each delivery fee
+(the owner's decision, 15 December 2026; `PricingConfig.platformFeePercent`), and new work pauses
+when an operator owes more than R500 (`OWED_LIMIT_RANDS`). Change either and the pamphlets change
+with it (`AGENTS.md`, "State").
 
 ## Wording to confirm
 
