@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { FlatList, Image, RefreshControl, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -7,8 +7,9 @@ import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { api, sastDateTime } from "@/lib/request";
 import { TRIP_STATUS, type MyTrip } from "@/lib/trips";
+import { color, radius, space, type, rands } from "@/constants/theme";
+import { Badge, EmptyState, ErrorState, PageTitle, SectionHeader, Skeleton } from "@/components/ui";
 
-import { color } from "@/constants/theme";
 /** An upcoming event (GET /api/events). */
 interface PublicEvent {
   id: string;
@@ -23,13 +24,15 @@ interface PublicEvent {
 /**
  * Events near you, and the group trips you have asked for (docs/PLAN.md Phase
  * 3). The list is public; your own trips need you signed in, which this app
- * always is.
+ * always is. Until the first answer arrives the list shows placeholders, never
+ * "no events": an empty list that is only still loading told people there was nothing on.
  */
 export default function EventsScreen() {
   const router = useRouter();
   const { token } = useAuth();
   const [events, setEvents] = useState<PublicEvent[]>([]);
   const [trips, setTrips] = useState<MyTrip[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,6 +41,7 @@ export default function EventsScreen() {
     if (ev.ok && ev.data) setEvents(ev.data);
     if (mine.ok && mine.data) setTrips(mine.data.filter((t) => !["COMPLETED", "CANCELLED", "DECLINED", "NO_SHOW"].includes(t.status)));
     setError(ev.ok ? null : ev.error);
+    setLoaded(true);
   }, [token]);
 
   useFocusEffect(
@@ -55,68 +59,100 @@ export default function EventsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <FlatList
-        data={events}
+        data={loaded ? events : []}
         keyExtractor={(e) => e.id}
         contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.brand} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.ink} />}
         ListHeaderComponent={
           <View>
-            <Text style={styles.title}>Events</Text>
-            <Text style={styles.subtitle}>Say what you can pay for a seat. Operators going your way take the trip.</Text>
+            <PageTitle title="Events" subtitle="Say what you can pay for a seat. Operators going your way take the trip." />
             {trips.length > 0 && (
-              <View style={{ marginTop: 16 }}>
-                <Text style={styles.section}>My trips</Text>
-                {trips.map((t) => {
-                  const s = TRIP_STATUS[t.status] ?? { label: t.status, color: color.muted };
-                  return (
-                    <TouchableOpacity
-                      key={t.id}
-                      style={styles.tripCard}
-                      onPress={() => router.push({ pathname: "/trip/[id]", params: { id: t.id } } as never)}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.tripTitle}>
-                          {t.direction === "TO_EVENT" ? "To" : "Back from"} {t.event.title}
-                        </Text>
-                        <Text style={styles.muted}>
-                          {t.pickupPoint.name} · {t.seats} seat{t.seats === 1 ? "" : "s"} · R{t.pricePerSeat} each
-                        </Text>
-                      </View>
-                      <Text style={[styles.badge, { color: s.color, borderColor: s.color }]}>{s.label}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <>
+                <SectionHeader title="Your trips" style={styles.sectionTight} />
+                <View style={styles.cards}>
+                  {trips.map((t) => {
+                    const s = TRIP_STATUS[t.status] ?? { label: t.status, tone: "neutral" as const };
+                    return (
+                      <Pressable
+                        key={t.id}
+                        style={({ pressed }) => [styles.tripCard, pressed && styles.pressed]}
+                        onPress={() => router.push({ pathname: "/trip/[id]", params: { id: t.id } } as never)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t.direction === "TO_EVENT" ? "To" : "Back from"} ${t.event.title}. ${s.label}`}
+                      >
+                        <View style={{ flex: 1, gap: space.xs }}>
+                          <Badge label={s.label} tone={s.tone} />
+                          <Text style={type.bodyStrong}>
+                            {t.direction === "TO_EVENT" ? "To" : "Back from"} {t.event.title}
+                          </Text>
+                          <Text style={type.caption}>
+                            {t.pickupPoint.name} · {t.seats} seat{t.seats === 1 ? "" : "s"} · {rands(t.pricePerSeat)} each
+                          </Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={18} color={color.subtle} />
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
             )}
-            <Text style={[styles.section, { marginTop: 20 }]}>Coming up</Text>
-            {error && <Text style={styles.error}>{error}</Text>}
+            <SectionHeader title="Coming up" style={styles.sectionTight} />
+            {!loaded ? (
+              <View style={styles.cards} accessibilityLabel="Loading events" accessibilityRole="progressbar">
+                {[0, 1].map((i) => (
+                  <View key={i} style={styles.eventCard}>
+                    <Skeleton width={76} height={100} rounded={radius.md} />
+                    <View style={{ flex: 1, gap: space.sm }}>
+                      <Skeleton width="70%" height={16} />
+                      <Skeleton width="45%" height={13} />
+                      <Skeleton width="60%" height={13} />
+                    </View>
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </View>
         }
-        ListEmptyComponent={!error ? <Text style={styles.muted}>No events are listed yet.</Text> : undefined}
+        ListEmptyComponent={
+          !loaded ? undefined : error ? (
+            <ErrorState message={error} onRetry={refresh} compact />
+          ) : (
+            <EmptyState
+              icon="calendar-outline"
+              title="No events listed yet"
+              body="When a venue near you publishes an event, it shows here and you can ask for a seat."
+              compact
+            />
+          )
+        }
         renderItem={({ item }) => (
-          <TouchableOpacity
-            style={styles.eventCard}
+          <Pressable
+            style={({ pressed }) => [styles.eventCard, styles.cardsItem, pressed && styles.pressed]}
             onPress={() => router.push({ pathname: "/event/[slug]", params: { slug: item.slug } } as never)}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.title}, ${sastDateTime(item.startsAt)}, ${item.venue.name}`}
           >
             {item.hasPoster ? (
-              <Image source={{ uri: `${API_URL}/api/events/${item.slug}/poster` }} style={styles.poster} resizeMode="cover" />
+              <Image source={{ uri: `${API_URL}/api/events/${item.slug}/poster` }} style={styles.poster} resizeMode="cover" accessibilityIgnoresInvertColors />
             ) : (
               <View style={[styles.poster, styles.posterEmpty]}>
                 <Ionicons name="calendar" size={28} color={color.subtle} />
               </View>
             )}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.eventTitle} numberOfLines={2}>
-                {item.title}
-              </Text>
+            <View style={{ flex: 1, gap: space.xs }}>
               <Text style={styles.when}>{sastDateTime(item.startsAt)}</Text>
-              <Text style={styles.muted} numberOfLines={1}>
-                {item.venue.name}
-                {item.venue.area ? `, ${item.venue.area}` : ""}
-              </Text>
+              <Text style={type.heading} numberOfLines={2}>{item.title}</Text>
+              <View style={styles.venueRow}>
+                <Ionicons name="location-outline" size={14} color={color.muted} />
+                <Text style={[type.caption, { flex: 1 }]} numberOfLines={1}>
+                  {item.venue.name}
+                  {item.venue.area ? `, ${item.venue.area}` : ""}
+                </Text>
+              </View>
+              {item.ticketInfo ? <Text style={type.caption} numberOfLines={1}>{item.ticketInfo}</Text> : null}
             </View>
             <Ionicons name="chevron-forward" size={18} color={color.subtle} />
-          </TouchableOpacity>
+          </Pressable>
         )}
       />
     </SafeAreaView>
@@ -125,34 +161,31 @@ export default function EventsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.canvas },
-  list: { padding: 16, paddingBottom: 32 },
-  title: { color: color.ink, fontSize: 26, fontWeight: "800" },
-  subtitle: { color: color.muted, marginTop: 4, lineHeight: 20 },
-  section: { color: color.ink2, fontWeight: "700", fontSize: 13, textTransform: "uppercase", marginBottom: 8 },
+  list: { paddingBottom: space.xxxl },
+  sectionTight: { marginTop: space.xl },
+  cards: { paddingHorizontal: space.xl, gap: space.md },
+  cardsItem: { marginHorizontal: space.xl, marginBottom: space.md },
   tripCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: space.md,
     backgroundColor: color.surface,
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 8,
+    borderRadius: radius.lg,
+    padding: space.lg,
   },
-  tripTitle: { color: color.ink, fontWeight: "700" },
-  badge: { fontSize: 11, fontWeight: "700", borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, maxWidth: 130 },
   eventCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    backgroundColor: color.surface,
-    borderRadius: 12,
-    padding: 10,
-    marginBottom: 10,
+    gap: space.lg,
+    backgroundColor: color.canvas,
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: radius.lg,
+    padding: space.md,
   },
-  poster: { width: 72, height: 96, borderRadius: 8, backgroundColor: color.canvas },
+  pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
+  poster: { width: 76, height: 100, borderRadius: radius.md, backgroundColor: color.sunken },
   posterEmpty: { alignItems: "center", justifyContent: "center" },
-  eventTitle: { color: color.ink, fontWeight: "700", fontSize: 16 },
-  when: { color: color.brand, fontWeight: "600", marginTop: 4 },
-  muted: { color: color.muted, fontSize: 13, marginTop: 2 },
-  error: { color: color.danger, marginBottom: 8 },
+  when: { ...type.label, color: color.brand },
+  venueRow: { flexDirection: "row", alignItems: "center", gap: 4 },
 });

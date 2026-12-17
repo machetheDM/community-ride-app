@@ -1,22 +1,20 @@
 import React, { useState, useEffect, useCallback } from "react";
-import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
-  RefreshControl, ActivityIndicator,
-} from "react-native";
+import { View, Text, StyleSheet, Pressable, ScrollView, RefreshControl } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
-import { color, radius, space, type } from "@/constants/theme";
+import { color, radius, size, space, type } from "@/constants/theme";
+import { Badge, Banner, Card, FadeIn, PulseDot, SectionHeader, Skeleton } from "@/components/ui";
 
 /** What the app does, in the order people use it: a ride first, then food, shops and events. */
 const SERVICES = [
-  { id: "ride", label: "Ride", icon: "car-outline", route: "/ride/book" },
-  { id: "food", label: "Food", icon: "restaurant-outline", route: "/(tabs)/stores" },
-  { id: "shops", label: "Shops", icon: "basket-outline", route: "/(tabs)/stores" },
-  { id: "events", label: "Events", icon: "ticket-outline", route: "/(tabs)/events" },
+  { id: "ride", label: "Ride", hint: "Book a car now", icon: "car-sport", route: "/ride/book" },
+  { id: "food", label: "Food", hint: "Order a meal", icon: "restaurant", route: "/(tabs)/stores" },
+  { id: "shops", label: "Shops", hint: "Groceries and more", icon: "basket", route: "/(tabs)/stores" },
+  { id: "events", label: "Events", hint: "Group trips", icon: "ticket", route: "/(tabs)/events" },
 ] as const;
 
 const RIDE_STATUS_LABEL: Record<string, string> = {
@@ -50,6 +48,7 @@ export default function HomeScreen() {
   const [activeRide, setActiveRide] = useState<ActiveRide | null>(null);
   const [stores, setStores] = useState<StoreCard[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
@@ -63,8 +62,10 @@ export default function HomeScreen() {
       setActiveRide((rideJson.data?.items ?? [])[0] ?? null);
       const storeJson = await storeRes.json();
       if (storeJson.success) setStores(storeJson.data);
+      setFailed(false);
     } catch {
       setActiveRide(null);
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -80,130 +81,135 @@ export default function HomeScreen() {
 
   const firstName = user?.name?.split(" ")[0];
 
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loader}>
-          <ActivityIndicator size="large" color={color.ink} />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: space.xxl }}
+        contentContainerStyle={{ paddingBottom: space.xxxl }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.ink} />}
       >
         <View style={styles.header}>
           <Text style={styles.wordmark}>Community Ride</Text>
-          <TouchableOpacity
+          <Pressable
             style={styles.avatar}
             onPress={() => router.push("/(tabs)/profile" as never)}
+            accessibilityRole="button"
             accessibilityLabel="Your profile"
           >
             <Text style={styles.avatarText}>{user?.name?.charAt(0).toUpperCase() ?? "?"}</Text>
-          </TouchableOpacity>
+          </Pressable>
         </View>
 
-        <Text style={styles.hello}>{firstName ? `Hi ${firstName}, where to?` : "Where to?"}</Text>
+        <Text style={styles.hello} accessibilityRole="header">
+          {firstName ? `Hi ${firstName},\nwhere to?` : "Where to?"}
+        </Text>
 
-        <TouchableOpacity
-          style={styles.whereTo}
+        <Pressable
+          style={({ pressed }) => [styles.whereTo, pressed && { backgroundColor: color.sunken }]}
           onPress={() => router.push("/ride/book" as never)}
-          activeOpacity={0.85}
           accessibilityRole="button"
+          accessibilityLabel="Where to? Book a ride"
         >
-          <Ionicons name="search" size={20} color={color.ink} />
-          <Text style={styles.whereToText}>Where to?</Text>
-          <View style={styles.nowPill}>
-            <Ionicons name="time-outline" size={14} color={color.ink} />
-            <Text style={styles.nowText}>Now</Text>
+          <View style={styles.whereToIcon}>
+            <Ionicons name="search" size={18} color={color.onInk} />
           </View>
-        </TouchableOpacity>
+          <Text style={styles.whereToText}>Where to?</Text>
+          <Ionicons name="arrow-forward" size={20} color={color.ink} />
+        </Pressable>
+
+        {failed ? (
+          <Banner
+            tone="danger"
+            title="Could not reach Community Ride"
+            body="Pull down to try again."
+            style={styles.banner}
+          />
+        ) : null}
+
+        {activeRide && (
+          <FadeIn>
+            <Card
+              tone="ink"
+              style={styles.liveCard}
+              onPress={() => router.push({ pathname: "/ride/[id]", params: { id: activeRide.id } })}
+              accessibilityLabel={`${RIDE_STATUS_LABEL[activeRide.status] ?? activeRide.status}. Open your ride.`}
+            >
+              <PulseDot tone="live" />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.liveTitle}>{RIDE_STATUS_LABEL[activeRide.status] ?? activeRide.status}</Text>
+                <Text style={styles.liveSub} numberOfLines={1}>To {activeRide.dropoffAddress}</Text>
+                {activeRide.driver && <Text style={styles.liveSub}>{activeRide.driver.user.name}</Text>}
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={color.onInk} />
+            </Card>
+          </FadeIn>
+        )}
 
         <View style={styles.services}>
           {SERVICES.map((s) => (
-            <TouchableOpacity
+            <Pressable
               key={s.id}
-              style={styles.service}
-              activeOpacity={0.8}
+              style={({ pressed }) => [styles.service, pressed && styles.servicePressed]}
               onPress={() => router.push(s.route as never)}
+              accessibilityRole="button"
+              accessibilityLabel={`${s.label}. ${s.hint}`}
             >
-              <View style={styles.serviceTile}>
-                <Ionicons name={s.icon as never} size={26} color={color.ink} />
+              <Ionicons name={s.icon as never} size={26} color={color.ink} />
+              <View>
+                <Text style={styles.serviceLabel}>{s.label}</Text>
+                <Text style={styles.serviceHint} numberOfLines={1}>{s.hint}</Text>
               </View>
-              <Text style={styles.serviceLabel}>{s.label}</Text>
-            </TouchableOpacity>
+            </Pressable>
           ))}
         </View>
 
-        {activeRide && (
-          <TouchableOpacity
-            style={styles.liveCard}
-            activeOpacity={0.9}
-            onPress={() => router.push({ pathname: "/ride/[id]", params: { id: activeRide.id } })}
-          >
-            <View style={styles.liveDot} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.liveTitle}>{RIDE_STATUS_LABEL[activeRide.status] ?? activeRide.status}</Text>
-              <Text style={styles.liveSub} numberOfLines={1}>To {activeRide.dropoffAddress}</Text>
-              {activeRide.driver && <Text style={styles.liveSub}>{activeRide.driver.user.name}</Text>}
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={color.onInk} />
-          </TouchableOpacity>
-        )}
-
-        <TouchableOpacity
-          style={styles.eventsCard}
-          activeOpacity={0.9}
-          onPress={() => router.push("/(tabs)/events" as never)}
-        >
+        <Card tone="brand" style={styles.eventsCard} onPress={() => router.push("/(tabs)/events" as never)}>
           <View style={{ flex: 1 }}>
             <Text style={styles.eventsOverline}>Group trips</Text>
             <Text style={styles.eventsTitle}>Going to an event?</Text>
-            <Text style={styles.eventsBody}>Share a minibus with others from your area. You say what you can pay a seat.</Text>
+            <Text style={styles.eventsBody}>Share a minibus with people from your area. You say what you can pay for a seat.</Text>
           </View>
           <View style={styles.eventsArrow}>
-            <Ionicons name="arrow-forward" size={20} color={color.ink} />
+            <Ionicons name="arrow-forward" size={20} color={color.onInk} />
           </View>
-        </TouchableOpacity>
+        </Card>
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Order from nearby</Text>
-          <TouchableOpacity onPress={() => router.push("/(tabs)/stores" as never)} hitSlop={8}>
-            <Text style={styles.seeAll}>See all</Text>
-          </TouchableOpacity>
-        </View>
+        <SectionHeader title="Order from nearby" action="See all" onAction={() => router.push("/(tabs)/stores" as never)} />
 
-        {stores.length === 0 ? (
-          <Text style={styles.emptyText}>No stores deliver here yet.</Text>
+        {loading ? (
+          <View style={styles.storeRow}>
+            {[0, 1].map((i) => (
+              <View key={i} style={styles.storeCard}>
+                <Skeleton height={112} rounded={radius.lg} />
+                <Skeleton width="70%" height={14} style={{ marginTop: space.md }} />
+                <Skeleton width="50%" height={12} style={{ marginTop: space.sm }} />
+              </View>
+            ))}
+          </View>
+        ) : stores.length === 0 ? (
+          <Text style={styles.emptyText}>No stores deliver here yet. When a store near you joins, it shows up here.</Text>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.storeRow}>
             {stores.slice(0, 8).map((s) => (
-              <TouchableOpacity
+              <Pressable
                 key={s.id}
-                style={styles.storeCard}
-                activeOpacity={0.85}
+                style={({ pressed }) => [styles.storeCard, pressed && { opacity: 0.85 }]}
                 onPress={() => router.push({ pathname: "/store/[id]", params: { id: s.id } })}
+                accessibilityRole="button"
+                accessibilityLabel={`${s.name}, ${s.isOpen ? "open" : "closed"}, rated ${Number(s.rating).toFixed(1)}`}
               >
                 <View style={[styles.storeArt, !s.isOpen && styles.storeArtClosed]}>
                   <Text style={styles.storeInitial}>{s.name.charAt(0).toUpperCase()}</Text>
-                  {!s.isOpen && (
-                    <View style={styles.closedTag}><Text style={styles.closedTagText}>Closed</Text></View>
-                  )}
+                  {!s.isOpen && <View style={styles.closedTag}><Badge label="Closed" tone="ink" /></View>}
                 </View>
                 <Text style={styles.storeName} numberOfLines={1}>{s.name}</Text>
-                <Text style={styles.storeMeta} numberOfLines={1}>
-                  {s.categories[0]?.name ?? "Store"} · R{Number(s.deliveryFee).toFixed(0)} delivery
-                </Text>
-                <View style={styles.ratingRow}>
+                <View style={styles.storeMetaRow}>
                   <Ionicons name="star" size={12} color={color.ink} />
-                  <Text style={styles.rating}>{Number(s.rating).toFixed(1)}</Text>
+                  <Text style={styles.storeMeta} numberOfLines={1}>
+                    {Number(s.rating).toFixed(1)} · {s.categories[0]?.name ?? "Store"} · R{Number(s.deliveryFee).toFixed(0)} delivery
+                  </Text>
                 </View>
-              </TouchableOpacity>
+              </Pressable>
             ))}
           </ScrollView>
         )}
@@ -214,132 +220,102 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.canvas },
-  loader: { flex: 1, alignItems: "center", justifyContent: "center" },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: space.xl,
-    paddingTop: space.md,
+    paddingTop: space.sm,
   },
-  wordmark: { fontSize: 18, fontWeight: "800", letterSpacing: -0.4, color: color.ink },
+  wordmark: { fontSize: 17, fontWeight: "800", letterSpacing: -0.4, color: color.ink },
   avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: color.surface,
+    width: size.touch,
+    height: size.touch,
+    borderRadius: size.touch / 2,
+    backgroundColor: color.ink,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { fontSize: 15, fontWeight: "700", color: color.ink },
-  hello: { ...type.display, paddingHorizontal: space.xl, marginTop: space.xl },
+  avatarText: { fontSize: 16, fontWeight: "800", color: color.onInk },
+  hello: { ...type.display, paddingHorizontal: space.xl, marginTop: space.lg },
   whereTo: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
     backgroundColor: color.surface,
     marginHorizontal: space.xl,
-    marginTop: space.lg,
-    paddingLeft: space.lg,
-    paddingRight: space.sm,
-    height: 56,
-    borderRadius: radius.pill,
+    marginTop: space.xl,
+    paddingHorizontal: space.sm,
+    paddingRight: space.lg,
+    height: 60,
+    borderRadius: radius.lg,
   },
-  whereToText: { flex: 1, fontSize: 18, fontWeight: "600", color: color.ink },
-  nowPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: color.canvas,
-    paddingHorizontal: space.md,
-    height: 38,
-    borderRadius: radius.pill,
-  },
-  nowText: { fontSize: 14, fontWeight: "600", color: color.ink },
-  services: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: space.xl,
-    marginTop: space.xxl,
-  },
-  service: { alignItems: "center", width: "23%" },
-  serviceTile: {
-    width: "100%",
-    aspectRatio: 1.15,
+  whereToIcon: {
+    width: size.touch,
+    height: size.touch,
     borderRadius: radius.md,
-    backgroundColor: color.surface,
+    backgroundColor: color.ink,
     alignItems: "center",
     justifyContent: "center",
   },
-  serviceLabel: { marginTop: space.sm, fontSize: 13, fontWeight: "600", color: color.ink },
-  liveCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    backgroundColor: color.ink,
-    marginHorizontal: space.xl,
-    marginTop: space.xxl,
-    padding: space.lg,
-    borderRadius: radius.lg,
-  },
-  liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.live },
+  whereToText: { flex: 1, fontSize: 18, fontWeight: "700", color: color.ink },
+  banner: { marginHorizontal: space.xl, marginTop: space.lg },
+  liveCard: { flexDirection: "row", alignItems: "center", gap: space.md, marginHorizontal: space.xl, marginTop: space.lg },
   liveTitle: { fontSize: 16, fontWeight: "700", color: color.onInk },
   liveSub: { fontSize: 13, color: color.onInkMuted, marginTop: 2 },
+  services: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space.md,
+    paddingHorizontal: space.xl,
+    marginTop: space.xl,
+  },
+  service: {
+    flexBasis: "47%",
+    flexGrow: 1,
+    gap: space.md,
+    padding: space.lg,
+    minHeight: 104,
+    borderRadius: radius.lg,
+    backgroundColor: color.surface,
+    justifyContent: "space-between",
+  },
+  servicePressed: { backgroundColor: color.sunken, transform: [{ scale: 0.98 }] },
+  serviceLabel: { fontSize: 16, fontWeight: "800", color: color.ink },
+  serviceHint: { ...type.caption, marginTop: 2 },
   eventsCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.lg,
-    backgroundColor: color.brandSoft,
     marginHorizontal: space.xl,
-    marginTop: space.xxl,
+    marginTop: space.lg,
     padding: space.xl,
-    borderRadius: radius.lg,
   },
   eventsOverline: { ...type.overline, color: color.brand },
   eventsTitle: { ...type.title, marginTop: space.xs },
   eventsBody: { ...type.body, marginTop: space.xs },
   eventsArrow: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: color.canvas,
+    width: size.touch,
+    height: size.touch,
+    borderRadius: size.touch / 2,
+    backgroundColor: color.brand,
     alignItems: "center",
     justifyContent: "center",
   },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "baseline",
-    paddingHorizontal: space.xl,
-    marginTop: space.xxl,
-    marginBottom: space.md,
-  },
-  sectionTitle: type.title,
-  seeAll: { fontSize: 14, fontWeight: "600", color: color.ink, textDecorationLine: "underline" },
-  emptyText: { ...type.body, paddingHorizontal: space.xl },
-  storeRow: { paddingHorizontal: space.xl, gap: space.md },
-  storeCard: { width: 168 },
+  emptyText: { ...type.body, color: color.muted, paddingHorizontal: space.xl },
+  storeRow: { flexDirection: "row", paddingHorizontal: space.xl, gap: space.md },
+  storeCard: { width: 176 },
   storeArt: {
-    height: 104,
-    borderRadius: radius.md,
+    height: 112,
+    borderRadius: radius.lg,
     backgroundColor: color.sunken,
     alignItems: "center",
     justifyContent: "center",
   },
-  storeArtClosed: { opacity: 0.55 },
+  storeArtClosed: { opacity: 0.6 },
   storeInitial: { fontSize: 40, fontWeight: "800", color: color.ink, letterSpacing: -1 },
-  closedTag: {
-    position: "absolute",
-    left: space.sm,
-    top: space.sm,
-    backgroundColor: color.ink,
-    paddingHorizontal: space.sm,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
-  },
-  closedTagText: { fontSize: 11, fontWeight: "700", color: color.onInk },
+  closedTag: { position: "absolute", left: space.sm, top: space.sm },
   storeName: { marginTop: space.sm, fontSize: 15, fontWeight: "700", color: color.ink },
-  storeMeta: { ...type.caption, marginTop: 2 },
-  ratingRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
-  rating: { fontSize: 12, fontWeight: "600", color: color.ink },
+  storeMetaRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  storeMeta: { ...type.caption, flex: 1 },
 });
