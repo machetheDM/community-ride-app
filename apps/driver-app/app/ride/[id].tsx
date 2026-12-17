@@ -129,7 +129,8 @@ export default function DriverRideScreen() {
       if (!res.ok || !json.success) throw new Error(json.error ?? "Failed");
       await fetchRide();
       if (action.next === "COMPLETED") {
-        Alert.alert("Trip complete!", `You earned R${ride.fareEstimate}`, [
+        // The fare, as the server priced it: "earned" was wrong, since the platform fee is owed on it.
+        Alert.alert("Trip complete", `Fare ${rands(ride.fareActual ?? ride.fareEstimate)}, paid to you in cash.`, [
           { text: "Done", onPress: () => router.replace("/(tabs)") },
         ]);
       }
