@@ -214,7 +214,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   ];
 
   return (
-    <div className="p-8 space-y-6">
+    <div className="px-4 py-6 sm:px-6 lg:p-8 space-y-6">
       <Link href="/dashboard/events" className="inline-flex items-center gap-1 text-sm text-muted hover:text-brand">
         <ArrowLeft size={14} /> Events
       </Link>

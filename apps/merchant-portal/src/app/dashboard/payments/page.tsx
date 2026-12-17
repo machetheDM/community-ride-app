@@ -126,7 +126,7 @@ export default async function PaymentsPage() {
   ];
 
   return (
-    <div className="p-8">
+    <div className="px-4 py-6 sm:px-6 lg:p-8">
       <PageHeader title="Payments" subtitle={`${payments.length} transactions`} />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">

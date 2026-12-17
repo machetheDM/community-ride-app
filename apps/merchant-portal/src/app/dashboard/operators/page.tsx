@@ -62,7 +62,7 @@ export default async function OperatorsPage() {
   const totalOwed = rows.reduce((sum, o) => sum + Math.max(0, o.owed), 0);
 
   return (
-    <div className="p-8 space-y-8">
+    <div className="px-4 py-6 sm:px-6 lg:p-8 space-y-8">
       <PageHeader
         title="Operators"
         subtitle={`${waiting} document${waiting === 1 ? "" : "s"} waiting for a check · ${rands(totalOwed)} owed in fees · paused above ${rands(OWED_LIMIT_RANDS)}`}

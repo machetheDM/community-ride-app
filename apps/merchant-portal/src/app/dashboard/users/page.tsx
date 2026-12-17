@@ -1,4 +1,4 @@
-import { Users, Wallet } from "lucide-react";
+import { Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
 import { auditAdminRead } from "@/lib/audit";
@@ -8,29 +8,20 @@ import { Badge } from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
 import { DataTable } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { StatCard } from "@/components/ui/StatCard";
 
 export const metadata = { title: "Users" };
 export const dynamic = "force-dynamic";
 
-const roleColors: Record<string, { variant: "default" | "success" | "warning" | "danger" | "info" | "neutral"; iconColor: string }> = {
-  CUSTOMER: { variant: "info", iconColor: "text-info" },
-  DRIVER: { variant: "success", iconColor: "text-ok" },
-  RIDER: { variant: "warning", iconColor: "text-warn" },
-  MERCHANT: { variant: "default", iconColor: "text-brand" },
-  ADMIN: { variant: "danger", iconColor: "text-violet" },
+/** Roles read as words, not colours: red said "error" to an admin reading "ADMIN". */
+const roleLabel: Record<string, string> = {
+  CUSTOMER: "Customer",
+  DRIVER: "Driver",
+  RIDER: "Rider",
+  MERCHANT: "Merchant",
+  ADMIN: "Admin",
 };
 
-// Badge variants and StatCard colours are separate vocabularies. Feeding a Badge
-// variant straight into StatCard leaves colorMap[color] undefined and throws on
-// render, so roles map to StatCard's palette explicitly.
-const roleStatColor: Record<string, "amber" | "blue" | "emerald" | "purple" | "red" | "cyan"> = {
-  CUSTOMER: "blue",
-  DRIVER: "emerald",
-  RIDER: "amber",
-  MERCHANT: "amber",
-  ADMIN: "purple",
-};
+const ROLE_ORDER = ["CUSTOMER", "DRIVER", "RIDER", "MERCHANT", "ADMIN"];
 
 export default async function UsersPage() {
   // Every user's phone number: ADMIN only, and the view is recorded.
@@ -47,7 +38,6 @@ export default async function UsersPage() {
       role: true,
       isVerified: true,
       isActive: true,
-      walletBalance: true,
       _count: { select: { rides: true, orders: true } },
     },
   });
@@ -60,8 +50,6 @@ export default async function UsersPage() {
     },
     {} as Record<string, number>
   );
-
-  const totalWallet = users.reduce((sum, u) => sum + Number(u.walletBalance), 0);
 
   const columns = [
     {
@@ -88,10 +76,7 @@ export default async function UsersPage() {
       key: "role",
       header: "Role",
       align: "center" as const,
-      cell: (user: typeof users[number]) => {
-        const config = roleColors[user.role] ?? { variant: "neutral" as const, iconColor: "text-muted" };
-        return <Badge variant={config.variant}>{user.role}</Badge>;
-      },
+      cell: (user: typeof users[number]) => <Badge variant="default">{roleLabel[user.role] ?? user.role}</Badge>,
     },
     {
       key: "verified",
@@ -129,27 +114,23 @@ export default async function UsersPage() {
         <span className="text-ink font-medium text-sm">{user._count.orders}</span>
       ),
     },
-    {
-      key: "wallet",
-      header: "Wallet",
-      align: "right" as const,
-      cell: (user: typeof users[number]) => (
-        <span className="text-ink font-medium">R {Number(user.walletBalance).toFixed(2)}</span>
-      ),
-    },
   ];
 
   return (
-    <div className="p-8">
+    <div className="px-4 py-6 sm:px-6 lg:p-8">
       <PageHeader title="Users" subtitle={`${users.length} users registered`} />
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
-        <StatCard label="Total Users" value={users.length.toString()} icon={Users} color="blue" />
-        <StatCard label="Total Wallet" value={`R ${totalWallet.toFixed(2)}`} icon={Wallet} color="emerald" />
-        {Object.entries(roleCounts).map(([role, count]) => (
-          <StatCard key={role} label={role} value={count.toString()} icon={Users} color={roleStatColor[role] ?? "cyan"} />
+      {/* One strip of counts instead of seven cards. The wallet total and column are gone:
+          there is no wallet (cash only, AGENTS.md non-negotiable 2), so a balance is not a
+          feature to show. */}
+      <dl className="flex flex-wrap gap-x-8 gap-y-3 mb-6 rounded-xl border border-line bg-canvas px-5 py-4">
+        {ROLE_ORDER.filter((r) => roleCounts[r]).map((role) => (
+          <div key={role}>
+            <dt className="text-xs text-muted">{roleLabel[role]}s</dt>
+            <dd className="text-xl font-semibold text-ink tabular-nums">{roleCounts[role]}</dd>
+          </div>
         ))}
-      </div>
+      </dl>
 
       <Card padding="none">
         <DataTable

@@ -19,6 +19,17 @@ const statusBadge: Record<string, string> = {
   CANCELLED: "bg-danger-soft text-danger border-danger/25",
 };
 
+/** What each state means to the person behind the counter. */
+const statusLabel: Record<string, string> = {
+  PENDING: "New",
+  CONFIRMED: "Accepted",
+  PREPARING: "Preparing",
+  READY_FOR_PICKUP: "Ready for pickup",
+  OUT_FOR_DELIVERY: "Out for delivery",
+  DELIVERED: "Delivered",
+  CANCELLED: "Cancelled",
+};
+
 function timeAgo(date: Date) {
   const mins = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
   if (mins < 1) return "just now";
@@ -51,10 +62,10 @@ export default async function OrdersPage() {
   const past = orders.filter((o) => !ACTIVE_STATUSES.includes(o.status as never));
 
   return (
-    <div className="p-8">
+    <div className="px-4 py-6 sm:px-6 lg:p-8">
       <AutoRefresh />
 
-      <div className="mb-8 flex items-center justify-between">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-ink">Orders</h1>
           <p className="text-muted text-sm mt-1">
@@ -70,9 +81,11 @@ export default async function OrdersPage() {
       {/* Active orders */}
       {active.length === 0 ? (
         <div className="bg-canvas border border-line rounded-xl p-12 flex flex-col items-center gap-3">
-          <Package size={40} className="text-subtle" />
-          <p className="text-muted text-sm">No active orders right now</p>
-          <p className="text-subtle text-xs">New orders will appear here automatically</p>
+          <span className="w-14 h-14 rounded-full bg-surface flex items-center justify-center">
+            <Package size={26} className="text-ink" aria-hidden />
+          </span>
+          <p className="text-ink font-semibold">No orders waiting</p>
+          <p className="text-muted text-sm text-center max-w-xs">New orders appear here by themselves. Keep this page open and you will see them come in.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
@@ -90,8 +103,8 @@ export default async function OrdersPage() {
                     </p>
                   </div>
                 </div>
-                <span className={`text-[11px] px-2 py-1 rounded-md font-semibold border shrink-0 ${statusBadge[order.status] ?? "bg-sunken text-ink-2"}`}>
-                  {order.status.replace(/_/g, " ")}
+                <span className={`text-xs px-2 py-1 rounded-md font-semibold border shrink-0 ${statusBadge[order.status] ?? "bg-sunken text-ink-2"}`}>
+                  {statusLabel[order.status] ?? order.status}
                 </span>
               </div>
 
@@ -117,8 +130,8 @@ export default async function OrdersPage() {
 
               <div className="flex items-center justify-between gap-3 p-4 bg-sunken border-t border-line">
                 <div>
-                  <p className="text-muted text-[11px] uppercase tracking-wide">Total</p>
-                  <p className="text-ink font-bold">R {Number(order.total).toFixed(2)}</p>
+                  <p className="text-muted text-xs uppercase tracking-wide">Total</p>
+                  <p className="text-ink font-bold text-lg tabular-nums">R {Number(order.total).toFixed(2)}</p>
                 </div>
                 <OrderActions orderId={order.id} status={order.status} />
               </div>
@@ -130,7 +143,7 @@ export default async function OrdersPage() {
       {/* Past orders */}
       {past.length > 0 && (
         <div className="mt-10">
-          <h2 className="text-sm font-semibold text-ink-2 mb-3">Recent History</h2>
+          <h2 className="text-sm font-semibold text-ink-2 mb-3">Earlier orders</h2>
           <div className="bg-canvas border border-line rounded-xl divide-y divide-line">
             {past.slice(0, 15).map((order) => (
               <div key={order.id} className="flex items-center justify-between p-4 gap-3">
@@ -139,8 +152,8 @@ export default async function OrdersPage() {
                   <p className="text-muted text-xs">{timeAgo(order.createdAt)} · {order.items.length} items</p>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className={`text-[11px] px-2 py-1 rounded-md font-semibold border ${statusBadge[order.status] ?? "bg-sunken text-ink-2"}`}>
-                    {order.status.replace(/_/g, " ")}
+                  <span className={`text-xs px-2 py-1 rounded-md font-semibold border ${statusBadge[order.status] ?? "bg-sunken text-ink-2"}`}>
+                    {statusLabel[order.status] ?? order.status}
                   </span>
                   <span className="text-muted text-sm w-20 text-right">R {Number(order.total).toFixed(2)}</span>
                 </div>
