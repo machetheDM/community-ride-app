@@ -97,6 +97,18 @@ try {
     sessionId
   );
   if (broken.result.value.length) throw new Error(`Images did not load: ${broken.result.value.join(", ")}`);
+  // A panel clips what does not fit (overflow: hidden), so text that runs long would vanish
+  // from the print without a word. Refuse to print instead.
+  const overflowing = await send(
+    "Runtime.evaluate",
+    {
+      expression:
+        "[...document.querySelectorAll('.panel')].map((p, i) => [i + 1, p.scrollHeight - p.clientHeight]).filter(([, over]) => over > 1).map(([i, over]) => `panel ${i} by ${over}px`)",
+      returnByValue: true,
+    },
+    sessionId
+  );
+  if (overflowing.result.value.length) throw new Error(`Text runs off the page: ${overflowing.result.value.join(", ")}`);
 
   const { data } = await send(
     "Page.printToPDF",

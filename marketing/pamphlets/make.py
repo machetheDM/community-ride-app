@@ -8,8 +8,8 @@ Bahnschrift and Segoe UI, which ship with Windows; elsewhere the browser substit
 other fonts and the layout must be checked again.
 
 The screenshots come from the app running locally on fictional demo data. Every rand
-amount on them is covered, because fares, fees and delivery prices are not set yet
-and a printed amount would read as a promise. The cut list below says exactly what
+amount on them is covered, because fares and delivery prices are not set yet and a
+printed amount would read as a promise. The one exception is the decided R500 owed limit. The cut list below says exactly what
 each committed image is, so it can be cut again from fresh screenshots.
 """
 
@@ -36,7 +36,9 @@ CUTS: dict[str, tuple[str, tuple[int, int, int, int], list[tuple[int, int, int, 
     "driver-home": ("after/driver-02-home.png", (0, 0, 780, 1240), []),
     "driver-request": ("flows/03-ride-driver-request.png", (0, 0, 780, 1095), [(540, 755, 725, 830)]),
     "driver-complete": ("flows/06-ride-driver-complete.png", (0, 0, 780, 1095), [(540, 910, 725, 985)]),
-    "driver-fees": ("after/driver-04-earnings.png", (38, 804, 743, 1016), [(65, 888, 220, 940), (329, 946, 416, 984)]),
+    # The R500.00 owed limit stays visible: it is decided (OWED_LIMIT_RANDS) and the page prints it.
+    # The balance above it is a demo amount and stays covered.
+    "driver-fees": ("after/driver-04-earnings.png", (38, 804, 743, 1016), [(65, 888, 220, 940)]),
     "events-passenger": ("after/customer-06-events.png", (0, 0, 780, 790), [(55, 380, 107, 412)]),
     # Delivery
     "customer-code": ("flows/08-order-customer-code.png", (0, 0, 780, 715), []),

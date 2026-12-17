@@ -600,3 +600,27 @@ strong {
 .mb-0 { margin-bottom: 0; }
 .mb-2 { margin-bottom: 3mm; }
 .mb-3 { margin-bottom: 4.5mm; }
+
+/* ─── A question people ask, answered ──────────────────── */
+
+.faq {
+  margin: 0 0 3mm;
+}
+
+.faq dt {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 10pt;
+  color: var(--ink);
+  margin-bottom: 0.8mm;
+}
+
+.faq dd {
+  margin: 0 0 2.4mm;
+  font-size: 8.8pt;
+  line-height: 1.38;
+}
+
+.faq dd:last-child {
+  margin-bottom: 0;
+}
