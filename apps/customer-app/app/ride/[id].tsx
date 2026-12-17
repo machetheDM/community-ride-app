@@ -1,8 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import {
-  View, Text, StyleSheet, TouchableOpacity,
-  ActivityIndicator, Alert, Linking, ScrollView,
-} from "react-native";
+import { Alert, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -11,15 +8,16 @@ import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
+import { color, radius, size, space, type, rands } from "@/constants/theme";
+import { Badge, Button, Card, EmptyState, IconButton, KeyValue, PulseDot, Skeleton } from "@/components/ui";
 
-import { color } from "@/constants/theme";
 const STAGES = ["REQUESTED", "ACCEPTED", "DRIVER_ARRIVED", "IN_PROGRESS", "COMPLETED"];
 
 const STAGE_META: Record<string, { label: string; sub: string; icon: string }> = {
-  REQUESTED:      { label: "Finding your driver", sub: "Connecting you with a nearby driver…", icon: "search" },
+  REQUESTED:      { label: "Finding your driver", sub: "Asking drivers near you. This usually takes a minute or two", icon: "search" },
   ACCEPTED:       { label: "Driver on the way",    sub: "Your driver is heading to pickup",     icon: "car" },
   DRIVER_ARRIVED: { label: "Driver has arrived",   sub: "Meet your driver at the pickup point", icon: "location" },
-  IN_PROGRESS:    { label: "On your way",          sub: "Enjoy your ride!",                     icon: "navigate" },
+  IN_PROGRESS:    { label: "On your way",          sub: "Sit back. Pay the driver in cash at the end",                     icon: "navigate" },
   COMPLETED:      { label: "Ride completed",       sub: "Thanks for riding with us",            icon: "checkmark-circle" },
   CANCELLED:      { label: "Ride cancelled",       sub: "This ride was cancelled",              icon: "close-circle" },
 };
@@ -140,21 +138,26 @@ export default function RideDetailScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loader}><ActivityIndicator size="large" color={color.brand} /></View>
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <View style={styles.pad} accessibilityLabel="Loading your ride" accessibilityRole="progressbar">
+          <Skeleton height={200} rounded={radius.lg} />
+          <Skeleton height={96} rounded={radius.lg} />
+          <Skeleton height={120} rounded={radius.lg} />
+        </View>
       </SafeAreaView>
     );
   }
 
   if (!ride) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.loader}>
-          <Text style={styles.errorText}>Ride not found</Text>
-          <TouchableOpacity style={styles.homeBtn} onPress={() => router.replace("/(tabs)")}>
-            <Text style={styles.homeBtnText}>Go Home</Text>
-          </TouchableOpacity>
-        </View>
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <EmptyState
+          icon="car-outline"
+          tone="danger"
+          title="Could not open this ride"
+          body="Check your connection and try again."
+          action={{ title: "Back to home", onPress: () => router.replace("/(tabs)") }}
+        />
       </SafeAreaView>
     );
   }
@@ -162,153 +165,142 @@ export default function RideDetailScreen() {
   const meta = STAGE_META[ride.status] ?? STAGE_META.REQUESTED;
   const currentStageIdx = STAGES.indexOf(ride.status);
   const isCancelled = ride.status === "CANCELLED";
+  const isDone = ride.status === "COMPLETED";
+  const live = !isCancelled && !isDone;
   const canCancel = ride.status === "REQUESTED" || ride.status === "ACCEPTED";
+  const STEP_SHORT = ["Requested", "Driver coming", "Arrived", "On the way"];
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-        {/* Live route. Hidden once the ride is over — a finished trip does not need
+    <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.pad}>
+        {/* Live route. Hidden once the ride is over: a finished trip does not need
             a tracking map, and the driver marker would be stale. */}
-        {ride.pickupLat && ride.dropoffLat && !isCancelled && ride.status !== "COMPLETED" ? (
+        {ride.pickupLat && ride.dropoffLat && live ? (
           <RouteMap
             style={styles.map}
             pickup={{ lat: ride.pickupLat, lng: ride.pickupLng }}
             dropoff={{ lat: ride.dropoffLat, lng: ride.dropoffLng }}
             polyline={polyline}
-            driver={
-              ride.driver?.location ?? null
-            }
+            driver={ride.driver?.location ?? null}
           />
         ) : null}
 
-        {/* Status hero */}
-        <View style={[styles.hero, isCancelled && styles.heroCancelled]}>
-          <View style={[styles.heroIcon, isCancelled && { backgroundColor: color.dangerSoft, borderColor: color.danger }]}>
-            <Ionicons name={meta.icon as never} size={32} color={isCancelled ? color.danger : color.brand} />
+        {/* Where the ride is, in one line, read out when it changes. */}
+        <Card tone={live ? "ink" : isCancelled ? "surface" : "brand"} style={styles.hero}>
+          <View style={styles.heroTop}>
+            {live ? <PulseDot tone="live" /> : (
+              <Ionicons name={meta.icon as never} size={22} color={isCancelled ? color.danger : color.brand} />
+            )}
+            <Text
+              style={[styles.heroTitle, live && { color: color.onInk }, isCancelled && { color: color.danger }]}
+              accessibilityLiveRegion="polite"
+              accessibilityRole="header"
+            >
+              {meta.label}
+            </Text>
           </View>
-          <Text style={styles.heroTitle}>{meta.label}</Text>
-          <Text style={styles.heroSub}>{meta.sub}</Text>
-        </View>
+          <Text style={[styles.heroSub, live && { color: color.onInkMuted }]}>{meta.sub}</Text>
 
-        {/* Progress timeline */}
-        {!isCancelled && (
-          <View style={styles.timeline}>
-            {STAGES.slice(0, 4).map((stage, idx) => {
-              const done = idx <= currentStageIdx;
-              const active = idx === currentStageIdx;
-              return (
-                <View key={stage} style={styles.timelineItem}>
-                  <View style={[styles.timelineDot, done && styles.timelineDotDone, active && styles.timelineDotActive]}>
-                    {done && <Ionicons name="checkmark" size={12} color={color.onInk} />}
+          {live ? (
+            <View style={styles.steps}>
+              {STEP_SHORT.map((label, idx) => {
+                const done = idx <= currentStageIdx;
+                return (
+                  <View key={label} style={styles.step}>
+                    <View style={[styles.stepBar, done && styles.stepBarDone]} />
+                    <Text style={[styles.stepLabel, done && styles.stepLabelDone]} numberOfLines={1}>{label}</Text>
                   </View>
-                  {idx < 3 && <View style={[styles.timelineLine, done && styles.timelineLineDone]} />}
-                </View>
-              );
-            })}
-          </View>
-        )}
-
-        {/* Route card */}
-        <View style={styles.card}>
-          <View style={styles.routeRow}>
-            <View style={styles.dotGreen} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.routeLabel}>PICKUP</Text>
-              <Text style={styles.routeText}>{ride.pickupAddress}</Text>
+                );
+              })}
             </View>
-          </View>
-          <View style={styles.routeDivider} />
-          <View style={styles.routeRow}>
-            <View style={styles.dotRed} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.routeLabel}>DROPOFF</Text>
-              <Text style={styles.routeText}>{ride.dropoffAddress}</Text>
-            </View>
-          </View>
-        </View>
+          ) : null}
+        </Card>
 
-        {/* Driver card */}
         {ride.driver ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Your Driver</Text>
+          <Card tone="outline">
+            <Text style={styles.overline}>Your driver</Text>
             <View style={styles.driverRow}>
               <View style={styles.driverAvatar}>
                 <Text style={styles.driverAvatarText}>{ride.driver.user.name.charAt(0).toUpperCase()}</Text>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.driverName}>{ride.driver.user.name}</Text>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={type.heading}>{ride.driver.user.name}</Text>
                 {ride.driver.vehicle && (
-                  <Text style={styles.driverVehicle}>
-                    {ride.driver.vehicle.color} {ride.driver.vehicle.make} {ride.driver.vehicle.model} · {ride.driver.vehicle.licensePlate}
+                  <Text style={type.caption}>
+                    {ride.driver.vehicle.color} {ride.driver.vehicle.make} {ride.driver.vehicle.model}
                   </Text>
                 )}
               </View>
-              <TouchableOpacity
-                style={styles.callBtn}
-                onPress={() => Linking.openURL(`tel:${ride.driver?.user.phone}`)}
-              >
-                <Ionicons name="call" size={18} color={color.brand} />
-              </TouchableOpacity>
+              {ride.driver.user.phone && live ? (
+                <IconButton
+                  icon="call"
+                  label={`Call ${ride.driver.user.name}`}
+                  variant="ink"
+                  onPress={() => Linking.openURL(`tel:${ride.driver?.user.phone}`)}
+                />
+              ) : null}
             </View>
-            <TouchableOpacity
+            {ride.driver.vehicle ? (
+              <View style={styles.plate}>
+                <Text style={styles.plateText}>{ride.driver.vehicle.licensePlate}</Text>
+              </View>
+            ) : null}
+            <Button
+              title="Report the driver"
+              icon="flag-outline"
+              variant="ghost"
+              size="md"
+              fullWidth={false}
+              style={styles.report}
               onPress={() =>
                 router.push({
                   pathname: "/report",
                   params: { kind: "ride", id: ride.id, side: "PASSENGER", about: ride.driver?.user.name.split(" ")[0] ?? "" },
                 } as never)
               }
-              style={{ marginTop: 12 }}
-            >
-              <Text style={{ color: color.danger, fontWeight: "600" }}>Report the driver</Text>
-            </TouchableOpacity>
-          </View>
-        ) : !isCancelled && ride.status === "REQUESTED" ? (
-          <View style={styles.card}>
-            <View style={styles.searchingRow}>
-              <ActivityIndicator color={color.brand} />
-              <Text style={styles.searchingText}>Searching for a driver nearby…</Text>
-            </View>
-          </View>
+            />
+          </Card>
         ) : null}
 
-        {/* Fare card */}
-        <View style={styles.card}>
-          <View style={styles.fareRow}>
-            <Text style={styles.fareLabel}>{ride.fareActual ? "Final fare" : "Estimated fare"}</Text>
-            <Text style={styles.fareAmount}>R{ride.fareActual ?? ride.fareEstimate}</Text>
-          </View>
-          <View style={styles.fareRow}>
-            <Text style={styles.fareSub}>Payment</Text>
-            <Text style={styles.fareSub}>{ride.paymentMethod}</Text>
-          </View>
-          <View style={styles.fareRow}>
-            <Text style={styles.fareSub}>Vehicle</Text>
-            <Text style={styles.fareSub}>{ride.vehicleType}</Text>
-          </View>
-          {/* Real routed figures. Rendered only when present, so an older ride
-              booked before routing existed shows nothing rather than "0 km". */}
-          {ride.distanceKm > 0 ? (
-            <View style={styles.fareRow}>
-              <Text style={styles.fareSub}>Trip</Text>
-              <Text style={styles.fareSub}>
-                {ride.distanceKm.toFixed(1)} km
-                {ride.durationMinutes ? ` · ${ride.durationMinutes} min` : ""}
-              </Text>
+        <Card tone="outline">
+          <View style={styles.routeRow}>
+            <View style={styles.dotFrom} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.overline}>Pickup</Text>
+              <Text style={type.body}>{ride.pickupAddress}</Text>
             </View>
-          ) : null}
-        </View>
+          </View>
+          <View style={styles.routeLine} />
+          <View style={styles.routeRow}>
+            <View style={styles.dotTo} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.overline}>Drop-off</Text>
+              <Text style={type.body}>{ride.dropoffAddress}</Text>
+            </View>
+          </View>
+        </Card>
 
-        {/* Actions */}
-        {canCancel && (
-          <TouchableOpacity style={styles.cancelBtn} onPress={cancelRide} disabled={cancelling}>
-            {cancelling ? <ActivityIndicator color={color.danger} /> : <Text style={styles.cancelBtnText}>Cancel Ride</Text>}
-          </TouchableOpacity>
-        )}
-        {(ride.status === "COMPLETED" || isCancelled) && (
-          <TouchableOpacity style={styles.homeBtn} onPress={() => router.replace("/(tabs)")}>
-            <Text style={styles.homeBtnText}>Back to Home</Text>
-          </TouchableOpacity>
-        )}
+        <Card tone="surface">
+          <View style={styles.fareTop}>
+            <Text style={type.bodyStrong}>{ride.fareActual ? "Final fare" : "Estimated fare"}</Text>
+            <Text style={type.amountLarge}>{rands(ride.fareActual ?? ride.fareEstimate)}</Text>
+          </View>
+          <View style={styles.fareMeta}>
+            <Badge label={ride.paymentMethod === "CASH" ? "Cash" : ride.paymentMethod} tone="brand" />
+            <Badge label={ride.vehicleType.charAt(0) + ride.vehicleType.slice(1).toLowerCase()} />
+          </View>
+          {/* Real routed figures, only when present: an older ride booked before routing
+              existed shows nothing rather than "0 km". */}
+          {ride.distanceKm > 0 ? (
+            <KeyValue
+              label="Trip"
+              value={`${ride.distanceKm.toFixed(1)} km${ride.durationMinutes ? ` · ${ride.durationMinutes} min` : ""}`}
+            />
+          ) : null}
+        </Card>
+
+        {canCancel && <Button title="Cancel ride" variant="danger" onPress={cancelRide} loading={cancelling} />}
+        {!live && <Button title="Back to home" onPress={() => router.replace("/(tabs)")} />}
       </ScrollView>
     </SafeAreaView>
   );
@@ -316,64 +308,35 @@ export default function RideDetailScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.canvas },
-  loader: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
-  errorText: { fontSize: 16, color: color.subtle },
-  map: { height: 220, marginHorizontal: 20, marginTop: 16, borderRadius: 16 },
-  hero: { alignItems: "center", paddingVertical: 28, gap: 8 },
-  heroCancelled: {},
-  heroIcon: {
-    width: 72, height: 72, borderRadius: 36, backgroundColor: color.brandSoft,
-    borderWidth: 2, borderColor: color.brand, alignItems: "center", justifyContent: "center", marginBottom: 6,
-  },
-  heroTitle: { fontSize: 20, fontWeight: "800", color: color.ink },
-  heroSub: { fontSize: 14, color: color.muted, textAlign: "center", paddingHorizontal: 40 },
-  timeline: { flexDirection: "row", alignItems: "center", justifyContent: "center", paddingHorizontal: 40, marginBottom: 20 },
-  timelineItem: { flexDirection: "row", alignItems: "center" },
-  timelineDot: {
-    width: 24, height: 24, borderRadius: 12, backgroundColor: color.surface,
-    borderWidth: 2, borderColor: color.line, alignItems: "center", justifyContent: "center",
-  },
-  timelineDotDone: { backgroundColor: color.ink, borderColor: color.ink },
-  timelineDotActive: { borderColor: color.ink, backgroundColor: color.ink },
-  timelineLine: { width: 40, height: 2, backgroundColor: color.line },
-  timelineLineDone: { backgroundColor: color.ink },
-  card: {
-    marginHorizontal: 20, marginBottom: 14, backgroundColor: color.surface,
-    borderRadius: 16, borderWidth: 1, borderColor: color.line, padding: 16,
-  },
-  cardTitle: { fontSize: 13, fontWeight: "700", color: color.muted, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 12 },
-  routeRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 4 },
-  dotGreen: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.brand, marginTop: 4 },
-  dotRed: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.danger, marginTop: 4 },
-  routeLabel: { fontSize: 10, fontWeight: "700", color: color.subtle, letterSpacing: 0.5 },
-  routeText: { fontSize: 14, color: color.ink, marginTop: 2 },
-  routeDivider: { height: 1, backgroundColor: color.canvas, marginVertical: 10, marginLeft: 22 },
-  driverRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  pad: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
+  map: { height: 220, borderRadius: radius.lg },
+  hero: { gap: space.sm, padding: space.xl },
+  heroTop: { flexDirection: "row", alignItems: "center", gap: space.md },
+  heroTitle: { ...type.title, flex: 1 },
+  heroSub: { ...type.body, color: color.muted },
+  steps: { flexDirection: "row", gap: space.xs, marginTop: space.md },
+  step: { flex: 1, gap: space.xs },
+  stepBar: { height: 4, borderRadius: 2, backgroundColor: color.ink2 },
+  stepBarDone: { backgroundColor: color.live },
+  stepLabel: { fontSize: 11, color: color.onInkMuted },
+  stepLabelDone: { color: color.onInk, fontWeight: "700" },
+  overline: { ...type.overline, marginBottom: space.xs },
+  driverRow: { flexDirection: "row", alignItems: "center", gap: space.md },
   driverAvatar: {
-    width: 48, height: 48, borderRadius: 24, backgroundColor: color.brandSoft,
-    borderWidth: 1, borderColor: color.brandSoft, alignItems: "center", justifyContent: "center",
+    width: 52, height: 52, borderRadius: 26, backgroundColor: color.surface,
+    alignItems: "center", justifyContent: "center",
   },
-  driverAvatarText: { fontSize: 18, fontWeight: "800", color: color.brand },
-  driverName: { fontSize: 15, fontWeight: "700", color: color.ink },
-  driverVehicle: { fontSize: 12, color: color.muted, marginTop: 2 },
-  callBtn: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: color.brandSoft,
-    borderWidth: 1, borderColor: color.brandSoft, alignItems: "center", justifyContent: "center",
+  driverAvatarText: { fontSize: 20, fontWeight: "800", color: color.ink },
+  plate: {
+    alignSelf: "flex-start", marginTop: space.md, paddingHorizontal: space.md, paddingVertical: space.xs,
+    borderRadius: radius.sm, borderWidth: 1.5, borderColor: color.ink,
   },
-  searchingRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  searchingText: { fontSize: 14, color: color.muted },
-  fareRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 5 },
-  fareLabel: { fontSize: 15, fontWeight: "700", color: color.ink },
-  fareAmount: { fontSize: 20, fontWeight: "800", color: color.brand },
-  fareSub: { fontSize: 13, color: color.muted },
-  cancelBtn: {
-    marginHorizontal: 20, marginTop: 6, borderRadius: 14, paddingVertical: 15,
-    borderWidth: 1, borderColor: color.danger, alignItems: "center",
-  },
-  cancelBtnText: { fontSize: 15, fontWeight: "700", color: color.danger },
-  homeBtn: {
-    marginHorizontal: 20, marginTop: 6, borderRadius: 14, paddingVertical: 15,
-    backgroundColor: color.ink, alignItems: "center",
-  },
-  homeBtnText: { fontSize: 15, fontWeight: "800", color: color.onInk },
+  plateText: { fontSize: 16, fontWeight: "800", letterSpacing: 1.5, color: color.ink },
+  report: { marginTop: space.sm, marginLeft: -space.md, minHeight: size.touch },
+  routeRow: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+  dotFrom: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink, marginTop: 4 },
+  dotTo: { width: 10, height: 10, backgroundColor: color.ink, marginTop: 4 },
+  routeLine: { width: 2, height: 16, backgroundColor: color.lineStrong, marginLeft: 4, marginVertical: space.xs },
+  fareTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  fareMeta: { flexDirection: "row", gap: space.sm, marginTop: space.sm, marginBottom: space.xs },
 });
