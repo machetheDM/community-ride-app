@@ -34,8 +34,11 @@ function AppStack() {
         name="ride/[id]"
         options={{
           headerShown: true,
-          headerTitle: "Active Ride",
+          headerTitle: "Your ride",
           headerStyle: { backgroundColor: color.canvas },
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
+          headerBackButtonDisplayMode: "minimal",
           headerTintColor: color.ink,
         }}
       />
@@ -45,6 +48,9 @@ function AppStack() {
           headerShown: true,
           headerTitle: "Event trip",
           headerStyle: { backgroundColor: color.canvas },
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
+          headerBackButtonDisplayMode: "minimal",
           headerTintColor: color.ink,
         }}
       />
@@ -54,6 +60,9 @@ function AppStack() {
           headerShown: true,
           headerTitle: "Documents and fees",
           headerStyle: { backgroundColor: color.canvas },
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
+          headerBackButtonDisplayMode: "minimal",
           headerTintColor: color.ink,
         }}
       />
@@ -63,6 +72,9 @@ function AppStack() {
           headerShown: true,
           headerTitle: "Delivery",
           headerStyle: { backgroundColor: color.canvas },
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
+          headerBackButtonDisplayMode: "minimal",
           headerTintColor: color.ink,
         }}
       />
@@ -70,8 +82,11 @@ function AppStack() {
         name="report"
         options={{
           headerShown: true,
-          headerTitle: "Report",
+          headerTitle: "Report a problem",
           headerStyle: { backgroundColor: color.canvas },
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
+          headerBackButtonDisplayMode: "minimal",
           headerTintColor: color.ink,
         }}
       />
