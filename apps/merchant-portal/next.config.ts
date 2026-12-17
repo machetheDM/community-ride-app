@@ -26,6 +26,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The development badge sat over the sidebar's "Sign out everywhere" and showed in every
+  // demo, since demos run `next dev`. Off: compile and runtime errors still surface.
+  devIndicators: false,
   images: {
     remotePatterns: [{ protocol: "https", hostname: "**.supabase.co" }],
   },

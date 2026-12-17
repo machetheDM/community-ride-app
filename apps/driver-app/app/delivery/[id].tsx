@@ -1,14 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput,
-  TouchableOpacity, View,
-} from "react-native";
+import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Banner, Button, EmptyState, IconButton, KeyValue, Skeleton } from "@/components/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api, openNavigation } from "@/lib/request";
-
+import { color, radius, space, type, rands } from "@/constants/theme";
 /** The order as its assigned rider sees it (GET /api/orders/{id}). */
 interface RiderOrder {
   id: string;
@@ -104,22 +102,26 @@ export default function RiderDeliveryScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <ActivityIndicator style={{ flex: 1 }} color="#0B6B4B" />
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <View style={styles.scroll} accessibilityLabel="Loading the delivery" accessibilityRole="progressbar">
+          <Skeleton height={72} rounded={radius.lg} />
+          <Skeleton height={120} rounded={radius.lg} />
+          <Skeleton height={120} rounded={radius.lg} />
+        </View>
       </SafeAreaView>
     );
   }
 
   if (missing || !order || !order.delivery) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Delivery not found</Text>
-          <Text style={styles.muted}>It may have been cancelled, or taken by another rider.</Text>
-          <TouchableOpacity style={styles.secondaryBtn} onPress={() => router.replace("/(tabs)")}>
-            <Text style={styles.secondaryText}>Back to deliveries</Text>
-          </TouchableOpacity>
-        </View>
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <EmptyState
+          icon="cube-outline"
+          tone="danger"
+          title="Delivery not found"
+          body="It may have been cancelled, or taken by another rider."
+          action={{ title: "Back to deliveries", onPress: () => router.replace("/(tabs)") }}
+        />
       </SafeAreaView>
     );
   }
@@ -150,13 +152,14 @@ export default function RiderDeliveryScreen() {
               </Text>
             ) : null}
             {toStore ? (
-              <TouchableOpacity
-                style={styles.navBtn}
+              <Button
+                title="Navigate to the store"
+                icon="navigate"
+                variant="outline"
+                size="md"
+                style={styles.inCard}
                 onPress={() => openNavigation({ lat: order.store.lat, lng: order.store.lng, label: order.store.address })}
-              >
-                <Ionicons name="navigate" size={16} color="#0B6B4B" />
-                <Text style={styles.navText}>Navigate to the store</Text>
-              </TouchableOpacity>
+              />
             ) : null}
           </View>
 
@@ -169,26 +172,19 @@ export default function RiderDeliveryScreen() {
                 <Text style={styles.muted}>{order.deliveryAddress}</Text>
               </View>
               {order.customer.phone ? (
-                <TouchableOpacity
-                  style={styles.callBtn}
-                  onPress={() => Linking.openURL(`tel:${order.customer.phone}`)}
-                  accessibilityLabel="Call the customer"
-                >
-                  <Ionicons name="call" size={18} color="#0B6B4B" />
-                </TouchableOpacity>
+                <IconButton icon="call" label="Call the customer" variant="ink" onPress={() => Linking.openURL(`tel:${order.customer.phone}`)} />
               ) : null}
             </View>
             {order.notes ? <Text style={styles.notes}>Note: {order.notes}</Text> : null}
             {status === "PICKED_UP" || status === "EN_ROUTE" ? (
-              <TouchableOpacity
-                style={styles.navBtn}
-                onPress={() =>
-                  openNavigation({ lat: order.deliveryLat, lng: order.deliveryLng, label: order.deliveryAddress })
-                }
-              >
-                <Ionicons name="navigate" size={16} color="#0B6B4B" />
-                <Text style={styles.navText}>Navigate to the customer</Text>
-              </TouchableOpacity>
+              <Button
+                title="Navigate to the customer"
+                icon="navigate"
+                variant="outline"
+                size="md"
+                style={styles.inCard}
+                onPress={() => openNavigation({ lat: order.deliveryLat, lng: order.deliveryLng, label: order.deliveryAddress })}
+              />
             ) : null}
           </View>
 
@@ -201,41 +197,33 @@ export default function RiderDeliveryScreen() {
               </Text>
             ))}
             <View style={styles.totalRow}>
-              <Text style={styles.muted}>
-                {order.paymentMethod === "CASH" ? "Collect in cash" : `Paid by ${order.paymentMethod.toLowerCase()}`}
-              </Text>
-              <Text style={styles.total}>R{Number(order.total).toFixed(2)}</Text>
+              <KeyValue
+                label={order.paymentMethod === "CASH" ? "Collect in cash" : `Paid by ${order.paymentMethod.toLowerCase()}`}
+                value={rands(order.total)}
+                strong
+              />
+              <KeyValue label="Your delivery fee" value={rands(order.deliveryFee)} />
             </View>
-            <Text style={styles.muted}>Delivery fee R{Number(order.deliveryFee).toFixed(2)}</Text>
           </View>
 
           {message ? (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{message}</Text>
-            </View>
+            <Banner tone="danger" title="That did not go through" body={message} />
           ) : null}
 
           {/* The one next step */}
           {status === "ASSIGNED" ? (
-            <TouchableOpacity
-              style={[styles.primaryBtn, (busy || waitingForStore) && styles.btnDisabled]}
-              disabled={busy || waitingForStore}
+            <Button
+              testID="collected"
+              title={waitingForStore ? "Waiting for the store" : "I have collected the order"}
+              icon={waitingForStore ? "time-outline" : "bag-check-outline"}
+              loading={busy}
+              disabled={waitingForStore}
               onPress={() => move({ status: "PICKED_UP" })}
-            >
-              <Text style={styles.primaryText}>
-                {waitingForStore ? "Waiting for the store" : busy ? "Saving…" : "I have collected the order"}
-              </Text>
-            </TouchableOpacity>
+            />
           ) : null}
 
           {status === "PICKED_UP" ? (
-            <TouchableOpacity
-              style={[styles.primaryBtn, busy && styles.btnDisabled]}
-              disabled={busy}
-              onPress={() => move({ status: "EN_ROUTE" })}
-            >
-              <Text style={styles.primaryText}>{busy ? "Saving…" : "I am on my way"}</Text>
-            </TouchableOpacity>
+            <Button testID="on-my-way" title="I am on my way" icon="bicycle" loading={busy} onPress={() => move({ status: "EN_ROUTE" })} />
           ) : null}
 
           {status === "EN_ROUTE" ? (
@@ -252,16 +240,17 @@ export default function RiderDeliveryScreen() {
                 keyboardType="number-pad"
                 maxLength={4}
                 placeholder="• • • •"
-                placeholderTextColor="#8A8B87"
+                placeholderTextColor={color.subtle}
                 testID="handover-code-input"
               />
-              <TouchableOpacity
-                style={[styles.primaryBtn, styles.inCard, (busy || code.length !== 4) && styles.btnDisabled]}
-                disabled={busy || code.length !== 4}
+              <Button
+                testID="complete-delivery"
+                title="Complete delivery"
+                style={styles.inCard}
+                loading={busy}
+                disabled={code.length !== 4}
                 onPress={() => move({ status: "DELIVERED", handoverCode: code })}
-              >
-                <Text style={styles.primaryText}>{busy ? "Checking…" : "Complete delivery"}</Text>
-              </TouchableOpacity>
+              />
             </View>
           ) : null}
 
@@ -275,37 +264,32 @@ export default function RiderDeliveryScreen() {
                   value={reason}
                   onChangeText={setReason}
                   placeholder="e.g. nobody at the address, phone off"
-                  placeholderTextColor="#8A8B87"
+                  placeholderTextColor={color.subtle}
                   multiline
                   maxLength={300}
                 />
-                <TouchableOpacity
-                  style={[styles.dangerBtn, (busy || reason.trim().length < 3) && styles.btnDisabled]}
-                  disabled={busy || reason.trim().length < 3}
+                <Button
+                  title="Mark as not delivered"
+                  variant="danger"
+                  style={styles.inCard}
+                  loading={busy}
+                  disabled={reason.trim().length < 3}
                   onPress={() =>
                     Alert.alert("Mark as not delivered?", "Support will follow up. This cannot be undone.", [
                       { text: "Go back", style: "cancel" },
                       { text: "Not delivered", style: "destructive", onPress: () => move({ status: "FAILED", failReason: reason.trim() }) },
                     ])
                   }
-                >
-                  <Text style={styles.dangerText}>Mark as not delivered</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => setReporting(false)}>
-                  <Text style={styles.link}>Never mind</Text>
-                </TouchableOpacity>
+                />
+                <Button title="Never mind" variant="ghost" size="md" onPress={() => setReporting(false)} />
               </View>
             ) : (
-              <TouchableOpacity onPress={() => setReporting(true)}>
-                <Text style={styles.link}>I could not deliver this order</Text>
-              </TouchableOpacity>
+              <Button title="I could not deliver this order" icon="alert-circle-outline" variant="ghost" size="md" onPress={() => setReporting(true)} />
             )
           ) : null}
 
           {!isActive ? (
-            <TouchableOpacity style={styles.secondaryBtn} onPress={() => router.replace("/(tabs)")}>
-              <Text style={styles.secondaryText}>Back to deliveries</Text>
-            </TouchableOpacity>
+            <Button title="Back to deliveries" onPress={() => router.replace("/(tabs)")} />
           ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -314,53 +298,30 @@ export default function RiderDeliveryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  scroll: { padding: 20, paddingBottom: 40, gap: 12 },
-  stageBar: {
-    backgroundColor: "#0B6B4B12", borderRadius: 14, borderWidth: 1, borderColor: "#0B6B4B40", padding: 16,
-  },
-  stageTitle: { fontSize: 17, fontWeight: "800", color: "#0B6B4B" },
-  stageHint: { fontSize: 13, color: "#6E6F6C", marginTop: 4, lineHeight: 18 },
+  container: { flex: 1, backgroundColor: color.canvas },
+  scroll: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
+  stageBar: { backgroundColor: color.ink, borderRadius: radius.lg, padding: space.lg, gap: space.xs },
+  stageTitle: { ...type.title, fontSize: 20, color: color.onInk },
+  stageHint: { ...type.body, fontSize: 14, color: color.onInkMuted },
   card: {
-    backgroundColor: "#F4F4F1", borderRadius: 16, borderWidth: 1, borderColor: "#E4E3DE", padding: 16, gap: 6,
+    backgroundColor: color.canvas, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, padding: space.lg, gap: space.sm,
   },
-  label: { fontSize: 11, fontWeight: "700", color: "#6E6F6C", textTransform: "uppercase", letterSpacing: 0.6 },
-  cardTitle: { fontSize: 16, fontWeight: "700", color: "#141414" },
-  muted: { fontSize: 13, color: "#6E6F6C", lineHeight: 19 },
-  storeStage: { fontSize: 13, color: "#B54708", fontWeight: "600", marginTop: 4 },
-  storeStageReady: { color: "#0B6B4B" },
-  navBtn: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, paddingVertical: 6 },
-  navText: { color: "#0B6B4B", fontSize: 14, fontWeight: "600" },
-  customerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  callBtn: {
-    width: 42, height: 42, borderRadius: 21, backgroundColor: "#0B6B4B15", borderWidth: 1, borderColor: "#0B6B4B40",
-    alignItems: "center", justifyContent: "center",
-  },
-  notes: { fontSize: 13, color: "#3A3B3C", fontStyle: "italic", marginTop: 4 },
-  item: { fontSize: 14, color: "#141414" },
-  totalRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 8 },
-  total: { fontSize: 18, fontWeight: "800", color: "#141414" },
-  errorBox: { backgroundColor: "#B4231815", borderRadius: 12, borderWidth: 1, borderColor: "#B4231850", padding: 12 },
-  errorText: { color: "#B42318", fontSize: 14, lineHeight: 20 },
-  primaryBtn: { backgroundColor: "#0B6B4B", borderRadius: 14, paddingVertical: 16, alignItems: "center" },
-  inCard: { marginTop: 8 },
-  primaryText: { color: "#FFFFFF", fontSize: 16, fontWeight: "800" },
-  btnDisabled: { opacity: 0.5 },
+  label: { ...type.overline },
+  cardTitle: { ...type.heading },
+  muted: { ...type.body, fontSize: 14, color: color.muted },
+  storeStage: { ...type.label, color: color.warn, marginTop: space.xs },
+  storeStageReady: { color: color.brand },
+  inCard: { marginTop: space.sm },
+  customerRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+  notes: { ...type.body, fontSize: 14, backgroundColor: color.warnSoft, color: color.ink, padding: space.md, borderRadius: radius.md },
+  item: { ...type.body, color: color.ink },
+  totalRow: { marginTop: space.xs, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: color.line },
   codeInput: {
-    marginTop: 8, backgroundColor: "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: "#E4E3DE",
-    color: "#141414", fontSize: 28, fontWeight: "800", letterSpacing: 12, textAlign: "center", paddingVertical: 12,
+    marginTop: space.sm, height: 64, borderRadius: radius.md, borderWidth: 2, borderColor: color.ink,
+    fontSize: 32, fontWeight: "800", letterSpacing: 12, textAlign: "center", color: color.ink, backgroundColor: color.canvas,
   },
   reasonInput: {
-    backgroundColor: "#FFFFFF", borderRadius: 12, borderWidth: 1, borderColor: "#E4E3DE", color: "#141414",
-    fontSize: 14, padding: 12, minHeight: 70, textAlignVertical: "top",
+    minHeight: 88, borderRadius: radius.md, borderWidth: 1.5, borderColor: color.line, padding: space.md,
+    fontSize: 16, color: color.ink, textAlignVertical: "top",
   },
-  dangerBtn: {
-    marginTop: 8, borderRadius: 12, borderWidth: 1, borderColor: "#B4231880", paddingVertical: 12, alignItems: "center",
-  },
-  dangerText: { color: "#B42318", fontSize: 14, fontWeight: "700" },
-  link: { color: "#6E6F6C", fontSize: 13, textAlign: "center", paddingVertical: 10, textDecorationLine: "underline" },
-  secondaryBtn: {
-    borderRadius: 14, borderWidth: 1, borderColor: "#E4E3DE", paddingVertical: 14, alignItems: "center", marginTop: 8,
-  },
-  secondaryText: { color: "#141414", fontSize: 15, fontWeight: "600" },
 });

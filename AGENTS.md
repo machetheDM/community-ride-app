@@ -94,6 +94,7 @@ real personal data.
   departure (`vehicleNearDeparture`). A reporter sees "received" or "reviewed", never the outcome.
 - The apps offer cash only. "Card" and "Wallet" were removed from booking and checkout: card needs
   a licensed provider that splits the payout (non-negotiable 2). Do not add them back as buttons.
+  The portal shows no wallet balance either: there is no wallet to show.
 - No screen shows a number the server did not send: the driver earnings screen once showed
   hardcoded zeros and a weekly payout, and profile menus listed items that did nothing. A feature
   that is not built is left off the screen, not mocked.
@@ -145,7 +146,7 @@ real personal data.
 | Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED, never run; inert until the repository variables are set. Runbook: `docs/deploy.md` |
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last is the migration job (Prisma CLI and migrations only) |
 | ML | `scripts/train_eta_model.py` | — | Waits for 200 trips |
-| Look | `apps/*/constants/theme.ts`, `apps/merchant-portal/src/app/globals.css` | — | One palette and type scale; the two theme.ts files are identical copies, the portal's tokens are Tailwind `@theme` names by role (`text-muted`, `border-line`, `bg-brand`) |
+| Look | `apps/*/constants/theme.ts`, `apps/*/components/ui`, `apps/driver-app/components/OperatorKit.tsx`, `apps/merchant-portal/src/app/globals.css`, `scripts/check-app-look.mjs` | — | One palette, type, size, depth and motion scale with measured contrast; shared components (Button, ListRow, Sheet, Skeleton, EmptyState, `Alert` and more). theme.ts and components/ui are identical copies in both apps, and `check-app-look.mjs` (CI lint job) fails on a difference or on any colour literal outside theme.ts. The portal's tokens are Tailwind `@theme` names by role (`text-muted`, `border-line`, `bg-brand`); its shell turns into a top bar and slide-over menu below `lg`. Review and screenshots: `docs/ui/README.md` |
 | Browser preview | `tools/web-preview`, `apps/*/metro.config.js` | 8081, 8082 | `npx expo start --web`; Metro swaps expo-secure-store and react-native-maps for stand-ins on web only. Guide: `docs/demo-guide.md` |
 
 ## Conventions
@@ -169,7 +170,7 @@ real personal data.
   with migrations run first as a Cloud Run job. Migrations must be safe for the code already
   running: a roll-back moves traffic, it never undoes a migration. Terraform ignores the image
   and traffic of the services after creation, because the workflow owns them.
-- **CI:** `ci.yml` (lint, type-check, test, build, Terraform validate, the three image builds) and
+- **CI:** `ci.yml` (lint, the apps' look check, type-check, test, build, Terraform validate, the three image builds) and
   `security.yml` (Gitleaks full history, the npm audit gate, Checkov, CodeQL). Every action
   is pinned to a commit and the API image to a digest. Accepted advisories live in
   `security/audit-exceptions.json` with an expiry; accepted Checkov findings are skipped
@@ -201,7 +202,11 @@ real personal data.
 - **The look:** colours come from `constants/theme.ts` (apps) or the `@theme` tokens in the
   portal's `globals.css`, never a new hex or a Tailwind hue class. Black (`ink`) is the one main
   action on a screen, brand green marks state, warm greys are surfaces. No gradients or emoji.
-  Before and after screenshots: `docs/ui/`.
+  Screens build from `components/ui` rather than styling their own buttons, rows and empty
+  states; a change to a shared component is made in both apps' copies at once
+  (`node scripts/check-app-look.mjs`). Anything a thumb presses is 44 points or more; every list
+  has a loading state that is not its empty state. Before and after screenshots and the review:
+  `docs/ui/`.
 
 ## Footguns found the hard way
 
@@ -271,8 +276,13 @@ real personal data.
 - A long test session runs out of sign-in codes (the OTP send cap, per number per 24 hours) and
   sign-in answers 429. `scripts/phone-test.ps1 -Center … -ResetSignInCodes` clears them in
   `ride_phone` only.
-- React Native's `Alert.alert` does nothing in a browser, so a step that waits on a confirm dialog
-  cannot be tried in the web preview.
+- React Native's `Alert.alert` does nothing in a browser, so in the web preview sign out, cancel and
+  every error message silently vanished. Import `Alert` from `@/components/ui`, never from
+  `react-native`: it is the native dialog on a phone and the browser's own `alert`/`confirm` on web.
+- Sign-in has in-memory limits besides the database's send cap: ten OTP requests a minute per IP
+  (`authLimiter` in `src/proxy.ts`) and five per number per 15 minutes (`otpSendPhoneLimiter`). A
+  script that signs in many times from one laptop gets 429 for about a minute; wait, or restart
+  the local API. `-ResetSignInCodes` clears only the database cap.
 
 ## Verification
 
@@ -330,6 +340,13 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   browser preview; `docs/demo-guide.md`. The ride and the store-delivery flows were clicked through
   end to end in the browser previews and the portal, and the rehearsal passed 31 of 31. Sending a
   parcel between people is not built (PLAN.md "Small extension").
+- A modern, usable look (17 December 2026): measured contrast, shared components in both apps and
+  a CI check that keeps them identical and free of stray colours; skeletons instead of blank
+  spinners; rebuilt home, booking, store checkout, events, orders, order and ride screens, the
+  driver and rider homes and job screens; a real History tab; the portal works at phone width,
+  says what is waiting on an admin, and shows keyboard focus. Fifteen problems and what is left:
+  `docs/ui/README.md`. Checked in the browser previews (a 19-step click-through of both flows) and
+  the rehearsal (31 of 31); not yet seen on a phone.
 
 ## Open
 

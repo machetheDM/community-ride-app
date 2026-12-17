@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { RouteMap } from "@ride/maps-service/native";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
+import { color, radius, space, type, rands } from "@/constants/theme";
+import { Button, EmptyState, FadeIn, KeyValue, Skeleton, Alert } from "@/components/ui";
 
 /** The order as its customer sees it (GET /api/orders/{id}). */
 interface CustomerOrder {
@@ -77,6 +79,7 @@ function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: numbe
 export default function OrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useAuth();
+  const router = useRouter();
   const [order, setOrder] = useState<CustomerOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
@@ -136,19 +139,27 @@ export default function OrderScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container}>
-        <ActivityIndicator style={{ flex: 1 }} color="#0B6B4B" />
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <View style={styles.scroll} accessibilityLabel="Loading your order" accessibilityRole="progressbar">
+          <Skeleton height={76} rounded={radius.lg} />
+          <Skeleton height={190} rounded={radius.lg} />
+          <Skeleton height={140} rounded={radius.lg} />
+        </View>
       </SafeAreaView>
     );
   }
 
   if (!order) {
     return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Order not found</Text>
-          <Text style={styles.muted}>Check your connection and open it again from My Orders.</Text>
-        </View>
+      <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <EmptyState
+          icon="receipt-outline"
+          tone="danger"
+          title="Could not open this order"
+          body="Check your connection and try again."
+          action={{ title: "Try again", onPress: () => { setLoading(true); void load(); } }}
+        />
+        <Button title="Back to your orders" variant="ghost" onPress={() => router.replace("/(tabs)/orders" as never)} fullWidth={false} style={{ alignSelf: "center" }} />
       </SafeAreaView>
     );
   }
@@ -175,16 +186,16 @@ export default function OrderScreen() {
 
         {/* The code: what the rider needs from you at the door. */}
         {delivery?.handoverCode ? (
-          <View style={styles.codeCard}>
-            <Text style={styles.label}>Your delivery code</Text>
+          <FadeIn style={styles.codeCard}>
+            <Text style={[styles.label, { color: color.onInkMuted }]}>Your delivery code</Text>
             <Text style={styles.code} testID="handover-code">
               {delivery.handoverCode.split("").join(" ")}
             </Text>
-            <Text style={styles.muted}>
+            <Text style={[styles.muted, { color: color.onInkMuted, textAlign: "center" }]}>
               Give this code to the rider when your order is in your hands. They cannot mark it delivered without it,
               so do not share it before then.
             </Text>
-          </View>
+          </FadeIn>
         ) : null}
 
         {/* Where the rider is, once they have the order. */}
@@ -202,7 +213,7 @@ export default function OrderScreen() {
             <Text style={styles.label}>Your rider</Text>
             <View style={styles.riderRow}>
               <View style={styles.avatar}>
-                <Ionicons name="bicycle" size={18} color="#0B6B4B" />
+                <Ionicons name="bicycle" size={18} color={color.brand} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.cardTitle}>{rider.name}</Text>
@@ -220,15 +231,20 @@ export default function OrderScreen() {
           <View style={styles.card}>
             <Text style={styles.label}>Progress</Text>
             {STEPS.map((step, index) => {
-              const done = stepIndex >= index;
+              const done = stepIndex > index || order.status === "DELIVERED";
+              const current = stepIndex === index && order.status !== "DELIVERED";
+              const last = index === STEPS.length - 1;
               return (
-                <View key={step} style={styles.stepRow}>
-                  <Ionicons
-                    name={done ? "checkmark-circle" : "ellipse-outline"}
-                    size={18}
-                    color={done ? "#0B6B4B" : "#B9B8B2"}
-                  />
-                  <Text style={[styles.stepText, done && styles.stepTextDone]}>{STEP_LABEL[step]}</Text>
+                <View key={step} style={styles.stepRow} accessibilityLabel={`${STEP_LABEL[step]}${done ? ", done" : current ? ", now" : ""}`}>
+                  <View style={styles.stepRail}>
+                    <View style={[styles.stepDot, done && styles.stepDotDone, current && styles.stepDotNow]}>
+                      {done ? <Ionicons name="checkmark" size={12} color={color.onInk} /> : null}
+                    </View>
+                    {!last ? <View style={[styles.stepLine, done && styles.stepLineDone]} /> : null}
+                  </View>
+                  <Text style={[styles.stepText, (done || current) && styles.stepTextDone, current && styles.stepTextNow]}>
+                    {STEP_LABEL[step]}
+                  </Text>
                 </View>
               );
             })}
@@ -238,20 +254,11 @@ export default function OrderScreen() {
         <View style={styles.card}>
           <Text style={styles.label}>Order</Text>
           {order.items.map((item) => (
-            <View key={item.id} style={styles.lineRow}>
-              <Text style={styles.line}>
-                {item.quantity} × {item.product.name}
-              </Text>
-              <Text style={styles.line}>R{Number(item.totalPrice).toFixed(2)}</Text>
-            </View>
+            <KeyValue key={item.id} label={`${item.quantity} × ${item.product.name}`} value={rands(item.totalPrice)} />
           ))}
-          <View style={styles.lineRow}>
-            <Text style={styles.muted}>Delivery</Text>
-            <Text style={styles.muted}>R{Number(order.deliveryFee).toFixed(2)}</Text>
-          </View>
-          <View style={[styles.lineRow, styles.totalRow]}>
-            <Text style={styles.total}>Total</Text>
-            <Text style={styles.total}>R{Number(order.total).toFixed(2)}</Text>
+          <KeyValue label="Delivery" value={rands(order.deliveryFee)} />
+          <View style={styles.totalRow}>
+            <KeyValue label="Total" value={rands(order.total)} strong />
           </View>
           <Text style={styles.muted}>
             {order.paymentMethod === "CASH" ? "Pay the rider in cash" : `Paid by ${order.paymentMethod.toLowerCase()}`}
@@ -260,9 +267,7 @@ export default function OrderScreen() {
         </View>
 
         {order.status === "PENDING" ? (
-          <TouchableOpacity style={[styles.cancelBtn, cancelling && { opacity: 0.5 }]} disabled={cancelling} onPress={cancel}>
-            <Text style={styles.cancelText}>{cancelling ? "Cancelling…" : "Cancel order"}</Text>
-          </TouchableOpacity>
+          <Button title="Cancel order" variant="danger" onPress={cancel} loading={cancelling} />
         ) : null}
       </ScrollView>
     </SafeAreaView>
@@ -270,41 +275,41 @@ export default function OrderScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  scroll: { padding: 20, paddingBottom: 40, gap: 12 },
-  statusBar: {
-    backgroundColor: "#0B6B4B12", borderRadius: 14, borderWidth: 1, borderColor: "#0B6B4B40", padding: 16, gap: 4,
-  },
-  statusBarOff: { backgroundColor: "#B4231812", borderColor: "#B4231840" },
-  statusTitle: { fontSize: 17, fontWeight: "800", color: "#0B6B4B" },
-  statusTitleOff: { color: "#B42318" },
+  container: { flex: 1, backgroundColor: color.canvas },
+  scroll: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
+  statusBar: { backgroundColor: color.brandSoft, borderRadius: radius.lg, padding: space.lg, gap: space.xs },
+  statusBarOff: { backgroundColor: color.dangerSoft },
+  statusTitle: { ...type.title, fontSize: 20, color: color.brand },
+  statusTitleOff: { color: color.danger },
   card: {
-    backgroundColor: "#F4F4F1", borderRadius: 16, borderWidth: 1, borderColor: "#E4E3DE", padding: 16, gap: 6,
-    marginHorizontal: 0,
+    backgroundColor: color.canvas, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line,
+    padding: space.lg, gap: space.sm,
   },
-  codeCard: {
-    backgroundColor: "#F4F4F1", borderRadius: 16, borderWidth: 1, borderColor: "#0B6B4B60", padding: 18, gap: 8,
-    alignItems: "center",
-  },
-  code: { fontSize: 40, fontWeight: "800", color: "#141414", letterSpacing: 6 },
-  label: { fontSize: 11, fontWeight: "700", color: "#6E6F6C", textTransform: "uppercase", letterSpacing: 0.6 },
-  cardTitle: { fontSize: 16, fontWeight: "700", color: "#141414" },
-  muted: { fontSize: 13, color: "#6E6F6C", lineHeight: 19 },
-  mapCard: { borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: "#E4E3DE", backgroundColor: "#F4F4F1" },
+  codeCard: { backgroundColor: color.ink, borderRadius: radius.lg, padding: space.xl, gap: space.sm, alignItems: "center" },
+  code: { fontSize: 44, fontWeight: "800", color: color.onInk, letterSpacing: 8, fontVariant: ["tabular-nums"] },
+  label: { ...type.overline },
+  cardTitle: { ...type.heading },
+  muted: { ...type.body, fontSize: 14, color: color.muted },
+  mapCard: { borderRadius: radius.lg, overflow: "hidden", borderWidth: 1, borderColor: color.line, backgroundColor: color.surface },
   map: { height: 200 },
-  mapNote: { color: "#3A3B3C", fontSize: 13, padding: 12 },
-  riderRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 },
+  mapNote: { ...type.label, color: color.ink2, padding: space.md },
+  riderRow: { flexDirection: "row", alignItems: "center", gap: space.md, marginTop: space.xs },
   avatar: {
-    width: 40, height: 40, borderRadius: 20, backgroundColor: "#0B6B4B15", borderWidth: 1, borderColor: "#0B6B4B40",
+    width: 44, height: 44, borderRadius: 22, backgroundColor: color.brandSoft,
     alignItems: "center", justifyContent: "center",
   },
-  stepRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 3 },
-  stepText: { fontSize: 14, color: "#6E6F6C" },
-  stepTextDone: { color: "#141414" },
-  lineRow: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
-  line: { fontSize: 14, color: "#141414" },
-  totalRow: { marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: "#E4E3DE" },
-  total: { fontSize: 16, fontWeight: "800", color: "#141414" },
-  cancelBtn: { borderRadius: 14, borderWidth: 1, borderColor: "#B4231880", paddingVertical: 14, alignItems: "center" },
-  cancelText: { color: "#B42318", fontSize: 15, fontWeight: "700" },
+  stepRow: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+  stepRail: { alignItems: "center", width: 22 },
+  stepDot: {
+    width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: color.lineStrong, backgroundColor: color.canvas,
+    alignItems: "center", justifyContent: "center",
+  },
+  stepDotDone: { backgroundColor: color.brand, borderColor: color.brand },
+  stepDotNow: { borderColor: color.ink, borderWidth: 6 },
+  stepLine: { width: 2, height: 18, backgroundColor: color.line },
+  stepLineDone: { backgroundColor: color.brand },
+  stepText: { ...type.body, color: color.muted, paddingTop: 1 },
+  stepTextDone: { color: color.ink },
+  stepTextNow: { fontWeight: "700" },
+  totalRow: { marginTop: space.xs, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: color.line },
 });

@@ -37,6 +37,8 @@ jobs:
       - run: npm ci
       - name: Lint
         run: npx turbo lint
+      - name: The apps' look (one theme, no stray colours)
+        run: node scripts/check-app-look.mjs
       - name: Type check
         run: npx turbo typecheck
 

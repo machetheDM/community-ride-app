@@ -17,10 +17,10 @@ const NEXT_ACTIONS: Record<string, Action[]> = {
     { label: "Reject", status: "CANCELLED", variant: "danger", icon: X },
   ],
   CONFIRMED: [
-    { label: "Start Preparing", status: "PREPARING", variant: "primary", icon: ChefHat },
+    { label: "Start preparing", status: "PREPARING", variant: "primary", icon: ChefHat },
   ],
   PREPARING: [
-    { label: "Mark Ready for Pickup", status: "READY_FOR_PICKUP", variant: "primary", icon: PackageCheck },
+    { label: "Ready for pickup", status: "READY_FOR_PICKUP", variant: "primary", icon: PackageCheck },
   ],
 };
 
@@ -37,8 +37,8 @@ export function OrderActions({ orderId, status }: { orderId: string; status: str
 
   if (!actions) {
     return (
-      <p className="text-xs text-muted italic">
-        {status === "READY_FOR_PICKUP" ? "Waiting for a driver to collect…" : "No actions available"}
+      <p className="text-sm text-muted">
+        {status === "READY_FOR_PICKUP" ? "Waiting for a rider to collect it" : status === "OUT_FOR_DELIVERY" ? "With the rider" : "Nothing to do"}
       </p>
     );
   }
@@ -62,10 +62,10 @@ export function OrderActions({ orderId, status }: { orderId: string; status: str
           key={s}
           disabled={isPending}
           onClick={() => run(s)}
-          className={`flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-2 disabled:opacity-50 transition-colors ${variantClasses[variant]}`}
+          className={`flex items-center gap-2 text-sm font-semibold rounded-lg px-4 h-10 disabled:opacity-50 transition-colors ${variantClasses[variant]}`}
         >
-          <Icon size={14} />
-          {label}
+          <Icon size={16} aria-hidden />
+          {isPending ? "Saving…" : label}
         </button>
       ))}
     </div>

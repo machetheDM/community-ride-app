@@ -113,7 +113,7 @@ export default async function VenuesPage() {
   ];
 
   return (
-    <div className="p-8 space-y-8">
+    <div className="px-4 py-6 sm:px-6 lg:p-8 space-y-8">
       <PageHeader
         title="Venues and pickup points"
         subtitle="Partner venues send us their events' posters. Group trips leave only from public pickup points."

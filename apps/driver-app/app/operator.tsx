@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { DOCUMENT_LABELS, sastDateTime } from "@/lib/group-trips";
 
+import { color } from "@/constants/theme";
 interface OperatorDocument {
   kind: string;
   referenceLast4: string;
@@ -25,7 +27,7 @@ interface Statement {
   entries: { id: string; kind: string; amount: number; sourceType: string; note: string | null; createdAt: string }[];
 }
 
-const STATUS_COLOR = { PENDING: "#B54708", VERIFIED: "#0B6B4B", REJECTED: "#B42318" } as const;
+const STATUS_COLOR = { PENDING: color.warn, VERIFIED: color.brand, REJECTED: color.danger } as const;
 
 /**
  * An operator's documents and fees (docs/PLAN.md 3.7, 3.8).
@@ -89,7 +91,7 @@ export default function OperatorScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color="#0B6B4B" />
+        <ActivityIndicator color={color.brand} />
       </View>
     );
   }
@@ -97,9 +99,9 @@ export default function OperatorScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
       {statement && (
-        <View style={[styles.card, statement.paused && { borderColor: "#B42318", borderWidth: 1 }]}>
+        <View style={[styles.card, statement.paused && { borderColor: color.danger, borderWidth: 1 }]}>
           <Text style={styles.label}>Fees owed</Text>
-          <Text style={[styles.owed, statement.paused && { color: "#B42318" }]}>R{statement.owed.toFixed(2)}</Text>
+          <Text style={[styles.owed, statement.paused && { color: color.danger }]}>R{statement.owed.toFixed(2)}</Text>
           <Text style={styles.muted}>
             {statement.paused
               ? `Over the R${statement.limit} limit: settle it to take new work.`
@@ -111,7 +113,7 @@ export default function OperatorScreen() {
                 {sastDateTime(e.createdAt)} ·{" "}
                 {e.kind === "FEE_DUE" ? `fee, ${e.sourceType.toLowerCase().replace("_", " ")}` : e.kind === "FEE_PAID" ? "paid" : "correction"}
               </Text>
-              <Text style={{ color: e.kind === "FEE_PAID" ? "#0B6B4B" : "#141414" }}>
+              <Text style={{ color: e.kind === "FEE_PAID" ? color.brand : color.ink }}>
                 {e.kind === "FEE_PAID" ? "−" : ""}R{e.amount.toFixed(2)}
               </Text>
             </View>
@@ -133,7 +135,7 @@ export default function OperatorScreen() {
                     <Text style={styles.muted}>
                       {doc ? `ending ${doc.referenceLast4}${doc.expiresOn ? ` · expires ${doc.expiresOn.slice(0, 10)}` : ""}` : "Not sent"}
                     </Text>
-                    {doc?.status === "REJECTED" && doc.note && <Text style={{ color: "#B42318", fontSize: 13 }}>{doc.note}</Text>}
+                    {doc?.status === "REJECTED" && doc.note && <Text style={{ color: color.danger, fontSize: 13 }}>{doc.note}</Text>}
                   </View>
                   {doc ? (
                     <Text style={{ color: STATUS_COLOR[doc.status], fontWeight: "700", fontSize: 12 }}>{doc.status.toLowerCase()}</Text>
@@ -146,14 +148,14 @@ export default function OperatorScreen() {
                       onChangeText={setReference}
                       autoCapitalize="characters"
                       placeholder="Document number"
-                      placeholderTextColor="#8A8B87"
+                      placeholderTextColor={color.subtle}
                       style={styles.input}
                     />
                     <TextInput
                       value={expires}
                       onChangeText={setExpires}
                       placeholder="Expires (2027-03-31), if it does"
-                      placeholderTextColor="#8A8B87"
+                      placeholderTextColor={color.subtle}
                       style={[styles.input, { marginTop: 6 }]}
                     />
                     <TouchableOpacity style={styles.button} onPress={() => save(kind)} disabled={saving}>
@@ -175,18 +177,18 @@ export default function OperatorScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF" },
-  card: { backgroundColor: "#F4F4F1", borderRadius: 14, padding: 16, marginBottom: 16 },
-  cardTitle: { color: "#141414", fontWeight: "700", fontSize: 16 },
-  label: { color: "#6E6F6C", fontSize: 11, textTransform: "uppercase", fontWeight: "700" },
-  owed: { color: "#141414", fontSize: 32, fontWeight: "900", marginVertical: 4 },
-  muted: { color: "#6E6F6C", fontSize: 13, marginTop: 2 },
-  value: { color: "#141414", fontWeight: "600" },
-  entry: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: "#E4E3DE" },
-  doc: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#E4E3DE" },
-  input: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E4E3DE", borderRadius: 10, padding: 10, color: "#141414" },
-  button: { backgroundColor: "#141414", borderRadius: 10, paddingVertical: 12, alignItems: "center", marginTop: 8 },
-  buttonText: { color: "#FFFFFF", fontWeight: "800" },
-  linkText: { color: "#0B6B4B", fontWeight: "600", marginTop: 6 },
+  container: { flex: 1, backgroundColor: color.canvas },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.canvas },
+  card: { backgroundColor: color.surface, borderRadius: 14, padding: 16, marginBottom: 16 },
+  cardTitle: { color: color.ink, fontWeight: "700", fontSize: 16 },
+  label: { color: color.muted, fontSize: 11, textTransform: "uppercase", fontWeight: "700" },
+  owed: { color: color.ink, fontSize: 32, fontWeight: "900", marginVertical: 4 },
+  muted: { color: color.muted, fontSize: 13, marginTop: 2 },
+  value: { color: color.ink, fontWeight: "600" },
+  entry: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: color.line },
+  doc: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.line },
+  input: { backgroundColor: color.canvas, borderWidth: 1, borderColor: color.line, borderRadius: 10, padding: 10, color: color.ink },
+  button: { backgroundColor: color.ink, borderRadius: 10, paddingVertical: 12, alignItems: "center", marginTop: 8 },
+  buttonText: { color: color.onInk, fontWeight: "800" },
+  linkText: { color: color.brand, fontWeight: "600", marginTop: 6 },
 });

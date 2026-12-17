@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View,
-} from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { positionMessage, useReportPosition } from "@/hooks/useReportPosition";
+import { color, space, rands } from "@/constants/theme";
+import { Alert, Banner, EmptyState, SectionHeader } from "@/components/ui";
+import { CurrentJob, HomeSkeleton, JobCard, OnlineSwitch, OperatorHeader, StatStrip } from "@/components/OperatorKit";
 
 interface RiderProfile {
   id: string;
@@ -146,20 +146,21 @@ export function RiderHome() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <ActivityIndicator style={styles.loader} color="#0B6B4B" />
+        <HomeSkeleton />
       </SafeAreaView>
     );
   }
 
   const locationNote = online ? positionMessage(positionState) : null;
+  const firstName = (rider?.user.name ?? user?.name ?? "Rider").split(" ")[0];
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            tintColor="#0B6B4B"
+            tintColor={color.ink}
             onRefresh={async () => {
               setRefreshing(true);
               await loadAll();
@@ -169,125 +170,101 @@ export function RiderHome() {
         }
         contentContainerStyle={styles.scroll}
       >
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.greeting}>Hi, {(rider?.user.name ?? user?.name ?? "Rider").split(" ")[0]}</Text>
-            <Text style={styles.sub}>
-              {rider?.vehicle
-                ? `${rider.vehicle.color} ${rider.vehicle.make} ${rider.vehicle.model} · ${rider.vehicle.licensePlate}`
-                : "Scooter deliveries"}
-            </Text>
-          </View>
-          <View style={styles.statPill}>
-            <Ionicons name="bicycle" size={14} color="#0B6B4B" />
-            <Text style={styles.statPillText}>{rider?.totalDeliveries ?? 0} delivered</Text>
-          </View>
-        </View>
+        <OperatorHeader
+          name={firstName}
+          detail={
+            rider?.vehicle
+              ? `${rider.vehicle.color} ${rider.vehicle.make} ${rider.vehicle.model} · ${rider.vehicle.licensePlate}`
+              : "Scooter deliveries"
+          }
+          onProfile={() => router.push("/(tabs)/profile" as never)}
+        />
 
         {!rider ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>No rider profile yet</Text>
-            <Text style={styles.cardSub}>
-              This number is not registered as a scooter rider. Ask the platform admin to set you up.
-            </Text>
-          </View>
+          <EmptyState
+            icon="bicycle-outline"
+            title="No rider profile yet"
+            body="This number is not registered as a scooter rider. Ask the platform admin to set you up."
+          />
         ) : (
           <>
-            {online ? (
-              <View style={[styles.onlineCard, styles.onlineCardActive]}>
-                <View style={[styles.dot, styles.dotActive]} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.onlineTitle}>You're online</Text>
-                  <Text style={styles.cardSub}>Deliveries near you appear below</Text>
-                </View>
-                <TouchableOpacity onPress={() => toggleOnline(false)} disabled={toggling} hitSlop={8}>
-                  <Text style={styles.goOffline}>{toggling ? "…" : "Go offline"}</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <TouchableOpacity
-                style={[styles.goOnline, toggling && { opacity: 0.6 }]}
-                onPress={() => toggleOnline(true)}
-                disabled={toggling}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-              >
-                {toggling ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.goOnlineText}>Go online</Text>}
-              </TouchableOpacity>
-            )}
+            <OnlineSwitch
+              online={online}
+              busy={toggling}
+              onToggle={toggleOnline}
+              offlineHint="Go online to see deliveries from stores near you."
+              onlineHint="Deliveries within 10 km show below"
+              locationNote={locationNote}
+            />
 
-            {locationNote ? (
-              <View style={styles.warning}>
-                <Ionicons name="location-outline" size={16} color="#0B6B4B" />
-                <Text style={styles.warningText}>{locationNote}</Text>
-              </View>
-            ) : null}
+            <StatStrip
+              items={[
+                { label: "Delivered", value: String(rider.totalDeliveries ?? 0) },
+                { label: "Rating", value: rider.rating ? rider.rating.toFixed(1) : "New" },
+              ]}
+            />
 
             {active?.delivery ? (
               <>
-                <Text style={styles.sectionTitle}>Your delivery</Text>
-                <TouchableOpacity
-                  style={styles.activeCard}
-                  activeOpacity={0.85}
+                <SectionHeader title="Your delivery" />
+                <CurrentJob
+                  stage={JOB_STAGE[active.delivery.status] ?? active.delivery.status}
+                  title={active.store.name}
+                  detail={`To ${active.deliveryAddress}`}
                   onPress={() => router.push(`/delivery/${active.id}` as never)}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.activeStage}>{JOB_STAGE[active.delivery.status] ?? active.delivery.status}</Text>
-                    <Text style={styles.cardTitle} numberOfLines={1}>{active.store.name}</Text>
-                    <Text style={styles.cardSub} numberOfLines={1}>→ {active.deliveryAddress}</Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={20} color="#0B6B4B" />
-                </TouchableOpacity>
+                />
               </>
             ) : online ? (
               <>
-                <Text style={styles.sectionTitle}>Deliveries near you</Text>
+                <SectionHeader title="Deliveries near you" />
                 {notice ? (
-                  <View style={styles.card}>
-                    <Text style={styles.cardSub}>{notice}</Text>
-                  </View>
+                  <Banner tone="warn" title="You cannot take deliveries yet" body={notice} style={styles.inset} />
                 ) : jobs.length === 0 ? (
-                  <View style={styles.card}>
-                    <Text style={styles.cardTitle}>Nothing waiting right now</Text>
-                    <Text style={styles.cardSub}>
-                      New deliveries within 10 km appear here, and you get a notification when a store confirms one.
-                    </Text>
-                  </View>
+                  <EmptyState
+                    icon="cube-outline"
+                    title="Nothing waiting right now"
+                    body="New deliveries within 10 km appear here, and you get a notification when a store confirms one."
+                    compact
+                  />
                 ) : (
                   jobs.map((job) => (
-                    <View key={job.id} style={styles.jobCard}>
-                      <View style={styles.jobTop}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.cardTitle} numberOfLines={1}>{job.store.name}</Text>
-                          <Text style={styles.cardSub} numberOfLines={1}>
-                            {job.store.complex ? `${job.store.complex} · ` : ""}{job.store.address}
-                          </Text>
-                        </View>
-                        <Text style={styles.fee}>R{Number(job.deliveryFee).toFixed(2)}</Text>
-                      </View>
-                      <View style={styles.jobFacts}>
-                        <Text style={styles.fact}>{job.distanceToStoreKm} km to the store</Text>
-                        <Text style={styles.fact}>
-                          {job.dropoffArea ?? "Drop-off area not shown"}
-                          {job.storeToDropoffKm !== null ? ` · about ${job.storeToDropoffKm} km` : ""}
-                        </Text>
-                        <Text style={styles.fact}>
-                          {job.itemCount} item{job.itemCount === 1 ? "" : "s"} · {STORE_STAGE[job.orderStatus] ?? job.orderStatus}
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        style={[styles.acceptBtn, accepting === job.id && styles.acceptBtnBusy]}
-                        disabled={accepting !== null}
-                        onPress={() => accept(job.id)}
-                        activeOpacity={0.85}
-                      >
-                        <Text style={styles.acceptText}>{accepting === job.id ? "Taking it…" : "Take this delivery"}</Text>
-                      </TouchableOpacity>
-                    </View>
+                    <JobCard
+                      key={job.id}
+                      testID={`take-${job.id}`}
+                      title={job.store.name}
+                      subtitle={`${job.distanceToStoreKm} km to the store`}
+                      amount={rands(job.deliveryFee)}
+                      stops={[
+                        { label: "Collect", text: `${job.store.complex ? `${job.store.complex} · ` : ""}${job.store.address}` },
+                        {
+                          label: "Deliver",
+                          text: `${job.dropoffArea ?? "Area shown once you take it"}${job.storeToDropoffKm !== null ? ` · about ${job.storeToDropoffKm} km` : ""}`,
+                        },
+                      ]}
+                      facts={[
+                        `${job.itemCount} item${job.itemCount === 1 ? "" : "s"}`,
+                        STORE_STAGE[job.orderStatus] ?? job.orderStatus,
+                      ]}
+                      action={{
+                        title: "Take this delivery",
+                        onPress: () => accept(job.id),
+                        loading: accepting === job.id,
+                        disabled: accepting !== null && accepting !== job.id,
+                      }}
+                    />
                   ))
                 )}
               </>
-            ) : null}
+            ) : (
+              <View style={styles.offline}>
+                <EmptyState
+                  icon="moon-outline"
+                  title="You are offline"
+                  body="Stores cannot send you deliveries until you go online. Your earnings and past deliveries are in the tabs below."
+                  compact
+                />
+              </View>
+            )}
           </>
         )}
       </ScrollView>
@@ -296,63 +273,8 @@ export function RiderHome() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  scroll: { paddingBottom: 32 },
-  loader: { flex: 1 },
-  header: {
-    flexDirection: "row", justifyContent: "space-between", alignItems: "center",
-    paddingHorizontal: 20, paddingTop: 16,
-  },
-  greeting: { fontSize: 20, fontWeight: "700", color: "#141414" },
-  sub: { fontSize: 13, color: "#6E6F6C", marginTop: 2 },
-  statPill: {
-    flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#0B6B4B15",
-    borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6,
-  },
-  statPillText: { color: "#0B6B4B", fontSize: 12, fontWeight: "600" },
-  card: {
-    marginHorizontal: 20, marginTop: 12, padding: 18, backgroundColor: "#F4F4F1",
-    borderRadius: 16, borderWidth: 1, borderColor: "#E4E3DE", gap: 6,
-  },
-  cardTitle: { fontSize: 15, fontWeight: "700", color: "#141414" },
-  cardSub: { fontSize: 13, color: "#6E6F6C", lineHeight: 19 },
-  onlineCard: {
-    flexDirection: "row", alignItems: "center", gap: 12,
-    marginHorizontal: 20, marginTop: 16, padding: 16, borderRadius: 16,
-  },
-  onlineCardActive: { backgroundColor: "#E4F1EA" },
-  goOffline: { fontSize: 14, fontWeight: "700", color: "#141414", textDecorationLine: "underline" },
-  goOnline: {
-    marginHorizontal: 20, marginTop: 16, height: 60, borderRadius: 16,
-    backgroundColor: "#141414", alignItems: "center", justifyContent: "center",
-  },
-  goOnlineText: { fontSize: 18, fontWeight: "800", color: "#FFFFFF", letterSpacing: -0.2 },
-  onlineLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
-  onlineTitle: { fontSize: 15, fontWeight: "700", color: "#141414" },
-  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: "#D6D5CF" },
-  dotActive: { backgroundColor: "#0B6B4B" },
-  warning: {
-    flexDirection: "row", gap: 8, alignItems: "flex-start", marginHorizontal: 20, marginTop: 12,
-    padding: 12, borderRadius: 12, backgroundColor: "#FEF3E2",
-  },
-  warningText: { flex: 1, color: "#B54708", fontSize: 13, lineHeight: 18 },
-  sectionTitle: { fontSize: 15, fontWeight: "700", color: "#141414", marginHorizontal: 20, marginTop: 24 },
-  activeCard: {
-    flexDirection: "row", alignItems: "center", marginHorizontal: 20, marginTop: 12, padding: 18,
-    backgroundColor: "#0B6B4B10", borderRadius: 16, borderWidth: 1, borderColor: "#0B6B4B60",
-  },
-  activeStage: { color: "#0B6B4B", fontSize: 12, fontWeight: "700", marginBottom: 4 },
-  jobCard: {
-    marginHorizontal: 20, marginTop: 12, padding: 16, backgroundColor: "#F4F4F1",
-    borderRadius: 16, borderWidth: 1, borderColor: "#E4E3DE",
-  },
-  jobTop: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  fee: { color: "#0B6B4B", fontSize: 18, fontWeight: "800" },
-  jobFacts: { marginTop: 10, gap: 4 },
-  fact: { color: "#3A3B3C", fontSize: 13 },
-  acceptBtn: {
-    marginTop: 14, backgroundColor: "#0B6B4B", borderRadius: 12, paddingVertical: 12, alignItems: "center",
-  },
-  acceptBtnBusy: { opacity: 0.6 },
-  acceptText: { color: "#FFFFFF", fontSize: 15, fontWeight: "700" },
+  container: { flex: 1, backgroundColor: color.canvas },
+  scroll: { paddingBottom: space.xxxl },
+  inset: { marginHorizontal: space.xl },
+  offline: { marginTop: space.lg },
 });

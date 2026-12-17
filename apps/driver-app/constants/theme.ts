@@ -1,34 +1,78 @@
 /**
- * The look of the app in one place: colour, type and spacing.
+ * The look of the app in one place: colour, type, spacing, size, depth and motion.
  *
  * Light, high-contrast and plain, the way established ride and delivery apps work: black
  * for the one action that matters on a screen, one brand green for state and links, warm
- * greys for surfaces. No gradients. Both apps keep an identical copy of this file
- * (apps/customer-app/constants/theme.ts and apps/driver-app/constants/theme.ts); change them together.
+ * greys for surfaces. No gradients. Both apps keep an identical copy of this file and of
+ * components/ui (apps/customer-app and apps/driver-app); `node scripts/check-app-look.mjs`
+ * fails the lint job when they drift.
+ *
+ * Contrast (WCAG 2.2, measured 17 December 2026): ink, ink2, muted, brand, danger, warn and
+ * info are 4.5:1 or more on canvas, surface and sunken, so any of them may carry small text.
+ * `subtle` is 4.5:1 on canvas only and 3:1 elsewhere: use it for icons, placeholders and
+ * borders that carry meaning, never for body text on a grey surface.
  */
 export const color = {
   canvas: "#FFFFFF",
   surface: "#F4F4F1",
   sunken: "#ECEBE6",
   line: "#E4E3DE",
+  lineStrong: "#D6D5CF",
   ink: "#141414",
   ink2: "#3A3B3C",
-  muted: "#6E6F6C",
-  subtle: "#8A8B87",
+  muted: "#62635F",
+  subtle: "#767772",
   brand: "#0B6B4B",
+  brandStrong: "#08573D",
   brandSoft: "#E4F1EA",
   onInk: "#FFFFFF",
+  /** Secondary text on an ink surface (11:1). */
+  onInkMuted: "#C9C8C2",
+  /** The "live" dot on an ink surface; decoration only, never text. */
+  live: "#3FD18F",
   danger: "#B42318",
   dangerSoft: "#FDECEA",
   warn: "#B54708",
   warnSoft: "#FEF3E2",
   info: "#1F5FBF",
   infoSoft: "#E8F0FC",
+  /** Behind a sheet or dialog. */
+  scrim: "rgba(20,20,20,0.45)",
 } as const;
 
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
+export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 40 } as const;
 
-export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;
+export const radius = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 } as const;
+
+/**
+ * Sizes. Every control a thumb presses is at least `touch` high and wide (WCAG 2.5.8 asks
+ * 24, Apple and Google ask 44 and 48); the main action on a screen is `button`.
+ */
+export const size = { touch: 44, button: 52, buttonSm: 44, field: 52, icon: 20, avatar: 40 } as const;
+
+/** Depth, used sparingly: a sticky bar or a sheet lifts off the page, cards do not. */
+export const shadow = {
+  raised: {
+    shadowColor: color.ink,
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: -2 },
+    elevation: 6,
+  },
+  card: {
+    shadowColor: color.ink,
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+} as const;
+
+/** Durations in milliseconds: feedback is fast, content arriving is a little slower. */
+export const motion = { fast: 120, base: 200, slow: 320 } as const;
+
+/** Figures of one width; a mutable array, because React Native's style type wants one. */
+const tabularNums: "tabular-nums"[] = ["tabular-nums"];
 
 /** Sizes on a 4-point grid; headings are heavier and slightly tighter than body text. */
 export const type = {
@@ -36,7 +80,17 @@ export const type = {
   title: { fontSize: 22, lineHeight: 28, fontWeight: "700", letterSpacing: -0.3, color: color.ink },
   heading: { fontSize: 17, lineHeight: 22, fontWeight: "700", color: color.ink },
   body: { fontSize: 15, lineHeight: 21, color: color.ink2 },
+  bodyStrong: { fontSize: 15, lineHeight: 21, fontWeight: "600", color: color.ink },
   label: { fontSize: 13, lineHeight: 18, fontWeight: "600", color: color.muted },
   caption: { fontSize: 12, lineHeight: 16, color: color.muted },
   overline: { fontSize: 11, lineHeight: 14, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase", color: color.muted },
+  /** Money and counts: figures of one width, so a column of amounts lines up. */
+  amount: { fontSize: 17, lineHeight: 22, fontWeight: "800", color: color.ink, fontVariant: tabularNums },
+  amountLarge: { fontSize: 28, lineHeight: 34, fontWeight: "800", letterSpacing: -0.5, color: color.ink, fontVariant: tabularNums },
 } as const;
+
+/** Rands as the server sent them, with two decimals: "R45.50". */
+export function rands(value: number | string | null | undefined): string {
+  const n = Number(value);
+  return Number.isFinite(n) ? `R${n.toFixed(2)}` : "—";
+}

@@ -16,7 +16,7 @@ export default async function StorePage() {
   });
 
   return (
-    <div className="p-8">
+    <div className="px-4 py-6 sm:px-6 lg:p-8">
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-ink">My Stores</h1>
         <p className="text-muted text-sm mt-1">

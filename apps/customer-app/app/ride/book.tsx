@@ -1,8 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import {
-  View, Text, StyleSheet, TouchableOpacity,
-  ScrollView, ActivityIndicator, Alert, KeyboardAvoidingView, Platform,
-} from "react-native";
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -12,22 +9,22 @@ import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
+import { color, radius, space, type, rands } from "@/constants/theme";
+import { Banner, BottomBar, Button, FadeIn, OptionRow, ScreenHeader, Alert } from "@/components/ui";
 
 const VEHICLES = [
-  { type: "SEDAN",   label: "Sedan",   icon: "car-outline",       seats: 4 },
-  { type: "MINIVAN", label: "Minivan", icon: "bus-outline",       seats: 8 },
-  { type: "BAKKIE",  label: "Bakkie",  icon: "car-sport-outline", seats: 2 },
-  { type: "SCOOTER", label: "Scooter", icon: "bicycle-outline",   seats: 1 },
-  { type: "BICYCLE", label: "Bicycle", icon: "bicycle-outline",   seats: 1 },
+  { type: "SEDAN",   label: "Sedan",   icon: "car-outline",       seats: 4, hint: "Everyday rides" },
+  { type: "MINIVAN", label: "Minivan", icon: "bus-outline",       seats: 8, hint: "Family or a group" },
+  { type: "BAKKIE",  label: "Bakkie",  icon: "car-sport-outline", seats: 2, hint: "Room for a load" },
+  { type: "SCOOTER", label: "Scooter", icon: "bicycle-outline",   seats: 1, hint: "Quick and cheap" },
+  { type: "BICYCLE", label: "Bicycle", icon: "bicycle-outline",   seats: 1, hint: "Short hops" },
 ];
 
-/**
+/*
  * Cash to the driver only. Card needs a licensed payment provider that splits the payout,
- * which is not chosen yet (AGENTS.md non-negotiable 2: we never hold customers' money).
+ * which is not chosen yet (AGENTS.md non-negotiable 2: we never hold customers' money). So
+ * the screen states it once instead of offering a choice of one.
  */
-const PAYMENT_METHODS = [
-  { key: "CASH", label: "Cash", icon: "cash-outline" },
-] as const;
 
 interface FareQuote {
   vehicleType: string;
@@ -60,8 +57,7 @@ export default function BookRideScreen() {
   const [routePolyline, setRoutePolyline] = useState<string | null>(null);
 
   const [selectedVehicle, setSelectedVehicle] = useState(0);
-  const [payment, setPayment] = useState<"CASH" | "CARD" | "WALLET">("CASH");
-  const [loading, setLoading] = useState(false);
+    const [loading, setLoading] = useState(false);
 
   const quoteAbort = useRef<AbortController | null>(null);
 
@@ -149,7 +145,7 @@ export default function BookRideScreen() {
           dropoffLat: dropoff.lat,
           dropoffLng: dropoff.lng,
           vehicleType: vehicle.type,
-          paymentMethod: payment,
+          paymentMethod: "CASH",
         }),
       });
       const json = await res.json();
@@ -168,244 +164,184 @@ export default function BookRideScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-            <Ionicons name="arrow-back" size={20} color="#141414" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Book a Ride</Text>
-          <View style={{ width: 36 }} />
-        </View>
+        <ScreenHeader title="Book a ride" onBack={() => router.back()} />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 140 }}
+          contentContainerStyle={{ paddingBottom: 160 }}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Route inputs */}
-          <View style={styles.routeCard}>
-            <View style={[styles.routeRow, { zIndex: 30 }]}>
-              <View style={styles.dotGreen} />
-              <AddressAutocomplete
-                testID="pickup-input"
-                client={mapsClient}
-                placeholder="Pickup address"
-                value={pickupText}
-                onChangeText={(t) => { setPickupText(t); setPickup(null); }}
-                onSelect={(addr) => { setPickup(addr); setPickupText(addr.formatted); }}
-              />
+          {/* Where from and where to: the two fields joined by a line, as on a route. */}
+          {/* Above what follows, so the suggestions list can hang over it. */}
+          <View style={[styles.routeCard, { zIndex: 40 }]}>
+            <View style={styles.rail} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <View style={styles.railFrom} />
+              <View style={styles.railLine} />
+              <View style={styles.railTo} />
             </View>
-            <View style={styles.routeDivider} />
-            <View style={[styles.routeRow, { zIndex: 20 }]}>
-              <View style={styles.dotRed} />
-              <AddressAutocomplete
-                testID="dropoff-input"
-                client={mapsClient}
-                placeholder="Dropoff address"
-                value={dropoffText}
-                onChangeText={(t) => { setDropoffText(t); setDropoff(null); }}
-                onSelect={(addr) => { setDropoff(addr); setDropoffText(addr.formatted); }}
-                bias={pickup ? { center: { lat: pickup.lat, lng: pickup.lng }, radiusMeters: 30000 } : undefined}
-              />
+            <View style={{ flex: 1, zIndex: 40 }}>
+              <View style={[styles.routeRow, { zIndex: 30 }]}>
+                <AddressAutocomplete
+                  testID="pickup-input"
+                  client={mapsClient}
+                  placeholder="Pickup: where are you?"
+                  value={pickupText}
+                  onChangeText={(t) => { setPickupText(t); setPickup(null); }}
+                  onSelect={(addr) => { setPickup(addr); setPickupText(addr.formatted); }}
+                />
+              </View>
+              <View style={styles.routeDivider} />
+              <View style={[styles.routeRow, { zIndex: 20 }]}>
+                <AddressAutocomplete
+                  testID="dropoff-input"
+                  client={mapsClient}
+                  placeholder="Drop-off: where to?"
+                  value={dropoffText}
+                  onChangeText={(t) => { setDropoffText(t); setDropoff(null); }}
+                  onSelect={(addr) => { setDropoff(addr); setDropoffText(addr.formatted); }}
+                  bias={pickup ? { center: { lat: pickup.lat, lng: pickup.lng }, radiusMeters: 30000 } : undefined}
+                />
+              </View>
             </View>
           </View>
 
-          {/* Route preview */}
           {pickup && dropoff ? (
-            <RouteMap
-              style={styles.map}
-              pickup={{ lat: pickup.lat, lng: pickup.lng }}
-              dropoff={{ lat: dropoff.lat, lng: dropoff.lng }}
-              polyline={routePolyline}
-            />
+            <FadeIn>
+              <RouteMap
+                style={styles.map}
+                pickup={{ lat: pickup.lat, lng: pickup.lng }}
+                dropoff={{ lat: dropoff.lat, lng: dropoff.lng }}
+                polyline={routePolyline}
+              />
+            </FadeIn>
+          ) : (
+            <View style={styles.hint}>
+              <Ionicons name="navigate-circle-outline" size={22} color={color.muted} />
+              <Text style={styles.hintText}>Choose a pickup and a drop-off to see the price of each ride.</Text>
+            </View>
+          )}
+
+          {quoteError ? (
+            <View style={styles.block}>
+              <Banner tone="danger" title="Could not price this trip" body={quoteError} />
+              {pickup && dropoff ? (
+                <Button
+                  title="Try again"
+                  variant="outline"
+                  size="md"
+                  icon="refresh"
+                  onPress={() => fetchQuote(pickup, dropoff)}
+                  style={{ marginTop: space.md }}
+                />
+              ) : null}
+            </View>
           ) : null}
 
-          {/* Vehicle selector */}
-          <Text style={styles.sectionLabel}>Choose ride type</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vehicleList}>
+          {quote && !quoting ? (
+            <Text style={styles.tripMeta} accessibilityLiveRegion="polite">
+              {quote.distanceKm.toFixed(1)} km · about {quote.durationMinutes} min
+            </Text>
+          ) : null}
+
+          <Text style={styles.sectionLabel} accessibilityRole="header">Choose a ride</Text>
+          <View style={styles.vehicleList} accessibilityRole="radiogroup">
             {VEHICLES.map((v, idx) => {
               const q = quote?.quotes.find((x) => x.vehicleType === v.type);
               return (
-                <TouchableOpacity
+                <OptionRow
                   key={v.type}
-                  style={[styles.vehicleCard, selectedVehicle === idx && styles.vehicleCardActive]}
+                  testID={`vehicle-${v.type}`}
+                  icon={v.icon as never}
+                  title={v.label}
+                  subtitle={`${v.seats} seat${v.seats > 1 ? "s" : ""} · ${v.hint}`}
+                  /* Only a real quote shows a price: a made-up fare is worse than none. */
+                  value={quoting ? undefined : q ? rands(q.total) : undefined}
+                  selected={selectedVehicle === idx}
                   onPress={() => setSelectedVehicle(idx)}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons
-                    name={v.icon as never}
-                    size={28}
-                    color={selectedVehicle === idx ? "#141414" : "#8A8B87"}
-                  />
-                  <Text style={[styles.vehicleLabel, selectedVehicle === idx && styles.vehicleLabelActive]}>
-                    {v.label}
-                  </Text>
-                  <Text style={styles.vehicleSeats}>{v.seats} seat{v.seats > 1 ? "s" : ""}</Text>
-                  {/* Only a real quote shows a price. No placeholder figure stands
-                      in for one — a made-up fare is worse than no fare. */}
-                  <Text style={styles.vehiclePrice}>{q ? `R${q.total.toFixed(2)}` : "—"}</Text>
-                </TouchableOpacity>
+                />
               );
             })}
-          </ScrollView>
-
-          {/* Fare */}
-          <View style={styles.fareCard}>
-            {quoting ? (
-              <View style={styles.fareCentered}>
-                <ActivityIndicator color="#0B6B4B" />
-                <Text style={styles.fareSub}>Calculating your route…</Text>
-              </View>
-            ) : quoteError ? (
-              <View style={styles.fareCentered}>
-                <Ionicons name="alert-circle-outline" size={20} color="#B42318" />
-                <Text style={styles.fareError}>{quoteError}</Text>
-                {pickup && dropoff ? (
-                  <TouchableOpacity onPress={() => fetchQuote(pickup, dropoff)}>
-                    <Text style={styles.retryText}>Tap to retry</Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-            ) : selectedQuote && quote ? (
-              <>
-                <View style={styles.fareRow}>
-                  <View>
-                    <Text style={styles.fareLabel}>Estimated fare</Text>
-                    <Text style={styles.fareSub}>
-                      {quote.distanceKm.toFixed(1)} km · {quote.durationMinutes} min
-                    </Text>
-                  </View>
-                  <Text style={styles.fareAmount}>R{selectedQuote.total.toFixed(2)}</Text>
-                </View>
-                <View style={styles.fareBreakdown}>
-                  <Text style={styles.fareBreakdownText}>
-                    Base R{selectedQuote.baseFare.toFixed(2)} · Distance R
-                    {selectedQuote.distanceFare.toFixed(2)} · Time R
-                    {selectedQuote.timeFare.toFixed(2)}
-                  </Text>
-                </View>
-                {selectedQuote.minimumApplied ? (
-                  <Text style={styles.fareNote}>Minimum fare applied for short trips.</Text>
-                ) : null}
-              </>
-            ) : (
-              <View style={styles.fareCentered}>
-                <Text style={styles.fareSub}>
-                  Enter pickup and dropoff to see your fare.
-                </Text>
-              </View>
-            )}
           </View>
 
-          {/* Payment */}
-          <Text style={styles.sectionLabel}>Payment</Text>
-          <View style={styles.payRow}>
-            {PAYMENT_METHODS.map((m) => (
-              <TouchableOpacity
-                key={m.key}
-                style={[styles.payOption, payment === m.key && styles.payOptionActive]}
-                onPress={() => setPayment(m.key)}
-              >
-                <Ionicons name={m.icon as never} size={18} color={payment === m.key ? "#141414" : "#8A8B87"} />
-                <Text style={[styles.payLabel, payment === m.key && styles.payLabelActive]}>{m.label}</Text>
-              </TouchableOpacity>
-            ))}
+          {quoting ? (
+            <View style={[styles.block, styles.quoting]} accessibilityLabel="Pricing your trip" accessibilityRole="progressbar">
+              <ActivityIndicator color={color.ink} />
+              <Text style={styles.hintText}>Pricing your trip…</Text>
+            </View>
+          ) : selectedQuote ? (
+            <View style={styles.breakdown}>
+              <Text style={type.caption}>
+                {vehicle.label}: base {rands(selectedQuote.baseFare)} · distance {rands(selectedQuote.distanceFare)} · time {rands(selectedQuote.timeFare)}
+                {selectedQuote.minimumApplied ? " · minimum fare for a short trip" : ""}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.cashRow}>
+            <View style={styles.cashIcon}>
+              <Ionicons name="cash-outline" size={20} color={color.brand} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={type.bodyStrong}>Cash</Text>
+              <Text style={type.caption}>You pay the driver at the end of the trip.</Text>
+            </View>
           </View>
-          <Text style={styles.payNote}>You pay the driver directly at the end of the trip.</Text>
         </ScrollView>
 
-        <View style={styles.footer}>
-          <TouchableOpacity
-            style={[styles.requestBtn, !canRequest && styles.requestBtnDisabled]}
+        <BottomBar>
+          <Button
+            testID="request-ride"
+            title={`Request ${vehicle.label}`}
+            trailing={selectedQuote && !quoting ? rands(selectedQuote.total) : undefined}
             onPress={requestRide}
             disabled={!canRequest}
-            activeOpacity={0.85}
-          >
-            {loading ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <>
-                <Text style={styles.requestBtnText}>Request {vehicle.label}</Text>
-                <Text style={styles.requestBtnFare}>
-                  {selectedQuote ? `R${selectedQuote.total.toFixed(2)}` : "—"}
-                </Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
+            loading={loading}
+            accessibilityHint={canRequest ? undefined : "Choose a pickup and a drop-off first"}
+          />
+        </BottomBar>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  payNote: { fontSize: 12, color: "#6E6F6C", marginHorizontal: 20, marginTop: 8 },
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  header: {
-    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    paddingHorizontal: 20, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#ECEBE6",
+  container: { flex: 1, backgroundColor: color.canvas },
+  routeCard: {
+    flexDirection: "row",
+    margin: space.xl,
+    marginBottom: space.md,
+    paddingLeft: space.lg,
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
   },
-  backBtn: {
-    width: 36, height: 36, borderRadius: 10, backgroundColor: "#F4F4F1",
+  rail: { width: 12, alignItems: "center", paddingVertical: 24 },
+  railFrom: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink },
+  railLine: { flex: 1, width: 2, backgroundColor: color.lineStrong, marginVertical: 4 },
+  railTo: { width: 10, height: 10, backgroundColor: color.ink },
+  routeRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.md, minHeight: 56 },
+  routeDivider: { height: 1, backgroundColor: color.line, marginLeft: space.md },
+  map: { height: 180, marginHorizontal: space.xl, marginBottom: space.sm, borderRadius: radius.lg },
+  hint: { flexDirection: "row", alignItems: "center", gap: space.sm, marginHorizontal: space.xl, marginBottom: space.sm },
+  hintText: { ...type.body, color: color.muted, flex: 1 },
+  block: { marginHorizontal: space.xl, marginTop: space.md },
+  quoting: { flexDirection: "row", alignItems: "center", gap: space.md },
+  tripMeta: { ...type.label, marginHorizontal: space.xl, marginTop: space.xs },
+  sectionLabel: { ...type.heading, paddingHorizontal: space.xl, marginTop: space.xl, marginBottom: space.md },
+  vehicleList: { paddingHorizontal: space.xl, gap: space.sm },
+  breakdown: { marginHorizontal: space.xl, marginTop: space.md },
+  cashRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    marginHorizontal: space.xl,
+    marginTop: space.xl,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  cashIcon: {
+    width: 40, height: 40, borderRadius: radius.md, backgroundColor: color.brandSoft,
     alignItems: "center", justifyContent: "center",
   },
-  headerTitle: { fontSize: 17, fontWeight: "700", color: "#141414" },
-  routeCard: {
-    margin: 20, backgroundColor: "#F4F4F1", borderRadius: 16,
-    borderWidth: 1, borderColor: "#E4E3DE",
-  },
-  routeRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
-  dotGreen: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#0B6B4B" },
-  dotRed: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#B42318" },
-  routeDivider: { height: 1, backgroundColor: "#FFFFFF", marginLeft: 40 },
-  map: { height: 180, marginHorizontal: 20, marginBottom: 16, borderRadius: 16 },
-  sectionLabel: {
-    fontSize: 12, fontWeight: "700", color: "#6E6F6C", textTransform: "uppercase",
-    letterSpacing: 0.5, paddingHorizontal: 20, marginBottom: 10,
-  },
-  vehicleList: { paddingHorizontal: 16, gap: 10, paddingBottom: 4 },
-  vehicleCard: {
-    width: 92, alignItems: "center", gap: 4, padding: 14, borderRadius: 16,
-    backgroundColor: "#F4F4F1", borderWidth: 1, borderColor: "#E4E3DE",
-  },
-  vehicleCardActive: { borderColor: "#141414", backgroundColor: "#FFFFFF" },
-  vehicleLabel: { fontSize: 13, fontWeight: "600", color: "#6E6F6C" },
-  vehicleLabelActive: { color: "#141414" },
-  vehicleSeats: { fontSize: 11, color: "#8A8B87" },
-  vehiclePrice: { fontSize: 12, color: "#6E6F6C", fontWeight: "700" },
-  fareCard: {
-    marginHorizontal: 20, marginVertical: 16, backgroundColor: "#F4F4F1",
-    borderRadius: 16, padding: 16, borderWidth: 1, borderColor: "#E4E3DE", gap: 10,
-    minHeight: 92, justifyContent: "center",
-  },
-  fareCentered: { alignItems: "center", gap: 8 },
-  fareRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  fareLabel: { fontSize: 15, fontWeight: "700", color: "#141414" },
-  fareSub: { fontSize: 12, color: "#6E6F6C", marginTop: 2 },
-  fareError: { fontSize: 13, color: "#B42318", textAlign: "center" },
-  retryText: { fontSize: 13, color: "#0B6B4B", fontWeight: "700" },
-  fareAmount: { fontSize: 26, fontWeight: "800", color: "#0B6B4B" },
-  fareBreakdown: { flexDirection: "row", justifyContent: "space-between" },
-  fareBreakdownText: { fontSize: 12, color: "#8A8B87" },
-  fareNote: { fontSize: 11, color: "#6E6F6C", fontStyle: "italic" },
-  payRow: { flexDirection: "row", gap: 10, paddingHorizontal: 20, marginBottom: 8 },
-  payOption: {
-    flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6,
-    backgroundColor: "#F4F4F1", borderRadius: 12, paddingVertical: 12,
-    borderWidth: 1, borderColor: "#E4E3DE",
-  },
-  payOptionActive: { borderColor: "#141414", backgroundColor: "#FFFFFF" },
-  payLabel: { fontSize: 13, fontWeight: "600", color: "#6E6F6C" },
-  payLabelActive: { color: "#141414" },
-  footer: {
-    position: "absolute", bottom: 0, left: 0, right: 0,
-    backgroundColor: "#FFFFFF", paddingHorizontal: 20, paddingVertical: 16,
-    borderTopWidth: 1, borderTopColor: "#ECEBE6",
-  },
-  requestBtn: {
-    backgroundColor: "#141414", borderRadius: 16, paddingVertical: 16,
-    flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 24,
-  },
-  requestBtnDisabled: { opacity: 0.5 },
-  requestBtnText: { fontSize: 16, fontWeight: "800", color: "#FFFFFF" },
-  requestBtnFare: { fontSize: 16, fontWeight: "800", color: "#FFFFFF" },
 });

@@ -1,22 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { api, sastDateTime } from "@/lib/request";
 import type { MyTrip } from "@/lib/trips";
+import { color, radius, size, space, type, rands } from "@/constants/theme";
+import { Banner, BottomBar, Button, EmptyState, Field, OptionRow, Skeleton } from "@/components/ui";
 
 /** One published event and where trips to it leave from (GET /api/events/{slug}). */
 interface EventDetail {
@@ -108,149 +99,211 @@ export default function EventScreen() {
 
   if (loadError) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.muted}>{loadError}</Text>
+      <View style={styles.container}>
+        <EmptyState
+          icon="calendar-clear-outline"
+          title="This event is not available"
+          body={loadError}
+          action={{ title: "See other events", onPress: () => router.replace("/(tabs)/events" as never) }}
+        />
       </View>
     );
   }
   if (!event) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator color="#141414" />
+      <View style={[styles.container, styles.pad]} accessibilityLabel="Loading the event" accessibilityRole="progressbar">
+        <Skeleton height={220} rounded={radius.lg} />
+        <Skeleton width="70%" height={26} />
+        <Skeleton width="40%" height={16} />
+        <Skeleton height={180} rounded={radius.lg} />
       </View>
     );
   }
 
-  return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-        {event.hasPoster && (
-          <Image source={{ uri: `${API_URL}/api/events/${event.slug}/poster` }} style={styles.poster} resizeMode="contain" />
-        )}
-        <Text style={styles.title}>{event.title}</Text>
-        <Text style={styles.when}>{sastDateTime(event.startsAt)}</Text>
-        <Text style={styles.muted}>
-          {event.venue.name} · {event.venue.address}
-        </Text>
-        {event.ticketInfo && <Text style={styles.muted}>Tickets: {event.ticketInfo}</Text>}
-        {event.description && <Text style={styles.body}>{event.description}</Text>}
+  const canAsk = Boolean(point) && Number.isFinite(offer) && offer > 0 && !belowFloor;
 
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Get a seat on a group trip</Text>
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.canvas }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView style={styles.container} contentContainerStyle={[styles.pad, { paddingBottom: 160 }]} keyboardShouldPersistTaps="handled">
+        {event.hasPoster ? (
+          <Image
+            source={{ uri: `${API_URL}/api/events/${event.slug}/poster` }}
+            style={styles.poster}
+            resizeMode="contain"
+            accessibilityLabel={`Poster for ${event.title}`}
+          />
+        ) : null}
+
+        <View style={{ gap: space.sm }}>
+          <Text style={styles.when}>{sastDateTime(event.startsAt)}</Text>
+          <Text style={type.display} accessibilityRole="header">{event.title}</Text>
+          <View style={styles.factRow}>
+            <Ionicons name="location-outline" size={18} color={color.muted} />
+            <Text style={[type.body, { flex: 1 }]}>{event.venue.name} · {event.venue.address}</Text>
+          </View>
+          {event.ticketInfo ? (
+            <View style={styles.factRow}>
+              <Ionicons name="ticket-outline" size={18} color={color.muted} />
+              <Text style={[type.body, { flex: 1 }]}>Tickets: {event.ticketInfo}</Text>
+            </View>
+          ) : null}
+          {event.description ? <Text style={[type.body, { marginTop: space.sm }]}>{event.description}</Text> : null}
+        </View>
+
+        <View style={styles.offer}>
+          <Text style={type.title} accessibilityRole="header">Get a seat on a group trip</Text>
+          <Text style={[type.body, { color: color.muted }]}>
+            Say what you can pay. An operator going your way takes the trip; you pay them on the day.
+          </Text>
 
           {event.pickupPoints.length === 0 ? (
-            <Text style={styles.muted}>Pickup points for this event are still being arranged.</Text>
+            <Banner tone="info" title="Pickup points are still being arranged" body="Come back closer to the day." />
           ) : (
             <>
-              <Text style={styles.label}>Trip</Text>
-              <View style={styles.row}>
-                {(["TO_EVENT", "FROM_EVENT"] as const).map((d) => (
-                  <TouchableOpacity
-                    key={d}
-                    onPress={() => setDirection(d)}
-                    style={[styles.chip, direction === d && styles.chipOn]}
+              <Field label="Trip">
+                <View style={styles.segment} accessibilityRole="radiogroup">
+                  {(["TO_EVENT", "FROM_EVENT"] as const).map((d) => (
+                    <Pressable
+                      key={d}
+                      onPress={() => setDirection(d)}
+                      style={[styles.segmentItem, direction === d && styles.segmentOn]}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: direction === d }}
+                    >
+                      <Text style={[styles.segmentText, direction === d && styles.segmentTextOn]}>
+                        {d === "TO_EVENT" ? "To the event" : "Back home"}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </Field>
+
+              <Field label="Leaving from">
+                <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
+                  {event.pickupPoints.map((p) => (
+                    <OptionRow
+                      key={p.id}
+                      title={p.name}
+                      subtitle={`${p.distanceKm} km away · from R${p.price.floor} a seat`}
+                      selected={pointId === p.id}
+                      onPress={() => choosePoint(p.id)}
+                    />
+                  ))}
+                </View>
+              </Field>
+
+              <Field label="Seats">
+                <View style={styles.stepper}>
+                  <Pressable
+                    style={[styles.stepBtn, seats <= 1 && { opacity: 0.35 }]}
+                    onPress={() => setSeats((n) => Math.max(1, n - 1))}
+                    disabled={seats <= 1}
+                    accessibilityRole="button"
+                    accessibilityLabel="One seat fewer"
                   >
-                    <Text style={[styles.chipText, direction === d && styles.chipTextOn]}>
-                      {d === "TO_EVENT" ? "There" : "Back home"}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+                    <Ionicons name="remove" size={22} color={color.ink} />
+                  </Pressable>
+                  <Text style={styles.seats} accessibilityLiveRegion="polite">{seats} {seats === 1 ? "seat" : "seats"}</Text>
+                  <Pressable
+                    style={[styles.stepBtn, seats >= MAX_SEATS && { opacity: 0.35 }]}
+                    onPress={() => setSeats((n) => Math.min(MAX_SEATS, n + 1))}
+                    disabled={seats >= MAX_SEATS}
+                    accessibilityRole="button"
+                    accessibilityLabel="One seat more"
+                  >
+                    <Ionicons name="add" size={22} color={color.ink} />
+                  </Pressable>
+                </View>
+              </Field>
 
-              <Text style={styles.label}>Leaving from</Text>
-              {event.pickupPoints.map((p) => (
-                <TouchableOpacity
-                  key={p.id}
-                  onPress={() => choosePoint(p.id)}
-                  style={[styles.point, pointId === p.id && styles.pointOn]}
-                >
-                  <Ionicons
-                    name={pointId === p.id ? "radio-button-on" : "radio-button-off"}
-                    size={18}
-                    color={pointId === p.id ? "#141414" : "#8A8B87"}
+              <Field
+                label="What you can pay for a seat"
+                error={belowFloor && point ? `The least a seat from here can go for is R${point.price.floor}.` : null}
+                hint={point ? `Operators usually take R${point.price.suggestedLow} to R${point.price.suggestedHigh} a seat from here.` : undefined}
+              >
+                <View style={[styles.priceBox, belowFloor && { borderColor: color.danger }]}>
+                  <Text style={styles.currency}>R</Text>
+                  <TextInput
+                    value={price}
+                    onChangeText={setPrice}
+                    keyboardType="decimal-pad"
+                    style={styles.priceInput}
+                    placeholder="60"
+                    placeholderTextColor={color.subtle}
+                    accessibilityLabel="What you can pay for a seat, in rand"
                   />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.pointName}>{p.name}</Text>
-                    <Text style={styles.muted}>
-                      {p.distanceKm} km · from R{p.price.floor} a seat
-                    </Text>
+                  <Text style={[type.caption, { flexShrink: 0 }]} numberOfLines={1}>a seat</Text>
+                </View>
+                {point ? (
+                  <View style={styles.quick}>
+                    {[point.price.suggestedLow, point.price.suggestedHigh].map((v) => (
+                      <Pressable
+                        key={v}
+                        style={[styles.quickChip, offer === v && styles.quickChipOn]}
+                        onPress={() => setPrice(String(v))}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Offer R${v} a seat`}
+                      >
+                        <Text style={[styles.quickText, offer === v && { color: color.onInk }]}>R{v}</Text>
+                      </Pressable>
+                    ))}
                   </View>
-                </TouchableOpacity>
-              ))}
+                ) : null}
+              </Field>
 
-              <Text style={styles.label}>Seats</Text>
-              <View style={styles.row}>
-                <TouchableOpacity style={styles.step} onPress={() => setSeats((n) => Math.max(1, n - 1))} accessibilityLabel="One seat fewer">
-                  <Ionicons name="remove" size={20} color="#141414" />
-                </TouchableOpacity>
-                <Text style={styles.seats}>{seats}</Text>
-                <TouchableOpacity style={styles.step} onPress={() => setSeats((n) => Math.min(MAX_SEATS, n + 1))} accessibilityLabel="One seat more">
-                  <Ionicons name="add" size={20} color="#141414" />
-                </TouchableOpacity>
-              </View>
-
-              <Text style={styles.label}>What you can pay a seat (R)</Text>
-              <TextInput
-                value={price}
-                onChangeText={setPrice}
-                keyboardType="decimal-pad"
-                style={[styles.input, belowFloor && { borderColor: "#B42318" }]}
-                placeholder="e.g. 60"
-                placeholderTextColor="#8A8B87"
-              />
-              {point && (
-                <Text style={[styles.hint, belowFloor && { color: "#B42318" }]}>
-                  {belowFloor
-                    ? `The least a seat from here can go for is R${point.price.floor}.`
-                    : `Operators usually take R${point.price.suggestedLow} to R${point.price.suggestedHigh} a seat from here.`}
-                </Text>
-              )}
-              {Number.isFinite(offer) && offer > 0 && (
-                <Text style={styles.total}>You would pay R{(offer * seats).toFixed(2)} on the day, to the operator.</Text>
-              )}
-
-              {error && <Text style={styles.error}>{error}</Text>}
-
-              <TouchableOpacity style={[styles.button, (sending || belowFloor) && { opacity: 0.6 }]} onPress={send} disabled={sending || belowFloor}>
-                {sending ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>Ask for {seats === 1 ? "a seat" : `${seats} seats`}</Text>}
-              </TouchableOpacity>
-              <Text style={styles.hint}>
-                Nothing is charged now. When an operator takes the trip you see their vehicle and plate, and get a code to
-                show when you board.
-              </Text>
+              {error ? <Banner tone="danger" title="Could not send your request" body={error} /> : null}
             </>
           )}
         </View>
       </ScrollView>
+
+      {event.pickupPoints.length > 0 ? (
+        <BottomBar note="Nothing is charged now. When an operator takes the trip you see their vehicle, and get a code to show when you board.">
+          <Button
+            title={`Ask for ${seats === 1 ? "a seat" : `${seats} seats`}`}
+            trailing={canAsk ? `${rands(offer * seats)} total` : undefined}
+            onPress={send}
+            loading={sending}
+            disabled={!canAsk}
+          />
+        </BottomBar>
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", padding: 24 },
-  poster: { width: "100%", height: 360, borderRadius: 12, backgroundColor: "#F4F4F1", marginBottom: 16 },
-  title: { color: "#141414", fontSize: 24, fontWeight: "800" },
-  when: { color: "#0B6B4B", fontWeight: "700", marginTop: 6 },
-  muted: { color: "#6E6F6C", fontSize: 13, marginTop: 2 },
-  body: { color: "#3A3B3C", marginTop: 12, lineHeight: 21 },
-  card: { backgroundColor: "#F4F4F1", borderRadius: 14, padding: 16, marginTop: 20 },
-  cardTitle: { color: "#141414", fontSize: 18, fontWeight: "700" },
-  label: { color: "#3A3B3C", fontWeight: "600", marginTop: 16, marginBottom: 8 },
-  row: { flexDirection: "row", alignItems: "center", gap: 8 },
-  chip: { borderWidth: 1, borderColor: "#E4E3DE", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
-  chipOn: { borderColor: "#141414", backgroundColor: "#141414" },
-  chipText: { color: "#6E6F6C", fontWeight: "600" },
-  chipTextOn: { color: "#FFFFFF" },
-  point: { flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderRadius: 10, borderWidth: 1, borderColor: "#E4E3DE", marginBottom: 6 },
-  pointOn: { borderColor: "#141414" },
-  pointName: { color: "#141414", fontWeight: "600" },
-  step: { backgroundColor: "#E4E3DE", borderRadius: 10, padding: 10 },
-  seats: { color: "#141414", fontSize: 22, fontWeight: "800", minWidth: 32, textAlign: "center" },
-  input: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E4E3DE", borderRadius: 10, padding: 12, color: "#141414", fontSize: 18 },
-  hint: { color: "#6E6F6C", fontSize: 12, marginTop: 8, lineHeight: 18 },
-  total: { color: "#141414", marginTop: 10, fontWeight: "600" },
-  error: { color: "#B42318", marginTop: 12 },
-  button: { backgroundColor: "#141414", borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 16 },
-  buttonText: { color: "#FFFFFF", fontWeight: "800", fontSize: 16 },
+  container: { flex: 1, backgroundColor: color.canvas },
+  pad: { padding: space.xl, gap: space.lg },
+  poster: { width: "100%", height: 300, borderRadius: radius.lg, backgroundColor: color.surface },
+  when: { ...type.label, color: color.brand, fontSize: 14 },
+  factRow: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
+  offer: { gap: space.lg, marginTop: space.md, paddingTop: space.xl, borderTopWidth: 1, borderTopColor: color.line },
+  segment: { flexDirection: "row", backgroundColor: color.surface, borderRadius: radius.md, padding: space.xs, gap: space.xs },
+  segmentItem: { flex: 1, height: size.touch, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
+  segmentOn: { backgroundColor: color.canvas, ...{ shadowColor: color.ink, shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 } },
+  segmentText: { fontSize: 15, fontWeight: "600", color: color.muted },
+  segmentTextOn: { color: color.ink, fontWeight: "700" },
+  stepper: {
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    borderWidth: 1.5, borderColor: color.line, borderRadius: radius.md, padding: space.xs,
+  },
+  stepBtn: {
+    width: size.touch, height: size.touch, borderRadius: radius.sm, backgroundColor: color.surface,
+    alignItems: "center", justifyContent: "center",
+  },
+  seats: { ...type.heading },
+  priceBox: {
+    flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: size.field,
+    borderWidth: 1.5, borderColor: color.line, borderRadius: radius.md, paddingHorizontal: space.lg,
+  },
+  currency: { fontSize: 20, fontWeight: "800", color: color.ink },
+  priceInput: { flex: 1, fontSize: 22, fontWeight: "700", color: color.ink, paddingVertical: space.sm },
+  quick: { flexDirection: "row", gap: space.sm },
+  quickChip: {
+    paddingHorizontal: space.lg, height: 40, borderRadius: radius.pill, justifyContent: "center",
+    backgroundColor: color.surface,
+  },
+  quickChipOn: { backgroundColor: color.ink },
+  quickText: { fontSize: 14, fontWeight: "700", color: color.ink },
 });

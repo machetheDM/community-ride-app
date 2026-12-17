@@ -75,7 +75,7 @@ export default async function EventsPage() {
   ];
 
   return (
-    <div className="p-8 space-y-8">
+    <div className="px-4 py-6 sm:px-6 lg:p-8 space-y-8">
       <PageHeader
         title="Events"
         subtitle="Draft an event from a venue's poster, publish it, then share its link and record what promoting it cost."

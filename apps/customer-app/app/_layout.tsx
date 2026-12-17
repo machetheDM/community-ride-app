@@ -7,6 +7,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LoadingScreen } from "@/components/LoadingScreen";
 
+import { color } from "@/constants/theme";
 function NavigationGuard() {
   const { user, token, isLoading } = useAuth();
   const segments = useSegments();
@@ -33,9 +34,12 @@ function AppStack() {
         name="ride/[id]"
         options={{
           headerShown: true,
-          headerTitle: "Ride Details",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerTitle: "Your ride",
+          headerStyle: { backgroundColor: color.canvas },
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
+          headerBackButtonDisplayMode: "minimal",
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
@@ -43,8 +47,11 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Store",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
+          headerBackButtonDisplayMode: "minimal",
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
@@ -52,8 +59,11 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Your order",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
+          headerBackButtonDisplayMode: "minimal",
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
@@ -61,8 +71,11 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Event",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
+          headerBackButtonDisplayMode: "minimal",
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
@@ -70,17 +83,23 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Your trip",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerStyle: { backgroundColor: color.canvas },
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
+          headerBackButtonDisplayMode: "minimal",
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen
         name="report"
         options={{
           headerShown: true,
-          headerTitle: "Report",
-          headerStyle: { backgroundColor: "#FFFFFF" },
-          headerTintColor: "#141414",
+          headerTitle: "Report a problem",
+          headerStyle: { backgroundColor: color.canvas },
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
+          headerBackButtonDisplayMode: "minimal",
+          headerTintColor: color.ink,
         }}
       />
       <Stack.Screen name="ride/book" options={{ headerShown: false }} />

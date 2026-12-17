@@ -120,7 +120,7 @@ export default async function DriversPage() {
   ];
 
   return (
-    <div className="p-8">
+    <div className="px-4 py-6 sm:px-6 lg:p-8">
       <PageHeader title="Drivers" subtitle={`${drivers.length} drivers registered`} />
 
       <Card padding="none">

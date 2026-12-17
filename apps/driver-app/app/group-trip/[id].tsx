@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "@/components/ui";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api, openNavigation } from "@/lib/request";
 import { sastDateTime, type OperatorTrip } from "@/lib/group-trips";
 
+import { color } from "@/constants/theme";
 /** A passenger in these states was booked on this trip, so they can be reported (threat model PL-4). */
 const REPORTABLE = ["BOOKED", "BOARDED", "COMPLETED", "NO_SHOW"];
 
@@ -90,7 +92,7 @@ export default function GroupTripScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color="#0B6B4B" />
+        <ActivityIndicator color={color.brand} />
       </View>
     );
   }
@@ -119,7 +121,7 @@ export default function GroupTripScreen() {
         style={styles.ghost}
         onPress={() => openNavigation({ lat: trip.pickupPoint.lat, lng: trip.pickupPoint.lng, label: trip.pickupPoint.address })}
       >
-        <Ionicons name="navigate" size={18} color="#0B6B4B" />
+        <Ionicons name="navigate" size={18} color={color.brand} />
         <Text style={styles.ghostText}>Directions to the pickup point</Text>
       </TouchableOpacity>
 
@@ -140,7 +142,7 @@ export default function GroupTripScreen() {
               {p.firstName} · {p.seats} seat{p.seats === 1 ? "" : "s"} · R{p.pricePerSeat}
             </Text>
             <View style={{ alignItems: "flex-end" }}>
-              <Text style={[styles.muted, p.status === "BOARDED" && { color: "#0B6B4B" }]}>{PASSENGER_STATUS[p.status] ?? p.status}</Text>
+              <Text style={[styles.muted, p.status === "BOARDED" && { color: color.brand }]}>{PASSENGER_STATUS[p.status] ?? p.status}</Text>
               {REPORTABLE.includes(p.status) && (
                 <TouchableOpacity
                   onPress={() =>
@@ -148,7 +150,7 @@ export default function GroupTripScreen() {
                   }
                   accessibilityLabel={`Report ${p.firstName}`}
                 >
-                  <Text style={{ color: "#B42318", fontSize: 12, marginTop: 4 }}>Report</Text>
+                  <Text style={{ color: color.danger, fontSize: 12, marginTop: 4 }}>Report</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -167,14 +169,14 @@ export default function GroupTripScreen() {
               keyboardType="number-pad"
               maxLength={4}
               placeholder="0000"
-              placeholderTextColor="#8A8B87"
+              placeholderTextColor={color.subtle}
               style={styles.codeInput}
             />
             <TouchableOpacity style={styles.button} onPress={board} disabled={busy}>
               <Text style={styles.buttonText}>Board</Text>
             </TouchableOpacity>
           </View>
-          {message && <Text style={{ color: message.ok ? "#0B6B4B" : "#B42318", marginTop: 8 }}>{message.text}</Text>}
+          {message && <Text style={{ color: message.ok ? color.brand : color.danger, marginTop: 8 }}>{message.text}</Text>}
         </View>
       )}
 
@@ -188,40 +190,40 @@ export default function GroupTripScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF", padding: 24 },
-  title: { color: "#141414", fontSize: 22, fontWeight: "800" },
-  muted: { color: "#6E6F6C", fontSize: 13, marginTop: 2 },
-  note: { color: "#1F5FBF", marginTop: 16, lineHeight: 20 },
-  card: { backgroundColor: "#F4F4F1", borderRadius: 14, padding: 16, marginTop: 16 },
-  cardTitle: { color: "#141414", fontWeight: "700", fontSize: 16, marginBottom: 6 },
-  passenger: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#E4E3DE" },
-  value: { color: "#141414" },
+  container: { flex: 1, backgroundColor: color.canvas },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.canvas, padding: 24 },
+  title: { color: color.ink, fontSize: 22, fontWeight: "800" },
+  muted: { color: color.muted, fontSize: 13, marginTop: 2 },
+  note: { color: color.info, marginTop: 16, lineHeight: 20 },
+  card: { backgroundColor: color.surface, borderRadius: 14, padding: 16, marginTop: 16 },
+  cardTitle: { color: color.ink, fontWeight: "700", fontSize: 16, marginBottom: 6 },
+  passenger: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color.line },
+  value: { color: color.ink },
   row: { flexDirection: "row", gap: 8, marginTop: 10, alignItems: "center" },
   codeInput: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: color.canvas,
     borderWidth: 1,
-    borderColor: "#E4E3DE",
+    borderColor: color.line,
     borderRadius: 10,
     padding: 12,
-    color: "#141414",
+    color: color.ink,
     fontSize: 24,
     letterSpacing: 8,
     textAlign: "center",
   },
-  button: { backgroundColor: "#141414", borderRadius: 10, paddingVertical: 14, paddingHorizontal: 18, alignItems: "center" },
-  buttonText: { color: "#FFFFFF", fontWeight: "800" },
+  button: { backgroundColor: color.ink, borderRadius: 10, paddingVertical: 14, paddingHorizontal: 18, alignItems: "center" },
+  buttonText: { color: color.onInk, fontWeight: "800" },
   ghost: {
     flexDirection: "row",
     gap: 8,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#141414",
+    borderColor: color.ink,
     borderRadius: 10,
     paddingVertical: 10,
     marginTop: 14,
   },
-  ghostText: { color: "#0B6B4B", fontWeight: "700" },
+  ghostText: { color: color.brand, fontWeight: "700" },
 });

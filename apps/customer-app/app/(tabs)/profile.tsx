@@ -1,24 +1,25 @@
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from "react-native";
+import { View, Text, StyleSheet, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
+import { color, radius, space, type } from "@/constants/theme";
+import { Alert, ListRow, PageTitle } from "@/components/ui";
 
-const MENU_ITEMS = [
-  { icon: "bag-handle-outline", label: "Your orders", color: "#141414", route: "/(tabs)/orders" },
-  { icon: "ticket-outline", label: "Event trips", color: "#141414", route: "/(tabs)/events" },
-  { icon: "phone-portrait-outline", label: "Sign out on all devices", color: "#B42318", route: undefined },
-  { icon: "log-out-outline", label: "Sign Out", color: "#B42318", route: undefined },
-];
+/** "+27830000004" as people write it: "083 000 0004". */
+function localNumber(phone?: string | null): string {
+  if (!phone) return "";
+  const d = phone.replace(/^\+27/, "0");
+  return d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : phone;
+}
 
 export default function ProfileScreen() {
   const router = useRouter();
   const { user, signOut, signOutEverywhere } = useAuth();
 
   const handleSignOut = () => {
-    Alert.alert("Sign Out", "Are you sure you want to sign out?", [
+    Alert.alert("Sign out?", "You will need a code sent to your number to sign in again.", [
       { text: "Cancel", style: "cancel" },
-      { text: "Sign Out", style: "destructive", onPress: signOut },
+      { text: "Sign out", style: "destructive", onPress: signOut },
     ]);
   };
 
@@ -39,120 +40,56 @@ export default function ProfileScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Profile</Text>
-          </View>
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: space.xxxl }}>
+        <PageTitle title="Profile" />
 
-        {/* Avatar */}
-        <View style={styles.avatarSection}>
-          <View style={styles.avatarCircle}>
-            {user ? (
-              <Text style={styles.avatarInitial}>{user.name.charAt(0).toUpperCase()}</Text>
-            ) : (
-              <Ionicons name="person" size={40} color="#6E6F6C" />
-            )}
+        <View style={styles.who}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarInitial}>{user?.name.charAt(0).toUpperCase() ?? "?"}</Text>
           </View>
-          <Text style={styles.userName}>{user?.name ?? "Guest User"}</Text>
-          <Text style={styles.userPhone}>{user?.phone ?? "Not signed in"}</Text>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={type.title}>{user?.name ?? "Signed out"}</Text>
+            <Text style={[type.body, { color: color.muted }]}>{localNumber(user?.phone)}</Text>
+          </View>
         </View>
 
-        {/* Menu */}
-        <View style={styles.menu}>
-          {MENU_ITEMS.map((item) => (
-            <TouchableOpacity
-              key={item.label}
-              style={styles.menuItem}
-              activeOpacity={0.7}
-              onPress={
-                item.label === "Sign Out"
-                  ? handleSignOut
-                  : item.label === "Sign out on all devices"
-                    ? confirmSignOutEverywhere
-                    : item.route
-                      ? () => router.push(item.route as never)
-                      : undefined
-              }
-            >
-              <View style={styles.menuIcon}>
-                <Ionicons name={item.icon as never} size={20} color={item.color} />
-              </View>
-              <Text style={[styles.menuLabel, item.color === "#B42318" && { color: "#B42318" }]}>
-                {item.label}
-              </Text>
-              <Ionicons name="chevron-forward" size={16} color="#A9A9A4" />
-            </TouchableOpacity>
-          ))}
+        <Text style={styles.group}>Your activity</Text>
+        <View style={styles.card}>
+          <ListRow icon="bag-handle-outline" title="Your orders" subtitle="Food and shopping, past and on the way" onPress={() => router.push("/(tabs)/orders" as never)} />
+          <ListRow icon="ticket-outline" title="Event trips" subtitle="Seats you asked for on group trips" onPress={() => router.push("/(tabs)/events" as never)} last />
         </View>
 
-        <Text style={styles.version}>Community Ride · in development</Text>
+        <Text style={styles.group}>Account</Text>
+        <View style={styles.card}>
+          <ListRow icon="log-out-outline" title="Sign out" subtitle="On this phone only" onPress={handleSignOut} />
+          <ListRow
+            icon="phone-portrait-outline"
+            title="Sign out on all devices"
+            subtitle="If your phone was lost or stolen"
+            onPress={confirmSignOutEverywhere}
+            destructive
+            last
+          />
+        </View>
+
+        <Text style={styles.version}>Community Ride · in development · payments are cash only</Text>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  header: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#ECEBE6",
+  container: { flex: 1, backgroundColor: color.canvas },
+  who: { flexDirection: "row", alignItems: "center", gap: space.lg, paddingHorizontal: space.xl, paddingVertical: space.lg },
+  avatar: {
+    width: 64, height: 64, borderRadius: 32, backgroundColor: color.ink,
+    alignItems: "center", justifyContent: "center",
   },
-  title: { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, color: "#141414" },
-  avatarInitial: { fontSize: 32, fontWeight: "800", color: "#0B6B4B" },
-  avatarSection: {
-    alignItems: "center",
-    paddingVertical: 28,
-    paddingHorizontal: 20,
-    gap: 8,
+  avatarInitial: { fontSize: 26, fontWeight: "800", color: color.onInk },
+  group: { ...type.overline, paddingHorizontal: space.xl, marginTop: space.xl, marginBottom: space.sm },
+  card: {
+    marginHorizontal: space.xl, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, overflow: "hidden",
   },
-  avatarCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: "#F4F4F1",
-    borderWidth: 2,
-    borderColor: "#E4E3DE",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  userName: { fontSize: 18, fontWeight: "700", color: "#141414" },
-  userPhone: { fontSize: 13, color: "#6E6F6C" },
-  signInBtn: {
-    marginTop: 4,
-    backgroundColor: "#141414",
-    paddingHorizontal: 24,
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  signInText: { fontSize: 14, fontWeight: "700", color: "#FFFFFF" },
-  menu: {
-    marginHorizontal: 20,
-    backgroundColor: "#F4F4F1",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#E4E3DE",
-    overflow: "hidden",
-  },
-  menuItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: "#FFFFFF",
-  },
-  menuIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  menuLabel: { flex: 1, fontSize: 15, color: "#141414", fontWeight: "500" },
-  version: { textAlign: "center", color: "#A9A9A4", fontSize: 12, marginTop: 24, marginBottom: 16 },
+  version: { ...type.caption, textAlign: "center", marginTop: space.xxl },
 });

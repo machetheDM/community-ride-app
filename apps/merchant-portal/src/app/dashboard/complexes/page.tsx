@@ -110,7 +110,7 @@ export default async function ComplexesPage() {
   ];
 
   return (
-    <div className="p-8 space-y-8">
+    <div className="px-4 py-6 sm:px-6 lg:p-8 space-y-8">
       <PageHeader
         title="Shopping complexes"
         subtitle="Each complex sets one delivery fee and one delivery radius for the stores in it."

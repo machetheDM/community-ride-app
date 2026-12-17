@@ -107,7 +107,7 @@ export default async function StoresPage() {
   ];
 
   return (
-    <div className="p-8">
+    <div className="px-4 py-6 sm:px-6 lg:p-8">
       <PageHeader title="All Stores" subtitle={`${stores.length} stores registered`} />
 
       <Card padding="none">

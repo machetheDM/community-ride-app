@@ -1,4 +1,7 @@
+
 /** Group trips to events as the customer app sees them (docs/PLAN.md Phase 3). */
+import { color } from "@/constants/theme";
+
 
 /** One of my seat requests (GET /api/trip-requests). */
 export interface MyTrip {
@@ -26,13 +29,14 @@ export interface MyTrip {
 /** A request in these states was on a booked trip, so its operator can be reported. */
 export const REPORTABLE_TRIP_STATUSES = ["BOOKED", "BOARDED", "COMPLETED", "NO_SHOW"];
 
-export const TRIP_STATUS: Record<string, { label: string; color: string }> = {
-  WAITING: { label: "Waiting for an operator", color: "#B54708" },
-  CONFIRMING: { label: "Counter-offer: answer it", color: "#1F5FBF" },
-  BOOKED: { label: "Booked", color: "#0B6B4B" },
-  BOARDED: { label: "On board", color: "#0B6B4B" },
-  COMPLETED: { label: "Done", color: "#6E6F6C" },
-  NO_SHOW: { label: "Missed", color: "#B42318" },
-  DECLINED: { label: "You declined", color: "#6E6F6C" },
-  CANCELLED: { label: "Cancelled", color: "#6E6F6C" },
+/** How each state reads, and the badge tone that goes with it (components/ui Badge). */
+export const TRIP_STATUS: Record<string, { label: string; color: string; tone: "warn" | "info" | "brand" | "neutral" | "danger" }> = {
+  WAITING: { label: "Waiting for an operator", color: color.warn, tone: "warn" },
+  CONFIRMING: { label: "Counter-offer: answer it", color: color.info, tone: "info" },
+  BOOKED: { label: "Booked", color: color.brand, tone: "brand" },
+  BOARDED: { label: "On board", color: color.brand, tone: "brand" },
+  COMPLETED: { label: "Done", color: color.muted, tone: "neutral" },
+  NO_SHOW: { label: "Missed", color: color.danger, tone: "danger" },
+  DECLINED: { label: "You declined", color: color.muted, tone: "neutral" },
+  CANCELLED: { label: "Cancelled", color: color.muted, tone: "neutral" },
 };

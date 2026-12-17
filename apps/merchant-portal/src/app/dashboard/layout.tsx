@@ -11,13 +11,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const session = await requireSession();
 
   return (
-    <div className="flex min-h-screen">
+    <div className="min-h-screen lg:flex">
       <Sidebar
         name={session.name}
         roleLabel={session.role === "ADMIN" ? "Administrator" : "Merchant"}
         nav={navFor(session)}
       />
-      <main className="flex-1 min-w-0 overflow-auto"><div className="max-w-6xl mx-auto">{children}</div></main>
+      <main id="main" className="flex-1 min-w-0"><div className="max-w-6xl mx-auto">{children}</div></main>
     </div>
   );
 }

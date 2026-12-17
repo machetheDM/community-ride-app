@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from "react";
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert } from "@/components/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -7,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { sastDateTime, type OperatorTrip, type Standing, type TripOffer } from "@/lib/group-trips";
 
+import { color } from "@/constants/theme";
 /**
  * Group trips to events, for drivers (docs/PLAN.md 3.6, 3.7).
  *
@@ -93,19 +95,19 @@ export default function TripsScreen() {
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#0B6B4B" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.brand} />}
       >
         <View style={styles.header}>
           <Text style={styles.title}>Event trips</Text>
           <TouchableOpacity onPress={() => router.push("/operator" as never)} style={styles.link}>
-            <Ionicons name="document-text" size={16} color="#0B6B4B" />
+            <Ionicons name="document-text" size={16} color={color.brand} />
             <Text style={styles.linkText}>Documents and fees</Text>
           </TouchableOpacity>
         </View>
 
         {standing?.refusal && (
           <TouchableOpacity style={styles.warning} onPress={() => router.push("/operator" as never)}>
-            <Ionicons name="alert-circle" size={20} color="#0B6B4B" />
+            <Ionicons name="alert-circle" size={20} color={color.brand} />
             <Text style={styles.warningText}>{standing.refusal}</Text>
           </TouchableOpacity>
         )}
@@ -123,7 +125,7 @@ export default function TripsScreen() {
                 <Text style={styles.muted}>
                   {sastDateTime(t.departAt)} · {t.pickupPoint.name} · {t.seats} seats
                 </Text>
-                <Text style={[styles.badge, { color: t.status === "COUNTERED" ? "#1F5FBF" : "#0B6B4B" }]}>
+                <Text style={[styles.badge, { color: t.status === "COUNTERED" ? color.info : color.brand }]}>
                   {t.status === "COUNTERED" ? `Your counter: R${t.counterPricePerSeat} a seat, waiting for answers` : "Booked to you"}
                 </Text>
               </TouchableOpacity>
@@ -152,7 +154,7 @@ export default function TripsScreen() {
                   onChangeText={setCounterPrice}
                   keyboardType="decimal-pad"
                   placeholder={`More than R${o.lowestPerSeat ?? o.floorPerSeat}`}
-                  placeholderTextColor="#8A8B87"
+                  placeholderTextColor={color.subtle}
                   style={styles.input}
                 />
                 <TouchableOpacity style={styles.button} onPress={() => sendCounter(o)} disabled={busy === o.id}>
@@ -186,25 +188,25 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
+  container: { flex: 1, backgroundColor: color.canvas },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  title: { color: "#141414", fontSize: 26, fontWeight: "800" },
+  title: { color: color.ink, fontSize: 26, fontWeight: "800" },
   link: { flexDirection: "row", gap: 6, alignItems: "center" },
-  linkText: { color: "#0B6B4B", fontWeight: "600" },
-  warning: { flexDirection: "row", gap: 10, backgroundColor: "#FEF3E2", borderRadius: 12, padding: 14, marginTop: 16 },
-  warningText: { color: "#B54708", flex: 1, lineHeight: 20 },
-  section: { color: "#3A3B3C", fontWeight: "700", fontSize: 13, textTransform: "uppercase", marginTop: 20, marginBottom: 8 },
-  card: { backgroundColor: "#F4F4F1", borderRadius: 14, padding: 14, marginBottom: 10 },
-  cardTitle: { color: "#141414", fontWeight: "700", fontSize: 16 },
-  muted: { color: "#6E6F6C", fontSize: 13, marginTop: 2 },
+  linkText: { color: color.brand, fontWeight: "600" },
+  warning: { flexDirection: "row", gap: 10, backgroundColor: color.warnSoft, borderRadius: 12, padding: 14, marginTop: 16 },
+  warningText: { color: color.warn, flex: 1, lineHeight: 20 },
+  section: { color: color.ink2, fontWeight: "700", fontSize: 13, textTransform: "uppercase", marginTop: 20, marginBottom: 8 },
+  card: { backgroundColor: color.surface, borderRadius: 14, padding: 14, marginBottom: 10 },
+  cardTitle: { color: color.ink, fontWeight: "700", fontSize: 16 },
+  muted: { color: color.muted, fontSize: 13, marginTop: 2 },
   badge: { fontWeight: "700", fontSize: 12, marginTop: 8 },
   facts: { flexDirection: "row", flexWrap: "wrap", marginTop: 12 },
-  label: { color: "#6E6F6C", fontSize: 11, textTransform: "uppercase", fontWeight: "700" },
-  value: { color: "#141414", fontSize: 14, marginTop: 2 },
+  label: { color: color.muted, fontSize: 11, textTransform: "uppercase", fontWeight: "700" },
+  value: { color: color.ink, fontSize: 14, marginTop: 2 },
   row: { flexDirection: "row", gap: 8, marginTop: 8, alignItems: "center" },
-  input: { flex: 1, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E4E3DE", borderRadius: 10, padding: 10, color: "#141414" },
-  button: { backgroundColor: "#141414", borderRadius: 10, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center" },
-  buttonText: { color: "#FFFFFF", fontWeight: "800" },
-  ghost: { borderWidth: 1, borderColor: "#141414", borderRadius: 10, paddingVertical: 12, alignItems: "center" },
-  ghostText: { color: "#0B6B4B", fontWeight: "700" },
+  input: { flex: 1, backgroundColor: color.canvas, borderWidth: 1, borderColor: color.line, borderRadius: 10, padding: 10, color: color.ink },
+  button: { backgroundColor: color.ink, borderRadius: 10, paddingVertical: 12, paddingHorizontal: 16, alignItems: "center" },
+  buttonText: { color: color.onInk, fontWeight: "800" },
+  ghost: { borderWidth: 1, borderColor: color.ink, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
+  ghostText: { color: color.brand, fontWeight: "700" },
 });

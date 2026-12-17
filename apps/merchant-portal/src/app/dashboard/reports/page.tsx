@@ -81,7 +81,7 @@ export default async function ReportsPage() {
   const held = new Set(reports.filter((r) => r.holdsOperator).map((r) => r.reportedUserId)).size;
 
   return (
-    <div className="p-8 space-y-6">
+    <div className="px-4 py-6 sm:px-6 lg:p-8 space-y-6">
       <PageHeader
         title="Reports"
         subtitle={`${open.length} open · ${held} operator${held === 1 ? "" : "s"} held · filing a report never pauses anyone; a hold here does`}
