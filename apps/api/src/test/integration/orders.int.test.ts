@@ -234,9 +234,10 @@ describe("threat model finding 11: placing an order", () => {
     });
 
     expect(res.status).toBe(201);
-    expect(data(res)).toMatchObject({ subtotal: "0.3", deliveryFee: "15", total: "15.3" });
+    // Two items at the store's R15, 40% off (backlog R4).
+    expect(data(res)).toMatchObject({ subtotal: "0.3", deliveryFee: "18", total: "18.3" });
     const saved = await prisma.order.findUniqueOrThrow({ where: { id: data(res).id as string } });
-    expect(saved.total.toFixed(2)).toBe("15.30");
+    expect(saved.total.toFixed(2)).toBe("18.30");
   });
 
   it("gives the stock back when the order is cancelled", async () => {
