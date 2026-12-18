@@ -295,7 +295,7 @@ export default function BookRideScreen() {
           </View>
 
           {pickupSource === "gps" && pickup ? (
-            <View style={styles.block}>
+            <View style={[styles.block, { marginBottom: space.md }]}>
               {!pickupNamed ? (
                 <Banner
                   tone="info"
