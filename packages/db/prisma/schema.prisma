@@ -135,6 +135,7 @@ model User {
   ledgerEntries     LedgerEntry[]
   reportsFiled      TripReport[]         @relation("ReportsFiled")
   reportsAgainst    TripReport[]         @relation("ReportsAgainst")
+  supportTickets    SupportTicket[]
   refreshFamilies   RefreshTokenFamily[]
 
   @@schema("ride")
@@ -1144,5 +1145,106 @@ model EventPost {
   approvedAt    DateTime   @default(now())
 
   @@index([eventId, approvedAt])
+  @@schema("ride")
+}
+
+// ─────────────────────────────────────────────
+// Help and support (ADR 0013)
+// ─────────────────────────────────────────────
+
+/// Who a help article is written for: passengers and shoppers, operators, or both.
+enum HelpAudience {
+  CUSTOMER
+  OPERATOR
+  BOTH
+
+  @@schema("ride")
+}
+
+enum HelpArticleStatus {
+  DRAFT
+  APPROVED
+
+  @@schema("ride")
+}
+
+/// An answer the support chat may show, word for word (ADR 0013). Written and approved by
+/// a person in the portal; the apps only ever see APPROVED rows. Any edit puts it back to
+/// DRAFT and bumps `version`: an approval covers exactly the text the admin read.
+model HelpArticle {
+  id           String            @id @default(cuid())
+  slug         String            @unique
+  title        String
+  body         String
+  /// Questions people ask that this article answers; the retriever matches on them too.
+  examples     String[]
+  audience     HelpAudience      @default(BOTH)
+  status       HelpArticleStatus @default(DRAFT)
+  version      Int               @default(1)
+  createdById  String?
+  updatedById  String?
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  messages SupportMessage[]
+
+  @@index([status, audience])
+  @@schema("ride")
+}
+
+enum SupportTicketStatus {
+  /// Waiting on our team.
+  OPEN
+  /// Our team replied; waiting on the person, or done.
+  ANSWERED
+  CLOSED
+
+  @@schema("ride")
+}
+
+enum SupportAuthor {
+  USER
+  STAFF
+
+  @@schema("ride")
+}
+
+/// A question the chat could not answer, sent to a person by the user's own choice.
+model SupportTicket {
+  id            String              @id @default(cuid())
+  userId        String
+  user          User                @relation(fields: [userId], references: [id])
+  audience      HelpAudience
+  status        SupportTicketStatus @default(OPEN)
+  lastMessageAt DateTime            @default(now())
+  closedById    String?
+  closedAt      DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  messages SupportMessage[]
+
+  @@index([userId, lastMessageAt])
+  @@index([status, lastMessageAt])
+  @@schema("ride")
+}
+
+/// One message on a ticket. Append-only; the words are encrypted (packages/db/src/crypto.ts),
+/// because people put names, numbers and what happened to them in a support message.
+model SupportMessage {
+  id           String        @id @default(cuid())
+  ticketId     String
+  ticket       SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  author       SupportAuthor
+  authorUserId String
+  bodyEnc      String
+  /// The approved article the chat had shown before the person asked for help, if any.
+  articleId    String?
+  article      HelpArticle?  @relation(fields: [articleId], references: [id])
+  createdAt    DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
   @@schema("ride")
 }
