@@ -193,10 +193,20 @@ export async function createProduct(storeId: string, options: { price?: string; 
 
 export async function createRide(
   customerId: string,
-  options: { status?: RideStatus; driverId?: string | null; pickupAddress?: string } = {}
+  options: {
+    status?: RideStatus;
+    driverId?: string | null;
+    pickupAddress?: string;
+    passengers?: number;
+    fareEstimate?: string;
+    pickupNote?: string;
+    vehicleType?: string;
+  } = {}
 ) {
   return prisma.ride.create({
     data: {
+      passengers: options.passengers ?? 1,
+      pickupNote: options.pickupNote ?? null,
       customerId,
       driverId: options.driverId ?? null,
       status: options.status ?? "REQUESTED",
@@ -206,10 +216,10 @@ export async function createRide(
       dropoffAddress: "1 Other Test Road, Elsewhere, Fakecity",
       dropoffLat: -26.25,
       dropoffLng: 28.1,
-      fareEstimate: "85.50",
+      fareEstimate: options.fareEstimate ?? "85.50",
       distanceKm: 9.4,
       durationMinutes: 18,
-      vehicleType: "SEDAN",
+      vehicleType: options.vehicleType ?? "SEDAN",
     },
   });
 }

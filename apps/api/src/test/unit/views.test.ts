@@ -72,6 +72,9 @@ function ride(status: RideRecord["status"]): RideRecord {
     distanceKm: 9.4,
     durationMinutes: 18,
     paymentMethod: "CASH",
+    passengers: 1,
+    groupDiscountPercent: 0,
+    pickupNote: null,
     scheduledAt: null,
     acceptedAt: null,
     arrivedAt: null,
@@ -253,13 +256,14 @@ describe("presentAvailableRide", () => {
         dropoffAddress: "1 Other Road, Elsewhere",
         distanceKm: 9.4,
         fareEstimate: "85.50" as never,
+        passengers: 1,
         vehicleType: "SEDAN",
         createdAt: new Date(),
       },
       { lat: -26.11, lng: 28.11 }
     );
     expect(Object.keys(view).sort()).toEqual(
-      ["createdAt", "distanceKm", "dropoffArea", "fareEstimate", "id", "pickupArea", "pickupDistanceKm", "vehicleType"].sort()
+      ["createdAt", "distanceKm", "dropoffArea", "fareEstimate", "id", "passengers", "pickupArea", "pickupDistanceKm", "vehicleType"].sort()
     );
     expect(view.pickupArea).toBe("Testville");
     expect(namesIn(view)).not.toContain("12 Test Street");

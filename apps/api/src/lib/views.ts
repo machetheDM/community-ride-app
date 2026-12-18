@@ -3,6 +3,7 @@ import { ACTIVE_TRIP_STATUSES, type RideStatus } from "@ride/db/lifecycle";
 import { coarseArea, haversineKm } from "@/lib/geo";
 import { firstName, type OrderRelation, type RideRelation } from "@/lib/policy";
 import { isActiveDelivery, isTrackedDelivery, revealHandoverCode, roundKm } from "@/lib/delivery";
+import { amountDue } from "@/lib/fare";
 
 /**
  * What each caller is shown (OWASP API3, excessive data exposure).
@@ -65,6 +66,9 @@ export const rideSelect = {
   distanceKm: true,
   durationMinutes: true,
   paymentMethod: true,
+  passengers: true,
+  groupDiscountPercent: true,
+  pickupNote: true,
   scheduledAt: true,
   acceptedAt: true,
   arrivedAt: true,
@@ -123,6 +127,11 @@ export function presentRide(ride: RideRecord, relation: RideRelation) {
     distanceKm: ride.distanceKm,
     durationMinutes: ride.durationMinutes,
     paymentMethod: ride.paymentMethod,
+    passengers: ride.passengers,
+    pickupNote: ride.pickupNote,
+    // What is paid, worked out by the server so no app does sums of its own (R1):
+    // the fare for everyone, the group discount the driver gave, and the rest.
+    amountDue: presentAmountDue(ride),
     scheduledAt: ride.scheduledAt,
     acceptedAt: ride.acceptedAt,
     arrivedAt: ride.arrivedAt,
@@ -215,6 +224,7 @@ export const availableRideSelect = {
   distanceKm: true,
   fareEstimate: true,
   vehicleType: true,
+  passengers: true,
   createdAt: true,
 } satisfies Prisma.RideSelect;
 
@@ -234,8 +244,16 @@ export function presentAvailableRide(
     pickupDistanceKm: roughDistanceKm(driverPosition, { lat: ride.pickupLat, lng: ride.pickupLng }),
     fareEstimate: ride.fareEstimate,
     vehicleType: ride.vehicleType,
+    /** How many people; a driver with too few seats is refused on accept (R1). */
+    passengers: ride.passengers,
     createdAt: ride.createdAt,
   };
+}
+
+/** The money lines of a ride, without our fee: neither party needs it to settle in cash. */
+function presentAmountDue(ride: Pick<RideRecord, "fareEstimate" | "groupDiscountPercent">) {
+  const due = amountDue(Number(ride.fareEstimate), ride.groupDiscountPercent, 0);
+  return { fare: due.fare, discountPercent: due.discountPercent, discount: due.discount, payable: due.payable };
 }
 
 // ─── Drivers ──────────────────────────────────────────────────
