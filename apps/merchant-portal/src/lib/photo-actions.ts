@@ -35,7 +35,7 @@ function id(value: FormDataEntryValue | null): string | null {
 }
 
 async function lockProduct(tx: Prisma.TransactionClient, productId: string): Promise<void> {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`product-photos:${productId}`}))`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`product-photos:${productId}`}, 0))`;
 }
 
 /** The product, only if this merchant's store sells it. */
