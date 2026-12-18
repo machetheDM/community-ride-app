@@ -1,9 +1,11 @@
-import { View, Text, StyleSheet, ScrollView } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { View, Text, StyleSheet, ScrollView, Switch } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { color, radius, space, type } from "@/constants/theme";
 import { Alert, ListRow, PageTitle } from "@/components/ui";
+import { api } from "@/lib/request";
 
 /** "+27830000004" as people write it: "083 000 0004". */
 function localNumber(phone?: string | null): string {
@@ -14,7 +16,32 @@ function localNumber(phone?: string | null): string {
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { user, signOut, signOutEverywhere } = useAuth();
+  const { user, token, signOut, signOutEverywhere } = useAuth();
+  // Marketing consent (POPIA s69): off until the customer turns it on (backlog R5).
+  // Null while it loads, so the switch never shows a guess.
+  const [consent, setConsent] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!token) return;
+    api<{ marketingConsent: boolean }>(token, "/api/users/marketing-consent").then((r) => {
+      if (r.ok && r.data) setConsent(r.data.marketingConsent);
+    });
+  }, [token]);
+
+  const changeConsent = useCallback(
+    async (on: boolean) => {
+      setSaving(true);
+      const r = await api<{ marketingConsent: boolean }>(token, "/api/users/marketing-consent", {
+        method: "PUT",
+        body: { marketingConsent: on },
+      });
+      setSaving(false);
+      if (r.ok && r.data) setConsent(r.data.marketingConsent);
+      else Alert.alert("Could not save that", r.error ?? "Try again.");
+    },
+    [token]
+  );
 
   const handleSignOut = () => {
     Alert.alert("Sign out?", "You will need a code sent to your number to sign in again.", [
@@ -60,6 +87,32 @@ export default function ProfileScreen() {
           <ListRow icon="ticket-outline" title="Event trips" subtitle="Seats you asked for on group trips" onPress={() => router.push("/(tabs)/events" as never)} last />
         </View>
 
+        <Text style={styles.group}>Reminders and suggestions</Text>
+        <View style={styles.card}>
+          <ListRow
+            icon="notifications-outline"
+            iconTone={consent ? "brand" : "neutral"}
+            title="Reminders and suggestions"
+            subtitle="A reminder when you usually order, and suggestions from your own orders and rides"
+            right={
+              <Switch
+                value={consent === true}
+                onValueChange={changeConsent}
+                disabled={consent === null || saving}
+                trackColor={{ false: color.lineStrong, true: color.brand }}
+                thumbColor={color.canvas}
+                accessibilityLabel="Reminders and suggestions"
+                testID="marketing-consent"
+              />
+            }
+            last
+          />
+        </View>
+        <Text style={styles.note}>
+          Off unless you turn it on. At most one reminder a day, never between 20:00 and 06:00. These are simple
+          rules over your history, not AI. Messages about a ride or order you asked for still come either way.
+        </Text>
+
         <Text style={styles.group}>Account</Text>
         <View style={styles.card}>
           <ListRow icon="log-out-outline" title="Sign out" subtitle="On this phone only" onPress={handleSignOut} />
@@ -92,4 +145,5 @@ const styles = StyleSheet.create({
     marginHorizontal: space.xl, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, overflow: "hidden",
   },
   version: { ...type.caption, textAlign: "center", marginTop: space.xxl },
+  note: { ...type.caption, paddingHorizontal: space.xl, marginTop: space.sm },
 });
