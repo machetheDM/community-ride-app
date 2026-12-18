@@ -25,7 +25,10 @@
     "./poster": "./src/poster.ts",
     "./reports": "./src/reports.ts",
     "./event-posts": "./src/event-posts.ts",
-    "./prune": "./src/prune.ts"
+    "./prune": "./src/prune.ts",
+    "./habits": "./src/habits.ts",
+    "./suggest": "./src/suggest.ts",
+    "./remind": "./src/remind.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
