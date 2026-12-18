@@ -1,14 +1,12 @@
 import React, { useEffect, useRef } from "react";
 import {
-  Animated, Easing, Platform, StyleSheet, Text, View,
+  Animated, Easing, StyleSheet, Text, View,
   type DimensionValue, type StyleProp, type ViewStyle,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { color, motion, radius, space, type } from "@/constants/theme";
 import { Button } from "./Button";
-
-/** The browser has no native animation driver; asking for it there only logs a warning. */
-const native = Platform.OS !== "web";
+import { easeOut, nativeDriver as native, useReduceMotion } from "./Motion";
 
 interface EmptyStateProps {
   icon: React.ComponentProps<typeof Ionicons>["name"];
@@ -58,12 +56,14 @@ export function ErrorState({ message, onRetry, compact }: { message?: string; on
   );
 }
 
-/** A grey block that pulses gently where content is about to appear. */
+/** A grey block that pulses gently where content is about to appear; still under reduce motion. */
 export function Skeleton({
   width = "100%", height = 16, rounded = radius.sm, style,
 }: { width?: DimensionValue; height?: number; rounded?: number; style?: StyleProp<ViewStyle> }) {
+  const reduce = useReduceMotion();
   const pulse = useRef(new Animated.Value(0.55)).current;
   useEffect(() => {
+    if (reduce) { pulse.setValue(0.8); return; }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(pulse, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: native }),
@@ -72,7 +72,7 @@ export function Skeleton({
     );
     loop.start();
     return () => loop.stop();
-  }, [pulse]);
+  }, [pulse, reduce]);
   return (
     <Animated.View
       accessibilityElementsHidden
@@ -125,28 +125,34 @@ export function Banner({ tone = "info", title, body, style }: { tone?: BannerTon
   );
 }
 
-/** Content arriving: fades and rises 8 points, once. */
+/** Content arriving: fades and rises 8 points, once; there at once under reduce motion. */
 export function FadeIn({ children, delay = 0, style }: { children: React.ReactNode; delay?: number; style?: StyleProp<ViewStyle> }) {
-  const v = useRef(new Animated.Value(0)).current;
+  const reduce = useReduceMotion();
+  const v = useRef(new Animated.Value(reduce ? 1 : 0)).current;
   useEffect(() => {
-    Animated.timing(v, {
-      toValue: 1, duration: motion.slow, delay, easing: Easing.out(Easing.cubic), useNativeDriver: native,
-    }).start();
-  }, [v, delay]);
+    if (reduce) { v.setValue(1); return; }
+    const a = Animated.timing(v, {
+      toValue: 1, duration: motion.slow, delay, easing: easeOut, useNativeDriver: native,
+    });
+    a.start();
+    return () => a.stop();
+  }, [v, delay, reduce]);
   const translateY = v.interpolate({ inputRange: [0, 1], outputRange: [8, 0] });
   return <Animated.View style={[{ opacity: v, transform: [{ translateY }] }, style]}>{children}</Animated.View>;
 }
 
-/** A dot that breathes, for "live" and "waiting" states. */
+/** A dot that breathes, for "live" and "waiting" states; a still dot under reduce motion. */
 export function PulseDot({ tone = "brand", size = 10 }: { tone?: "brand" | "live"; size?: number }) {
+  const reduce = useReduceMotion();
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
+    if (reduce) { v.setValue(1); return; }
     const loop = Animated.loop(
       Animated.timing(v, { toValue: 1, duration: 1400, easing: Easing.out(Easing.ease), useNativeDriver: native }),
     );
     loop.start();
     return () => loop.stop();
-  }, [v]);
+  }, [v, reduce]);
   const fill = tone === "live" ? color.live : color.brand;
   const scale = v.interpolate({ inputRange: [0, 1], outputRange: [1, 2.4] });
   const opacity = v.interpolate({ inputRange: [0, 1], outputRange: [0.45, 0] });

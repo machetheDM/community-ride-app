@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { color, radius, size, space, type } from "@/constants/theme";
 import { IconButton } from "./Button";
+import { useReduceMotion } from "./Motion";
 
 interface FieldProps {
   label: string;
@@ -119,12 +120,13 @@ interface SheetProps {
   footer?: React.ReactNode;
 }
 
-/** A panel that slides up from the bottom over a dimmed screen. */
+/** A panel that slides up from the bottom over a dimmed screen; fades in under reduce motion. */
 export function Sheet({ visible, title, onClose, locked, children, footer }: SheetProps) {
   const insets = useSafeAreaInsets();
+  const reduce = useReduceMotion();
   const close = () => { if (!locked) onClose(); };
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={close}>
+    <Modal visible={visible} animationType={reduce ? "fade" : "slide"} transparent onRequestClose={close}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" accessibilityRole="button" />
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.lg) }]} accessibilityViewIsModal>
