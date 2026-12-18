@@ -3,8 +3,7 @@ import { PHOTO_REJECT_REASONS } from "@ride/db/photos";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
 import { approveProductPhoto, rejectProductPhoto } from "@/lib/photo-actions";
-import { ActionForm } from "@/components/ActionForm";
-import { PhotoButton } from "@/components/PhotoButton";
+import { PhotoButton, PhotoRejectForm } from "@/components/PhotoButton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 
@@ -86,13 +85,7 @@ export default async function PhotoReviewPage() {
                     ) : (
                       <>
                         <PhotoButton action={approveProductPhoto} hidden={{ photoId: photo.id }} label="Approve" pendingLabel="Approving…" tone="primary" />
-                        <ActionForm
-                          action={rejectProductPhoto}
-                          hidden={{ photoId: photo.id }}
-                          submitLabel="Reject"
-                          successMessage="Rejected."
-                          fields={[{ name: "reason", label: "Reject because", type: "select", options: reasonOptions, required: true, wide: true }]}
-                        />
+                        <PhotoRejectForm action={rejectProductPhoto} photoId={photo.id} reasons={reasonOptions} />
                       </>
                     )}
                   </div>

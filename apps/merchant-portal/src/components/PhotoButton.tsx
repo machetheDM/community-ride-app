@@ -16,7 +16,7 @@ function Inner({ label, pendingLabel, tone, disabled }: { label: string; pending
     <button
       type="submit"
       disabled={pending || disabled}
-      className={`inline-flex items-center justify-center min-h-9 px-3 rounded-lg text-xs font-semibold transition-colors disabled:opacity-40 ${toneClass}`}
+      className={`inline-flex items-center justify-center min-h-11 px-3 rounded-lg text-sm font-semibold transition-colors disabled:opacity-40 ${toneClass}`}
     >
       {pending ? pendingLabel : label}
     </button>
@@ -54,6 +54,55 @@ export function PhotoButton({
           {state.error}
         </span>
       ) : null}
+    </form>
+  );
+}
+
+/**
+ * The admin's reject form: a reason from the fixed list and a quiet danger button, so
+ * Approve stays the one black button on the card.
+ */
+export function PhotoRejectForm({
+  action,
+  photoId,
+  reasons,
+}: {
+  action: (state: FormState, formData: FormData) => Promise<FormState>;
+  photoId: string;
+  reasons: { value: string; label: string }[];
+}) {
+  const [state, formAction] = useActionState<FormState, FormData>(action, {});
+  const error = state.errors?.reason ?? state.error;
+  return (
+    <form action={formAction} className="space-y-2">
+      <input type="hidden" name="photoId" value={photoId} />
+      <label className="block">
+        <span className="block text-xs font-medium text-muted mb-1.5">Or reject because</span>
+        <select
+          name="reason"
+          required
+          defaultValue=""
+          aria-invalid={Boolean(error)}
+          className="w-full bg-surface border border-line focus:border-ink rounded-lg px-3 py-2.5 text-sm text-ink outline-none transition-colors"
+        >
+          <option value="" disabled>
+            Choose a reason…
+          </option>
+          {reasons.map((r) => (
+            <option key={r.value} value={r.value}>
+              {r.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="flex items-center gap-3">
+        <Inner label="Reject" pendingLabel="Rejecting…" tone="danger" />
+        {error ? (
+          <span role="alert" className="text-xs text-danger">
+            {error}
+          </span>
+        ) : null}
+      </div>
     </form>
   );
 }

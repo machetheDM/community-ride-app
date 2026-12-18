@@ -14,10 +14,10 @@ import { EmptyState } from "@/components/ui/EmptyState";
 export const metadata = { title: "Products" };
 export const dynamic = "force-dynamic";
 
-const statusBadge = {
+const statusBadge: Record<string, { label: string; variant: "warning" | "success" }> = {
   PENDING: { label: "Waiting for review", variant: "warning" },
   APPROVED: { label: "Shown to customers", variant: "success" },
-} as const;
+};
 
 /**
  * A store's products and their photos (backlog R3). Upload, order and remove; a new photo
@@ -123,7 +123,7 @@ export default async function ProductsPage() {
                               <div className="p-2 space-y-2">
                                 <div className="flex items-center justify-between gap-1">
                                   <span className="text-xs font-semibold text-ink-2">{index === 0 ? "On the menu" : `#${index + 1}`}</span>
-                                  <Badge variant={statusBadge[photo.status].variant}>{statusBadge[photo.status].label}</Badge>
+                                  <Badge variant={statusBadge[photo.status]?.variant}>{statusBadge[photo.status]?.label}</Badge>
                                 </div>
                                 <div className="flex flex-wrap gap-1">
                                   <PhotoButton action={moveProductPhoto} hidden={{ photoId: photo.id, direction: "up" }} label="Earlier" disabled={index === 0} />
