@@ -51,7 +51,18 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
       policy
     );
     const seats = maxPassengers(vehicleType);
+    const one = calculateFare(vehicleType, eta.distanceKm, eta.durationMinutes, policy);
     return {
+      // Every count this type can carry, priced here, so the booking screen's people
+      // counter changes the price without another billed Routes call (RD-13).
+      byPassengers: Array.from({ length: seats }, (_, i) => {
+        const total = fareForPassengers(one, i + 1, policy).total;
+        return {
+          passengers: i + 1,
+          total,
+          withGroupDiscount: i >= 1 ? amountDue(total, policy.groupDiscountPercent, policy.platformFeePercent).payable : null,
+        };
+      }),
       ...fare,
       maxPassengers: seats,
       fits: passengers <= seats,

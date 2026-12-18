@@ -68,10 +68,9 @@ async function sedanFareFor(passengers: number): Promise<number> {
   return fareForPassengers(calculateFare("SEDAN", 9.4, 18, policy), passengers, policy).total;
 }
 
-/** Runs a ride from booking to completion as `driver`, returning the completed ride's row. */
-async function driveToCompletion(rideId: string, driver: TestUser, accept: Record<string, unknown>) {
-  const accepted = await patch(rideId, driver, { status: "ACCEPTED", ...accept });
-  expect(accepted.status).toBe(200);
+/** Runs a ride to completion as `driver`, accepting it first unless `accept` is null. */
+async function driveToCompletion(rideId: string, driver: TestUser, accept: Record<string, unknown> | null) {
+  if (accept) expect((await patch(rideId, driver, { status: "ACCEPTED", ...accept })).status).toBe(200);
   for (const status of ["DRIVER_ARRIVED", "IN_PROGRESS", "COMPLETED"]) {
     expect((await patch(rideId, driver, { status })).status).toBe(200);
   }
@@ -139,6 +138,11 @@ describe("R1: booking for more than one person", () => {
     expect(bakkie).toMatchObject({ fits: false, maxPassengers: 2 });
     const expected = Math.round(sedan.total * (100 - quote.groupDiscountPercent)) / 100;
     expect(sedan.withGroupDiscount).toBeCloseTo(expected, 2);
+    // One billed call prices every count the type carries, for the people counter.
+    const counts = (sedan as unknown as { byPassengers: { passengers: number; total: number; withGroupDiscount: number | null }[] }).byPassengers;
+    expect(counts.map((c) => c.passengers)).toEqual([1, 2, 3, 4]);
+    expect(counts[0].withGroupDiscount).toBeNull();
+    expect(counts[2]).toMatchObject({ total: sedan.total, withGroupDiscount: sedan.withGroupDiscount });
   });
 });
 
@@ -166,7 +170,7 @@ describe("R1: the driver's group discount", () => {
     const push = sentPushes.find((p) => p.data?.rideId === ride.id && p.body.includes("You pay"));
     expect(push?.body).toContain(`R${(100 - discount).toFixed(2)} for 2 people (${discount}% group discount)`);
 
-    const done = await driveToCompletion(ride.id, driver, {});
+    const done = await driveToCompletion(ride.id, driver, null);
     expect(Number(done.fareActual)).toBe(100 - discount);
     const fee = await prisma.ledgerEntry.findFirstOrThrow({ where: { kind: "FEE_DUE", sourceType: "RIDE", sourceId: ride.id } });
     // The owner's example at the seeded settings: R100 → R70, and our 30% of it is R21.
@@ -205,9 +209,7 @@ describe("R1: the driver's group discount", () => {
       await prisma.pricingConfig.update({ where: { id: config.id }, data: { groupDiscountPercent: 50 } });
 
       expect(data(await read(ride.id, customer)).amountDue).toMatchObject({ discountPercent: 20, payable: 120 });
-      for (const status of ["DRIVER_ARRIVED", "IN_PROGRESS", "COMPLETED"]) {
-        expect((await patch(ride.id, driver, { status })).status).toBe(200);
-      }
+      await driveToCompletion(ride.id, driver, null);
       expect(Number((await prisma.ride.findUniqueOrThrow({ where: { id: ride.id } })).fareActual)).toBe(120);
     } finally {
       await prisma.pricingConfig.update({ where: { id: config.id }, data: { groupDiscountPercent: original } });
@@ -263,6 +265,8 @@ describe("R1: seats on accepting", () => {
   });
 
   it("tells drivers how many people a waiting ride is for", async () => {
+    // The list shows the 30 oldest waiting rides; earlier suites leave plenty in this database.
+    await prisma.ride.updateMany({ where: { status: "REQUESTED" }, data: { status: "CANCELLED", cancelledAt: new Date() } });
     const customer = await createUser();
     const driver = await createDriver();
     const ride = await createRide(customer.userId, { passengers: 3, pickupNote: "Blue gate next to the spaza" });

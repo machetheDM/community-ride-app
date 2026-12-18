@@ -76,6 +76,18 @@ export function createMapsClient(opts: MapsClientOptions) {
       });
     },
 
+    /**
+     * The phone's position → the nearest named place, or the point itself with
+     * `named: false` when there is none (R2). A billed call on the server.
+     */
+    reverseGeocode(point: LatLng, signal?: AbortSignal): Promise<Address & { named: boolean }> {
+      return call<Address & { named: boolean }>(opts, "reverse-geocode", {
+        method: "POST",
+        body: JSON.stringify({ lat: point.lat, lng: point.lng }),
+        signal,
+      });
+    },
+
     route(origin: LatLng, destination: LatLng, signal?: AbortSignal): Promise<RouteResult> {
       return call<RouteResult>(opts, "route", {
         method: "POST",
