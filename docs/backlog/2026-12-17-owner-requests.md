@@ -14,7 +14,7 @@ in code.
 |---|---|---|---|
 | R1 | Rides | Travelling with others: choose how many people, charge per person, a 30% group discount | PLANNED |
 | R2 | Rides | "Use my current location" for the pickup | PLANNED |
-| R3 | Shops | A photo gallery for each food item | PLANNED |
+| R3 | Shops | A photo gallery for each food item | BUILT (18 December 2026): upload, order and remove in the portal, an admin review queue, the gallery in the customer app. Local disk in development; the Cloud Storage bucket is CONFIGURED, never applied. Not yet seen on a phone |
 | R4 | Shops | The delivery fee grows with the number of items, with a discount that grows too | PLANNED |
 | R5 | Customer app | Machine learning from each customer's history: a "did you forget to order?" reminder, recommendations, what is popular now | PLANNED |
 | R6 | Owner | The owner's own web app: register drivers and riders, a joining fee, a small administration fee, a dashboard with analytics | PLANNED |

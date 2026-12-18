@@ -2,8 +2,8 @@
 
 **Date:** 4 November 2026 · **Commit audited:** `4fe55a7` (`main`) · **Owner:** the repository owner (`machetheDM`)
 
-**Status, updated 9 December 2026 for the portal's CSP nonces (IN-11), one database identity per workload (IN-4), keyless FCM (PU-2), trip reports (PL-4), mobile token refresh (AU-4), the Facebook post draft (4.7) and Phase 5 (written, not applied):**
-80 rows DONE, 4 OPEN (RD-13 reduced but not closed; AI-5, AI-6 and
+**Status, updated 18 December 2026 for product photos (UP-1 to UP-6, backlog R3); before that, 9 December 2026 for the portal's CSP nonces (IN-11), one database identity per workload (IN-4), keyless FCM (PU-2), trip reports (PL-4), mobile token refresh (AU-4), the Facebook post draft (4.7) and Phase 5 (written, not applied):**
+86 rows DONE, 4 OPEN (RD-13 reduced but not closed; AI-5, AI-6 and
 AI-8), 1 PLANNED (PL-10). Rows IN-14 and IN-15 were added for Phase 5; GT-1, GT-2 and
 EV-1 for Phase 3. Each DONE
 row cites the commit that closed it. Line numbers in the Evidence column still refer to
@@ -273,6 +273,22 @@ each row was built.
 | GT-1 | Group trips | S | An operator, or someone with their phone, guesses boarding codes to mark absent passengers boarded | API6 | 4-digit code per passenger, unique on the trip, checked in constant time; only the trip's operator may check in | Wrong codes are audited outside the transaction and check-in locks after 20 on a trip | DONE (`6cb1895`) |
 | GT-2 | Group trips | D | One operator counters every open trip to freeze the board | API6 | `counter/route.ts` counts the operator's live counters under their row lock | One held counter per operator; counters lapse after 30 minutes | DONE (`6cb1895`) |
 | EV-1 | Events | T | Every share inflates the funnel because Facebook's and WhatsApp's preview crawlers fetch the page | — | `countVisit` skips known crawlers and requests with no user agent | Count people, not previews; the funnel says views, not people | DONE (`04475f3`) |
+
+### 5.9 Product photos (backlog R3, built 18 December 2026)
+
+A store uploads up to five photos per product in the portal (`/dashboard/products`); an admin
+approves or rejects each one (`/dashboard/photos`) before any customer sees it. The bytes live in
+the photo store (`packages/db/src/photo-store.ts`): a folder on the laptop in development, a
+private Cloud Storage bucket in production (`infra/gcp/photos.tf`, CONFIGURED, never applied).
+
+| ID | Flow | STRIDE | Threat | API | Evidence | Mitigation | State |
+|---|---|---|---|---|---|---|---|
+| UP-1 | Upload type | S, T, E | A file named `pap.jpg` that is really HTML or SVG is stored and served, and runs script in the customer app's web preview or a browser that opens the link | API8 | `detectPhotoType`, `sanitizePhoto` (`packages/db/src/photos.ts`) | The type is read from the bytes (JPEG, PNG or WebP only), never the name or the browser's claim; the stored type is the checked one (a database CHECK holds the three types); served with `nosniff` and `default-src 'none'; sandbox` | DONE (`857505d`): `product-photos.test.ts` "refuses an HTML page named pap.jpg", SVG, GIF, PDF and a WAV in a RIFF wrapper |
+| UP-2 | Upload size | D | Large or many uploads fill the bucket or tie up the portal | API4 | `PHOTO_MAX_BYTES`, `photoLimitRefusal`; `uploadProductPhoto` (`apps/merchant-portal/src/lib/photo-actions.ts`); `ProductPhoto_size_check` in migration `9d_product_photos` | 2 MB per photo, checked before the bytes are read (the action body limit is 3 MB); at most 5 shown or waiting per product, counted under the product's advisory lock so two uploads at once cannot both take the fifth place | DONE (`857505d`, `6a667ce`): `product-photos.test.ts` "is at most 2 MB", "is up to five per product" |
+| UP-3 | Upload metadata | I | A phone photo's EXIF carries where it was taken: for a home kitchen, the cook's home | API3 | `stripJpeg`, `stripPng` (`poster.ts`), `stripWebp` (`photos.ts`) | EXIF, XMP, text and comment segments removed before storage, without re-encoding; a file whose structure does not parse is refused | DONE (`857505d`): `product-photos.test.ts` "is removed from a JPEG", "is removed from a WebP, with its flags cleared" |
+| UP-4 | Approval | I, E | A photo an admin has not approved, or one a store removed, reaches customers: listed on the store page, or fetched by id | API1 | `storeDetailSelect` (`apps/api/src/lib/views.ts`); `apps/api/src/app/api/product-photos/[id]/route.ts` | The store page lists APPROVED photos only; the photo route checks APPROVED, product on sale and store approved on every request and answers 404 otherwise, as for an unknown id; `ride_api` has SELECT only, so the API cannot approve; nobody approves their own upload | DONE (`857505d`, `f3ceaa6`): `product-photos.int.test.ts` "approved ones only", "answers 404 for a PENDING/REJECTED/REMOVED photo", "let the API read photos but never approve one" |
+| UP-5 | Content | I, R | A photo shows a person (personal information under POPIA), another business's logo or something else; an approval or rejection is denied later | API8 | `/dashboard/products` notice; `/dashboard/photos`; `approveProductPhoto`, `rejectProductPhoto` | The upload screen says "no people in photos"; a person reviews every photo against a written checklist; a rejection gives a reason from a fixed list and deletes the bytes; upload, approve, reject and remove each write an audit row in the same transaction | DONE (`6a667ce`). A person can still approve a photo by mistake: the store or an admin removes it, and the API stops serving it at once (cache at most five minutes) |
+| UP-6 | Storage | I | The bucket is public, or its objects are reachable by a guessable address | API8 | `infra/gcp/photos.tf`; `GcsPhotoStore`, `isPhotoKey` (`photo-store.ts`) | Public access prevention enforced, uniform access, no member like `allUsers`; the API may read and the portal may write and delete, each as its own account with no key; keys are made by us (`products/<id>/<128 random bits>`), never from the upload's name; the local-disk store refuses to start in production | DONE in code (`857505d`, `310df2f`); the bucket is CONFIGURED, never applied, and `GcsPhotoStore` has never written to a real bucket |
 
 ## 6. The poster reader (Phase 4)
 
