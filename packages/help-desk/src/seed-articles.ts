@@ -28,7 +28,7 @@ export const SEED_ARTICLES: SeedArticle[] = [
     title: "Booking a ride",
     audience: "CUSTOMER",
     body:
-      "On the Home tab, tap Where to? and choose where you are going. The app shows the price before you book: it is worked out by our server from the route, and it is the price you pay. Tap the button to book. The nearest available driver is asked first, and the ride screen shows when a driver accepts and when they arrive.",
+      "To get a ride, open the Home tab, tap Where to? and choose where you are going. The app shows the price of the ride before you book: it is worked out by our server from the route, and it is the price you pay. Tap the button to book the ride. The nearest available driver is asked first, and the ride screen shows when a driver accepts and when they arrive.",
     examples: [
       "How do I book a ride?",
       "How do I get a taxi?",

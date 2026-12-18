@@ -31,14 +31,16 @@ Test is scored at that threshold.
 
 | Split | top-1 | retrieval top-1, no threshold | wrong answers | hand-over recall | hand-over rate |
 |---|---|---|---|---|---|
-| dev | 86.5% | 94.6% | 2.2% | 100.0% | 28.3% |
+| dev | 89.2% | 97.3% | 0.0% | 100.0% | 28.3% |
 | test | 78.4% | 89.2% | 10.9% | 88.9% | 26.1% |
 
 **History, so nothing is hidden.** The first run used a guessed threshold of 0.6 and handed over
 54% of test questions (test top-1 48.6%). Then a few low-information words ("need", "want", "now")
 were added to the stop list and the threshold was chosen on dev. Those changes were made after the
 first test run had been seen, so test is not perfectly untouched; no change was made after the
-numbers above.
+numbers above. Last, a unit test that every article answers its own example questions found
+that "How do I get a taxi?" ranked the cancelling article first: the booking article hardly said
+"ride". Its wording was fixed; test was unchanged by it, dev went from 86.5% to 89.2%.
 
 **Floors (fail the build):** test top-1 ≥ 75%, hand-over recall ≥ 85%, wrong answers ≤ 12%. They
 guard against regressions; they are not a quality bar.

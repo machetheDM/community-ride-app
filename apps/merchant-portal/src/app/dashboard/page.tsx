@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ShoppingBag, Package, DollarSign, Store as StoreIcon, ArrowRight, Users, Car, Bike, FileCheck2, Flag, CalendarDays, CheckCircle2 } from "lucide-react";
+import { ShoppingBag, Package, DollarSign, Store as StoreIcon, ArrowRight, Users, Car, Bike, FileCheck2, Flag, CalendarDays, CheckCircle2, LifeBuoy, BookOpenCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireSession, type PortalSession } from "@/lib/session";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -49,7 +49,7 @@ async function AdminOverview({ session }: { session: PortalSession }) {
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
-  const [customers, drivers, riders, stores, ordersToday, ridesToday, docsWaiting, openReports, storesWaiting, draftEvents] =
+  const [customers, drivers, riders, stores, ordersToday, ridesToday, docsWaiting, openReports, storesWaiting, draftEvents, ticketsWaiting, draftArticles] =
     await Promise.all([
       prisma.user.count({ where: { role: "CUSTOMER" } }),
       prisma.driver.count(),
@@ -61,6 +61,8 @@ async function AdminOverview({ session }: { session: PortalSession }) {
       prisma.tripReport.count({ where: { status: "OPEN" } }),
       prisma.store.count({ where: { isApproved: false } }),
       prisma.event.count({ where: { status: "DRAFT" } }),
+      prisma.supportTicket.count({ where: { status: "OPEN" } }),
+      prisma.helpArticle.count({ where: { status: "DRAFT" } }),
     ]);
 
   // What an admin has to act on, first; the totals after. Counts only, each linked to the
@@ -68,6 +70,8 @@ async function AdminOverview({ session }: { session: PortalSession }) {
   const tasks = [
     { count: docsWaiting, one: "operator document to check", many: "operator documents to check", href: "/dashboard/operators", icon: FileCheck2 },
     { count: openReports, one: "open report", many: "open reports", href: "/dashboard/reports", icon: Flag },
+    { count: ticketsWaiting, one: "support question waiting", many: "support questions waiting", href: "/dashboard/support", icon: LifeBuoy },
+    { count: draftArticles, one: "help article to approve", many: "help articles to approve", href: "/dashboard/help", icon: BookOpenCheck },
     { count: storesWaiting, one: "store waiting for approval", many: "stores waiting for approval", href: "/dashboard/stores", icon: StoreIcon },
     { count: draftEvents, one: "event still a draft", many: "events still drafts", href: "/dashboard/events", icon: CalendarDays },
   ].filter((t) => t.count > 0);
@@ -83,7 +87,7 @@ async function AdminOverview({ session }: { session: PortalSession }) {
         {tasks.length === 0 ? (
           <div className="flex items-center gap-3 px-5 py-5 text-sm text-ink-2">
             <CheckCircle2 size={18} className="text-ok" aria-hidden />
-            Nothing waiting. Documents, reports, stores and events are all dealt with.
+            Nothing waiting. Documents, reports, support questions, help articles, stores and events are all dealt with.
           </div>
         ) : (
           <ul className="divide-y divide-line">

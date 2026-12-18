@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
-import { api, sastDateTime } from "@/lib/request";
+import { api } from "@/lib/request";
 import { color, radius, size, space, type } from "@/constants/theme";
 import { Badge, Banner, Button, EmptyState, FadeIn, HelpAvatar, IconButton, ScreenHeader, SkeletonList } from "@/components/ui";
 
@@ -54,6 +54,18 @@ const STATUS: Record<Ticket["status"], { label: string; tone: "warn" | "brand" |
   CLOSED: { label: "Closed", tone: "neutral" },
 };
 
+/** "Thu 18 Dec, 14:05", in South African time. */
+function when(iso: string): string {
+  return new Intl.DateTimeFormat("en-ZA", {
+    timeZone: "Africa/Johannesburg",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
 const SUGGESTIONS = ["How do I pay?", "I lost my phone", "How do I report someone?"];
 
 export default function HelpScreen() {
@@ -67,7 +79,7 @@ export default function HelpScreen() {
   const [tickets, setTickets] = useState<Ticket[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const nextId = useRef(1);
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
 
   const loadTickets = useCallback(async () => {
     const res = await api<Ticket[]>(token, "/api/support/tickets");
@@ -239,8 +251,8 @@ function AnswerCard({ entry, onSettle }: { entry: Extract<Entry, { kind: "answer
           <Text style={[type.caption, { marginTop: space.md }]}>Glad that helped.</Text>
         ) : entry.settled === "person" ? null : (
           <View style={styles.settleRow}>
-            <Button title="That helps" variant="secondary" size="sm" fullWidth={false} onPress={() => onSettle("helped")} />
-            <Button title="Talk to a person" variant="outline" size="sm" fullWidth={false} onPress={() => onSettle("person")} />
+            <Button title="That helps" variant="secondary" size="md" fullWidth={false} onPress={() => onSettle("helped")} />
+            <Button title="Talk to a person" variant="outline" size="md" fullWidth={false} onPress={() => onSettle("person")} />
           </View>
         )}
       </View>
@@ -297,7 +309,7 @@ function HandoverCard({
             {error && <Text style={[type.caption, { color: color.danger, marginTop: space.xs }]}>{error}</Text>}
             <Button
               title="Send to our team"
-              size="sm"
+              size="md"
               fullWidth={false}
               loading={busy}
               disabled={message.trim().length < 2}
@@ -331,7 +343,7 @@ function TicketCard({ ticket, token, onChanged }: { ticket: Ticket; token: strin
   return (
     <View style={styles.ticket}>
       <View style={styles.ticketHead}>
-        <Text style={type.caption}>Asked {sastDateTime(ticket.createdAt)}</Text>
+        <Text style={type.caption}>Asked {when(ticket.createdAt)}</Text>
         <Badge label={s.label} tone={s.tone} />
       </View>
       {ticket.messages.map((m) => (
@@ -355,7 +367,7 @@ function TicketCard({ ticket, token, onChanged }: { ticket: Ticket; token: strin
           {error && <Text style={[type.caption, { color: color.danger, marginTop: space.xs }]}>{error}</Text>}
           <Button
             title="Send"
-            size="sm"
+            size="md"
             fullWidth={false}
             variant="outline"
             loading={busy}
