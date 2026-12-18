@@ -31,6 +31,25 @@
   --color-violet-soft: #efedfb;
 
   --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+
+  /* Shape (round 2, docs/ui/round-2-direction.md): soft panels and pill controls. */
+  --radius-panel: 1.25rem;
+  --radius-pill: 999px;
+
+  /* One curve for everything that moves: fast out, gentle in. */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/*
+ * Durations match the apps' `motion` in constants/theme.ts: feedback is fast, content
+ * arriving a little slower. Plain properties, not theme tokens, because nothing needs a
+ * utility class for them.
+ */
+:root {
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --stagger: 40ms;
 }
 
 /*
@@ -62,7 +81,65 @@
   /* Tables of figures line up when every digit is the same width. */
   td, .tabular-nums { font-variant-numeric: tabular-nums; }
 
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  /*
+   * A finger, not a mouse (a vendor's tablet): every control is at least 44 px high and
+   * every button 44 px wide, whatever size the page gave it (WCAG 2.5.5, the apps' 44-point
+   * rule). min-height wins over a utility's smaller height without touching any page.
+   */
+  @media (pointer: coarse) {
+    button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea, summary {
+      min-height: 44px;
+    }
+    button { min-width: 44px; }
+    input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; }
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/*
+ * Motion (round 2). A page's blocks rise and fade in one after another when it opens, the
+ * menu sheet slides in from the left, and a pressed control gives a little. All of it
+ * collapses to nothing under prefers-reduced-motion (the rule above).
+ */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheet-in {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}
+@keyframes scrim-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@layer components {
+  /* Each new page's top-level blocks, the first six 40 ms apart; the rest arrive with the sixth. */
+  .page-enter > * > * {
+    animation: rise var(--duration-slow) var(--ease-out) backwards;
+    animation-delay: calc(var(--stagger) * 5);
+  }
+  .page-enter > * > :nth-child(1) { animation-delay: 0ms; }
+  .page-enter > * > :nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+  .page-enter > * > :nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+  .page-enter > * > :nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+  .page-enter > * > :nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+
+  .sheet-enter { animation: sheet-in var(--duration-slow) var(--ease-out) both; }
+  .scrim-enter { animation: scrim-in var(--duration-base) var(--ease-out) both; }
+
+  /* Feedback under a finger: a pressed control shrinks a little and springs back. */
+  .press {
+    transition: transform var(--duration-fast) var(--ease-out), background-color var(--duration-base) var(--ease-out),
+      color var(--duration-base) var(--ease-out);
+  }
+  .press:active { transform: scale(0.97); }
 }
