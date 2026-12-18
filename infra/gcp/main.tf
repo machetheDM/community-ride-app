@@ -78,6 +78,8 @@ resource "google_project_service" "required" {
     # Spans from the API and the portal (packages/telemetry), and the uptime
     # check with its alert (monitoring.tf).
     "cloudtrace.googleapis.com",
+    # Product photos (photos.tf).
+    "storage.googleapis.com",
     "telemetry.googleapis.com",
     "monitoring.googleapis.com",
     # Push to Android without Expo's relay (packages/push-service), signed as the
