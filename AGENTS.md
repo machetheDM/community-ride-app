@@ -270,6 +270,10 @@ real personal data.
 - An `npx -y promptfoo@…` cut short by a timeout leaves a broken npx cache folder, and the next
   `npx` fails with ENOENT on its `package.json`. Delete that `_npx` folder, or install promptfoo in
   a scratch folder outside the repository.
+- A worktree without its own `node_modules` resolves packages from the main checkout's, so its
+  type-check reads the main checkout's generated Prisma client and misses a schema change made in
+  the worktree. Run `npm ci` in the worktree first; never `prisma generate` in the main checkout
+  for it.
 - An unlayered CSS rule beats every Tailwind v4 utility. The portal's old
   `* { padding: 0; margin: 0 }` in `globals.css` silently cancelled every `p-*` and `m-*` class;
   base styles go in `@layer base`.
@@ -347,6 +351,13 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   says what is waiting on an admin, and shows keyboard focus. Fifteen problems and what is left:
   `docs/ui/README.md`. Checked in the browser previews (a 19-step click-through of both flows) and
   the rehearsal (31 of 31); not yet seen on a phone.
+
+- Delivery fee by items (18 December 2026, backlog R4, the owner's approved defaults): the store's
+  fee × items (each unit) × (1 − discount), 40% off for two items, 5% more for each further item, up
+  to 60%, no cap. The steps are `itemDiscount…` on the "Delivery" `PricingConfig` row (migration
+  `9c_delivery_fee_by_items`); the order keeps its base, count and discount; checkout shows the
+  server's quote (`GET /api/stores/:id/delivery-fee`). Our 30% is still taken from the delivery fee.
+  The delivery pamphlet says so. Checked in the browser preview; not yet seen on a phone.
 
 ## Open
 
