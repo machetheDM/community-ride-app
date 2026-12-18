@@ -138,7 +138,7 @@ describe("the grants as a whole", () => {
   it("give no role TRUNCATE, REFERENCES or TRIGGER, and DELETE only to the prune, on three tables", async () => {
     const rows = await prisma.$queryRaw<{ grantee: string; table_name: string; privilege_type: string }[]>`
       SELECT grantee, table_name, privilege_type FROM information_schema.role_table_grants
-      WHERE grantee IN ('ride_api', 'ride_portal', 'ride_prune') AND privilege_type NOT IN ('SELECT', 'INSERT', 'UPDATE')
+      WHERE grantee IN ('ride_api', 'ride_portal', 'ride_prune', 'ride_remind') AND privilege_type NOT IN ('SELECT', 'INSERT', 'UPDATE')
       ORDER BY grantee, table_name, privilege_type`;
     expect(rows).toEqual([
       { grantee: "ride_prune", table_name: "OtpCode", privilege_type: "DELETE" },
@@ -152,7 +152,7 @@ describe("the grants as a whole", () => {
       SELECT t.table_name,
              EXISTS (SELECT 1 FROM information_schema.role_table_grants g
                      WHERE g.table_schema = 'ride' AND g.table_name = t.table_name
-                       AND g.grantee IN ('ride_api', 'ride_portal')) AS granted
+                       AND g.grantee IN ('ride_api', 'ride_portal', 'ride_remind')) AS granted
       FROM information_schema.tables t WHERE t.table_schema = 'ride' ORDER BY t.table_name`;
     const ungranted = rows.filter((r) => !r.granted).map((r) => r.table_name);
     // A new table fails this until its migration grants it or adds it here.
@@ -247,7 +247,7 @@ describe("the migration job's membership step", () => {
     }
   });
 
-  it("refuses to hand out any role but the three workload roles", () => {
+  it("refuses to hand out any role but the four workload roles", () => {
     expect(() => parseRoleMembers("cloudsqlsuperuser=someone@test.iam")).toThrow(/not a workload role/);
     expect(() => parseRoleMembers("ride_api")).toThrow(/cannot read/);
   });

@@ -20,6 +20,7 @@
  *                          database-migrate-url): user, password, private IP
  *   DATABASE_SERVER_CA     the instance's server CA, PEM (set by Terraform)
  *   DATABASE_ROLE_MEMBERS  "ride_api=<iam user>,ride_portal=<iam user>,ride_prune=<iam user>"
+ *                          (ride_remind=<iam user> once the reminder job exists)
  *                          (Terraform)
  *
  * Exits non-zero on any failure, which fails the job and stops the deploy.
@@ -34,8 +35,11 @@ import { onCloudRun, poolConfigFromEnv, serverTlsOptions, type DatabaseEnv } fro
 /** The 8-byte SSLRequest every Postgres client sends before TLS (protocol 1234.5679). */
 const SSL_REQUEST = Buffer.from([0, 0, 0, 8, 0x04, 0xd2, 0x16, 0x2f]);
 
-/** Only these group roles may be handed out; they are created by migration 8_db_roles. */
-export const WORKLOAD_ROLES = ["ride_api", "ride_portal", "ride_prune"] as const;
+/**
+ * Only these group roles may be handed out; they are created by migrations 8_db_roles
+ * and 9e_customer_intelligence (ride_remind, the reminder job).
+ */
+export const WORKLOAD_ROLES = ["ride_api", "ride_portal", "ride_prune", "ride_remind"] as const;
 
 export interface Tunnel {
   port: number;
