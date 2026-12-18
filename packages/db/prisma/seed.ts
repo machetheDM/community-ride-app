@@ -346,7 +346,8 @@ async function main() {
   await prisma.pricingConfig.upsert({
     where: { id: "pricing-standard" },
     // The fee is set again on every seed, so a local database picks up a change to it.
-    update: { platformFeePercent: 30 },
+    // The group discount (R1) likewise: 30% off a ride for two or more, if the driver gives it.
+    update: { platformFeePercent: 30, groupDiscountPercent: 30 },
     create: {
       id: "pricing-standard",
       name: "Standard Ride",
@@ -355,6 +356,7 @@ async function main() {
       perMinuteRate: "1.5",
       minimumFare: "25",
       platformFeePercent: 30,
+      groupDiscountPercent: 30,
       isActive: true,
     },
   });

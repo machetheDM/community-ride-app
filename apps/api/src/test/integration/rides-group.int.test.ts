@@ -16,7 +16,6 @@ import {
   createUser,
   data,
   eventually,
-  items,
   prisma,
   request,
   type TestUser,
@@ -273,7 +272,9 @@ describe("R1: seats on accepting", () => {
 
     const res = await call(availableRides, request("GET", "/api/rides/available", { user: driver }));
 
-    const mine = items(res).find((r) => r.id === ride.id);
+    expect(res.status).toBe(200);
+    // A plain list, not a page.
+    const mine = (res.body.data as Record<string, unknown>[]).find((r) => r.id === ride.id);
     expect(mine?.passengers).toBe(3);
     // The note says where someone lives, like the address: not before a driver accepts.
     expect(res.text).not.toContain("Blue gate");
