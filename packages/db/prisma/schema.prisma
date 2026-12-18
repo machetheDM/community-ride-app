@@ -380,6 +380,7 @@ model Product {
   updatedAt   DateTime       @updatedAt
 
   orderItems OrderItem[]
+  photos     ProductPhoto[]
 
   @@schema("ride")
 }
@@ -1144,5 +1145,47 @@ model EventPost {
   approvedAt    DateTime   @default(now())
 
   @@index([eventId, approvedAt])
+  @@schema("ride")
+}
+
+// ─────────────────────────────────────────────
+// Product photos (backlog R3, threat model UP-1 to UP-5)
+// ─────────────────────────────────────────────
+
+/// A photo stays PENDING, and hidden from customers, until an admin approves it.
+/// Removed and rejected photos keep their row (no app role may DELETE, ADR 0012);
+/// their bytes are deleted from storage.
+enum ProductPhotoStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  REMOVED
+
+  @@schema("ride")
+}
+
+model ProductPhoto {
+  id           String             @id @default(cuid())
+  productId    String
+  product      Product            @relation(fields: [productId], references: [id])
+  /// Where the bytes live in the photo store (packages/db/src/photo-store.ts); never a public address.
+  storageKey   String             @unique
+  /// Checked from the file's own bytes: image/jpeg, image/png or image/webp.
+  contentType  String
+  byteSize     Int
+  sha256       String
+  /// 0 is the photo shown on the menu; the gallery follows this order.
+  position     Int
+  status       ProductPhotoStatus @default(PENDING)
+  uploadedById String
+  reviewedById String?
+  reviewedAt   DateTime?
+  rejectReason String?
+  removedAt    DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@index([productId, status, position])
+  @@index([status, createdAt])
   @@schema("ride")
 }
