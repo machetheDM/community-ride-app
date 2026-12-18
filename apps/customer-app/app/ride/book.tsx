@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, ActivityIndicator, KeyboardAvoiding
 import * as Location from "expo-location";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { AddressAutocomplete, RouteMap } from "@ride/maps-service/native";
 import type { Address } from "@ride/maps-service/client";
 import { useAuth } from "@/context/AuthContext";
@@ -54,15 +54,25 @@ interface QuoteResponse {
 /** Where the pickup came from: typed and chosen, or the phone's position (R2). */
 type PickupSource = "search" | "gps";
 
+/** The destination in the route's params, when all three parts are there and the point is a number. */
+function sentDestination(p: { dropoffAddress?: string; dropoffLat?: string; dropoffLng?: string }): Address | null {
+  const lat = Number(p.dropoffLat);
+  const lng = Number(p.dropoffLng);
+  if (!p.dropoffAddress || !p.dropoffLat || !p.dropoffLng || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng, formatted: p.dropoffAddress };
+}
+
 export default function BookRideScreen() {
   const router = useRouter();
   const { token } = useAuth();
+  // A destination sent by another screen, such as R5's "Ride to work" card: filled in, still editable.
+  const params = useLocalSearchParams<{ dropoffAddress?: string; dropoffLat?: string; dropoffLng?: string }>();
   const mapsClient = useMapsClient();
 
   const [pickupText, setPickupText] = useState("");
-  const [dropoffText, setDropoffText] = useState("");
+  const [dropoffText, setDropoffText] = useState(() => params.dropoffAddress ?? "");
   const [pickup, setPickup] = useState<Address | null>(null);
-  const [dropoff, setDropoff] = useState<Address | null>(null);
+  const [dropoff, setDropoff] = useState<Address | null>(() => sentDestination(params));
 
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
   const [quoting, setQuoting] = useState(false);
