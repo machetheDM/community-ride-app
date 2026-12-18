@@ -364,6 +364,10 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 
 ## Open
 
+- The owner's requests after the first phone demo (17 December 2026): group rides with a discount,
+  pickup at the current location, food photos, an item-based delivery fee, customer reminders and
+  recommendations, and an owner console with a joining fee. All PLANNED, with eleven questions for
+  the owner: `docs/backlog/2026-12-17-owner-requests.md`. Update its table as each piece lands.
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
 - Area, expected numbers and the SMS provider: the owner's to supply.
