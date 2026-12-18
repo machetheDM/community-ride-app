@@ -8,12 +8,13 @@ still the owner's to answer.
 A **proposed default** is used until the owner answers. It is a setting, never a constant buried
 in code.
 
-**Status:** none of this is built yet (PLANNED). Update this table as each piece lands.
+**Status:** R1 and R2 are built (18 December 2026); the rest is PLANNED. Update this table as each
+piece lands.
 
 | # | Area | Request | State |
 |---|---|---|---|
-| R1 | Rides | Travelling with others: choose how many people, charge per person, a 30% group discount | PLANNED |
-| R2 | Rides | "Use my current location" for the pickup | PLANNED |
+| R1 | Rides | Travelling with others: choose how many people, charge per person, a 30% group discount | WIRED: `fareForPassengers` and `amountDue` in `apps/api/src/lib/fare.ts`, the driver's choice on accept, ADR 0013; not yet seen on a phone |
+| R2 | Rides | "Use my current location" for the pickup | WIRED: `POST /api/maps/reverse-geocode`, the pickup row, note and draggable pin in `apps/customer-app/app/ride/book.tsx`; the pin drag only on a phone, not yet seen on one |
 | R3 | Shops | A photo gallery for each food item | PLANNED |
 | R4 | Shops | The delivery fee grows with the number of items, with a discount that grows too | PLANNED |
 | R5 | Customer app | Machine learning from each customer's history: a "did you forget to order?" reminder, recommendations, what is popular now | PLANNED |
@@ -46,10 +47,10 @@ How we read it:
 
 Questions for the owner:
 
-1. Who approves the discount: the driver, each time they accept a ride, or always on? **Proposed:**
-   the driver chooses when accepting.
-2. Is our 30% fee taken from the amount after the discount? **Proposed:** yes. For example, R100
-   for two people becomes R70, and our fee is R21.
+1. Who approves the discount: the driver, each time they accept a ride, or always on? **Answered
+   (17 December 2026):** the driver chooses when accepting.
+2. Is our 30% fee taken from the amount after the discount? **Answered (17 December 2026):** yes.
+   For example, R100 for two people becomes R70, and our fee is R21.
 
 ## R2. "Use my current location" for the pickup
 

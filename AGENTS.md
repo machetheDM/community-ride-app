@@ -70,7 +70,12 @@ real personal data.
 - The Maps stand-in (`apps/api/src/lib/maps-standin.ts`) answers only when NODE_ENV is
   `development`, MAPS_DEV_STANDIN is `true` and there is no Maps key (`mapsStandinActive`). Do not
   widen it: in production a missing key is a 503, never invented places or estimated fares.
-- `POST /api/rides` never accepts a price from the client.
+- `POST /api/rides` never accepts a price from the client. A ride for several people sends
+  `passengers`, a count, and the driver's discount is `groupDiscount: true | false`, never a
+  percentage: its size is `PricingConfig.groupDiscountPercent` (ADR 0013). Our fee is on what is
+  paid after the discount; do not move it back to the fare before it.
+- `POST /api/maps/reverse-geocode` never refuses a point for having no name: it answers the point
+  itself with `named: false`, and the customer adds a note (R2). A plus code is not a name.
 - An OTP request in production with no SMS provider answers 503; it never pretends a code
   was sent.
 - Terraform never receives a secret value or a database password; values go to Secret Manager
@@ -136,7 +141,7 @@ real personal data.
 | Shared crypto and audit | `packages/db/src/{crypto,audit}.ts` | — | `@ride/db/crypto`, `recordAudit` |
 | Mobile sessions | `packages/db/src/refresh.ts`, `apps/*/lib/session.ts` | — | 15-minute access token, rotating refresh token kept as a keyed hash (ADR 0010) |
 | Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
-| Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only |
+| Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only. Reverse geocoding names the phone's position for the pickup (`namePoint` in `apps/api/src/lib/maps.ts`, R2) |
 | Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
 | Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention, one `maintenance.prune` audit row per run |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
@@ -224,7 +229,8 @@ real personal data.
   fails with "IP address mismatch" (it names the instance, not the IP), and every other mode
   checks nothing. The migration job runs it through `migrate-job.ts`'s verifying tunnel.
 - Prisma applies migrations in the text order of their folder names: `10_…` ran between `1_…` and
-  `2_…`. The fee migration is `9a_platform_fee_30`; name the next `9b_…`, `9c_…`.
+  `2_…`. The fee migration is `9a_platform_fee_30`, group rides are `9b_ride_passengers`; name the
+  next `9c_…`, `9d_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -283,6 +289,16 @@ real personal data.
   (`authLimiter` in `src/proxy.ts`) and five per number per 15 minutes (`otpSendPhoneLimiter`). A
   script that signs in many times from one laptop gets 429 for about a minute; wait, or restart
   the local API. `-ResetSignInCodes` clears only the database cap.
+
+- A `next dev` started from an agent worktree keeps running from it: on 18 December 2026 the
+  owner's phone demo on port 3000 was found running from `.claude/worktrees/pamphlets-4205e6`,
+  which a later session was given to work in, so its edits hot-reloaded into the demo against a
+  `ride_phone` without their migration. Start a demo from the main checkout, and before editing in
+  a worktree, check that no server on 3000 or 3001 runs from it (`Get-CimInstance Win32_Process`
+  shows the command line).
+- The development stand-in names a point only within 500 m of a TEST place
+  (`STANDIN_NAME_RADIUS_KM`); farther away, "Use my current location" answers an unnamed point,
+  which is what an unlabelled street looks like.
 
 ## Verification
 
@@ -347,6 +363,16 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   says what is waiting on an admin, and shows keyboard focus. Fifteen problems and what is left:
   `docs/ui/README.md`. Checked in the browser previews (a 19-step click-through of both flows) and
   the rehearsal (31 of 31); not yet seen on a phone.
+
+- Rides for several people and the current-location pickup (18 December 2026, R1 and R2 of
+  `docs/backlog/2026-12-17-owner-requests.md`): a "Not travelling alone?" switch and people counter
+  on booking, each person charged the fare, the seats checked at booking and again on accept; the
+  driver chooses on accept whether to give the 30% group discount (a setting), the customer sees
+  the amount as soon as the ride is accepted, and the fee is on what is paid (ADR 0013, migration
+  `9b_ride_passengers`). "Use my current location" names the phone's position, keeps an unnamed
+  point with a note, and the pin can be dragged on a phone. Unit and integration tests; the
+  rehearsal has a ride for two (38 steps). Checked in the browser previews; the drag and GPS not
+  yet seen on a phone.
 
 ## Open
 
