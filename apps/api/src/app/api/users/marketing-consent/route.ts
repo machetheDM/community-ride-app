@@ -7,7 +7,7 @@ import { withErrorHandler } from "@/lib/handler";
 import { consentSchema, readMarketingConsent, setMarketingConsent } from "@/lib/intelligence";
 
 /**
- * The customer's marketing consent (POPIA s69; backlog R5, threat model PO-7).
+ * The customer's marketing consent (POPIA s69; backlog R5, threat model MK-1).
  *
  * Off until the customer turns it on. It covers "did you forget to order?"
  * reminders, "You might like" and "Ride to work", and nothing about a trip or an

@@ -3,8 +3,9 @@
 **Date:** 4 November 2026 · **Commit audited:** `4fe55a7` (`main`) · **Owner:** the repository owner (`machetheDM`)
 
 **Status, updated 9 December 2026 for the portal's CSP nonces (IN-11), one database identity per workload (IN-4), keyless FCM (PU-2), trip reports (PL-4), mobile token refresh (AU-4), the Facebook post draft (4.7) and Phase 5 (written, not applied):**
-80 rows DONE, 4 OPEN (RD-13 reduced but not closed; AI-5, AI-6 and
-AI-8), 1 PLANNED (PL-10). Rows IN-14 and IN-15 were added for Phase 5; GT-1, GT-2 and
+84 rows DONE, 4 OPEN (RD-13 reduced but not closed; AI-5, AI-6 and
+AI-8), 1 PLANNED (PL-10). Rows MK-1 to MK-4 were added on 18 December 2026 for reminders and
+suggestions (backlog R5). Rows IN-14 and IN-15 were added for Phase 5; GT-1, GT-2 and
 EV-1 for Phase 3. Each DONE
 row cites the commit that closed it. Line numbers in the Evidence column still refer to
 `4fe55a7`, where the hole was found.
@@ -122,7 +123,8 @@ information" is in section 8); and **secret**, a credential whose leak grants ac
 | Event posters and drafts (PLANNED 3.2) | Internal as a draft, public once published; may carry an organiser's personal phone | Not built | Admin until approved; everyone after |
 | Venue partner agreements and contacts (PLANNED 3.1) | Internal and personal | Not built | Admin |
 | Analytics events | Internal, pseudonymised (but see AN-2) | BigQuery dataset (`infra/gcp/bigquery.tf`) | The API writes, the portal reads (`infra/gcp/iam.tf:43-55`) |
-| Marketing consent records (PLANNED 6.1) | Personal | Not built | Admin; the person |
+| Marketing consent (backlog R5; the rest of 6.1 PLANNED) | Personal | `User.marketingConsentAt`, null by default; every change a `consent.marketing.*` audit row (`apps/api/src/lib/intelligence.ts`) | The person sets it; the reminder job reads it |
+| Order reminders sent | Personal (when someone usually orders) | `OrderReminder` (migration `9e_customer_intelligence`) | The reminder job (`ride_remind`) only; no app role reads it |
 
 ## 4. Adversaries
 
@@ -224,6 +226,15 @@ consumption). "Hole n" is the row in PLAN.md §2. Paths under `app/api/` are in 
 | PU-1 | Push | S, I | Customers' push tokens come back in API responses to any signed-in caller. With Expo's enhanced push security off, a token is enough to send that phone a fake "your driver is outside, pay by EFT" message, and our access token is optional | API3 | `rides/[id]/route.ts:77`, `:103`; `orders/[id]/status/route.ts:38`, `:51`; optional `EXPO_PUSH_ACCESS_TOKEN` in `packages/push-service/src/index.ts` | Never return tokens; turn on enhanced push security; require the access token in production, failing closed like `JWT_SECRET` | DONE (`d086691`, `23fdce0`, `a58c542`) |
 | PU-2 | Push | I | FCM uses a downloaded service-account private key kept in Secret Manager, although `iam.tf:6-12` says "no service-account keys, anywhere" | API8 | `infra/gcp/secrets.tf:27`; `infra/gcp/cloudrun.tf:111`; `credential.cert(...)` in `packages/push-service/src/index.ts` | Initialise Firebase Admin from the Cloud Run service account's own credentials; delete the key and its secret | DONE (`753cccb`): Firebase Admin is built from Application Default Credentials (`applicationDefault()` in `packages/push-service/src/index.ts`), the API's own account on Cloud Run; `cert()`, `FIREBASE_SERVICE_ACCOUNT_JSON` and the `firebase-service-account` secret are gone, and a leftover key variable is ignored and logged. The API account gets `roles/firebasecloudmessaging.admin` only when `fcm_enabled` is set (`infra/gcp/iam.tf`, `api_fcm_sender`; CONFIGURED, never applied). Proved by `apps/api/src/test/unit/notifications.test.ts` with a stand-in Firebase Admin: the client is built from ADC and the named project, and a key in the environment is never read. Not yet run against Google |
 | PU-3 | Push | D | A slow push service, or a large roster, delays or fails bookings | API4 | Fan-out capped at 50 (`rides/route.ts:138-143`); not awaited, failure logged (`:116-118`) | — | DONE |
+
+### 5.5a Reminders and suggestions (backlog R5, added 18 December 2026)
+
+| ID | Flow | STRIDE | Threat | API | Evidence | Mitigation | State |
+|---|---|---|---|---|---|---|---|
+| MK-1 | Marketing | I | A reminder or a personal suggestion goes to someone who never agreed to marketing (POPIA s69) | API3 | Not built before R5 | Consent is its own field, off by default, set only by the customer (`PUT /api/users/marketing-consent`, customers only), each change an audit row in the same transaction. The job selects only consenting customers, and the rule refuses without consent before anything else (`decideReminder`). `for-you` reads no history without it. Trip and order messages do not depend on it | DONE: `customer-intelligence.int.test.ts` ("never reminds a customer without consent", "reads nothing without consent"), `habits.test.ts` |
+| MK-2 | Marketing | I | "Popular now" points at one person's order in a small place ("1 order of X at Y in the last hour") | API3 | `popularNow` in `packages/db/src/suggest.ts` | Counts are of distinct orders and a count under 3 is never shown, an hour's included; signed-in customers only | DONE: `suggest.test.ts`, `customer-intelligence.int.test.ts` |
+| MK-3 | Marketing | D, R | The job, run twice or late, floods a phone, or pushes at night | API4 | `runOrderReminders` in `packages/db/src/remind.ts` | The day is claimed in `OrderReminder` before the push; the unique key (customer, South African day) refuses a second claim. No reminder from 20:00 to 06:00, and none more than 90 minutes after the usual time plus 30. Off unless `REMINDERS_ENABLED=true` | DONE: "sends once even when two runs overlap", night-silence tests |
+| MK-4 | Marketing | I | The reminder job reads more personal data than the rule needs | API3 | Migration `9e_customer_intelligence` | Its own role, `ride_remind`: column grants on `User` (id, role, active, consent, push token) and `Order` (id, customer, status, time), no names, phones, addresses, items or totals, no DELETE, no audit reads | DONE: "what the reminder's role may not do" (9 refusals), run as `ride_remind`. Its Cloud Run job and schedule are PLANNED |
 
 ### 5.6 Analytics
 

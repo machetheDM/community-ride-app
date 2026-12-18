@@ -120,7 +120,7 @@ model User {
   // Consent to marketing (POPIA s69): reminders and personal suggestions. Null is
   // no consent, the default. Separate from trip messages, which need none beyond
   // the trip itself. Every change writes a `consent.marketing.*` audit row, which
-  // is the record of when it was given or withdrawn (R5, threat model PO-7).
+  // is the record of when it was given or withdrawn (R5, threat model MK-1).
   marketingConsentAt DateTime?
 
   createdAt DateTime @default(now())
