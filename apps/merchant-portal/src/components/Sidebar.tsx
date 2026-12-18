@@ -21,6 +21,8 @@ import {
   CalendarDays,
   BadgeCheck,
   Flag,
+  BookOpenCheck,
+  LifeBuoy,
   Menu,
   X,
 } from "lucide-react";
@@ -39,6 +41,8 @@ const icons: Record<NavIcon, React.ElementType> = {
   events: CalendarDays,
   operators: BadgeCheck,
   reports: Flag,
+  help: BookOpenCheck,
+  support: LifeBuoy,
   drivers: Car,
   riders: Bike,
   users: Users,

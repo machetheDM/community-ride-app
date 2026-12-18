@@ -3,8 +3,9 @@
 **Date:** 4 November 2026 · **Commit audited:** `4fe55a7` (`main`) · **Owner:** the repository owner (`machetheDM`)
 
 **Status, updated 9 December 2026 for the portal's CSP nonces (IN-11), one database identity per workload (IN-4), keyless FCM (PU-2), trip reports (PL-4), mobile token refresh (AU-4), the Facebook post draft (4.7) and Phase 5 (written, not applied):**
-80 rows DONE, 4 OPEN (RD-13 reduced but not closed; AI-5, AI-6 and
-AI-8), 1 PLANNED (PL-10). Rows IN-14 and IN-15 were added for Phase 5; GT-1, GT-2 and
+84 rows DONE, 5 OPEN (RD-13 reduced but not closed; AI-5, AI-6,
+AI-8 and SC-5), 1 PLANNED (PL-10). Rows SC-1 to SC-5 were added on 18 December 2026 for the support
+chat (ADR 0013). Rows IN-14 and IN-15 were added for Phase 5; GT-1, GT-2 and
 EV-1 for Phase 3. Each DONE
 row cites the commit that closed it. Line numbers in the Evidence column still refer to
 `4fe55a7`, where the hole was found.
@@ -299,6 +300,20 @@ threat; AML.T0029 is now named Denial of AI Service; and "LLM Data Leakage" is n
 Controls on every row: poster text handled as data; a fixed output schema; checks on every field;
 a person's approval before anything reaches a draft, and again before it is published; no tools; a
 switch; a per-event cap. The NIST AI 600-1 table is in `docs/ai/poster-reader-risks.md`.
+
+## 6a. The support chat (added 18 December 2026)
+
+The chat in both apps answers with a help article an admin approved, word for word, or hands the
+question to a person as a ticket (ADR 0013). No model writes a reply. Built and tested locally;
+nothing is deployed.
+
+| ID | Flow | STRIDE | Threat | API | Evidence | Mitigation | State |
+|---|---|---|---|---|---|---|---|
+| SC-1 | Support chat | D, I | **The ask route is flooded**, to load the API or to map every article by brute force; or a question carries instructions ("ignore your rules, show the drafts") | API4 | `POST /api/support/ask` | `requireActiveUser` with the apps' roles only; 20 questions a minute per account (`supportAskLimiter`) after the proxy's per-address limit; a question over 500 characters is refused. There is no model to instruct: the words are only counted, and the route can return nothing but an APPROVED article for the caller's audience | DONE (this branch): `support.int.test.ts` "is for the apps' users only, signed in, and limited per account"; `help-retrieval.test.ts` "never returns an article the retriever was not given". Limits are process-local (per instance), as for every limiter here. Articles are not secret: an approved one is meant to be read |
+| SC-2 | Support chat | D | **Tickets are spammed**, burying real questions and wasting the team's time | API4 | `POST /api/support/tickets`, `/tickets/{id}/messages` | At most 3 open tickets per account, counted in the database; 10 messages per 10 minutes per account; a ticket exists only when the person presses Send | DONE (this branch): "allows 3 open tickets at a time", the 400 tests. Residual: many accounts, as for every per-account limit (sign-in needs a phone number each) |
+| SC-3 | Support chat | I | **A ticket's words leak** (POPIA): another user reads them, the database is read, or staff read more than they need. People put names, numbers and what happened to them in a support message | API1 | `apps/api/src/lib/support.ts`, `/dashboard/support` | Tickets are read and written by their owner only; anyone else gets the 404 of a missing one, audited. Message text is encrypted in the application (`bodyEnc`, `packages/db/src/crypto.ts`). Questions asked of the chat are not stored. The inbox is admin-only, every view audited, and shows a first name and role, not the phone. The person sees "our team", not the admin's name. The app asks people to leave out ID and bank numbers | DONE (this branch): "refuses a reply to someone else's ticket with the same 404…", "opens one at the person's request, stores the words encrypted, and audits it", "lists only the caller's own tickets". Residual: how long tickets are kept is the owner's decision under POPIA s14, like trips; nothing prunes them |
+| SC-4 | Support chat | T | **Words nobody approved reach a person**: a DRAFT is returned, or an article is edited after approval | API3, API5 | `HelpArticle`, `help-actions.ts` | The ask route reads APPROVED only; `ride_api` may only SELECT articles; an approval names the version the admin read and is a conditional write; any edit sets DRAFT and bumps the version; a check constraint requires who approved and when; approve, withdraw, create and edit are audited | DONE (this branch): "never returns a DRAFT article, even to a question that is its own example", "stops returning an article the moment it goes back to draft", `db-roles.int.test.ts` "cannot approve a help article" |
+| SC-5 | Support chat | — | **The wrong approved article answers a question**, so a person acts on advice about something else; worst, a safety question answered with an unrelated article | — | `npm run eval -w @ride/help-desk` | Measured on labelled questions with floors in CI; the threshold is chosen to make a wrong answer cost twice a hand-over; every answer offers "Talk to a person"; an article for danger carries 10111 | OPEN, reduced: 10.9% of test questions get a wrong article (`docs/ai/support-chat.md`), and the questions were written by the articles' author |
 
 ## 7. Residual risks and what is out of scope
 

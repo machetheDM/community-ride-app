@@ -63,6 +63,10 @@ jobs:
       # model. The results land in the job summary; a defence that misses fails it.
       - name: Poster reader evaluation
         run: npm run eval -w @ride/poster-reader
+      # The support chat's retrieval (ADR 0013, PRACTICES ML-1): top-1 accuracy, wrong
+      # answers and hand-over recall on labelled questions, a floor on each. No network.
+      - name: Support chat evaluation
+        run: npm run eval -w @ride/help-desk
 
   integration:
     name: Integration Tests (Postgres)

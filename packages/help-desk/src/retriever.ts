@@ -37,10 +37,8 @@ export interface Retriever {
 export type HandoverReason =
   /** The person asked for a person. */
   | "asked_for_person"
-  /** No article matched well enough. */
+  /** No article matched, or none well enough. */
   | "low_confidence"
-  /** There are no approved articles for this person. */
-  | "no_articles"
   /** Nothing to match: no words the retriever could use. */
   | "empty";
 
@@ -93,7 +91,7 @@ export async function decide(
   if (tokenize(q).length === 0) return { kind: "handover", reason: "empty", best: null, retriever: retriever.name };
   const ranked = await retriever.rank(q, 1);
   const best = ranked[0] ?? null;
-  if (!best) return { kind: "handover", reason: "no_articles", best: null, retriever: retriever.name };
+  if (!best) return { kind: "handover", reason: "low_confidence", best: null, retriever: retriever.name };
   if (best.confidence < minConfidence || best.score <= 0) {
     return { kind: "handover", reason: "low_confidence", best, retriever: retriever.name };
   }

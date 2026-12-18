@@ -40,6 +40,8 @@ export type NavIcon =
   | "riders"
   | "users"
   | "reports"
+  | "help"
+  | "support"
   | "payments"
   | "settings";
 
@@ -61,6 +63,8 @@ export const PORTAL_PAGES: readonly PortalPage[] = [
   { href: "/dashboard/events", label: "Events", icon: "events", access: "admin" },
   { href: "/dashboard/operators", label: "Operators", icon: "operators", access: "admin" },
   { href: "/dashboard/reports", label: "Reports", icon: "reports", access: "admin" },
+  { href: "/dashboard/support", label: "Support inbox", icon: "support", access: "admin" },
+  { href: "/dashboard/help", label: "Help articles", icon: "help", access: "admin" },
   { href: "/dashboard/drivers", label: "Drivers", icon: "drivers", access: "admin" },
   { href: "/dashboard/riders", label: "Riders", icon: "riders", access: "admin" },
   { href: "/dashboard/users", label: "Users", icon: "users", access: "admin" },

@@ -182,3 +182,14 @@ export function chargeMaps(userId: string, calls = 1): void {
  * `fileReport` counts in the database (REPORTS_PER_DAY, threat model PL-4).
  */
 export const reportLimiter = rateLimit({ windowMs: 10 * 60_000, maxRequests: 5 });
+
+/**
+ * The support chat (ADR 0013, threat model SC-1). Asking costs no money, but each
+ * question is ranked against every approved article, and a flood of questions is how
+ * someone would map what the chat answers. Per account, after the proxy's per-address
+ * limit: twenty questions a minute is more than a person types.
+ */
+export const supportAskLimiter = rateLimit({ windowMs: 60_000, maxRequests: 20 });
+
+/** New tickets and replies, per account: a person writes a few messages, not dozens (SC-2). */
+export const supportMessageLimiter = rateLimit({ windowMs: 10 * 60_000, maxRequests: 10 });

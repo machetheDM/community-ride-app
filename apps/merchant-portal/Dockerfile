@@ -28,6 +28,7 @@ COPY packages/push-service/package.json ./packages/push-service/
 COPY packages/analytics/package.json ./packages/analytics/
 COPY packages/poster-reader/package.json ./packages/poster-reader/
 COPY packages/telemetry/package.json ./packages/telemetry/
+COPY packages/help-desk/package.json ./packages/help-desk/
 
 RUN npm ci
 

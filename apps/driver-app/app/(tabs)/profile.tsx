@@ -69,6 +69,11 @@ export default function DriverProfileScreen() {
           />
         </View>
 
+        <Text style={styles.group}>Help</Text>
+        <View style={styles.card}>
+          <ListRow icon="chatbubble-ellipses-outline" title="Help" subtitle="Answers from our team, or ask a person" onPress={() => router.push("/help" as never)} last />
+        </View>
+
         <Text style={styles.group}>Account</Text>
         <View style={styles.card}>
           <ListRow icon="log-out-outline" title="Sign out" subtitle="On this phone only" onPress={confirmSignOut} />

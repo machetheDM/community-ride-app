@@ -17,6 +17,7 @@
   "dependencies": {
     "@ride/analytics": "*",
     "@ride/db": "*",
+    "@ride/help-desk": "*",
     "@ride/maps-service": "*",
     "@ride/poster-reader": "*",
     "@ride/push-service": "*",

@@ -305,3 +305,24 @@ export const reportSchema = z.object({
     .min(REPORT_NOTE_MIN, "Say in a sentence what happened")
     .max(REPORT_NOTE_MAX, `At most ${REPORT_NOTE_MAX} characters; the team reviewing it will ask for more`),
 });
+
+// ─── Support chat (ADR 0013) ──────────────────────────────────
+
+/** A question for the chat. Longer than the chat reads is refused, not cut, so nothing is silently dropped. */
+export const supportAskSchema = z.object({
+  question: z.string().trim().min(1, "Type a question").max(500, "At most 500 characters"),
+});
+
+const supportMessage = z
+  .string()
+  .trim()
+  .min(2, "Write a few words for our team")
+  .max(1000, "At most 1000 characters; our team will ask for more if they need it");
+
+/** Sending a question to a person, with the approved article the chat showed, if any. */
+export const supportTicketSchema = z.object({
+  message: supportMessage,
+  articleId: z.string().trim().min(1).max(64).optional(),
+});
+
+export const supportReplySchema = z.object({ message: supportMessage });
