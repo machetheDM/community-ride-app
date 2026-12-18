@@ -131,12 +131,15 @@ export default async function HelpArticlesPage({ searchParams }: { searchParams:
           <p className="text-muted text-xs mt-3">Matches questions like: {a.examples.join(" · ")}</p>
 
           <div className="mt-4">
+            {/* Keyed by status, so a success message never outlives the state it described. */}
             <ActionForm
+              key={a.status}
               action={setArticleApproval}
               hidden={{ articleId: a.id, version: String(a.version), approve: a.status === "DRAFT" ? "true" : "false" }}
               submitLabel={a.status === "DRAFT" ? "Approve this version" : "Take back to draft"}
               successMessage={a.status === "DRAFT" ? "Approved. The chat can show it now." : "Back to draft. The chat no longer shows it."}
               fields={[]}
+              submitVariant={a.status === "DRAFT" ? "primary" : "quiet"}
             />
           </div>
 

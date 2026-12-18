@@ -101,7 +101,7 @@ export default async function SupportInboxPage() {
                   { name: "close", label: "", type: "checkbox", placeholder: "Close the question after this reply", wide: true },
                 ]}
               />
-              <ActionForm action={closeTicket} hidden={{ ticketId: t.id }} submitLabel="Close without replying" successMessage="Closed." fields={[]} />
+              <ActionForm action={closeTicket} hidden={{ ticketId: t.id }} submitLabel="Close without replying" successMessage="Closed." fields={[]} submitVariant="quiet" />
             </div>
           )}
         </Card>

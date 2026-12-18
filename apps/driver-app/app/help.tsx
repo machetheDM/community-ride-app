@@ -87,9 +87,10 @@ export default function HelpScreen() {
     else setTickets((t) => t ?? []);
   }, [token]);
 
+  // On open, and each time "Your questions" is shown, so a reply from our team appears without a restart.
   useEffect(() => {
     void loadTickets();
-  }, [loadTickets]);
+  }, [tab, loadTickets]);
 
   const add = (entry: NewEntry) => setEntries((list) => [...list, { ...entry, id: nextId.current++ } as Entry]);
 
