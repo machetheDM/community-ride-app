@@ -8,6 +8,7 @@ import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, size, space, type } from "@/constants/theme";
 import { Badge, Banner, Card, FadeIn, PulseDot, SectionHeader, Skeleton } from "@/components/ui";
+import { Suggestions } from "@/components/Suggestions";
 
 /** What the app does, in the order people use it: a ride first, then food, shops and events. */
 const SERVICES = [
@@ -50,6 +51,7 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -75,6 +77,7 @@ export default function HomeScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
+    setRefreshKey((k) => k + 1);
     await load();
     setRefreshing(false);
   }, [load]);
@@ -173,6 +176,8 @@ export default function HomeScreen() {
             <Ionicons name="arrow-forward" size={20} color={color.onInk} />
           </View>
         </Card>
+
+        <Suggestions token={token} refreshKey={refreshKey} />
 
         <SectionHeader title="Order from nearby" action="See all" onAction={() => router.push("/(tabs)/stores" as never)} />
 

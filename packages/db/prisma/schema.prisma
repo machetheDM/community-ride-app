@@ -117,6 +117,12 @@ model User {
   // phone (ADR 0010).
   tokenVersion Int @default(0)
 
+  // Consent to marketing (POPIA s69): reminders and personal suggestions. Null is
+  // no consent, the default. Separate from trip messages, which need none beyond
+  // the trip itself. Every change writes a `consent.marketing.*` audit row, which
+  // is the record of when it was given or withdrawn (R5, threat model MK-1).
+  marketingConsentAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -136,6 +142,7 @@ model User {
   reportsFiled      TripReport[]         @relation("ReportsFiled")
   reportsAgainst    TripReport[]         @relation("ReportsAgainst")
   refreshFamilies   RefreshTokenFamily[]
+  orderReminders    OrderReminder[]
 
   @@schema("ride")
 }
@@ -1187,5 +1194,32 @@ model ProductPhoto {
 
   @@index([productId, status, position])
   @@index([status, createdAt])
+  @@schema("ride")
+}
+
+// ─── Customer intelligence (R5): rules first, models later ───
+
+/// One "did you forget to order?" reminder. Written before the push is sent, so
+/// the unique key makes "at most one a day" a fact of the database, not of the
+/// job's memory. Kept so the reminder's effect can be measured: did the customer
+/// order in the hours after `sentAt`? (docs/ai/customer-intelligence-plan.md)
+model OrderReminder {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  /// The South African calendar day it was sent for.
+  localDate   DateTime @db.Date
+  /// The customer's usual order time, minutes after midnight, South African time.
+  habitMinute Int
+  /// How many of the last four same weekdays had an order near that time (3 or 4).
+  matchedDays Int
+  /// Which rule decided, so a later model's reminders are told apart (`habit-rule-v1`).
+  rule        String
+  /// True once the push transport accepted it. False: no token, or the transport refused.
+  pushed      Boolean  @default(false)
+  sentAt      DateTime @default(now())
+
+  @@unique([userId, localDate])
+  @@index([sentAt])
   @@schema("ride")
 }
