@@ -17,7 +17,7 @@ const merchant: PortalPrincipal = { role: "MERCHANT", merchantId: "merchant_1" }
 const adminWithoutStore: PortalPrincipal = { role: "ADMIN", merchantId: null };
 const adminWithStore: PortalPrincipal = { role: "ADMIN", merchantId: "merchant_9" };
 
-const ADMIN_PAGES = ["users", "drivers", "riders", "stores", "complexes", "venues", "events", "operators", "reports", "payments", "settings", "analytics"];
+const ADMIN_PAGES = ["users", "drivers", "riders", "stores", "complexes", "venues", "events", "operators", "reports", "photos", "payments", "settings", "analytics"];
 
 describe("mayOpen", () => {
   it.each(ADMIN_PAGES)("refuses a merchant the %s page", (page) => {
@@ -28,8 +28,8 @@ describe("mayOpen", () => {
     expect(mayOpen(adminWithoutStore, accessForPath(`/dashboard/${page}`)!)).toBe(true);
   });
 
-  it("lets a merchant open the overview, orders and store pages", () => {
-    for (const path of ["/dashboard", "/dashboard/orders", "/dashboard/store"]) {
+  it("lets a merchant open the overview, orders, store and products pages", () => {
+    for (const path of ["/dashboard", "/dashboard/orders", "/dashboard/store", "/dashboard/products"]) {
       expect(mayOpen(merchant, accessForPath(path)!)).toBe(true);
     }
   });
@@ -74,7 +74,7 @@ describe("navFor", () => {
   it("shows a merchant no administration links", () => {
     const nav = navFor(merchant);
     expect(nav.admin).toEqual([]);
-    expect(nav.main.map((p) => p.href)).toEqual(["/dashboard", "/dashboard/orders", "/dashboard/store"]);
+    expect(nav.main.map((p) => p.href)).toEqual(["/dashboard", "/dashboard/orders", "/dashboard/store", "/dashboard/products"]);
   });
 
   it("shows an admin without a store the overview and every administration link", () => {
@@ -92,7 +92,7 @@ describe("navFor", () => {
 
   it("covers every page in the table", () => {
     expect(PORTAL_PAGES.map((p) => p.href.split("/")[2] ?? "overview").sort()).toEqual(
-      ["overview", "orders", "store", ...ADMIN_PAGES].sort()
+      ["overview", "orders", "store", "products", ...ADMIN_PAGES].sort()
     );
   });
 });
