@@ -62,7 +62,7 @@ export function OrderActions({ orderId, status }: { orderId: string; status: str
           key={s}
           disabled={isPending}
           onClick={() => run(s)}
-          className={`flex items-center gap-2 text-sm font-semibold rounded-lg px-4 h-10 disabled:opacity-50 transition-colors ${variantClasses[variant]}`}
+          className={`press flex items-center gap-2 text-sm font-semibold rounded-pill px-4 h-11 disabled:opacity-50 ${variantClasses[variant]}`}
         >
           <Icon size={16} aria-hidden />
           {isPending ? "Saving…" : label}

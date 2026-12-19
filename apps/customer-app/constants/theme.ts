@@ -38,6 +38,22 @@ export const color = {
   infoSoft: "#E8F0FC",
   /** Behind a sheet or dialog. */
   scrim: "rgba(20,20,20,0.45)",
+  /**
+   * Round 3 (docs/ui/round-2-direction.md, "Layered"): a frosted panel over the map is this
+   * translucent white over a blur, with a brighter hairline on top as its bevel. Measured 19
+   * December 2026 at the worst case, 88% white over an ink map feature with no blur (#e3e3e3):
+   * muted text 4.72:1, ink 14:1. `subtle` is not text on it.
+   */
+  frost: "rgba(255,255,255,0.88)",
+  frostEdge: "rgba(255,255,255,0.95)",
+  /**
+   * The destination pin and nothing else: one red mark on a grey map, as in the booking reference.
+   * The same value as `danger`, named apart so `danger` keeps meaning a problem. Never text.
+   */
+  pin: "#B42318",
+  /** The drawn map's streets and blocks, on `sunken`. Decoration only. */
+  street: "#FFFFFF",
+  block: "#E2E1DB",
 } as const;
 
 export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 40 } as const;
@@ -108,6 +124,10 @@ export const type = {
   /** Money and counts: figures of one width, so a column of amounts lines up. */
   amount: { fontSize: 17, lineHeight: 22, fontWeight: "800", color: color.ink, fontVariant: tabularNums },
   amountLarge: { fontSize: 28, lineHeight: 34, fontWeight: "800", letterSpacing: -0.5, color: color.ink, fontVariant: tabularNums },
+  /** The intro's headline: large, uppercase, tight (round 3). */
+  hero: { fontSize: 34, lineHeight: 36, fontWeight: "900", letterSpacing: -0.8, textTransform: "uppercase", color: color.ink },
+  /** A small uppercase caption under an address: "YOUR LOCATION". */
+  caps: { fontSize: 11, lineHeight: 14, fontWeight: "600", letterSpacing: 0.6, textTransform: "uppercase", color: color.muted },
 } as const;
 
 /** Rands as the server sent them, with two decimals: "R45.50". */

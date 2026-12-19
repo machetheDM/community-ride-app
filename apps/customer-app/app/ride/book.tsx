@@ -10,8 +10,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
-import { color, radius, space, type, rands, shadow } from "@/constants/theme";
-import { Banner, BottomBar, Button, FadeIn, IconButton, OptionRow, ScreenHeader, TextField, Alert, Rise, StepSwap } from "@/components/ui";
+import { color, radius, space, type, rands } from "@/constants/theme";
+import { Banner, BottomBar, Button, FadeIn, FrostPanel, IconButton, MapCanvas, OptionRow, ScreenHeader, SlideIn, TextField, Alert, Rise, StepSwap, VehicleArt } from "@/components/ui";
 
 /* Seats are the server's (each quote's maxPassengers), shown once a quote arrives. */
 const VEHICLES = [
@@ -244,26 +244,47 @@ export default function BookRideScreen() {
   const fits = seatsInVehicle === null || passengers <= seatsInVehicle;
   const canRequest = Boolean(pickup && dropoff && selectedPrice && fits && !quoting && !loading && !locating);
 
+  // The map is the screen (round 3, the booking reference): the route, the trip and the ride
+  // choice float over it as frosted panels. Before a pickup is chosen, and in the browser, a
+  // drawn town stands behind them. With a GPS pickup the map moves into the page so its pin can
+  // be dragged (R2): a scroll view over a background map would take the drag.
+  const draggablePin = pickupSource === "gps" && pickup;
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
+      <View style={StyleSheet.absoluteFill}>
+        {pickup && !draggablePin ? (
+          <RouteMap
+            style={StyleSheet.absoluteFill}
+            pickup={{ lat: pickup.lat, lng: pickup.lng }}
+            dropoff={dropoff ? { lat: dropoff.lat, lng: dropoff.lng } : null}
+            polyline={dropoff ? routePolyline : null}
+          />
+        ) : (
+          <MapCanvas />
+        )}
+      </View>
+      <SafeAreaView style={{ flex: 1 }} edges={["top"]}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-        <ScreenHeader title="Book a ride" onBack={() => router.back()} />
+        <ScreenHeader title="" onBack={() => router.back()} />
 
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingBottom: 160 }}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Where from and where to: the two fields joined by a line, as on a route. */}
-          {/* Above what follows, so the suggestions list can hang over it. */}
-          <View style={[styles.routeCard, { zIndex: 40 }]}>
-            <View style={styles.rail} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <View style={styles.railFrom} />
-              <View style={styles.railLine} />
-              <View style={styles.railTo} />
-            </View>
-            <View style={{ flex: 1, zIndex: 40 }}>
-              <View style={[styles.routeRow, { zIndex: 30 }]}>
+          {/* Where from and where to, on a frosted card above the map. Above what follows, so the
+              suggestions list can hang over it. */}
+          <FrostPanel style={[styles.routePanel, { zIndex: 40 }]} padded={false}>
+            <Text style={styles.headline} accessibilityRole="header">Where to?</Text>
+            <View style={styles.routeCard}>
+              <View style={styles.rail} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <View style={styles.railFrom} />
+                <View style={styles.railLine} />
+                <View style={styles.railTo} />
+              </View>
+              <View style={{ flex: 1, zIndex: 40 }}>
+                <Text style={styles.caps}>Your location</Text>
+                <View style={[styles.routeRow, { zIndex: 30 }]}>
                 <AddressAutocomplete
                   testID="pickup-input"
                   client={mapsClient}
@@ -278,9 +299,10 @@ export default function BookRideScreen() {
                     testID: "use-current-location",
                   }}
                 />
-              </View>
-              <View style={styles.routeDivider} />
-              <View style={[styles.routeRow, { zIndex: 20 }]}>
+                </View>
+                <View style={styles.routeDivider} />
+                <Text style={styles.caps}>Your destination</Text>
+                <View style={[styles.routeRow, { zIndex: 20 }]}>
                 <AddressAutocomplete
                   testID="dropoff-input"
                   client={mapsClient}
@@ -290,12 +312,13 @@ export default function BookRideScreen() {
                   onSelect={(addr) => { setDropoff(addr); setDropoffText(addr.formatted); }}
                   bias={pickup ? { center: { lat: pickup.lat, lng: pickup.lng }, radiusMeters: 30000 } : undefined}
                 />
+                </View>
               </View>
             </View>
-          </View>
+          </FrostPanel>
 
           {pickupSource === "gps" && pickup ? (
-            <View style={[styles.block, { marginBottom: space.md }]}>
+            <FrostPanel style={styles.block}>
               {!pickupNamed ? (
                 <Banner
                   tone="info"
@@ -312,31 +335,35 @@ export default function BookRideScreen() {
                 maxLength={140}
                 containerStyle={{ marginTop: space.md }}
               />
-            </View>
+            </FrostPanel>
           ) : null}
 
-          {pickup && (dropoff || pickupSource === "gps") ? (
+          {draggablePin ? (
             <Rise>
               <RouteMap
                 style={styles.map}
                 pickup={{ lat: pickup.lat, lng: pickup.lng }}
                 dropoff={dropoff ? { lat: dropoff.lat, lng: dropoff.lng } : null}
                 polyline={dropoff ? routePolyline : null}
-                // On a phone the pin can be dragged to where you stand (R2).
-                onPickupMoved={pickupSource === "gps" ? (point) => void nameAndSetPickup(point) : undefined}
+                onPickupMoved={(point) => void nameAndSetPickup(point)}
               />
             </Rise>
-          ) : null}
+          ) : (
+            // The map shows through here, between the route and the ride choice.
+            <View style={styles.window} pointerEvents="none" />
+          )}
 
           {pickup && dropoff ? null : (
-            <View style={styles.hint}>
-              <Ionicons name="navigate-circle-outline" size={22} color={color.muted} />
-              <Text style={styles.hintText}>Choose a pickup and a drop-off to see the price of each ride.</Text>
-            </View>
+            <FrostPanel style={styles.block}>
+              <View style={styles.hint}>
+                <Ionicons name="navigate-circle-outline" size={22} color={color.muted} />
+                <Text style={styles.hintText}>Choose a pickup and a drop-off to see the price of each ride.</Text>
+              </View>
+            </FrostPanel>
           )}
 
           {quoteError ? (
-            <View style={styles.block}>
+            <FrostPanel style={styles.block}>
               <Banner tone="danger" title="Could not price this trip" body={quoteError} />
               {pickup && dropoff ? (
                 <Button
@@ -348,17 +375,75 @@ export default function BookRideScreen() {
                   style={{ marginTop: space.md }}
                 />
               ) : null}
+            </FrostPanel>
+          ) : null}
+
+
+          {/* The ride choice: the chosen vehicle drawn large, sliding in as it changes, over one
+              list of rides with the chosen one filled grey (StepSwap brings it into focus again
+              once real prices arrive). */}
+          <FrostPanel style={styles.choicePanel} padded={false}>
+            <View style={styles.choiceTop}>
+              <SlideIn value={vehicle.type} style={styles.hero}>
+                <VehicleArt type={vehicle.type} size={132} />
+              </SlideIn>
+              <View style={{ flex: 1, gap: space.xs }}>
+                <Text style={styles.caps}>Your ride</Text>
+                <Text style={type.title}>{vehicle.label}</Text>
+                {quote && !quoting ? (
+                  <Text style={type.caption} accessibilityLiveRegion="polite">
+                    {quote.distanceKm.toFixed(1)} km · about {quote.durationMinutes} min
+                  </Text>
+                ) : (
+                  <Text style={type.caption}>{vehicle.hint}</Text>
+                )}
+              </View>
+            </View>
+            <StepSwap step={quote && !quoting ? "priced" : "unpriced"}>
+              <View style={styles.vehicleList} accessibilityRole="radiogroup">
+            {VEHICLES.map((v, idx) => {
+              const q = quote?.quotes.find((x) => x.vehicleType === v.type);
+              const price = q?.byPassengers.find((p) => p.passengers === passengers);
+              const seats = q ? `${q.maxPassengers} seat${q.maxPassengers > 1 ? "s" : ""} · ` : "";
+              const tooSmall = q ? passengers > q.maxPassengers : false;
+              return (
+                <OptionRow
+                  key={v.type}
+                  testID={`vehicle-${v.type}`}
+                  grouped
+                  last={idx === VEHICLES.length - 1}
+                  leading={<VehicleArt type={v.type} size={44} />}
+                  title={v.label}
+                  subtitle={tooSmall ? `Too small for ${passengers} people` : `${seats}${v.hint}`}
+                  /* Only a real quote shows a price: a made-up fare is worse than none. */
+                  value={quoting || tooSmall ? undefined : price ? rands(price.total) : undefined}
+                  selected={selectedVehicle === idx}
+                  disabled={tooSmall}
+                  onPress={() => setSelectedVehicle(idx)}
+                />
+              );
+            })}
+              </View>
+            </StepSwap>
+          {quoting ? (
+            <View style={[styles.inPanel, styles.quoting]} accessibilityLabel="Pricing your trip" accessibilityRole="progressbar">
+              <ActivityIndicator color={color.ink} />
+              <Text style={styles.hintText}>Pricing your trip…</Text>
+            </View>
+          ) : selectedQuote ? (
+            <View style={styles.inPanel}>
+              <Text style={type.caption}>
+                {vehicle.label}: base {rands(selectedQuote.baseFare)} · distance {rands(selectedQuote.distanceFare)} · time {rands(selectedQuote.timeFare)}
+                {selectedQuote.minimumApplied ? " · minimum fare for a short trip" : ""}
+                {passengers > 1 ? ` · per person, × ${passengers}` : ""}
+              </Text>
             </View>
           ) : null}
 
-          {quote && !quoting ? (
-            <Text style={styles.tripMeta} accessibilityLiveRegion="polite">
-              {quote.distanceKm.toFixed(1)} km · about {quote.durationMinutes} min
-            </Text>
-          ) : null}
+          </FrostPanel>
 
           {/* R1: not travelling alone. Off by default; the panel opens when it is on. */}
-          <Rise index={1} style={styles.groupCard}>
+          <FrostPanel style={styles.block}>
             <View style={styles.groupTop}>
               <View style={{ flex: 1 }}>
                 <Text style={type.bodyStrong}>Not travelling alone?</Text>
@@ -407,59 +492,19 @@ export default function BookRideScreen() {
                 )}
               </FadeIn>
             ) : null}
-          </Rise>
+          </FrostPanel>
 
-          <Text style={styles.sectionLabel} accessibilityRole="header">Choose a ride</Text>
-          {/* The list rises in again when real prices arrive, as the next step of the booking. */}
-          <StepSwap step={quote && !quoting ? "priced" : "unpriced"}>
-          <View style={styles.vehicleList} accessibilityRole="radiogroup">
-            {VEHICLES.map((v, idx) => {
-              const q = quote?.quotes.find((x) => x.vehicleType === v.type);
-              const price = q?.byPassengers.find((p) => p.passengers === passengers);
-              const seats = q ? `${q.maxPassengers} seat${q.maxPassengers > 1 ? "s" : ""} · ` : "";
-              const tooSmall = q ? passengers > q.maxPassengers : false;
-              return (
-                <OptionRow
-                  key={v.type}
-                  testID={`vehicle-${v.type}`}
-                  icon={v.icon as never}
-                  title={v.label}
-                  subtitle={tooSmall ? `Too small for ${passengers} people` : `${seats}${v.hint}`}
-                  /* Only a real quote shows a price: a made-up fare is worse than none. */
-                  value={quoting || tooSmall ? undefined : price ? rands(price.total) : undefined}
-                  selected={selectedVehicle === idx}
-                  disabled={tooSmall}
-                  onPress={() => setSelectedVehicle(idx)}
-                />
-              );
-            })}
-          </View>
-          </StepSwap>
-
-          {quoting ? (
-            <View style={[styles.block, styles.quoting]} accessibilityLabel="Pricing your trip" accessibilityRole="progressbar">
-              <ActivityIndicator color={color.ink} />
-              <Text style={styles.hintText}>Pricing your trip…</Text>
+          <FrostPanel style={styles.block}>
+            <View style={styles.cashRow}>
+              <View style={styles.cashIcon}>
+                <Ionicons name="cash-outline" size={20} color={color.brand} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={type.bodyStrong}>Cash</Text>
+                <Text style={type.caption}>You pay the driver at the end of the trip.</Text>
+              </View>
             </View>
-          ) : selectedQuote ? (
-            <View style={styles.breakdown}>
-              <Text style={type.caption}>
-                {vehicle.label}: base {rands(selectedQuote.baseFare)} · distance {rands(selectedQuote.distanceFare)} · time {rands(selectedQuote.timeFare)}
-                {selectedQuote.minimumApplied ? " · minimum fare for a short trip" : ""}
-                {passengers > 1 ? ` · per person, × ${passengers}` : ""}
-              </Text>
-            </View>
-          ) : null}
-
-          <Rise index={2} style={styles.cashRow}>
-            <View style={styles.cashIcon}>
-              <Ionicons name="cash-outline" size={20} color={color.brand} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={type.bodyStrong}>Cash</Text>
-              <Text style={type.caption}>You pay the driver at the end of the trip.</Text>
-            </View>
-          </Rise>
+          </FrostPanel>
         </ScrollView>
 
         <BottomBar>
@@ -474,62 +519,41 @@ export default function BookRideScreen() {
           />
         </BottomBar>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
-  routeCard: {
-    flexDirection: "row",
-    margin: space.xl,
-    marginBottom: space.md,
-    paddingLeft: space.lg,
-    backgroundColor: color.canvas,
-    borderRadius: radius.xl,
-    // Not clipped: the address suggestions hang below it.
-    ...shadow.card,
-  },
-  rail: { width: 12, alignItems: "center", paddingVertical: 24 },
+  container: { flex: 1, backgroundColor: color.sunken },
+  routePanel: { marginHorizontal: space.xl, marginTop: space.xs },
+  headline: { ...type.display, paddingHorizontal: space.lg, paddingTop: space.lg },
+  caps: { ...type.caps, paddingHorizontal: space.md, paddingTop: space.sm },
+  routeCard: { flexDirection: "row", paddingLeft: space.lg, paddingBottom: space.sm },
+  rail: { width: 12, alignItems: "center", paddingVertical: 30 },
   railFrom: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink },
   railLine: { flex: 1, width: 2, backgroundColor: color.lineStrong, marginVertical: 4 },
-  railTo: { width: 10, height: 10, backgroundColor: color.ink },
-  routeRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.md, minHeight: 56 },
-  routeDivider: { height: 1, backgroundColor: color.line, marginLeft: space.md },
-  map: { height: 180, marginHorizontal: space.xl, marginBottom: space.sm, borderRadius: radius.xl },
-  hint: { flexDirection: "row", alignItems: "center", gap: space.sm, marginHorizontal: space.xl, marginBottom: space.sm },
+  railTo: { width: 12, height: 12, borderRadius: 6, backgroundColor: color.pin },
+  routeRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.md, minHeight: 48 },
+  routeDivider: { height: 1, backgroundColor: color.line, marginLeft: space.md, marginTop: space.xs },
+  window: { height: 120 },
+  map: { height: 200, marginHorizontal: space.xl, marginTop: space.md, borderRadius: radius.xl },
+  hint: { flexDirection: "row", alignItems: "center", gap: space.sm },
   hintText: { ...type.body, color: color.muted, flex: 1 },
   block: { marginHorizontal: space.xl, marginTop: space.md },
+  inPanel: { paddingHorizontal: space.lg, paddingBottom: space.md },
   quoting: { flexDirection: "row", alignItems: "center", gap: space.md },
-  tripMeta: { ...type.label, marginHorizontal: space.xl, marginTop: space.xs },
-  groupCard: {
-    marginHorizontal: space.xl,
-    marginTop: space.xl,
-    padding: space.lg,
-    borderRadius: radius.xl,
-    backgroundColor: color.canvas,
-    ...shadow.card,
-  },
+  choicePanel: { marginHorizontal: space.xl, marginTop: space.md },
+  choiceTop: { flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.lg, paddingBottom: space.sm },
+  hero: { width: 90, alignItems: "center" },
   groupTop: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },
   groupPanel: { marginTop: space.md, gap: space.sm },
   counter: { flexDirection: "row", alignItems: "center", gap: space.md },
   count: { ...type.title, minWidth: 28, textAlign: "center" },
-  sectionLabel: { ...type.heading, paddingHorizontal: space.xl, marginTop: space.xl, marginBottom: space.md },
-  vehicleList: { paddingHorizontal: space.xl, gap: space.sm },
-  breakdown: { marginHorizontal: space.xl, marginTop: space.md },
-  cashRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    marginHorizontal: space.xl,
-    marginTop: space.xl,
-    padding: space.lg,
-    borderRadius: radius.xl,
-    backgroundColor: color.canvas,
-    ...shadow.card,
-  },
+  vehicleList: { marginTop: space.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  cashRow: { flexDirection: "row", alignItems: "center", gap: space.md },
   cashIcon: {
-    width: 40, height: 40, borderRadius: radius.md, backgroundColor: color.brandSoft,
+    width: 40, height: 40, borderRadius: radius.pill, backgroundColor: color.brandSoft,
     alignItems: "center", justifyContent: "center",
   },
 });
