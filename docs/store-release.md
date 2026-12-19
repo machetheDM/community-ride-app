@@ -1,0 +1,239 @@
+# Releasing Kasi Move to Android phones and Google Play
+
+The owner's runbook for turning the two apps into installable Android apps: **Kasi Move** (customers,
+`apps/customer-app`) and **Kasi Move Driver** (drivers and scooter riders, `apps/driver-app`).
+
+**State (19 December 2026): CONFIGURED, never built.** The names, package ids, artwork, version numbers
+and build profiles are in the repository. No Expo account, EAS project, keystore, Google Play account or
+build exists, and no app has been installed from a build. Until then the apps run in Expo Go only
+(`docs/phone-testing.md`).
+
+Steps marked **[account]** need the owner to sign in or create an account; **[money]** costs money;
+**[decision]** is the owner's to make. Nothing here has been run by an agent: agents never create these
+accounts or start a cloud build.
+
+## What is in the repository
+
+| Piece | Where | State |
+|---|---|---|
+| Names under the icon | `name` in each `app.json`: "Kasi Move", "Kasi Move Driver" | CONFIGURED |
+| Brand and area on screens | `constants/brand.ts` (identical in both apps, kept so by `scripts/check-app-look.mjs`) | WIRED, seen in the browser preview |
+| Package and bundle ids | `android.package`, `ios.bundleIdentifier` in each `app.json` | CONFIGURED, **to be confirmed** (below) |
+| Version | `version` 0.1.0, `android.versionCode` 1, `ios.buildNumber` 1 | CONFIGURED |
+| Icon, adaptive icon, themed icon, splash, favicon, notification icon | `apps/*/assets/images/`, from `marketing/brand/kasi-move/*.svg` by `node scripts/make-app-icons.mjs` | CONFIGURED, seen on a mock-up only (`docs/ui/kasi-move/launcher.png`) |
+| Google Play listing icon, 512 px | `marketing/brand/kasi-move/play/` | Drawn, not uploaded |
+| Build profiles | `apps/*/eas.json`: `development`, `preview` (APK), `production` (AAB) | CONFIGURED, never run |
+| Production address check | `apps/*/app.config.js` fails a production build whose `EXPO_PUBLIC_API_URL` is not https or is still a placeholder | WIRED, tested with `npx expo config` |
+
+## Before the first upload: confirm the package ids [decision]
+
+An Android package id can never change once an app is on Google Play; a new id is a new app with no
+reviews or installs. The proposal, from Businesses BlackBox's name in reverse-domain form:
+
+| App | Android package and iOS bundle id |
+|---|---|
+| Kasi Move | `za.co.businessesblackbox.kasimove` |
+| Kasi Move Driver | `za.co.businessesblackbox.kasimove.driver` |
+
+The convention is a domain the business controls. If Businesses BlackBox's domain is not
+`businessesblackbox.co.za` (a `.com`, say), change both ids before the first build that goes to Play:
+`android.package` and `ios.bundleIdentifier` in `apps/customer-app/app.json` and
+`apps/driver-app/app.json`. The Maps key restriction (step 4) names them too.
+
+## What still blocks a store release
+
+These are not configuration; each is work or a decision of its own.
+
+1. **No deployed API.** `eas.json` holds placeholders on the reserved `.invalid` domain, so a preview
+   build installs and opens but cannot sign in, and a production build refuses to start. The address
+   comes from Phase 5 (`docs/deploy.md`).
+2. **No SMS provider.** Sign-in is by a code sent by SMS; production has no SMS transport
+   (`docs/architecture/gaps.md` item 3), so nobody, Google's reviewers included, can sign in.
+3. **No privacy policy page.** Google Play requires a public URL (a web page, not a PDF). None exists.
+   It needs the owner's details as the responsible party under POPIA (the information officer, the
+   registration number) and should say what the data-safety table below says.
+4. **No account deletion.** Google Play requires apps where people create an account to let them
+   ask for the account and its data to be deleted, in the app and from a web page. Nothing does this
+   yet. What may be kept after a deletion request (fee records, audit rows) is the owner's decision
+   under POPIA s14, like the retention of trips (AGENTS.md, Open).
+5. **Feature graphic.** Play's listing needs a 1024 × 500 banner; it is not drawn.
+
+## Steps
+
+### 1. Install the tools
+
+```powershell
+npm install --global eas-cli
+```
+
+```powershell
+eas --version
+```
+
+`eas.json` asks for version 16 or later.
+
+### 2. Create the Expo account and the two projects [account]
+
+Create a free account at expo.dev with Businesses BlackBox's email (an organisation on Expo lets you
+add people later). Then, for each app:
+
+```powershell
+cd "apps\customer-app"; eas login; eas init
+```
+
+`eas init` creates the project on expo.dev and prints a project id. Because the apps use
+`app.config.js`, it may ask you to add the id by hand: put it in `app.json` as
+`"extra": { "eas": { "projectId": "<the id>" } }` and send that change through a pull request. Push
+notifications (`hooks/useNotifications.ts`) read this id. Repeat in `apps\driver-app`.
+
+### 3. A preview APK on the Redmi, without a cable [account]
+
+From the app's folder:
+
+```powershell
+eas build --profile preview --platform android
+```
+
+- The first build asks to generate an Android keystore: answer yes. Expo keeps it; it signs this app
+  for as long as it exists, so never delete it on expo.dev.
+- The build runs on Expo's servers. The free plan has a monthly allowance of builds and a queue;
+  check expo.dev's pricing page before you rely on it **[money only if you choose a paid plan]**.
+- When it finishes, the terminal and the build page on expo.dev show a link and a QR code. On the
+  Redmi, scan the QR code with the camera, download the `.apk`, and allow your browser to "Install
+  unknown apps" when MIUI asks. MIUI may warn about an unknown app; that is expected for an app that
+  is not from a store.
+
+What you will see: the Kasi Move icon on the home screen, the splash and the sign-in screen. Signing in
+fails until step 1 of "What still blocks" is done and `EXPO_PUBLIC_API_URL` under `preview` in
+`eas.json` is the deployed API's https address. A preview build is a release build, and Android
+release builds refuse plain `http://`, so the laptop's API (`http://192.168.…:3000`) does not work
+from it. To test against the laptop, keep using Expo Go (`docs/phone-testing.md`).
+
+The `development` profile builds a development client instead (it loads the code from the laptop's
+Metro, so the laptop's `EXPO_PUBLIC_API_URL` applies, not the one in `eas.json`). It needs the
+`expo-dev-client` package, which is not installed; `eas build --profile development` offers to add
+it. Expo Go covers the same ground today.
+
+### 4. Restrict the Maps key to the apps [account]
+
+The map inside the apps needs `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY` at build time
+(`app.config.js`). In the Google Cloud console, restrict that key to the Maps SDK for Android and to
+the two package ids with the SHA-1 fingerprint of each app's signing certificate. The fingerprint:
+
+```powershell
+eas credentials --platform android
+```
+
+After the first Play upload, add Play's app-signing certificate's SHA-1 too (Play Console, Test and
+release, App integrity). Add the key to the project on expo.dev (Environment variables, for the
+`preview` and `production` environments), never to `eas.json` or the repository.
+
+### 5. The Google Play developer account [account] [money]
+
+At play.google.com/console: a one-off registration fee of US$25, paid by card, and identity checks
+that can take days.
+
+- **Organisation or personal [decision].** An organisation account in Businesses BlackBox's name shows
+  the business as the developer and needs a D-U-N-S number (free from Dun & Bradstreet, but it takes
+  time). A personal account shows the owner's own name and address.
+- Google's rule at the time of writing: a new **personal** account must run a closed test with a set
+  number of testers for two weeks before it can publish to production. Check the current numbers in
+  the Play Console when you sign up.
+
+### 6. Create the two apps in the Play Console [account]
+
+For each: App name "Kasi Move" or "Kasi Move Driver", default language English (South Africa), App,
+Free. Free cannot later become paid; that suits non-negotiable 2 (the apps take no payments, cash only).
+
+### 7. The production build and the first upload [account]
+
+1. Put the deployed API's https address under `production` in both `eas.json` files (pull request).
+2. Raise `android.versionCode` in `app.json` for every upload; Play refuses a number it has seen.
+   `version` is what people see (0.1.0 now).
+3. Build the app bundle:
+
+   ```powershell
+   eas build --profile production --platform android
+   ```
+
+   It stops with an error if `EXPO_PUBLIC_API_URL` is still a placeholder or not https.
+4. Download the `.aab` from the build page and upload it by hand to **Internal testing** in the Play
+   Console; accept Play App Signing. Google requires the first upload to be by hand. `eas submit` can
+   do later uploads, but it needs a Google service-account key: leave it until there is a reason.
+
+### 8. The store listing [account]
+
+- Short description (80 characters) and full description: plain words, what the pamphlets say. No
+  claim the apps do not make good on (card payments, areas not served).
+- App icon: `marketing/brand/kasi-move/play/customer-icon-512.png` or `driver-icon-512.png`.
+- Feature graphic 1024 × 500: to be made (blocker 5).
+- At least two phone screenshots, taken on the Redmi from the preview build with made-up names, like
+  the pamphlets (`marketing/pamphlets/README.md`).
+- Category: Maps & Navigation or Travel & Local for Kasi Move; the same for the driver app.
+- Contact email and the privacy policy URL (blocker 3).
+
+### 9. App content [account]
+
+- **Privacy policy:** the URL from blocker 3.
+- **App access:** sign-in is by SMS code, so give reviewers a test number and say how the code reaches
+  them. This needs the SMS provider (blocker 2).
+- **Ads:** no.
+- **Target audience:** 18 and over (people book rides and work as drivers). Not for children.
+- **Content rating:** the IARC questionnaire. Honest answers today: no violence, sexual content,
+  gambling or drugs; no chat between users (the support chat is with our team); **the apps share a
+  person's location with another user** (the driver sees the pickup, the passenger sees the driver);
+  no digital purchases. Expect the lowest age rating.
+- **Location permissions:** both apps ask for location only while open (foreground). The driver app
+  no longer asks Android for background location, which no code used and which Play reviews
+  separately with a video. Add it back only with a feature that needs it and Play's declaration.
+- **Data safety:** the next section.
+
+### 10. Data safety form [account]
+
+Mapped from `docs/architecture/security-view.md` (section 1) and the screens. "Collected" means it
+leaves the phone for our API. Google's "shared" means passed to a third party; passing a pickup to the
+driver the passenger booked is a user-initiated transfer, and Google Maps and Google Cloud process
+data for us as service providers, so neither counts as sharing. Fill it in again if any of this
+changes. Data is encrypted in transit: the production build refuses an address that is not https.
+
+| Play category, type | Kasi Move | Kasi Move Driver | Why, and the evidence |
+|---|---|---|---|
+| Location, precise | Collected, optional (an address can be typed) | Collected, required while working | Pickup and drop-off, the driver's position while the app is open (`Ride`, `RideLocation`, `DeliveryLocation`, `Driver.currentLat`; `hooks/useReportPosition.ts`) |
+| Personal info, name | Collected, optional | Collected | `User.name`; the operator on a trip sees a first name |
+| Personal info, phone number | Collected, required | Collected, required | Sign-in (`User.phone`) |
+| Personal info, address | Collected, for deliveries | Not collected | The delivery address at checkout (`store/[id].tsx`) |
+| Personal info, other info | Not collected | Collected: document numbers (licence, permit) | `OperatorDocument.referenceEnc`, encrypted, last four shown (`operator.tsx`) |
+| Financial info, purchase history | Collected: store orders | Collected: fees owed and paid | `Order`; `LedgerEntry` (events, ADR 0003). No card or bank details: cash only |
+| Messages, other in-app messages | Collected: support tickets, trip reports | Same | `SupportTicket` and `TripReport.noteEnc`, encrypted; a ticket exists only when the person presses Send (ADR 0011, 0013) |
+| App activity, app interactions | Not collected today | Not collected today | BigQuery analytics are CONFIGURED and off (`packages/analytics`). Declare it, for analytics, before turning it on |
+| App activity, in-app search history | Not stored | Not stored | Support chat questions are not stored (ADR 0013) |
+| Device or other IDs | Collected: the push token | Collected: the push token | `api/users/push-token`, for trip and order notifications |
+| Photos, files, contacts, calendar, health, audio | Not collected | Not collected | The apps have no camera, file or contacts permission. Product photos are uploaded in the portal, not the apps |
+
+Purposes to tick: **App functionality** for all of the above, **Account management** for name and
+phone, **Fraud prevention, security and compliance** for trip reports and document numbers, and
+**Personalisation** for order history only because of the suggestions and reminders that a customer
+turns on with marketing consent (off by default, `User.marketingConsentAt`). Nothing is used for
+advertising, and nothing goes to Meta from the apps (non-negotiable 6).
+
+"Can people ask for their data to be deleted?": **not yet**, which Play requires (blocker 4).
+
+### 11. Release
+
+Internal testing first (up to 100 testers by email, no review wait), then closed testing (and the
+two-week rule for a personal account), then production, each after Google's review. Kasi Move Driver
+can stay on closed testing for the operators the owner signs up.
+
+## iOS
+
+The bundle ids are set and the icon has no transparency, as the App Store asks. An iOS build needs an
+Apple Developer account (US$99 a year **[account] [money]**) and is not planned.
+
+## When something changes
+
+- New artwork: edit the SVGs in `marketing/brand/kasi-move/`, run `node scripts/make-app-icons.mjs`,
+  commit both, and raise `versionCode`.
+- A new area: change `AREA` in both `constants/brand.ts` files (the look check fails if they differ),
+  and the pamphlets.
+- After the first build, change this file's state line and the AGENTS.md rows from CONFIGURED to
+  WIRED, naming the build.

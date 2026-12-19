@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { color, radius, space, type } from "@/constants/theme";
+import { BRAND_WITH_AREA } from "@/constants/brand";
 import { Alert, ListRow, PageTitle, ListGroup } from "@/components/ui";
 import { api } from "@/lib/request";
 
@@ -130,7 +131,7 @@ export default function ProfileScreen() {
           />
         </ListGroup>
 
-        <Text style={styles.version}>Community Ride · in development · payments are cash only</Text>
+        <Text style={styles.version}>{`${BRAND_WITH_AREA}\nIn development · payments are cash only`}</Text>
       </ScrollView>
     </SafeAreaView>
   );

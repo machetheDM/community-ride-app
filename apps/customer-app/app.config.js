@@ -15,24 +15,44 @@
  * Places) use a separate server-side key that never leaves the API — see
  * apps/api/src/lib/maps.ts.
  */
-module.exports = ({ config }) => ({
-  ...config,
-  android: {
-    ...config.android,
-    config: {
-      ...config.android?.config,
-      googleMaps: { apiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY ?? "" },
+/**
+ * A build for the store must talk to a real API over HTTPS. eas.json holds placeholders on
+ * the reserved .invalid domain until the API is deployed (docs/store-release.md), so a
+ * production build fails here instead of shipping an app that reaches nothing. EAS sets
+ * EAS_BUILD_PROFILE during a build; Expo Go and the web preview never set it.
+ */
+function checkApiUrl() {
+  const profile = process.env.EAS_BUILD_PROFILE;
+  const url = process.env.EXPO_PUBLIC_API_URL ?? "";
+  if (profile !== "production") return;
+  if (!/^https:\/\//.test(url) || /\.invalid(\/|:|$)|REPLACE-WITH/.test(url)) {
+    throw new Error(
+      `EXPO_PUBLIC_API_URL is "${url}": a production build needs the deployed API's https address in eas.json (docs/store-release.md).`
+    );
+  }
+}
+
+module.exports = ({ config }) => {
+  checkApiUrl();
+  return {
+    ...config,
+    android: {
+      ...config.android,
+      config: {
+        ...config.android?.config,
+        googleMaps: { apiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY ?? "" },
+      },
     },
-  },
-  ios: {
-    ...config.ios,
-    config: {
-      ...config.ios?.config,
-      googleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS_KEY ?? "",
+    ios: {
+      ...config.ios,
+      config: {
+        ...config.ios?.config,
+        googleMapsApiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS_KEY ?? "",
+      },
     },
-  },
-  extra: {
-    ...config.extra,
-    apiUrl: process.env.EXPO_PUBLIC_API_URL ?? undefined,
-  },
-});
+    extra: {
+      ...config.extra,
+      apiUrl: process.env.EXPO_PUBLIC_API_URL ?? undefined,
+    },
+  };
+};

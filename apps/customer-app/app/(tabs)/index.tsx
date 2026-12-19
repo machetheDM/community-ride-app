@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, shadow, size, space, type } from "@/constants/theme";
+import { BRAND } from "@/constants/brand";
 import { Badge, Banner, Card, PulseDot, Rise, SectionHeader, Skeleton, SlideUp, VehicleArt } from "@/components/ui";
 import { Suggestions } from "@/components/Suggestions";
 
@@ -99,7 +100,7 @@ export default function HomeScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.ink} />}
       >
         <View style={styles.header}>
-          <Text style={styles.wordmark}>Community Ride</Text>
+          <Text style={styles.wordmark}>{BRAND}</Text>
           <Pressable
             style={styles.avatar}
             onPress={() => router.push("/(tabs)/profile" as never)}
@@ -134,7 +135,7 @@ export default function HomeScreen() {
         {failed ? (
           <Banner
             tone="danger"
-            title="Could not reach Community Ride"
+            title={`Could not reach ${BRAND}`}
             body="Pull down to try again."
             style={styles.banner}
           />

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 const SITE = process.env.PUBLIC_EVENTS_URL ?? "http://localhost:3000";
 
 /** The scheme the customer app registers (apps/customer-app/app.json). */
-const APP_LINK = "community-ride://event/";
+const APP_LINK = "kasimove://event/";
 
 async function loadEvent(slug: string) {
   const event = await prisma.event.findUnique({ where: { slug }, select: publicEventSelect });
@@ -129,7 +129,7 @@ export default async function EventPage({
           href={`${APP_LINK}${event.slug}`}
           className="mt-5 block text-center bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold rounded-xl py-3"
         >
-          Book a seat in the Community Ride app
+          Book a seat in the Kasi Move app
         </a>
         <p className="text-slate-500 text-xs mt-3 text-center">
           Seats are booked in the app, signed in with your phone number. Pay the operator on the day.

@@ -11,6 +11,7 @@ import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, space, type, rands } from "@/constants/theme";
+import { BRAND } from "@/constants/brand";
 import { Banner, BottomBar, Button, FadeIn, FrostPanel, IconButton, MapCanvas, OptionRow, ScreenHeader, SlideIn, TextField, Alert, Rise, StepSwap, VehicleArt } from "@/components/ui";
 
 /* Seats are the server's (each quote's maxPassengers), shown once a quote arrives. */
@@ -192,7 +193,7 @@ export default function BookRideScreen() {
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== "granted") {
-        Alert.alert("Location is off", "Allow Community Ride to use your location, or type the pickup instead.");
+        Alert.alert("Location is off", `Allow ${BRAND} to use your location, or type the pickup instead.`);
         return;
       }
       const here = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
