@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   callText: { color: color.danger, fontWeight: "700" },
   card: { backgroundColor: color.canvas, borderRadius: radius.xl, padding: space.xl, marginTop: space.lg, ...shadow.card },
   cardTitle: { color: color.ink, fontSize: 17, fontWeight: "700" },
-  option: { flexDirection: "row", gap: 10, alignItems: "center", backgroundColor: color.surface, borderRadius: 10, padding: 12, marginBottom: 6 },
+  option: { flexDirection: "row", gap: 10, alignItems: "center", backgroundColor: color.canvas, borderRadius: radius.lg, padding: space.md, minHeight: 48, marginBottom: space.sm },
   optionOn: { borderWidth: 1, borderColor: color.ink },
   optionText: { color: color.ink, flex: 1 },
   input: {

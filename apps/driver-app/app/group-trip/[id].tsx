@@ -188,7 +188,7 @@ export default function GroupTripScreen() {
               style={styles.codeInput}
               accessibilityLabel="Passenger's boarding code"
             />
-            <Button title="Board" onPress={board} loading={busy} fullWidth={false} variant="secondary" />
+            <Button title="Board this passenger" onPress={board} loading={busy} variant="secondary" />
           </View>
           {message && <Text style={{ color: message.ok ? color.brand : color.danger, marginTop: space.sm }}>{message.text}</Text>}
         </SlideUp>
@@ -218,9 +218,8 @@ const styles = StyleSheet.create({
   value: { ...type.body, color: color.ink },
   reportLink: { minHeight: size.touch, justifyContent: "center" },
   reportText: { color: color.danger, fontSize: 13, fontWeight: "700" },
-  row: { flexDirection: "row", gap: space.sm, marginTop: space.md, alignItems: "center" },
+  row: { gap: space.sm, marginTop: space.md },
   codeInput: {
-    flex: 1,
     height: size.field,
     backgroundColor: color.canvas,
     borderWidth: 1.5,
