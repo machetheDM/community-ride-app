@@ -84,7 +84,7 @@ function RailLink({ href, label, icon, active }: NavLinkProps) {
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`press group w-[72px] min-h-14 py-1.5 flex flex-col items-center justify-center gap-1 rounded-2xl text-[11px] leading-tight text-center ${
+      className={`press group w-16 min-h-14 py-1.5 flex flex-col items-center justify-center gap-1 rounded-2xl text-[11px] leading-tight text-center ${
         active ? "text-brand-strong font-semibold" : "text-muted hover:text-ink"
       }`}
     >
@@ -235,7 +235,7 @@ export function Sidebar({ name, roleLabel, nav }: { name: string; roleLabel: str
       <div className="hidden md:block xl:hidden sticky top-0 h-screen shrink-0 p-3 pr-0">
         <aside className="h-full w-[88px] rounded-panel bg-canvas border border-line shadow-[0_1px_2px_rgba(20,20,20,0.04)] flex flex-col items-center py-3 gap-2">
           {menuButton("")}
-          <nav aria-label="Portal" className="flex-1 w-full overflow-y-auto flex flex-col items-center gap-1 py-1">
+          <nav aria-label="Portal" className="flex-1 w-full overflow-y-auto overflow-x-hidden [scrollbar-width:thin] flex flex-col items-center gap-1 py-1">
             {[...nav.main, ...nav.admin].map(({ href, label, icon }) => (
               <RailLink key={href} href={href} label={label} icon={icon} active={isActive(href)} />
             ))}

@@ -180,3 +180,21 @@ The app rows of this table apply to every screen of both apps, not only booking.
    after those merge.
 
 Screenshots: `round2-before-*.webp` and `round2-after-*.webp` beside this note.
+
+## Progress (19 December 2026)
+
+- **Shared layer:** merged in #58.
+- **Part two (this branch):** every screen of both apps that #55 does not edit.
+  - **Shared components:** pill-ended `Button`. A `raised` tone for `Card`. `RouteCard`: from and to on a rail, with optional times and a header. `ListGroup`: rows in one white card. `ScreenHeader` takes the page's colour. `BottomBar` has rounded top corners. Tab bars are lifted by a shadow instead of a rule.
+  - **Screens:** move to the grey page with white raised cards, and their blocks rise in order.
+  - **Route cards:** the order, the delivery, the event trip, the group trip and the operator's job cards are built around one.
+  - **Slide up:** codes and live jobs.
+  - **Admin overview:** the platform totals become figure chips (`components/ui/FigureChip.tsx`). The figures an admin acts on stay cards.
+  - **Before and after:** `round2-before-apps.webp`, `round2-after-apps.webp`, `round2-before-portal-overview.webp`, `round2-after-portal-overview.webp`. All 22 screens were captured from the same demo data.
+- **Found in the captures and fixed:**
+  - The report screens' answer options were grey on the grey page.
+  - The group trip's Board button ran off its card. It did before round 2 too.
+  - The tablet rail scrolled sideways once #54 and #57 added three destinations. The rail buttons are now 64 px wide.
+- **iOS shadows:** iOS drops the shadow of a view that clips its children. `RouteCard` and `ListGroup` therefore use two views. The order screen's map, which must clip, keeps a hairline edge instead of a shadow.
+- **Still held until #55 merges:** `ride/book.tsx` and `ride/[id].tsx` (customer), and the driver home and `ride/[id].tsx`. Those screens use the shared components, so they already show the pill buttons. Their own layout is unchanged.
+- **Not checked yet:** any of this on a phone. Every capture is the Expo web preview.
