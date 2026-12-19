@@ -1,0 +1,18 @@
+{
+  "name": "@ride/help-desk",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./seed-articles": "./src/seed-articles.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "eval": "tsx eval/run.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "tsx": "^4.23.15",
+    "typescript": "^5.8.0"
+  }
+}

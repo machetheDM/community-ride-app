@@ -1,4 +1,4 @@
-# 0013. A ride for several people costs the fare per person; the driver may give a group discount, and our fee is on what is paid
+# 0014. A ride for several people costs the fare per person; the driver may give a group discount, and our fee is on what is paid
 
 - Status: Accepted
 - Decided: 18 December 2026, for the owner's request R1 (`docs/backlog/2026-12-17-owner-requests.md`).

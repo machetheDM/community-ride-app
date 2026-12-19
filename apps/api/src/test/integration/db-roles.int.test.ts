@@ -78,6 +78,8 @@ describe("what the portal's role may not do", () => {
     ["delete from the audit log", `DELETE FROM ride."AuditLog"`],
     ["read the audit log", `SELECT 1 FROM ride."AuditLog" LIMIT 1`],
     ["read refresh tokens", `SELECT "tokenHash" FROM ride."RefreshToken" LIMIT 1`],
+    ["change what a person wrote to support", `UPDATE ride."SupportMessage" SET "bodyEnc" = 'x'`],
+    ["open a ticket in someone's name", `INSERT INTO ride."SupportTicket" (id) VALUES ('x')`],
     ["read location traces", `SELECT 1 FROM ride."RideLocation" LIMIT 1`],
     ["read earnings", `SELECT 1 FROM ride."DriverEarning" LIMIT 1`],
     ["make a user an admin", `UPDATE ride."User" SET role = 'ADMIN'`],
@@ -110,6 +112,10 @@ describe("what the API's role may not do", () => {
     ["publish an event", `UPDATE ride."Event" SET status = 'PUBLISHED'`],
     ["change a store", `UPDATE ride."Store" SET name = 'x'`],
     ["create a table", `CREATE TABLE ride.it_should_not_exist (id int)`],
+    ["approve a help article", `UPDATE ride."HelpArticle" SET status = 'APPROVED'`],
+    ["write a help article", `INSERT INTO ride."HelpArticle" (id) VALUES ('x')`],
+    ["change a support message", `UPDATE ride."SupportMessage" SET "bodyEnc" = 'x'`],
+    ["delete a support ticket", `DELETE FROM ride."SupportTicket"`],
   ])("cannot %s", async (_what, sql) => {
     const result = await asRole("ride_api", sql);
     expect(result).toMatchObject({ ok: false, code: DENIED });

@@ -12,7 +12,7 @@ in code.
 
 | # | Area | Request | State |
 |---|---|---|---|
-| R1 | Rides | Travelling with others: choose how many people, charge per person, a 30% group discount | WIRED: `fareForPassengers` and `amountDue` in `apps/api/src/lib/fare.ts`, the driver's choice on accept, ADR 0013; not yet seen on a phone |
+| R1 | Rides | Travelling with others: choose how many people, charge per person, a 30% group discount | WIRED: `fareForPassengers` and `amountDue` in `apps/api/src/lib/fare.ts`, the driver's choice on accept, ADR 0014; not yet seen on a phone |
 | R2 | Rides | "Use my current location" for the pickup | WIRED: `POST /api/maps/reverse-geocode`, the pickup row, note and draggable pin in `apps/customer-app/app/ride/book.tsx`; the pin drag only on a phone, not yet seen on one |
 | R3 | Shops | A photo gallery for each food item | BUILT (18 December 2026): upload, order and remove in the portal, an admin review queue, the gallery in the customer app. Local disk in development; the Cloud Storage bucket is CONFIGURED, never applied. Not yet seen on a phone |
 | R4 | Shops | The delivery fee grows with the number of items, with a discount that grows too | BUILT (18 December 2026): `itemDeliveryFee` in `apps/api/src/lib/delivery.ts`, steps on the "Delivery" `PricingConfig` row (migration `9c_delivery_fee_by_items`), the checkout quote. Not yet seen on a phone |

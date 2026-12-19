@@ -87,6 +87,10 @@ export default function ProfileScreen() {
           <ListRow icon="ticket-outline" title="Event trips" subtitle="Seats you asked for on group trips" onPress={() => router.push("/(tabs)/events" as never)} last />
         </View>
 
+        <Text style={styles.group}>Help</Text>
+        <View style={styles.card}>
+          <ListRow icon="chatbubble-ellipses-outline" title="Help" subtitle="Answers from our team, or ask a person" onPress={() => router.push("/help" as never)} last />
+        </View>
         <Text style={styles.group}>Reminders and suggestions</Text>
         <View style={styles.card}>
           <ListRow

@@ -22,7 +22,8 @@ decision gets a new record at the time it is made.
 | [0010](0010-short-access-tokens-rotating-refresh-tokens.md) | Mobile sign-in is a 15-minute access token and a rotating, revocable refresh token | Accepted | 1 Dec 2026 |
 | [0011](0011-trip-reports.md) | A report never pauses an operator by itself; an admin's hold does | Accepted | 1 Dec 2026 |
 | [0012](0012-one-database-identity-per-workload.md) | Each workload signs in to Postgres as itself, and every connection verifies the server | Accepted | 6 Dec 2026 |
-| [0013](0013-group-rides-priced-per-person.md) | A ride for several people costs the fare per person; the driver may give a group discount, and our fee is on what is paid | Accepted | 18 Dec 2026 |
+| [0013](0013-support-chat-shows-approved-articles.md) | The support chat shows only articles a person approved, word for word, or hands over to a person | Accepted | 18 Dec 2026 |
+| [0014](0014-group-rides-priced-per-person.md) | A ride for several people costs the fare per person; the driver may give a group discount, and our fee is on what is paid | Accepted | 18 Dec 2026 |
 
 ## Template
 
