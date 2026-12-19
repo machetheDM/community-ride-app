@@ -63,6 +63,10 @@ locals {
     # Spans go to Cloud Trace only when this is "true" (packages/telemetry).
     CLOUD_TRACE_ENABLED      = var.cloud_trace_enabled ? "true" : "false"
     CLOUD_TRACE_SAMPLE_RATIO = tostring(var.cloud_trace_sample_ratio)
+    # Product photos live in the private bucket (photos.tf); the local-disk store refuses
+    # to run in production (packages/db/src/photo-store.ts).
+    PHOTO_STORE  = "gcs"
+    PHOTO_BUCKET = google_storage_bucket.product_photos.name
   }
 
   # Optional settings, left out entirely when empty so the app's own default
