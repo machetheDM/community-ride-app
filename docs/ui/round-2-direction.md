@@ -212,3 +212,70 @@ Screenshots: `round2-before-*.webp` and `round2-after-*.webp` beside this note.
   - **Fixes found in the captures:** the "Your ride" headers sit on the grey page, `RouteCard` shows addresses on two lines, and the empty state's icon disc uses `sunken`.
   - **Before and after:** `round2-before-ride.webp` and `round2-after-ride.webp`.
 - **Not checked yet:** any of this on a phone. Every capture is the Expo web preview.
+
+## Round 3: layered and pictorial (19 December 2026)
+
+The owner said round 2 still read as flat white cards on grey, where both references are layered
+and pictorial. Round 3 reworks both apps and the portal against a list the coordinating session
+drew from the videos (tessel at 1.5, 12 and 28 s; the booking concept at 2, 7, 12.5 and 16 s).
+Screenshots: `round3-before-apps.webp`, `round3-after-apps.webp`, `round3-before-portal.webp`,
+`round3-after-portal.webp`. Motion: `round3-booking-motion.gif`, `round3-portal-motion.gif`.
+
+### Blur and translucency are now part of the look
+
+The rules never forbade them; round 3 makes them deliberate:
+
+- **Frosted panel.** `FrostPanel` (`components/ui/Frost.tsx`) is the map blurred behind translucent white (`color.frost`, 88%) with a brighter hairline as its bevel (`color.frostEdge`).
+- **Contrast, worst case.** Measured on 19 December 2026 for 88% white over an `ink` map feature, with no blur: muted text 4.72:1, ink 14:1. `subtle` is not used for text on it.
+- **Why `expo-blur`.** It was not a dependency before. It is Expo's own module, versioned with the SDK (`~58.0.7`, installed with `npx expo install`). In a browser it uses CSS `backdrop-filter`.
+- **No colour gradient.** Still none, and `check-app-look.mjs` fails one.
+
+### Apps
+
+- **Map first.**
+  - Booking, both ride screens and the rider's delivery are the map, full screen.
+  - The route, the trip and the ride choice float over it as frosted panels, and the header is transparent.
+  - Where no live map is shown (before a pickup is chosen, after a trip, and in the browser), `MapCanvas` draws an abstract town of our own. The browser's map stand-in draws the same town, labels itself a stand-in, and now throws in a production bundle like the other stand-in.
+  - One exception keeps R2 working: with a GPS pickup the draggable map stays in the page, because a scroll view over a background map would take the drag.
+- **Pictures.**
+  - `VehicleArt` draws our own top-down sedan, minivan, bakkie, minibus, scooter and bicycle in greys with a soft shadow. We own no vehicle photographs, and nothing is traced from the reference.
+  - They lead the sign-in screens, the home tiles and the ride choice. The ride choice shows the chosen vehicle large, and it slides in when the choice changes.
+- **One red pin.** The destination pin is the new `color.pin`. It has the same value as `danger` but is named apart, so `danger` keeps meaning a problem. It is never text.
+- **Type.**
+  - The intro headline uses `type.hero`: large, uppercase and tight.
+  - Small uppercase captions (`type.caps`) sit under the addresses ("YOUR LOCATION", "YOUR DESTINATION").
+  - The route card's time band carries only figures the server sends: the routed distance and minutes.
+- **Motion.** Everything below honours reduce motion.
+  - `FocusIn`: a step comes into focus from behind a blur that fades away, and `StepSwap` uses it. The vehicle list comes into focus again when real prices arrive.
+  - `SlideIn`: the chosen vehicle slides into place.
+  - `Sheet`: springs up.
+  - Cards still rise in order (`Rise`), and live cards slide up.
+
+### Portal
+
+- **Scope.** The shell and the merchant pages only: another session is changing the admin pages, so they take the shared shell (sheet and capsule) and nothing else.
+- **Layered shell.** The page is one rounded sheet (28 px, a large soft shadow) on a pale ground (`sunken`). The page name sits in a floating frosted capsule in very large light type (36 to 60 px). The tablet rail still floats at the left.
+- **Data drawn, not typed.** On the merchant overview:
+  - a ring for today's orders that are delivered (part and whole are the same orders);
+  - a ring for stores open;
+  - lollipop bars for orders per hour today (06:00 to 21:00, South African time);
+  - pill chips for new, preparing, ready and with a rider.
+
+  Every figure is a server count or a ratio of two. "Accepted on time" was left out: the server records no promised time, so any threshold would be invented.
+- **Hero.** The one dark panel (P1) is now the overview's hero. It carries an approved product photo of what the oldest waiting order holds, or of any of the merchant's products, served by `/product-photo/[id]` to that merchant only. With nothing waiting, it says "All caught up".
+- **Orders as a board.**
+  - Columns are New, Preparing, Ready and With rider, each with a count and a total.
+  - Cards show a progress bar, the time placed and how long ago. Accept, Reject and the next-step buttons are unchanged.
+  - Two columns on a tablet held upright, four from 1024 px.
+
+### Left out, and why
+
+- **Floating pill tab bar at the bottom.** The tablet already has a floating rail, so a second navigation would repeat it. A dark dock would also be a second dark surface on every page, beside the one feature panel the owner allowed. That would need its own decision.
+- **Animated route drawing on the map.** The live map is Google's on a phone, and the browser preview has none to draw on.
+
+### Checked
+
+- Before and after: 26 app screens and 3 portal pages at both tablet orientations, from the same local demo data. Today's orders were made by `scripts/rehearse-phone-flows.mjs` against the local API.
+- The GIFs were recorded from the browser previews with Chrome's screencast.
+
+**Not checked:** any of this on a phone or a tablet, or the blur's cost on a low-end Android phone.

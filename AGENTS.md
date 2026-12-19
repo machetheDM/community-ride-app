@@ -234,6 +234,11 @@ real personal data.
 - **The look:** colours come from `constants/theme.ts` (apps) or the `@theme` tokens in the
   portal's `globals.css`, never a new hex or a Tailwind hue class. Black (`ink`) is the one main
   action on a screen, brand green marks state, warm greys are surfaces. No gradients or emoji.
+  Since round 3 (19 December 2026) blur and translucency are part of the look: over a map, panels
+  are `FrostPanel` (expo-blur, `color.frost` with a `frostEdge` bevel, text contrast measured at the
+  worst case), and where no live map shows, `MapCanvas` draws an abstract town. Pictures of vehicles
+  are our own `VehicleArt` drawings, never photographs or traces. The destination pin is `color.pin`
+  and nothing else; captions under addresses are `type.caps`.
   One exception, the owner's decision of 19 December 2026: a portal page may have at most one dark
   feature panel (`FeaturePanel`, plain `ink`, text `on-ink` or `on-ink-muted`, both AA), and its
   button is white so it stays the page's one main action. `check-app-look.mjs` fails a second
@@ -450,6 +455,11 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   the portal laid out for a tablet and installable (#58), then every app screen on a grey page with
   white raised cards, route cards and motion that honours reduce motion. Seen in the browser
   previews only.
+- UI round 3 (19 December 2026, `docs/ui/round-2-direction.md` "Round 3"): layered and pictorial.
+  The apps are map first with frosted panels (expo-blur), our own drawn vehicles and a
+  blur-and-focus step motion; the portal floats its page as a sheet with a title capsule, draws the
+  merchant's figures (rings, hour bars) from server counts, shows orders as a board and makes the
+  dark panel the overview's hero with an approved product photo. Seen in the browser previews only.
 
 ## Open
 
