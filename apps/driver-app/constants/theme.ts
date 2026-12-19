@@ -66,10 +66,31 @@ export const shadow = {
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
+  /** A card floating over a map (the live trip): enough lift to read against streets. */
+  float: {
+    shadowColor: color.ink,
+    shadowOpacity: 0.12,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
+  },
 } as const;
 
-/** Durations in milliseconds: feedback is fast, content arriving is a little slower. */
-export const motion = { fast: 120, base: 200, slow: 320 } as const;
+/**
+ * Motion (docs/ui/round-2-direction.md). Durations in milliseconds: feedback is fast, content
+ * arriving is a little slower, and the blocks of a new step arrive `stagger` apart. One curve
+ * for everything (`ease`, fast out, gentle in: Easing.bezier's four numbers) and one spring
+ * for things that slide in or give under a finger. Every helper in components/ui/Motion.tsx
+ * shows the end state at once when the phone's "reduce motion" setting is on.
+ */
+export const motion = {
+  fast: 120,
+  base: 200,
+  slow: 320,
+  stagger: 40,
+  ease: [0.2, 0, 0, 1] as const,
+  spring: { damping: 20, stiffness: 240, mass: 1 },
+} as const;
 
 /** Figures of one width; a mutable array, because React Native's style type wants one. */
 const tabularNums: "tabular-nums"[] = ["tabular-nums"];

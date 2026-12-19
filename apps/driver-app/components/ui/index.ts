@@ -11,4 +11,5 @@ export {
 export { EmptyState, ErrorState, Skeleton, SkeletonList, Banner, FadeIn, PulseDot } from "./Feedback";
 export { Field, TextField, OptionRow, Sheet } from "./Form";
 export { Alert } from "./Alert";
-export { HelpAvatar, useReduceMotion } from "./HelpAvatar";
+export { Rise, StepSwap, SlideUp, PressScale, useReduceMotion } from "./Motion";
+export { HelpAvatar } from "./HelpAvatar";

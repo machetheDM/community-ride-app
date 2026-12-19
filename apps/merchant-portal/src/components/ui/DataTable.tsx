@@ -20,7 +20,7 @@ export function DataTable<T>({ columns, rows, keyExtractor, empty, className = "
   }
 
   return (
-    <div className={`overflow-x-auto rounded-2xl border border-line ${className}`}>
+    <div className={`overflow-x-auto rounded-panel border border-line bg-canvas ${className}`}>
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-line bg-sunken">

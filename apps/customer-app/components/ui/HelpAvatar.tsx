@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from "react-native";
+import React, { useEffect, useRef } from "react";
+import { Animated, Easing, StyleSheet, View } from "react-native";
 import { color } from "@/constants/theme";
-
-const native = Platform.OS !== "web";
+import { nativeDriver as native, useReduceMotion } from "./Motion";
 
 /**
  * The help chat's face (ADR 0013): our own drawing, a round face with two eyes and a
@@ -16,25 +15,6 @@ const native = Platform.OS !== "web";
  * Reduce motion: when the phone asks for less motion, nothing loops. The face is still,
  * and "thinking" is shown by the eyes' position alone.
  */
-
-/** Follows the system setting, including a change while the screen is open. */
-export function useReduceMotion(): boolean {
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .then((on) => {
-        if (live) setReduce(on);
-      })
-      .catch(() => undefined);
-    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduce);
-    return () => {
-      live = false;
-      sub.remove();
-    };
-  }, []);
-  return reduce;
-}
 
 export function HelpAvatar({ size = 56, thinking = false }: { size?: number; thinking?: boolean }) {
   const reduce = useReduceMotion();
