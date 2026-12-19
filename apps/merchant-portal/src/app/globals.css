@@ -62,8 +62,9 @@
  * class in the portal. Tailwind's preflight already resets margins and padding.
  */
 @layer base {
+  /* Round 3: a pale ground, with the page as a sheet floating on it (dashboard/layout.tsx). */
   html, body {
-    background-color: var(--color-surface);
+    background-color: var(--color-sunken);
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -120,6 +121,14 @@
   from { transform: translateX(-100%); }
   to { transform: none; }
 }
+/* Round 3: a ring draws round from empty, bars grow from the line (prefers-reduced-motion stops both). */
+@keyframes ring-draw {
+  from { stroke-dashoffset: var(--ring-c); }
+}
+@keyframes bar-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
 @keyframes scrim-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -138,6 +147,8 @@
   .page-enter > * > :nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
 
   .sheet-enter { animation: sheet-in var(--duration-slow) var(--ease-out) both; }
+  .ring-draw { animation: ring-draw 900ms var(--ease-out) backwards; }
+  .bar-grow { transform-origin: bottom; animation: bar-grow 600ms var(--ease-out) backwards; }
   .scrim-enter { animation: scrim-in var(--duration-base) var(--ease-out) both; }
 
   /* Feedback under a finger: a pressed control shrinks a little and springs back. */

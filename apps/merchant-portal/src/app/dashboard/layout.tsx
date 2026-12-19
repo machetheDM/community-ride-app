@@ -20,7 +20,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
         nav={navFor(session)}
       />
       {/* page-enter: each new page's blocks rise in, one after another (globals.css). */}
-      <main id="main" className="flex-1 min-w-0"><div className="page-enter max-w-6xl mx-auto">{children}</div></main>
+      {/* The page is one rounded sheet floating on the pale ground (round 3); on a phone it fills the width. */}
+      <main id="main" className="flex-1 min-w-0 md:p-3">
+        <div className="md:rounded-[28px] md:bg-surface md:shadow-[0_24px_60px_rgba(20,20,20,0.08)] md:min-h-[calc(100vh-24px)]">
+          <div className="page-enter max-w-6xl mx-auto">{children}</div>
+        </div>
+      </main>
     </div>
   );
 }
