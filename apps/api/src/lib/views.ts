@@ -637,7 +637,13 @@ export const storeDetailSelect = {
       products: {
         // Sold out is not on the menu. Untracked stock (null) is always available.
         where: { isAvailable: true, OR: [{ stock: null }, { stock: { gt: 0 } }] },
-        select: productPublicSelect,
+        select: {
+          ...productPublicSelect,
+          // Approved photos only, in the store's order (backlog R3, threat model UP-4). A
+          // pending, rejected or removed photo is never listed; the app fetches each one from
+          // /api/product-photos/[id], which checks the same state again.
+          photos: { where: { status: "APPROVED" }, select: { id: true }, orderBy: { position: "asc" } },
+        },
         orderBy: { name: "asc" },
       },
     },

@@ -13,6 +13,7 @@ import { color, radius, size, space, type, rands } from "@/constants/theme";
 import {
   Badge, Banner, BottomBar, Button, Divider, EmptyState, Field, KeyValue, Sheet, Skeleton, Alert,
 } from "@/components/ui";
+import { PhotoGallery, ProductThumb, type ProductPhotoRef } from "@/components/ProductPhotos";
 
 interface Product {
   id: string;
@@ -21,6 +22,8 @@ interface Product {
   price: string;
   imageUrl: string | null;
   isAvailable: boolean;
+  /** Approved photos only, first one first (backlog R3). */
+  photos?: ProductPhotoRef[];
 }
 
 interface Category {
@@ -67,6 +70,7 @@ export default function StoreDetailScreen() {
   const [deliveryPoint, setDeliveryPoint] = useState<{ lat: number; lng: number } | null>(null);
   const [placing, setPlacing] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
+  const [galleryFor, setGalleryFor] = useState<Product | null>(null);
 
   const fetchStore = async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -165,6 +169,7 @@ export default function StoreDetailScreen() {
         </View>
         {[0, 1, 2, 3].map((i) => (
           <View key={i} style={styles.productRow}>
+            <Skeleton width={76} height={76} rounded={radius.md} />
             <View style={{ flex: 1, gap: space.sm }}>
               <Skeleton width="55%" height={15} />
               <Skeleton width="80%" height={12} />
@@ -256,6 +261,7 @@ export default function StoreDetailScreen() {
           const unavailable = closed || !item.isAvailable;
           return (
             <View style={[styles.productRow, !item.isAvailable && { opacity: 0.5 }]}>
+              <ProductThumb name={item.name} photos={item.photos} onOpen={() => setGalleryFor(item)} />
               <View style={styles.productInfo}>
                 <Text style={type.bodyStrong}>{item.name}</Text>
                 {item.description ? <Text style={type.caption} numberOfLines={2}>{item.description}</Text> : null}
@@ -305,6 +311,13 @@ export default function StoreDetailScreen() {
           />
         </BottomBar>
       )}
+
+      <PhotoGallery
+        visible={galleryFor !== null}
+        title={galleryFor?.name ?? ""}
+        photos={galleryFor?.photos ?? []}
+        onClose={() => setGalleryFor(null)}
+      />
 
       <Sheet
         visible={checkoutOpen}

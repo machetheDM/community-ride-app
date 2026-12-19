@@ -30,6 +30,8 @@ export type NavIcon =
   | "overview"
   | "orders"
   | "store"
+  | "products"
+  | "photos"
   | "analytics"
   | "stores"
   | "complexes"
@@ -54,6 +56,7 @@ export const PORTAL_PAGES: readonly PortalPage[] = [
   { href: "/dashboard", label: "Overview", icon: "overview", access: "any" },
   { href: "/dashboard/orders", label: "Orders", icon: "orders", access: "merchant" },
   { href: "/dashboard/store", label: "My Store", icon: "store", access: "merchant" },
+  { href: "/dashboard/products", label: "Products", icon: "products", access: "merchant" },
   { href: "/dashboard/analytics", label: "Analytics", icon: "analytics", access: "admin" },
   { href: "/dashboard/stores", label: "Stores", icon: "stores", access: "admin" },
   { href: "/dashboard/complexes", label: "Complexes", icon: "complexes", access: "admin" },
@@ -61,6 +64,7 @@ export const PORTAL_PAGES: readonly PortalPage[] = [
   { href: "/dashboard/events", label: "Events", icon: "events", access: "admin" },
   { href: "/dashboard/operators", label: "Operators", icon: "operators", access: "admin" },
   { href: "/dashboard/reports", label: "Reports", icon: "reports", access: "admin" },
+  { href: "/dashboard/photos", label: "Photo review", icon: "photos", access: "admin" },
   { href: "/dashboard/drivers", label: "Drivers", icon: "drivers", access: "admin" },
   { href: "/dashboard/riders", label: "Riders", icon: "riders", access: "admin" },
   { href: "/dashboard/users", label: "Users", icon: "users", access: "admin" },
