@@ -11,7 +11,8 @@ name: Deploy
 #
 # Order, and what stops it:
 #   1. preflight  the variables are present and well formed, and the ref is main
-#   2. build      three images pushed by digest, an SBOM for each, a keyless
+#   2. build      three images pushed by digest, an SBOM for each scanned by
+#                 Grype (a fixable critical stops the run), a keyless
 #                 signature and the SBOM attested (sigstore, DSO-7)
 #   3. deploy     (environment "production", so a required reviewer can gate it)
 #                 signatures verified; migrations run as a Cloud Run job; each
@@ -208,7 +209,7 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
 
-      - name: SBOM, signature and attestation for each image
+      - name: SBOM for each image
         env:
           IMAGES: ${{ steps.digests.outputs.api }} ${{ steps.digests.outputs.portal }} ${{ steps.digests.outputs.migrate }}
           SYFT: ${{ steps.syft.outputs.cmd }}
@@ -217,6 +218,49 @@ jobs:
           for image in $IMAGES; do
             name=$(basename "${image%@*}")
             "$SYFT" "$image" -o "spdx-json=sbom/${name}.spdx.json"
+          done
+
+      # Grype reads each SBOM, so it sees the image's operating-system packages,
+      # which the npm audit gate does not (docs/architecture/gaps.md item 13). A
+      # critical with a fix available stops the run here, before anything is
+      # signed, and the deploy job refuses an unsigned image. A critical with no
+      # fix yet is reported, not fatal: there is nothing to upgrade to.
+      - name: Scan the API image's SBOM with Grype
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          sbom: sbom/api.spdx.json
+          grype-version: v0.124.0
+          fail-build: true
+          severity-cutoff: critical
+          only-fixed: true
+          output-format: table
+
+      - name: Scan the portal image's SBOM with Grype
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          sbom: sbom/portal.spdx.json
+          grype-version: v0.124.0
+          fail-build: true
+          severity-cutoff: critical
+          only-fixed: true
+          output-format: table
+
+      - name: Scan the migration image's SBOM with Grype
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          sbom: sbom/migrate.spdx.json
+          grype-version: v0.124.0
+          fail-build: true
+          severity-cutoff: critical
+          only-fixed: true
+          output-format: table
+
+      - name: Signature and attestation for each image
+        env:
+          IMAGES: ${{ steps.digests.outputs.api }} ${{ steps.digests.outputs.portal }} ${{ steps.digests.outputs.migrate }}
+        run: |
+          for image in $IMAGES; do
+            name=$(basename "${image%@*}")
             # Keyless: the certificate names this workflow on main, and the
             # signature is recorded in Sigstore's public transparency log.
             cosign sign --yes "$image"
