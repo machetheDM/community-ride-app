@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/Badge";
 import { StatCard } from "@/components/ui/StatCard";
 import { FigureChip } from "@/components/ui/FigureChip";
 import { FeaturePanel } from "@/components/ui/FeaturePanel";
+import { Ring } from "@/components/ui/Ring";
+import { HourBars } from "@/components/ui/HourBars";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -129,14 +131,20 @@ async function AdminOverview({ session }: { session: PortalSession }) {
   );
 }
 
+/** The hour of a moment in South Africa, 0 to 23, whatever the server's own clock zone. */
+const sastHour = (d: Date) =>
+  Number(new Intl.DateTimeFormat("en-ZA", { hour: "2-digit", hourCycle: "h23", timeZone: "Africa/Johannesburg" }).format(d));
+
 async function MerchantOverview({ session, merchantId }: { session: PortalSession; merchantId: string }) {
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
   const storeWhere = { store: { merchantId } };
+  const ACTIVE = ["PENDING", "CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY"] as const;
 
-  const [todayOrders, pendingOrders, activeProducts, deliveredToday, stores, recentOrders, oldestWaiting] = await Promise.all([
-    prisma.order.count({ where: { ...storeWhere, createdAt: { gte: startOfDay } } }),
-    prisma.order.count({ where: { ...storeWhere, status: { in: ["PENDING", "CONFIRMED", "PREPARING"] } } }),
+  const [todayList, byStatus, activeProducts, deliveredToday, stores, recentOrders, oldestWaiting] = await Promise.all([
+    // Today's orders, only their times: the bars per hour and the ring's whole.
+    prisma.order.findMany({ where: { ...storeWhere, createdAt: { gte: startOfDay } }, select: { createdAt: true, status: true } }),
+    prisma.order.groupBy({ by: ["status"], where: { ...storeWhere, status: { in: [...ACTIVE] } }, _count: { _all: true } }),
     prisma.product.count({ where: { store: { merchantId }, isAvailable: true } }),
     prisma.order.findMany({
       where: { ...storeWhere, status: "DELIVERED", deliveredAt: { gte: startOfDay } },
@@ -157,46 +165,106 @@ async function MerchantOverview({ session, merchantId }: { session: PortalSessio
     prisma.order.findFirst({
       where: { ...storeWhere, status: { in: ["PENDING", "CONFIRMED", "PREPARING"] } },
       orderBy: { createdAt: "asc" },
-      select: { status: true, createdAt: true, store: { select: { name: true } }, _count: { select: { items: true } } },
+      select: {
+        id: true, status: true, createdAt: true, store: { select: { name: true } }, _count: { select: { items: true } },
+        items: { take: 1, select: { productId: true } },
+      },
     }),
   ]);
 
+  const count = (...statuses: string[]) =>
+    byStatus.filter((g) => statuses.includes(g.status)).reduce((sum, g) => sum + g._count._all, 0);
+  const waiting = count("PENDING", "CONFIRMED", "PREPARING");
+  const chips = [
+    { label: "new", n: count("PENDING") },
+    { label: "preparing", n: count("CONFIRMED", "PREPARING") },
+    { label: "ready", n: count("READY_FOR_PICKUP") },
+    { label: "with a rider", n: count("OUT_FOR_DELIVERY") },
+  ];
+  const perHour: Record<number, number> = {};
+  for (const o of todayList) perHour[sastHour(o.createdAt)] = (perHour[sastHour(o.createdAt)] ?? 0) + 1;
   const revenueToday = deliveredToday.reduce((sum, o) => sum + Number(o.total), 0);
+  const openStores = stores.filter((s) => s.isOpen).length;
+  // The ring's part and whole are the same orders: today's, and how many of them are delivered.
+  const deliveredOfToday = todayList.filter((o) => o.status === "DELIVERED").length;
+
+  // One picture for the hero: an approved photo of what the oldest waiting order holds, or else
+  // of any of this merchant's products. Served by /product-photo/[id], to this merchant only.
+  const photo = await prisma.productPhoto.findFirst({
+    where: {
+      status: "APPROVED",
+      product: oldestWaiting?.items[0] ? { id: oldestWaiting.items[0].productId } : { store: { merchantId } },
+    },
+    orderBy: { position: "asc" },
+    select: { id: true, product: { select: { name: true } } },
+  });
 
   return (
     <div className="px-4 py-6 sm:px-6 lg:p-8">
-      <AutoRefresh intervalMs={15000} />
-
+      <AutoRefresh />
       <PageHeader
-        title={`Welcome back, ${session.name}`}
-        subtitle={new Date().toLocaleDateString("en-ZA", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+        title="Overview"
+        subtitle={`Welcome back, ${session.name} · ${new Date().toLocaleDateString("en-ZA", { timeZone: "Africa/Johannesburg", weekday: "long", day: "numeric", month: "long" })}`}
       />
 
-      {/* The page's one dark panel (P1, 19 December 2026): what is happening now. */}
-      {pendingOrders > 0 && oldestWaiting && (
-        <div className="mb-8">
-          <FeaturePanel
-            eyebrow="Now"
-            title={`${pendingOrders} ${pendingOrders === 1 ? "order needs" : "orders need"} you`}
-            action={{ href: "/dashboard/orders", label: "Open orders" }}
-          >
-            <p>
-              Waiting longest: {oldestWaiting.store.name} · {oldestWaiting._count.items}{" "}
-              {oldestWaiting._count.items === 1 ? "item" : "items"} · {statusLabel[oldestWaiting.status] ?? oldestWaiting.status}, placed{" "}
-              {oldestWaiting.createdAt.toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-            </p>
-            <p>Accept new orders and mark them ready, so a rider can collect them.</p>
-          </FeaturePanel>
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
-        <StatCard label="Orders today" value={String(todayOrders)} sub={`${pendingOrders} need action`} icon={ShoppingBag} color="amber" />
-        <StatCard label="Products on sale" value={String(activeProducts)} sub="available" icon={Package} color="blue" />
-        <StatCard label="Sales delivered today" value={`R ${revenueToday.toFixed(0)}`} sub={`${deliveredToday.length} delivered`} icon={DollarSign} color="emerald" />
-        <StatCard label="Stores open" value={`${stores.filter((s) => s.isOpen).length}/${stores.length}`} sub="accepting orders" icon={StoreIcon} color="purple" />
+      {/* The page's one dark panel (P1, 19 December 2026), the hero: what is happening now. */}
+      <div className="mb-6">
+        <FeaturePanel
+          {...(waiting > 0 && oldestWaiting
+            ? {
+                eyebrow: "Now",
+                title: `${waiting} ${waiting === 1 ? "order needs" : "orders need"} you`,
+                action: { href: "/dashboard/orders", label: "Open orders" },
+              }
+            : { eyebrow: "Today", title: "All caught up", action: { href: "/dashboard/orders", label: "View orders" } })}
+          image={photo ? { src: `/product-photo/${photo.id}`, alt: photo.product.name } : undefined}
+        >
+          {waiting > 0 && oldestWaiting ? (
+            <>
+              <p>
+                Waiting longest: {oldestWaiting.store.name} · {oldestWaiting._count.items}{" "}
+                {oldestWaiting._count.items === 1 ? "item" : "items"} · {statusLabel[oldestWaiting.status] ?? oldestWaiting.status}, placed{" "}
+                {oldestWaiting.createdAt.toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+              </p>
+              <p>Accept new orders and mark them ready, so a rider can collect them.</p>
+            </>
+          ) : (
+            <p>Nothing is waiting on you. New orders appear on the board by themselves.</p>
+          )}
+        </FeaturePanel>
       </div>
 
+      {/* Where the orders are, as pills: counts straight from the server. */}
+      <div className="mb-6 flex flex-wrap gap-2" aria-label="Orders by state">
+        {chips.map(({ label, n }) => (
+          <span key={label} className={`inline-flex items-center gap-2 h-11 px-4 rounded-pill border text-sm ${n > 0 ? "bg-canvas border-line text-ink" : "bg-transparent border-line text-muted"}`}>
+            <span className="text-base font-semibold tabular-nums">{n}</span> {label}
+          </span>
+        ))}
+      </div>
+
+      {/* Side by side from 1024 px; on a tablet held upright each card takes the full width, so the
+          ring captions are not squeezed beside the rings. */}
+      <div className="grid gap-4 lg:grid-cols-3 mb-8">
+        <Card className="space-y-5">
+          <h2 className="text-sm font-semibold text-ink">Today at a glance</h2>
+          <Ring value={deliveredOfToday} total={todayList.length} label="Delivered" caption="orders from today delivered" empty="No orders yet today" />
+          <Ring value={openStores} total={stores.length} label="Stores open" caption="stores accepting orders" />
+        </Card>
+        <Card className="lg:col-span-2">
+          <div className="flex items-baseline justify-between mb-4">
+            <h2 className="text-sm font-semibold text-ink">Orders per hour today</h2>
+            <span className="text-xs text-muted tabular-nums">{todayList.length} today</span>
+          </div>
+          <HourBars counts={perHour} nowHour={sastHour(new Date())} />
+        </Card>
+      </div>
+
+      <div className="mb-8 flex flex-wrap gap-3">
+        <FigureChip label="Products on sale" value={String(activeProducts)} icon={Package} />
+        <FigureChip label="Sales delivered today" value={`R ${revenueToday.toFixed(0)}`} icon={DollarSign} />
+        <FigureChip label="Delivered today" value={String(deliveredToday.length)} icon={ShoppingBag} />
+      </div>
       <Card padding="none">
         <div className="flex items-center justify-between p-5 border-b border-line">
           <h2 className="text-sm font-semibold text-ink">Recent orders</h2>

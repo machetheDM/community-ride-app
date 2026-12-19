@@ -2,13 +2,13 @@
 <html lang="en-ZA">
 <head>
 <meta charset="utf-8">
-<title>Community Ride: for drivers</title>
+<title>Kasi Move: for drivers</title>
 <link rel="stylesheet" href="pamphlet.css">
 </head>
 <body>
 <!--
   Every claim here is checked against the repository: see README.md for the file behind each
-  one. Orange boxes (class "ph") are placeholders the author fills in before printing.
+  one. Orange dashed boxes (class "ph") are placeholders to fill before printing.
   Write the way you would say it to a driver at a taxi rank: short sentences, everyday words,
   "you" and "we". Never promise what the app does not do.
 -->
@@ -17,28 +17,36 @@
 <section class="sheet outside">
 
   <!-- Flap: seen first when the cover opens -->
-  <div class="panel">
-    <p class="overline">What Community Ride is</p>
-    <h2 class="mb-3">A ride app for the towns the big apps skip</h2>
+  <div class="panel light">
+    <div class="kicker">What Kasi Move is</div>
+    <h2>A ride app made for the kasi, run from the kasi.</h2>
+    <p class="lead mb3">The big apps don't come here. We do. We bring passengers to drivers who already know these roads.</p>
 
-    <ol class="reasons">
-      <li>
-        <h3>Your car, your work</h3>
-        <p>We don't own any cars or taxis. Drivers and owners do. We make the app that brings passengers to you and keeps the records.</p>
-      </li>
-      <li>
-        <h3>The passenger pays you</h3>
-        <p>Passengers pay you in cash, straight into your hand. The money never goes through us.</p>
-      </li>
-      <li>
-        <h3>Cars, bakkies and taxis</h3>
-        <p>Cars, minivans and bakkies can do everyday rides. Any vehicle with enough seats, minibus taxis too, can take groups to events.</p>
-      </li>
-    </ol>
+    <div class="stack">
+      <div class="feature">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M5 16h14M5 16v2M19 16v2"/><circle cx="8" cy="13.5" r=".6"/><circle cx="16" cy="13.5" r=".6"/></svg></div>
+        <div><h3>Your vehicle, your work</h3><p>We don't own any cars or taxis. Drivers and owners do. We make the app that brings passengers to you and keeps the records.</p></div>
+      </div>
+      <div class="feature">
+        <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg></div>
+        <div><h3>The passenger pays you</h3><p>In cash, straight into your hand. The money never goes through us.</p></div>
+      </div>
+      <div class="feature">
+        <div class="ic"><svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="2.6"/><circle cx="16" cy="8" r="2.6"/><path d="M3.5 18c.6-3 2.4-4.6 4.5-4.6s3.9 1.6 4.5 4.6M11.5 18c.6-3 2.4-4.6 4.5-4.6s3.9 1.6 4.5 4.6"/></svg></div>
+        <div><h3>Cars, bakkies and taxis</h3><p>Cars, minivans and bakkies do everyday rides. Any vehicle with enough seats, minibus taxis too, can take groups to events.</p></div>
+      </div>
+    </div>
 
-    <div class="box push">
+    <div class="lanes mt3">
+      <div><svg viewBox="0 0 24 24"><path d="M5 16V11l2-5h10l2 5v5M5 16h14"/><circle cx="8" cy="13.5" r=".6"/><circle cx="16" cy="13.5" r=".6"/></svg><b>Everyday rides</b><span>Cars, minivans, bakkies</span></div>
+      <div><svg viewBox="0 0 24 24"><path d="M4 18V8l8-4 8 4v10M9 18v-5h6v5"/></svg><b>Event trips</b><span>Groups, minibus taxis</span></div>
+      <div><svg viewBox="0 0 24 24"><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="17.5" cy="16.5" r="2.5"/><path d="M6.5 16.5l4-7h4l3 7M13 9.5l-1-3h-2"/></svg><b>Deliveries</b><span>Scooter riders</span></div>
+    </div>
+    <p class="small muted mt1">One app, three kinds of work. This leaflet is about the first two.</p>
+
+    <div class="card push">
       <h3>What you need</h3>
-      <ul class="ticks">
+      <ul class="ticks mt1">
         <li>A smartphone with data.</li>
         <li>A vehicle our team has checked and approved. Until then, the app shows you no requests.</li>
         <li>For trips to events, four documents. We check each one against the original:</li>
@@ -49,62 +57,73 @@
         <li>Vehicle licence disc</li>
         <li>Passenger insurance</li>
       </ul>
-      <p class="small mb-0">The app locks your document numbers away and only ever shows the last four characters.</p>
+      <p class="small muted mt1">The app locks your document numbers away and only ever shows the last four characters.</p>
     </div>
   </div>
 
   <!-- Back -->
-  <div class="panel">
-    <p class="overline">Join early</p>
-    <h2>Drive with us from the start</h2>
-    <p class="lede">We are still building Community Ride, and nobody is using it yet. We want to meet drivers now, before we start in your area.</p>
+  <div class="panel white">
+    <div class="kicker">What it costs</div>
+    <h2>Simple, and written down.</h2>
+    <p class="lead mb2">No surprises. Every fee is in the app, where you can see it.</p>
 
-    <h3>What happens next</h3>
-    <ol class="steps mb-3">
-      <li><b>You contact us</b><p>WhatsApp or call us. Tell us where you drive and what vehicle you have.</p></li>
-      <li><b>We meet you</b><p>We look at your vehicle and go through your documents with you.</p></li>
-      <li><b>We set you up</b><p>Before we start in your area, we set up your account. You sign in with your cellphone number and a code we send you.</p></li>
-    </ol>
-
-    <dl class="faq mb-3">
-      <dt>Can I get the app now?</dt>
-      <dd>Not yet. It is still being built. Leave your details and we will contact you first.</dd>
-    </dl>
-
-    <div class="box push mb-3">
-      <h3>Talk to us</h3>
-      <div class="contact">
-        <dl>
-          <dt>WhatsApp</dt>
-          <dd><span class="ph">[WhatsApp number]</span></dd>
-          <dt>Phone</dt>
-          <dd><span class="ph">[Phone number]</span></dd>
-          <dt>Website</dt>
-          <dd><span class="ph">[Website address]</span></dd>
-        </dl>
-        <div class="qr">[QR code: link to where drivers register]</div>
-      </div>
-      <p class="small">Community Ride is run by <span class="ph">[Company name, reg. no.]</span></p>
+    <div class="offer">
+      <div class="tagline">Launch offer · Join early</div>
+      <div class="big"><b>R150</b><s>R300</s><span style="font-size:7.4pt;color:#dcdde0">to join</span></div>
+      <span class="free">First 3 months: no admin fee</span>
+      <p class="small mt1" style="color:#9a9ea5">For drivers who join before <span class="ph">[offer end date]</span>.</p>
     </div>
 
-    <p class="fineprint">Community Ride is being built and is not open to the public yet. The screens in this leaflet come from the app while it is being built and show made-up demo data: the names and places are not real. Fares are not set yet, so amounts on the screens are hidden.</p>
+    <div class="fees">
+      <div class="fee"><div class="n">R300<small>Once</small></div><p><b>Joining fee.</b> Paid once, when you join. R150 while the launch offer runs.</p></div>
+      <div class="fee"><div class="n">R150<small>A month</small></div><p><b>Admin fee.</b> Keeps your account and records running. Free for your first 3 months on the launch offer.</p></div>
+      <div class="fee"><div class="n">30%<small>Per trip</small></div><p><b>Our share of each trip you complete.</b> The app writes it down as money you owe us.</p></div>
+      <div class="fee"><div class="n">R500<small>Limit</small></div><p><b>If you owe more than R500,</b> new work stops until you pay.</p></div>
+    </div>
+
+    <h3 class="mt3">How paying us works</h3>
+    <div class="paysteps mt1">
+      <div><b>1</b><span>You finish a trip. The app writes down our 30%.</span></div>
+      <div><b>2</b><span>You pay us by EFT or in cash, with your reference.</span></div>
+      <div><b>3</b><span>We record it. The app shows what is left.</span></div>
+    </div>
+
+    <div class="card push">
+      <h3 class="mb1">Why you can trust it</h3>
+      <div class="trust">
+        <div><b>Your money stays yours</b>Passengers pay you. The money never passes through us.</div>
+        <div><b>Your papers, locked away</b>Document numbers are hidden; only the last four show.</div>
+        <div><b>People decide</b>A person on our team reads every report. A report alone never stops you.</div>
+        <div><b>No list of drivers</b>Nobody can look up a list of drivers or where they are.</div>
+      </div>
+    </div>
   </div>
 
   <!-- Cover -->
-  <div class="panel cover">
-    <div class="wordmark">
-      <svg viewBox="0 0 21 8" aria-hidden="true"><circle cx="4" cy="4" r="3.2" fill="#0B6B4B"/><path d="M8.6 4h4.6" stroke="#141414" stroke-width="1.4" stroke-linecap="round"/><circle cx="17" cy="4" r="2.5" fill="none" stroke="#141414" stroke-width="1.4"/></svg>
-      Community Ride
-    </div>
-    <span class="tag">Still being built · Join early</span>
-    <p class="overline">For drivers and vehicle owners</p>
-    <h1>Your vehicle.<br>Your town.<br>Our app.</h1>
-    <p class="lede">A ride app for townships and small towns, where the big apps don't come. You drive. The passenger pays you.</p>
+  <div class="panel dark">
+    <svg class="road" viewBox="0 0 100 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path d="M-20 222 C 20 170, 40 150, 72 118 S 112 80, 130 70" fill="none" stroke="#1a1f25" stroke-width="30"/>
+      <path d="M-20 222 C 20 170, 40 150, 72 118 S 112 80, 130 70" fill="none" stroke="#252b33" stroke-width="30" stroke-dasharray="0" opacity=".0"/>
+      <path d="M-20 222 C 20 170, 40 150, 72 118 S 112 80, 130 70" fill="none" stroke="#f5c400" stroke-width=".9" stroke-dasharray="5 4" opacity=".75"/>
+    </svg>
 
-    <div class="stage">
-      <div class="phone"><img src="img/driver-home.png" alt="The driver app's home screen, with a Go online button"></div>
-      <span class="stage-note">Demo screen</span>
+    <div class="brand" style="position:relative">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect x=".5" y=".5" width="39" height="39" rx="10" fill="#1c2128" stroke="#3a4048"/><path d="M11 29 C 14 22, 21 27, 27 20.5" fill="none" stroke="#f5c400" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="2.4 2.6"/><circle cx="11" cy="29" r="3.2" fill="#3fd18f"/><path d="M27 5.5a6 6 0 0 1 6 6c0 4.6-6 10-6 10s-6-5.4-6-10a6 6 0 0 1 6-6z" fill="#fff"/><circle cx="27" cy="11.5" r="2.2" fill="#1c2128"/></svg>
+      <div><b>Kasi Move</b><small>Leeuwfontein &amp; surrounds</small></div>
     </div>
+    <span class="status" style="position:relative">Still being built · Join early</span>
+
+    <div class="kicker mt3" style="position:relative">For drivers and vehicle owners</div>
+    <h1 style="position:relative">Your car.<br>Your kasi.<br><span class="y">Your money.</span></h1>
+    <p class="lead mt2" style="position:relative">Rides, event trips and deliveries for Leeuwfontein and the places around it. You drive. The passenger pays you.</p>
+
+    <div class="sticker" style="right:8mm;top:96mm"><small>Launch offer</small><b>R150</b><s>R300</s><span>to join</span></div>
+
+    <div style="position:relative;margin-top:auto;height:96mm">
+      <div class="phone" style="position:absolute;left:2mm;bottom:0;width:45mm;transform:rotate(-5deg);z-index:2"><img src="img/driver-home.png" alt="The driver app's home screen, with a Go online button"></div>
+      <div class="phone" style="position:absolute;left:41mm;bottom:9mm;width:40mm;transform:rotate(6deg)"><img src="img/driver-request.png" alt="A ride request with an Accept ride button"></div>
+    </div>
+    <p class="made mt2" style="position:relative">A Businesses BlackBox solution · Made in Limpopo</p>
   </div>
 </section>
 
@@ -112,66 +131,105 @@
 <section class="sheet inside">
 
   <!-- How a ride works -->
-  <div class="panel">
-    <p class="overline">Everyday rides</p>
-    <h2>How a ride works</h2>
-    <p class="lede">You choose when you work. Five taps, from going online to getting paid.</p>
+  <div class="panel light">
+    <div class="kicker">Everyday rides</div>
+    <h2>From <span class="hl">Go online</span> to cash in your hand.</h2>
+    <p class="lead mb3">You choose when you work. Five taps, and every one is shown on the screen.</p>
 
-    <ol class="steps mb-3">
-      <li><b>Go online</b><p>Tap <strong>Go online</strong> to work and <strong>Go offline</strong> when you stop. The app only shares where you are while you are online.</p></li>
-      <li><b>Accept a request</b><p>You see how far the pickup is and how long the trip is. Tap <strong>Accept ride</strong> to get the passenger's name and address.</p></li>
-      <li><b>Pick up</b><p><strong>Navigate</strong> opens your maps app. Tap <strong>I've arrived</strong>, and the passenger's phone shows you are outside.</p></li>
-      <li><b>Drive</b><p>Passenger in? Tap <strong>Start trip</strong> and drive to the drop-off.</p></li>
-      <li><b>Get paid</b><p>Tap <strong>Complete trip</strong>. The passenger pays you in cash, at the fare the app set before you left.</p></li>
+    <ol class="route">
+      <li><b>Go online</b><p>Tap <b style="display:inline">Go online</b> to work and Go offline when you stop. The app only shares where you are while you are online.</p></li>
+      <li><b>Accept a request</b><p>You see how far the pickup is and how long the trip is. Accept it to get the passenger's name and address.</p></li>
+      <li><b>Pick up</b><p>Navigate opens your maps app. Tap I've arrived, and the passenger's phone shows you are outside.</p></li>
+      <li><b>Drive</b><p>Passenger in? Tap Start trip and drive to the drop-off.</p></li>
+      <li><b>Get paid</b><p>Tap Complete trip. The passenger pays you in cash, at the fare the app set before you left.</p></li>
     </ol>
 
-    <div class="screens push">
-      <figure class="screen"><img src="img/driver-request.png" alt="A ride request with an Accept ride button"><figcaption>A ride request</figcaption></figure>
-      <figure class="screen"><img src="img/driver-complete.png" alt="A completed trip, with Report the customer"><figcaption>A finished trip</figcaption></figure>
+    <div class="push" style="position:relative;height:84mm">
+      <div class="phone" style="position:absolute;left:1mm;bottom:2mm;width:41mm;transform:rotate(-3deg);z-index:2"><img src="img/driver-request.png" alt="A ride request"></div>
+      <div class="phone" style="position:absolute;left:41mm;bottom:7mm;width:41mm;transform:rotate(3deg)"><img src="img/driver-complete.png" alt="A finished trip"></div>
     </div>
-    <p class="fineprint mt-1">Demo screens. Amounts are hidden until fares are set.</p>
+    <p class="cap">Demo screens: made-up names and places. Amounts are hidden until fares are set.</p>
   </div>
 
-  <!-- Event group trips -->
-  <div class="panel">
-    <p class="overline">Trips to events</p>
-    <h2>Take a group to an event</h2>
-    <p class="lede">A show at a club, a party at a resort, a function at a hall. People going from the same pickup point book seats together and say what they can pay each. The app sets a lowest price per seat, so nobody can offer too little.</p>
+  <!-- Event group trips and friends -->
+  <div class="panel white">
+    <div class="kicker">Trips to events</div>
+    <h2>Fill every seat to the big event.</h2>
+    <p class="lead mb2">A show at a club, a party at a resort, a function at a hall. People from the same pickup point book seats together and say what they can pay each. The app sets a lowest price per seat, so nobody offers too little.</p>
 
-    <ol class="steps mb-3">
-      <li><b>See the trips</b><p>You see trips your vehicle has seats for: the event, where to pick up, the time and what people offer.</p></li>
-      <li><b>Say yes, or ask for more</b><p>Happy with the price? Accept it. If not, ask for more once. The passengers have 30 minutes to answer.</p></li>
-      <li><b>First driver gets it</b><p>The first driver to accept gets the trip. The app never books two drivers for one trip.</p></li>
-      <li><b>Check people in</b><p>Each passenger shows you a 4-digit code on their phone. Type it in, and they are on board.</p></li>
+    <div style="display:grid;grid-template-columns:1fr 30mm;gap:4mm;align-items:start">
+      <ol class="route">
+        <li><b>See the trips</b><p>Trips your vehicle has seats for: the event, the pickup, the time and the offer.</p></li>
+        <li><b>Say yes, or ask for more</b><p>Ask for more once. Passengers have 30 minutes to answer.</p></li>
+        <li><b>First driver gets it</b><p>The app never books two drivers for one trip.</p></li>
+        <li><b>Check people in</b><p>Each passenger shows a 4-digit code. Type it in, and they are on board.</p></li>
+      </ol>
+      <div><div class="phone"><img src="img/events-passenger.png" alt="The passenger's events screen"></div><p class="cap">What passengers see. Demo event.</p></div>
+    </div>
+
+    <div class="card mt3">
+      <h3>Friends riding together</h3>
+      <p class="muted">A passenger can book one ride for themselves and their friends. Each person pays the fare. You can choose to give the group 30% off, and the passenger sees the price the moment you accept.</p>
+    </div>
+
+    <div class="push">
+      <div class="kicker mt2">Safety</div>
+      <ul class="ticks">
+        <li>Nobody can look up a list of drivers or see where they are.</li>
+        <li>On event trips, passengers see your plate only from two hours before you leave.</li>
+        <li>Report a passenger from the trip screen. A person on our team reads every report, and the passenger is not told who sent it. A report alone never stops your account.</li>
+      </ul>
+      <p class="note danger mt2">In danger? The report screen has a button that calls the police on 10111.</p>
+    </div>
+  </div>
+
+  <!-- Back cover: join -->
+  <div class="panel dark">
+    <div class="kicker">Join early</div>
+    <h2>Drive with us from the start.</h2>
+    <p class="lead mb2">Kasi Move is still being built, and nobody uses it yet. We want to meet drivers now, before we start in your area.</p>
+
+    <ol class="route mb2">
+      <li><b>You contact us</b><p>Call or WhatsApp. Tell us where you drive and what vehicle you have.</p></li>
+      <li><b>We meet you</b><p>We look at your vehicle and your documents with you.</p></li>
+      <li><b>We set you up</b><p>Before we start in your area. You sign in with your cellphone number and a code we send you.</p></li>
     </ol>
 
-    <div class="screens push" style="grid-template-columns: 44mm 1fr;">
-      <figure class="screen"><img src="img/events-passenger.png" alt="The passenger's events screen"><figcaption>What passengers see. Demo event.</figcaption></figure>
-      <p class="note">Event trips open once we have checked your four documents. See <strong>What you need</strong>.</p>
+    <div class="label">Who you will work with</div>
+    <div class="who">
+      <div class="av">KT</div>
+      <div><b>Phasha KT</b><span class="r">Kasi Move Ride · your contact, from the first meeting to your first trip</span></div>
     </div>
-  </div>
+    <div class="who">
+      <div class="av">DM</div>
+      <div><b>Machethe DM</b><span class="r">Technical Lead · building and securing your system</span>
+      <span class="q">MSc Data Science, University of East London<br>MSc Cyber Security (Cloud Security Architect), EC-Council University<br>Postgraduate Diplomas in Public Management and in Data Science<br>BSc</span></div>
+    </div>
 
-  <!-- Money and safety -->
-  <div class="panel">
-    <p class="overline">Money</p>
-    <h2>How you get paid</h2>
-    <ul class="points">
-      <li>The passenger pays you in cash, straight to you.</li>
-      <li>Our fee is <strong>30%</strong> of each trip you complete. The app writes it down as money you owe us.</li>
-      <li>Pay us by EFT or in cash, with your reference. We record it, and the app shows what is left.</li>
-      <li>If you owe more than <strong>R500</strong>, new work stops until you pay.</li>
-    </ul>
-    <figure class="screen bare mb-3"><img src="img/driver-fees.png" alt="The fees-owed card in the driver app"><figcaption>What you owe, in the app. Demo screen, amount hidden.</figcaption></figure>
+    <div class="faq dk push mb2">
+      <b>Can I get the app now?</b>
+      <p>Not yet. It is still being built. Leave your details and we will contact you first.</p>
+    </div>
 
-    <p class="overline mt-1">Safety</p>
-    <h3>Looking after you and your passengers</h3>
-    <ul class="points mb-0">
-      <li>Nobody can look up a list of drivers or see where they are.</li>
-      <li>On event trips, passengers only see your number plate from two hours before you leave.</li>
-      <li>Had a problem with a passenger? Report it from the trip screen. A person on our team reads every report, and the passenger is not told who sent it.</li>
-      <li>A report on its own never stops your account. Only our team can, after looking into it.</li>
-    </ul>
-    <p class="note danger-note push">In danger? The report screen has a button that calls the police on 10111.</p>
+    <div class="talk">
+      <div>
+        <div class="label" style="margin-bottom:1mm">Talk to</div>
+        <div class="nm">Phasha KT</div>
+        <div class="rl">Kasi Move Ride</div>
+        <div class="ln">Call or WhatsApp <b><span class="ph" data-fill="phasha_phone">[Phasha KT's number]</span></b><br>community-market@<br>businessesblackbox.co.za</div>
+      </div>
+      <div class="qr"><div class="qr-ph" data-fill-qr="phasha_phone">[QR code: WhatsApp Phasha KT]</div><span>Scan to WhatsApp</span></div>
+    </div>
+    <p class="small muted mt1">Other questions: <span style="color:#fff">hello@businessesblackbox.co.za</span> · Technical: Machethe DM, <span class="ph" data-fill="dm_phone">[number]</span></p>
+
+    <div class="endrow mt2">
+      <div class="brand">
+        <svg class="mark" style="width:8mm;height:8mm" viewBox="0 0 40 40" aria-hidden="true"><rect x=".5" y=".5" width="39" height="39" rx="10" fill="#1c2128" stroke="#3a4048"/><path d="M11 29 C 14 22, 21 27, 27 20.5" fill="none" stroke="#f5c400" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="2.4 2.6"/><circle cx="11" cy="29" r="3.2" fill="#3fd18f"/><path d="M27 5.5a6 6 0 0 1 6 6c0 4.6-6 10-6 10s-6-5.4-6-10a6 6 0 0 1 6-6z" fill="#fff"/><circle cx="27" cy="11.5" r="2.2" fill="#1c2128"/></svg>
+        <div><b style="font-size:9pt">Kasi Move</b><small>A Businesses BlackBox solution</small></div>
+      </div>
+      <img src="img/bbb-logo-on-dark.svg" alt="Businesses BlackBox">
+    </div>
+    <p class="fine mt1">Businesses BlackBox <span class="ph">[reg. no.]</span>. Screens in this leaflet come from the app while it is being built and show made-up names and places.</p>
   </div>
 </section>
 </body>

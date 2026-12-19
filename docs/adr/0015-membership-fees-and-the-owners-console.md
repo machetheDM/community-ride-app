@@ -82,7 +82,7 @@ three not shown), requests nobody answered, and members whose jobs fell by half
 points, 5 are a reserve for running costs (cloud, SMS, maps, domain) and 25 are profit. The
 dashboard shows the split of the fees on the period's jobs (`FEE_DUE`) and of trip fees paid in the
 period (`FEE_PAID`), as `REVENUE_SPLIT` in `@ride/db/owner`. It is a view: no ledger kind, no money
-moved. The figures are shown per section: everyday rides by day and by night (20:00 to 06:00 by
+moved. The figures are shown per section: everyday rides by day and by night (19:30, the owner's words in R7, to 06:00 by
 when the ride started, for this view only; a ride with no start time is shown apart), event trips,
 and deliveries. The night rate (R7) and venue deals (R8) are PLANNED and not built.
 

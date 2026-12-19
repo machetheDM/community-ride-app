@@ -215,8 +215,8 @@ describe("the owner's dashboard", () => {
     const ride = (iso: string | null) => ({ lane: "RIDE" as const, startedAt: iso ? new Date(iso) : null });
     expect(sectionOf(ride("2027-02-17T05:59:00+02:00"))).toBe("RIDE_NIGHT");
     expect(sectionOf(ride("2027-02-17T06:00:00+02:00"))).toBe("RIDE_DAY");
-    expect(sectionOf(ride("2027-02-17T19:59:00+02:00"))).toBe("RIDE_DAY");
-    expect(sectionOf(ride("2027-02-17T18:00:00Z"))).toBe("RIDE_NIGHT"); // 20:00 in South Africa
+    expect(sectionOf(ride("2027-02-17T19:29:00+02:00"))).toBe("RIDE_DAY");
+    expect(sectionOf(ride("2027-02-17T17:30:00Z"))).toBe("RIDE_NIGHT"); // 19:30 in South Africa
     expect(sectionOf(ride(null))).toBe("RIDE_UNTIMED");
     expect(sectionOf({ lane: "DELIVERY", startedAt: null })).toBe("DELIVERY");
   });

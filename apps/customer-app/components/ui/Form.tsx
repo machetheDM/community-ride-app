@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { color, radius, size, space, type } from "@/constants/theme";
 import { IconButton } from "./Button";
-import { useReduceMotion } from "./Motion";
+import { SlideUp } from "./Motion";
 
 interface FieldProps {
   label: string;
@@ -72,10 +72,18 @@ interface OptionRowProps {
   onPress: () => void;
   disabled?: boolean;
   testID?: string;
+  /** A picture in place of the icon: a vehicle drawing. */
+  leading?: React.ReactNode;
+  /**
+   * Rows of one card (inside a ListGroup), as in the booking reference: no border of their own,
+   * a line between them, the chosen one filled grey with an ink tick.
+   */
+  grouped?: boolean;
+  last?: boolean;
 }
 
 /** One choice among several, as a whole row: the chosen one has an ink border and a tick. */
-export function OptionRow({ title, subtitle, icon, value, selected, onPress, disabled, testID }: OptionRowProps) {
+export function OptionRow({ title, subtitle, icon, value, selected, onPress, disabled, testID, leading, grouped, last }: OptionRowProps) {
   return (
     <Pressable
       testID={testID}
@@ -87,11 +95,14 @@ export function OptionRow({ title, subtitle, icon, value, selected, onPress, dis
       style={({ pressed }) => [
         styles.option,
         selected && styles.optionSelected,
+        grouped && styles.optionGrouped,
+        grouped && !last && styles.optionDivider,
+        grouped && selected && styles.optionGroupedSelected,
         pressed && !selected && { backgroundColor: color.surface },
         disabled && { opacity: 0.45 },
       ]}
     >
-      {icon ? (
+      {leading ? <View style={styles.optionLeading}>{leading}</View> : icon ? (
         <View style={[styles.optionIcon, selected && { backgroundColor: color.canvas }]}>
           <Ionicons name={icon} size={24} color={color.ink} />
         </View>
@@ -120,15 +131,18 @@ interface SheetProps {
   footer?: React.ReactNode;
 }
 
-/** A panel that slides up from the bottom over a dimmed screen; fades in under reduce motion. */
+/**
+ * A panel that springs up from the bottom over a dimming screen (round 3); under reduce motion
+ * the dim fades and the panel is simply there.
+ */
 export function Sheet({ visible, title, onClose, locked, children, footer }: SheetProps) {
   const insets = useSafeAreaInsets();
-  const reduce = useReduceMotion();
   const close = () => { if (!locked) onClose(); };
   return (
-    <Modal visible={visible} animationType={reduce ? "fade" : "slide"} transparent onRequestClose={close}>
+    <Modal visible={visible} animationType="fade" transparent onRequestClose={close}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" accessibilityRole="button" />
+        <SlideUp distance={480}>
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.lg) }]} accessibilityViewIsModal>
           <View style={styles.handle} />
           <View style={styles.sheetHeader}>
@@ -145,6 +159,7 @@ export function Sheet({ visible, title, onClose, locked, children, footer }: She
           </ScrollView>
           {footer ? <View style={styles.sheetFooter}>{footer}</View> : null}
         </View>
+        </SlideUp>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -181,6 +196,10 @@ const styles = StyleSheet.create({
     backgroundColor: color.canvas,
   },
   optionSelected: { borderColor: color.ink, backgroundColor: color.canvas },
+  optionGrouped: { borderWidth: 0, borderRadius: 0, backgroundColor: "transparent" },
+  optionDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
+  optionGroupedSelected: { backgroundColor: color.sunken },
+  optionLeading: { width: 48, alignItems: "center", justifyContent: "center" },
   optionIcon: {
     width: 48,
     height: 48,

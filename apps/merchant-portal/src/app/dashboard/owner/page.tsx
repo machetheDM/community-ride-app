@@ -3,7 +3,6 @@ import { AlertTriangle, Clock, HandCoins, MapPin, PiggyBank, Store, TrendingDown
 import {
   ACTIVITY_DROP,
   MIN_SHOWN_COUNT,
-  NIGHT_HOURS,
   PERIODS,
   REVENUE_SPLIT,
   SECTIONS,
@@ -129,8 +128,8 @@ export default async function OwnerDashboardPage({ searchParams }: { searchParam
             </table>
           </div>
           <p className="text-xs text-muted mt-3">
-            Our share is the fee each job wrote to the ledger. Night is {NIGHT_HOURS.from}:00 to 0{NIGHT_HOURS.to}:00 by when the ride started, for this view
-            only: no night rate is set.
+            Our share is the fee each job wrote to the ledger. Night is 19:30 to 06:00 by when the ride started, for this view only: no night rate is set
+            (R7 is planned).
           </p>
 
           <h3 className="text-sm font-semibold text-ink mt-6 mb-3">Our share, split</h3>

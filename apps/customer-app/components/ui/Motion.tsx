@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
-  AccessibilityInfo, Animated, Easing, Platform, Pressable,
+  AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet,
   type PressableProps, type StyleProp, type ViewStyle,
 } from "react-native";
+import { BlurView } from "expo-blur";
 import { motion } from "@/constants/theme";
 
 /**
@@ -66,13 +67,63 @@ export function Rise({ children, index = 0, style }: EnterProps & { index?: numb
   return <Animated.View style={[{ opacity: v, transform: [{ translateY }] }, style]}>{children}</Animated.View>;
 }
 
+const AnimatedBlur = Animated.createAnimatedComponent(BlurView);
+
+/**
+ * Content coming into focus (round 3, the booking reference's dissolve): it starts behind a
+ * blur that fades away while the content settles from 2% larger. The blur is removed once
+ * clear. Under reduce motion it is simply there.
+ */
+export function FocusIn({ children, style }: EnterProps) {
+  const reduce = useReduceMotion();
+  const v = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  const [clear, setClear] = useState(reduce);
+  useEffect(() => {
+    if (reduce) { v.setValue(1); setClear(true); return; }
+    const a = Animated.timing(v, { toValue: 1, duration: motion.slow + 160, easing: easeOut, useNativeDriver: nativeDriver });
+    a.start(({ finished }) => { if (finished) setClear(true); });
+    return () => a.stop();
+  }, [v, reduce]);
+  const opacity = v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.25, 0.85, 1] });
+  const scale = v.interpolate({ inputRange: [0, 1], outputRange: [1.02, 1] });
+  const veil = v.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  return (
+    <Animated.View style={[{ opacity, transform: [{ scale }] }, style]}>
+      {children}
+      {clear ? null : (
+        <AnimatedBlur pointerEvents="none" intensity={35} tint="light" style={[StyleSheet.absoluteFill, { opacity: veil }]} />
+      )}
+    </Animated.View>
+  );
+}
+
 /**
  * Swaps one step of a flow for the next (where to, then which vehicle, then confirm): when
- * `step` changes, the new step's content rises in. Wrap each block in `Rise` with an index
- * for the cascade.
+ * `step` changes, the new step comes into focus as the old one is gone (`FocusIn`).
  */
 export function StepSwap({ step, children, style }: EnterProps & { step: string | number }) {
-  return <Rise key={String(step)} style={style}>{children}</Rise>;
+  return <FocusIn key={String(step)} style={style}>{children}</FocusIn>;
+}
+
+/**
+ * Something that changes in place slides in from the side: the chosen vehicle's picture when
+ * the choice changes. Keyed by `value`; under reduce motion it swaps without moving.
+ */
+export function SlideIn({ value, children, style }: EnterProps & { value: string | number }) {
+  return <SlideInOnce key={String(value)} style={style}>{children}</SlideInOnce>;
+}
+
+function SlideInOnce({ children, style }: EnterProps) {
+  const reduce = useReduceMotion();
+  const v = useRef(new Animated.Value(reduce ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduce) { v.setValue(1); return; }
+    const a = Animated.spring(v, { toValue: 1, ...motion.spring, useNativeDriver: nativeDriver });
+    a.start();
+    return () => a.stop();
+  }, [v, reduce]);
+  const translateX = v.interpolate({ inputRange: [0, 1], outputRange: [48, 0] });
+  return <Animated.View style={[{ opacity: v, transform: [{ translateX }] }, style]}>{children}</Animated.View>;
 }
 
 /**

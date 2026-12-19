@@ -25,6 +25,7 @@ decision gets a new record at the time it is made.
 | [0013](0013-support-chat-shows-approved-articles.md) | The support chat shows only articles a person approved, word for word, or hands over to a person | Accepted | 18 Dec 2026 |
 | [0014](0014-group-rides-priced-per-person.md) | A ride for several people costs the fare per person; the driver may give a group discount, and our fee is on what is paid | Accepted | 18 Dec 2026 |
 | [0015](0015-membership-fees-and-the-owners-console.md) | Members pay a joining fee and a monthly administration fee, recorded as ledger events; the owner runs them from the portal | Accepted (three points Proposed) | 19 Dec 2026 |
+| [0016](0016-how-sign-in-codes-are-sent.md) | Sign-in codes go out through a South African SMS gateway, as a named exception to GCP-only (recommended; Identity Platform is the alternative) | Accepted, 19 December 2026: SMSPortal | — |
 
 ## Template
 

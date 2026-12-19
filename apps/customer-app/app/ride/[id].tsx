@@ -9,7 +9,7 @@ import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, shadow, size, space, type, rands } from "@/constants/theme";
-import { Badge, Button, Card, EmptyState, IconButton, KeyValue, PulseDot, Rise, RouteCard, Skeleton, SlideUp, Alert } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, FrostPanel, IconButton, KeyValue, MapCanvas, PulseDot, Rise, RouteCard, Skeleton, SlideUp, Alert } from "@/components/ui";
 
 const STAGES = ["REQUESTED", "ACCEPTED", "DRIVER_ARRIVED", "IN_PROGRESS", "COMPLETED"];
 
@@ -176,19 +176,27 @@ export default function RideDetailScreen() {
   const STEP_SHORT = ["Requested", "Driver coming", "Arrived", "On the way"];
 
   return (
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.pad}>
-        {/* Live route. Hidden once the ride is over: a finished trip does not need
-            a tracking map, and the driver marker would be stale. */}
+    <View style={styles.container}>
+      {/* The map is the screen (round 3): the live route behind everything, the trip floating
+          over it. Once the ride is over a drawn town stands in: a finished trip needs no
+          tracking, and the driver marker would be stale. */}
+      <View style={StyleSheet.absoluteFill}>
         {ride.pickupLat && ride.dropoffLat && live ? (
           <RouteMap
-            style={styles.map}
+            style={StyleSheet.absoluteFill}
             pickup={{ lat: ride.pickupLat, lng: ride.pickupLng }}
             dropoff={{ lat: ride.dropoffLat, lng: ride.dropoffLng }}
             polyline={polyline}
             driver={ride.driver?.location ?? null}
           />
-        ) : null}
+        ) : (
+          <MapCanvas />
+        )}
+      </View>
+    <SafeAreaView style={{ flex: 1 }} edges={["bottom"]}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.pad}>
+        {/* The map shows through above the cards. */}
+        <View style={styles.window} pointerEvents="none" />
 
         {/* Where the ride is, in one line, read out when it changes. */}
         <SlideUp>
@@ -225,7 +233,7 @@ export default function RideDetailScreen() {
 
         {ride.driver ? (
           <Rise index={1}>
-          <Card tone="raised">
+          <FrostPanel style={styles.frostCard}>
             <Text style={styles.overline}>Your driver</Text>
             <View style={styles.driverRow}>
               <View style={styles.driverAvatar}>
@@ -268,19 +276,25 @@ export default function RideDetailScreen() {
                 } as never)
               }
             />
-          </Card>
+          </FrostPanel>
           </Rise>
         ) : null}
 
         <Rise index={2}>
           <RouteCard
-            from={{ label: "Pickup", title: ride.pickupAddress, detail: ride.pickupNote ? `Note for the driver: ${ride.pickupNote}` : null }}
-            to={{ label: "Drop-off", title: ride.dropoffAddress }}
+            tone="frost"
+            from={{ label: "Your location", title: ride.pickupAddress, detail: ride.pickupNote ? `Note for the driver: ${ride.pickupNote}` : null }}
+            to={{ label: "Your destination", title: ride.dropoffAddress }}
+            // The time band carries only what the server sent: the routed distance and minutes.
+            times={ride.distanceKm > 0 && ride.durationMinutes ? {
+              from: { value: `${ride.distanceKm.toFixed(1)} km`, label: "Distance" },
+              to: { value: `about ${ride.durationMinutes} min`, label: "On the road" },
+            } : null}
           />
         </Rise>
 
         <Rise index={3}>
-        <Card tone="raised">
+        <FrostPanel style={styles.frostCard}>
           {/* Once a driver accepts, the amount is settled: any group discount they gave is in it (R1). */}
           <View style={styles.fareTop}>
             <Text style={type.bodyStrong}>
@@ -308,26 +322,21 @@ export default function RideDetailScreen() {
             {(ride.passengers ?? 1) > 1 ? <Badge label={`${ride.passengers} people`} /> : null}
             <Badge label={ride.vehicleType.charAt(0) + ride.vehicleType.slice(1).toLowerCase()} />
           </View>
-          {/* Real routed figures, only when present: an older ride booked before routing
-              existed shows nothing rather than "0 km". */}
-          {ride.distanceKm > 0 ? (
-            <KeyValue
-              label="Trip"
-              value={`${ride.distanceKm.toFixed(1)} km${ride.durationMinutes ? ` · ${ride.durationMinutes} min` : ""}`}
-            />
-          ) : null}
-        </Card>
+        </FrostPanel>
         </Rise>
 
         {canCancel && <Button title="Cancel ride" variant="danger" onPress={cancelRide} loading={cancelling} />}
         {!live && <Button title="Back to home" onPress={() => router.replace("/(tabs)")} />}
       </ScrollView>
     </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
+  container: { flex: 1, backgroundColor: color.sunken },
+  window: { height: 230 },
+  frostCard: { padding: space.xs },
   pad: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
   map: { height: 220, borderRadius: radius.xl },
   hero: { gap: space.sm, padding: space.xl, borderRadius: radius.xl },

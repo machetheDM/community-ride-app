@@ -47,11 +47,11 @@ export const CHURN_MODEL_THRESHOLD = { members: 100, weeks: 12 } as const;
 export const REVENUE_SPLIT = { feePoints: 30, runningCostPoints: 5 } as const;
 
 /**
- * Night, for splitting everyday rides on this dashboard only: from 20:00 to 06:00, South
- * African time, by when the ride started. The night rate's own hours are an open question
- * (backlog R7, PLANNED); this view sets no price.
+ * Night, for splitting everyday rides on this dashboard only: from 19:30 (the owner's words in
+ * backlog R7) to 06:00, South African time, by when the ride started. When the night rate ends
+ * is the owner's open question 13 (R7 is PLANNED); this view sets no price.
  */
-export const NIGHT_HOURS = { from: 20, to: 6 } as const;
+export const NIGHT_MINUTES = { from: 19 * 60 + 30, to: 6 * 60 } as const;
 
 const DAY_MS = 24 * 60 * 60_000;
 
@@ -97,8 +97,9 @@ export function revenueSplit(ourFees: number): { reserve: number; profit: number
 export function sectionOf(job: Pick<Job, "lane" | "startedAt">): Section {
   if (job.lane !== "RIDE") return job.lane;
   if (!job.startedAt) return "RIDE_UNTIMED";
-  const h = saHour(job.startedAt);
-  return h >= NIGHT_HOURS.from || h < NIGHT_HOURS.to ? "RIDE_NIGHT" : "RIDE_DAY";
+  const sa = new Date(job.startedAt.getTime() + SA_OFFSET_MS);
+  const minute = sa.getUTCHours() * 60 + sa.getUTCMinutes();
+  return minute >= NIGHT_MINUTES.from || minute < NIGHT_MINUTES.to ? "RIDE_NIGHT" : "RIDE_DAY";
 }
 
 /** A ride's gross: the fare after any group discount, to the cent, as fare.ts `amountDue` works it. */

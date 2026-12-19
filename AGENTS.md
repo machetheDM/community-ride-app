@@ -16,7 +16,9 @@ Refusals, so a later session does not undo it.
 ## What this is
 
 A ride and delivery platform for small South African townships and rural towns that the big
-ride-hailing companies do not serve. **We do not own vehicles.** Independent operators own
+ride-hailing companies do not serve. Its product name is **Kasi Move**, a Businesses BlackBox
+solution, shown with the area it serves ("Kasi Move · Leeuwfontein & surrounds"; the owner's
+decision, 19 December 2026). The code still uses the working name Community Ride. **We do not own vehicles.** Independent operators own
 them; we own the app, the matching and the intelligence, and take a small share of each trip
 and delivery.
 
@@ -44,7 +46,9 @@ evidence (a test that fails the build, a measured number, a written decision).
    truth.
 4. **A person approves everything a model produces** before it is published.
 5. **GCP only** for cloud services (this project's assigned cloud). Meta is the one outside
-   service, because Facebook is where the customers are.
+   service for marketing, because Facebook is where the customers are. An SMS gateway (ADR 0016:
+   SMSPortal, BulkSMS.com as fallback) carries sign-in codes and nothing else: it receives a phone
+   number and the code's text, never a name, address, trip or order.
 6. **POPIA.** ID numbers are encrypted (`packages/db/src/crypto.ts`) and only the last four
    are ever shown. Consent for trip messages and consent for marketing are separate. No
    tracking pixel or customer list goes to Meta without consent.
@@ -109,6 +113,9 @@ real personal data.
 - The apps offer cash only. "Card" and "Wallet" were removed from booking and checkout: card needs
   a licensed provider that splits the payout (non-negotiable 2). Do not add them back as buttons.
   The portal shows no wallet balance either: there is no wallet to show.
+- The pamphlets in this public repository never carry a real phone number or a WhatsApp QR code:
+  they are placeholders, filled from the git-ignored `marketing/pamphlets/contacts.local.json` into
+  the ignored `print/` (the owner's decision, 19 December 2026).
 - No screen shows a number the server did not send: the driver earnings screen once showed
   hardcoded zeros and a weekly payout, and profile menus listed items that did nothing. A feature
   that is not built is left off the screen, not mocked.
@@ -241,6 +248,11 @@ real personal data.
 - **The look:** colours come from `constants/theme.ts` (apps) or the `@theme` tokens in the
   portal's `globals.css`, never a new hex or a Tailwind hue class. Black (`ink`) is the one main
   action on a screen, brand green marks state, warm greys are surfaces. No gradients or emoji.
+  Since round 3 (19 December 2026) blur and translucency are part of the look: over a map, panels
+  are `FrostPanel` (expo-blur, `color.frost` with a `frostEdge` bevel, text contrast measured at the
+  worst case), and where no live map shows, `MapCanvas` draws an abstract town. Pictures of vehicles
+  are our own `VehicleArt` drawings, never photographs or traces. The destination pin is `color.pin`
+  and nothing else; captions under addresses are `type.caps`.
   One exception, the owner's decision of 19 December 2026: a portal page may have at most one dark
   feature panel (`FeaturePanel`, plain `ink`, text `on-ink` or `on-ink-muted`, both AA), and its
   button is white so it stays the page's one main action. `check-app-look.mjs` fails a second
@@ -335,6 +347,9 @@ real personal data.
 - Metro (the apps' web preview) and the portal's dev CSS do not see edits made in an agent worktree
   under `.claude/worktrees/`: the page keeps the old bundle or the old Tailwind classes. Restart
   `npx expo start --web --clear` or `next dev` after an edit there before trusting a screenshot.
+- A portal page with `AutoRefresh` can mount its blocks again on each refresh, which replays any
+  entrance animation (the board faded every 8 seconds). Entrance classes in `globals.css` apply only
+  while `<html>` is not `data-settled` (`components/PageSettle.tsx`); keep new ones behind it.
 - iOS drops the shadow of a view that also clips its children (`overflow: "hidden"`). A raised card
   that clips is two views: `RouteCard` and `ListGroup` in `components/ui` show how.
 - React Native's `Alert.alert` does nothing in a browser, so in the web preview sign out, cancel and
@@ -403,7 +418,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0015). Threat model: 99 rows DONE, 5 OPEN, 1
+- Decisions are in `docs/adr/` (0001 to 0016). Threat model: 99 rows DONE, 6 OPEN, 1
   PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -411,7 +426,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Fee (15 December 2026, the owner's decision): 30% of every ride, event trip and delivery fee,
   from `PricingConfig.platformFeePercent` (seed, schema default and the `fare.ts` fallback agree).
   The owed limit stays R500 (`OWED_LIMIT_RANDS`). The pamphlets in `marketing/pamphlets/` state
-  both: change them together.
+  both, and the R300 joining fee, R150 monthly admin fee and launch offer (R6): change them together. Of the 30%, 5 points are set aside for running costs and 25 are profit (the owner's decision, 19 December 2026; backlog "Revenue decisions"); R7 (night rate) and R8 (venue deals) are PLANNED.
 - Demo-ready (15 December 2026): a light, deliberate look for both apps and the portal; the
   browser preview; `docs/demo-guide.md`. The ride and the store-delivery flows were clicked through
   end to end in the browser previews and the portal, and the rehearsal passed 31 of 31. Sending a
@@ -462,6 +477,11 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   the portal laid out for a tablet and installable (#58), then every app screen on a grey page with
   white raised cards, route cards and motion that honours reduce motion. Seen in the browser
   previews only.
+- UI round 3 (19 December 2026, `docs/ui/round-2-direction.md` "Round 3"): layered and pictorial.
+  The apps are map first with frosted panels (expo-blur), our own drawn vehicles and a
+  blur-and-focus step motion; the portal floats its page as a sheet with a title capsule, draws the
+  merchant's figures (rings, hour bars) from server counts, shows orders as a board and makes the
+  dark panel the overview's hero with an approved product photo. Seen in the browser previews only.
 
 - The owner's console, R6 (19 December 2026, the owner's answers to Q9 to Q11 and the launch offer):
   the owner registers drivers and scooter riders, records their documents and approves them in the
@@ -485,18 +505,32 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   the launch offer's dates, and the monthly fee job's schedule and role.
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
-- Area, expected numbers and the SMS provider: the owner's to supply.
+- Area and expected numbers: the owner's to supply.
 - How long to keep trips, orders and their GPS points (`RideLocation`, `DeliveryLocation`): the
   owner's decision under POPIA s14; nothing prunes them.
 - Database identities and server verification (IN-4, ADR 0012) are tested locally only: confirm
   on the first deploy (`docs/deploy.md` step 8). The portal has no route-level tests, so a portal
   page that starts reading a new table needs its grant added by hand.
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).
-- No SMS transport exists for production, so a deployment can sign nobody in; the provider is an
-  ADR to write (`docs/architecture/gaps.md` item 3). The audit gate's three exceptions expire on
+- No SMS transport exists for production, so a deployment can sign nobody in. ADR 0016
+  (accepted 19 December 2026): SMSPortal, with BulkSMS.com as the fallback, under a narrow exception to
+  non-negotiable 5. Left: the owner opens the SMSPortal account (a credential and prepaid credit), then
+  gaps item 23 builds the transport and the platform's daily ceiling (threat model AU-9).
+  Building the transport is gaps item 23, after the decision; SMS pumping across many numbers is
+  threat model AU-9, OPEN until item 23's daily ceiling. The audit gate's three exceptions expire on
   19 January 2027 (item 1), renewed once on 16 December 2026 because no Prisma 7 release fixes them.
 - The support chat's 19 seed articles are APPROVED in the demo seed only: the owner reads and approves
   each in `/dashboard/help` before launch. How long tickets are kept is the owner's decision (POPIA
   s14), like trips. Its questions were written by the articles' author; a set from other people is
   the next evaluation step (`docs/ai/support-chat.md`).
 - GitHub's private vulnerability reporting was off on 6 December 2026; `SECURITY.md` relies on it.
+- Repository move (the owner's decision, 19 December 2026): all work stays in this public
+  `community-ride-app` until the product is about 99% complete, then moves in one step to the private
+  `machetheDM/community-ride-platform` (created that day; its `main` is a copy of this one, and its
+  GitHub Actions are turned off so it spends no free-plan minutes). Until then no session, branch,
+  pull request or Terraform setting points at it. At the move: turn its Actions back on; switch the
+  remotes (this repository stays as a showcase the owner refreshes); move open branches; add Semgrep
+  in place of CodeQL and merge by hand once checks pass (the free plan has neither CodeQL nor branch
+  protection on private repositories, and 2,000 Actions minutes a month); update
+  `terraform.tfvars.example`'s `github_repository` and ids; write the ADR; and replace the
+  repository and branch-protection lines in this file.

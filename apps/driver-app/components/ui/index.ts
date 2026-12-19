@@ -12,5 +12,8 @@ export {
 export { EmptyState, ErrorState, Skeleton, SkeletonList, Banner, FadeIn, PulseDot } from "./Feedback";
 export { Field, TextField, OptionRow, Sheet } from "./Form";
 export { Alert } from "./Alert";
-export { Rise, StepSwap, SlideUp, PressScale, useReduceMotion } from "./Motion";
+export { Rise, StepSwap, SlideUp, SlideIn, FocusIn, PressScale, useReduceMotion } from "./Motion";
+export { FrostPanel } from "./Frost";
+export { MapCanvas } from "./MapCanvas";
+export { VehicleArt, type VehicleKind } from "./VehicleArt";
 export { HelpAvatar } from "./HelpAvatar";
