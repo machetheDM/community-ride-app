@@ -17,7 +17,10 @@
  *     marks it ready; the scooter rider goes online, takes it, picks it up and
  *     delivers it with the customer's handover code.
  *  2. Ride: a customer searches an address, gets a quote and books; the driver goes
- *     online, accepts, arrives, starts and completes.
+ *     online, accepts, arrives, starts and completes. Then a ride for two people from
+ *     the phone's position (R1, R2): the pickup named from GPS, a point with no name
+ *     kept as it is, the driver giving the group discount, and the customer seeing
+ *     the discounted amount as soon as the ride is accepted.
  *  3. Event: a customer asks for seats on the demo event's trip; the minibus
  *     operator takes it; the operator boards the passenger with their code.
  *
@@ -283,6 +286,75 @@ await step("customer: sees the ride completed, with a fare", async () => {
   return `fare R${seen.fareActual ?? seen.fareEstimate}`;
 });
 await step("driver: go offline", async () => {
+  expectOk(await call("PATCH", "/api/drivers/me", tokens.driver, { isOnline: false }), "driver offline");
+});
+
+// ── 2b. A ride for two, from the phone's position (R1, R2) ───────
+let groupRide;
+let gpsPickup;
+await step("customer: use my current location", async () => {
+  // A phone standing a few metres from the place the first ride started from.
+  const here = { lat: Number((pickup.lat + 0.0003).toFixed(6)), lng: pickup.lng };
+  gpsPickup = expectOk(await call("POST", "/api/maps/reverse-geocode", tokens.customer, here), "reverse geocode");
+  if (!gpsPickup.named) throw new Error(`no name for a point next to ${pickup.formatted}`);
+  return gpsPickup.formatted;
+});
+await step("customer: a point with no name is kept, not refused", async () => {
+  // Far from every stand-in place: an unlabelled street (only the stand-in is sure to have no name here).
+  const far = { lat: Number((pickup.lat - 0.3).toFixed(6)), lng: pickup.lng };
+  const named = expectOk(await call("POST", "/api/maps/reverse-geocode", tokens.customer, far), "reverse geocode");
+  if (named.lat !== far.lat || named.lng !== far.lng) throw new Error("the point was moved");
+  return named.named ? `named ${named.formatted} (a real Maps key)` : named.formatted;
+});
+await step("customer: book a sedan for 2 people with a note", async () => {
+  groupRide = expectOk(
+    await call("POST", "/api/rides", tokens.customer, {
+      pickupAddress: gpsPickup.formatted,
+      pickupLat: gpsPickup.lat,
+      pickupLng: gpsPickup.lng,
+      pickupNote: "Blue gate next to the spaza (rehearsal)",
+      dropoffAddress: dropoff.formatted,
+      dropoffLat: dropoff.lat,
+      dropoffLng: dropoff.lng,
+      vehicleType: "SEDAN",
+      paymentMethod: "CASH",
+      passengers: 2,
+    }),
+    "book for two"
+  );
+  const perPerson = groupRide.fareBreakdown?.perPerson;
+  if (groupRide.passengers !== 2) throw new Error(`booked for ${groupRide.passengers}`);
+  if (Math.abs(Number(groupRide.fareEstimate) - perPerson * 2) > 0.011) {
+    throw new Error(`R${groupRide.fareEstimate} is not twice R${perPerson}`);
+  }
+  return `R${perPerson} × 2 = R${groupRide.fareEstimate}`;
+});
+await step("driver: sees 2 people and accepts with the group discount", async () => {
+  expectOk(await call("PATCH", "/api/drivers/me", tokens.driver, { isOnline: true, currentLat: gpsPickup.lat, currentLng: gpsPickup.lng }), "driver online");
+  const list = expectOk(await call("GET", "/api/rides/available", tokens.driver), "available rides");
+  const items = Array.isArray(list) ? list : (list?.items ?? []);
+  const seen = items.find((r) => r.id === groupRide?.id);
+  if (!seen) throw new Error(`the driver does not see ride ${groupRide?.id}`);
+  if (seen.passengers !== 2 || !seen.groupDiscount) throw new Error("the card does not say 2 people with a discount to offer");
+  expectOk(await call("PATCH", `/api/rides/${groupRide.id}`, tokens.driver, { status: "ACCEPTED", groupDiscount: true }), "accept");
+  return `${seen.groupDiscount.percent}% off: R${seen.fareEstimate} → R${seen.groupDiscount.payable}`;
+});
+await step("customer: sees the discounted amount as soon as it is accepted", async () => {
+  const seen = expectOk(await call("GET", `/api/rides/${groupRide.id}`, tokens.customer), "customer's ride");
+  const due = seen.amountDue;
+  if (seen.status !== "ACCEPTED" || !due || due.discount <= 0) throw new Error(`no discount shown (${JSON.stringify(due)})`);
+  if (seen.pickupNote !== "Blue gate next to the spaza (rehearsal)") throw new Error("the note was lost");
+  return `pays R${due.payable} (was R${due.fare}, ${due.discountPercent}% off)`;
+});
+await step("driver: arrives, starts and completes the ride for two", async () => {
+  for (const status of ["DRIVER_ARRIVED", "IN_PROGRESS", "COMPLETED"]) {
+    expectOk(await call("PATCH", `/api/rides/${groupRide.id}`, tokens.driver, { status }), status);
+  }
+  const seen = expectOk(await call("GET", `/api/rides/${groupRide.id}`, tokens.customer), "customer's ride");
+  if (Number(seen.fareActual) !== seen.amountDue.payable) throw new Error(`charged R${seen.fareActual}, not R${seen.amountDue.payable}`);
+  return `fare R${seen.fareActual}`;
+});
+await step("driver: go offline again", async () => {
   expectOk(await call("PATCH", "/api/drivers/me", tokens.driver, { isOnline: false }), "driver offline");
 });
 

@@ -8,6 +8,7 @@ import {
   NoResultError,
   placesAutocomplete,
   QuotaError,
+  reverseGeocode,
 } from "@ride/maps-service";
 import { AppError, NotFoundError } from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -72,7 +73,7 @@ export function mapsStandinActive(env: Record<string, string | undefined> = proc
   return env.NODE_ENV === "development" && env.MAPS_DEV_STANDIN === "true" && !env.GOOGLE_MAPS_SERVER_KEY;
 }
 
-const realMaps = { getETA, getRoute, placesAutocomplete, getPlaceCoordinates, geocodeAddress };
+const realMaps = { getETA, getRoute, placesAutocomplete, getPlaceCoordinates, geocodeAddress, reverseGeocode };
 
 /**
  * The Maps functions every route calls: Google's, or in development the stand-in.
@@ -162,6 +163,44 @@ export async function geocodeCached(
 /** Test-only hook, mirroring `__resetRateLimitStore`. */
 export function __resetGeocodeCache(): void {
   geocodeCache.clear();
+}
+
+// ─── Naming a point (R2) ──────────────────────────────────────
+
+export interface NamedPoint {
+  lat: number;
+  lng: number;
+  /** The nearest place's name, or the point written out when there is none. */
+  formatted: string;
+  /** False when no place was found: the customer should add a note for the driver. */
+  named: boolean;
+}
+
+/** "Pinned point -26.26500, 27.85900": what an unnamed pickup is called. */
+export function pinnedPointLabel(point: LatLng): string {
+  return `Pinned point ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
+}
+
+/**
+ * Names the point after the nearest place, or keeps the point itself. Never a
+ * refusal for want of a name: some streets have none, and that is the reason
+ * the owner asked for this (R2). Outside South Africa nothing is looked up, so
+ * a phone on the wrong side of the world costs nothing.
+ *
+ * Repeats within about 11 metres are served from the geocode cache.
+ */
+export async function namePoint(point: LatLng): Promise<NamedPoint> {
+  const unnamed = { lat: point.lat, lng: point.lng, formatted: pinnedPointLabel(point), named: false };
+  if (!isPlausibleZaCoordinate(point)) return unnamed;
+
+  const key = `@${point.lat.toFixed(4)},${point.lng.toFixed(4)}`;
+  try {
+    const address = await geocodeCached(key, (config) => maps().reverseGeocode(config, point));
+    return { lat: point.lat, lng: point.lng, formatted: address.formatted, named: true };
+  } catch (error) {
+    if (error instanceof NoResultError) return unnamed;
+    throw toAppError(error);
+  }
 }
 
 /** Rough sanity bounds for South Africa, used to reject nonsense coordinates. */

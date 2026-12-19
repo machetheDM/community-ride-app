@@ -42,6 +42,11 @@ interface Ride {
   fareActual: number | null;
   vehicleType: string;
   paymentMethod: string;
+  /** How many people (R1), and the customer's note when the pickup has no name (R2). */
+  passengers?: number;
+  pickupNote?: string | null;
+  /** What the customer pays, after any group discount; worked out by the server. */
+  amountDue?: { fare: number; discountPercent: number; discount: number; payable: number };
   /** The phone is sent only while the trip is active. */
   customer: { name: string; phone?: string };
 }
@@ -53,6 +58,11 @@ interface Ride {
  * Google Maps this way is a URL scheme rather than an API call — it consumes no
  * Maps Platform quota and costs nothing.
  */
+/** What to collect: the final fare once completed, else the amount after any group discount. */
+function toCollect(ride: Ride): number {
+  return ride.fareActual ?? ride.amountDue?.payable ?? ride.fareEstimate;
+}
+
 function openNavigation(lat: number, lng: number, label: string) {
   const url = Platform.select({
     ios: `maps://app?daddr=${lat},${lng}&dirflg=d`,
@@ -130,7 +140,7 @@ export default function DriverRideScreen() {
       await fetchRide();
       if (action.next === "COMPLETED") {
         // The fare, as the server priced it: "earned" was wrong, since the platform fee is owed on it.
-        Alert.alert("Trip complete", `Fare ${rands(ride.fareActual ?? ride.fareEstimate)}, paid to you in cash.`, [
+        Alert.alert("Trip complete", `Fare ${rands(toCollect(ride))}, paid to you in cash.`, [
           { text: "Done", onPress: () => router.replace("/(tabs)") },
         ]);
       }
@@ -183,7 +193,7 @@ export default function DriverRideScreen() {
           >
             {STATUS_LABEL[ride.status] ?? ride.status}
           </Text>
-          <Text style={[type.amount, !isDone && { color: color.onInk }]}>{rands(ride.fareActual ?? ride.fareEstimate)}</Text>
+          <Text style={[type.amount, !isDone && { color: color.onInk }]}>{rands(toCollect(ride))}</Text>
         </Card>
 
         {ride.pickupLat && ride.dropoffLat && !isDone ? (
@@ -245,6 +255,7 @@ export default function DriverRideScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.overline}>Pickup</Text>
               <Text style={type.body}>{ride.pickupAddress}</Text>
+              {ride.pickupNote ? <Text style={type.bodyStrong}>{`Note: ${ride.pickupNote}`}</Text> : null}
             </View>
           </View>
           <View style={styles.routeLine} />
@@ -258,9 +269,13 @@ export default function DriverRideScreen() {
         </Card>
 
         <Card tone="surface">
-          <KeyValue label="Fare" value={rands(ride.fareActual ?? ride.fareEstimate)} strong />
+          <KeyValue label="Fare" value={rands(toCollect(ride))} strong />
           <View style={styles.badges}>
             <Badge label={ride.paymentMethod === "CASH" ? "Collect cash" : ride.paymentMethod} tone="brand" />
+            {(ride.passengers ?? 1) > 1 ? <Badge label={`${ride.passengers} people`} /> : null}
+            {ride.amountDue && ride.amountDue.discount > 0 ? (
+              <Badge label={`${ride.amountDue.discountPercent}% group discount, was ${rands(ride.amountDue.fare)}`} />
+            ) : null}
             {ride.distanceKm > 0 ? (
               <Badge label={`${ride.distanceKm.toFixed(1)} km${ride.durationMinutes ? ` · ${ride.durationMinutes} min` : ""}`} />
             ) : null}
@@ -271,7 +286,7 @@ export default function DriverRideScreen() {
       </ScrollView>
 
       {!isDone && action && (
-        <BottomBar note={ride.status === "IN_PROGRESS" ? `Collect ${rands(ride.fareActual ?? ride.fareEstimate)} in cash before you complete.` : undefined}>
+        <BottomBar note={ride.status === "IN_PROGRESS" ? `Collect ${rands(toCollect(ride))} in cash before you complete.` : undefined}>
           <Button testID="ride-next" title={action.label} onPress={advance} loading={updating} />
         </BottomBar>
       )}

@@ -6,6 +6,7 @@ import { withErrorHandler } from "@/lib/handler";
 import { AuthorizationError } from "@/lib/errors";
 import { workRefusal } from "@/lib/policy";
 import { availableRideSelect, presentAvailableRide } from "@/lib/views";
+import { amountDue, loadPricingPolicy } from "@/lib/fare";
 
 /**
  * Rides waiting for a driver, for a driver who may take one.
@@ -48,7 +49,21 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       });
 
       const position = { lat: driver.currentLat, lng: driver.currentLng };
-      return ok(rides.map((ride) => presentAvailableRide(ride, position)));
+      // For a ride for two or more, what the group discount would make it, so the
+      // driver decides on accepting with the amount in front of them (R1).
+      const policy = rides.some((r) => r.passengers > 1) ? await loadPricingPolicy() : null;
+      return ok(
+        rides.map((ride) => ({
+          ...presentAvailableRide(ride, position),
+          groupDiscount:
+            policy && ride.passengers > 1
+              ? {
+                  percent: policy.groupDiscountPercent,
+                  payable: amountDue(Number(ride.fareEstimate), policy.groupDiscountPercent, 0).payable,
+                }
+              : null,
+        }))
+      );
     }
   );
 });

@@ -14,6 +14,8 @@ export interface RouteMapProps {
   style?: object;
   /** Keeps the camera fitted to the route as it changes. Default true. */
   autoFit?: boolean;
+  /** Makes the pickup pin draggable; called with where it was dropped (R2). */
+  onPickupMoved?: (point: LatLng) => void;
 }
 
 const EDGE_PADDING = { top: 60, right: 60, bottom: 60, left: 60 };
@@ -36,6 +38,7 @@ export function RouteMap({
   driver,
   style,
   autoFit = true,
+  onPickupMoved,
 }: RouteMapProps) {
   const mapRef = useRef<MapView | null>(null);
 
@@ -98,7 +101,14 @@ export function RouteMap({
           <Marker
             coordinate={{ latitude: pickup.lat, longitude: pickup.lng }}
             title="Pickup"
+            description={onPickupMoved ? "Hold and drag to where you are" : undefined}
             pinColor="#0B6B4B"
+            draggable={Boolean(onPickupMoved)}
+            onDragEnd={
+              onPickupMoved
+                ? (e) => onPickupMoved({ lat: e.nativeEvent.coordinate.latitude, lng: e.nativeEvent.coordinate.longitude })
+                : undefined
+            }
           />
         ) : null}
 

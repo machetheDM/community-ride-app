@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { StyleSheet, ScrollView, RefreshControl } from "react-native";
+import { StyleSheet, ScrollView, RefreshControl, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
@@ -7,8 +7,8 @@ import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { RiderHome } from "@/components/RiderHome";
 import { positionMessage, useReportPosition } from "@/hooks/useReportPosition";
-import { color, space, rands } from "@/constants/theme";
-import { Alert, Banner, EmptyState, SectionHeader } from "@/components/ui";
+import { color, space, rands, type } from "@/constants/theme";
+import { Alert, Banner, Button, EmptyState, SectionHeader, Sheet } from "@/components/ui";
 import { CurrentJob, HomeSkeleton, JobCard, OnlineSwitch, OperatorHeader, StatStrip } from "@/components/OperatorKit";
 
 const RIDE_STAGE: Record<string, string> = {
@@ -45,6 +45,10 @@ interface AvailableRide {
   pickupDistanceKm: number | null;
   fareEstimate: number | string;
   vehicleType: string;
+  /** How many people; 1 for most rides (R1). */
+  passengers?: number;
+  /** For two or more: what the group discount would make it, worked out by the server. */
+  groupDiscount?: { percent: number; payable: number } | null;
 }
 
 /** A ride this driver holds, from GET /api/rides: the parties see the addresses and a first name. */
@@ -147,19 +151,24 @@ function DriverDashboard() {
   };
 
   const [accepting, setAccepting] = useState<string | null>(null);
+  // A ride for two or more asks first whether to give the group discount (R1).
+  const [choosing, setChoosing] = useState<AvailableRide | null>(null);
 
-  const acceptRide = async (rideId: string) => {
+  const acceptRide = async (rideId: string, groupDiscount?: boolean) => {
     setAccepting(rideId);
     try {
       const res = await authFetch(`${API_URL}/api/rides/${rideId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "ACCEPTED" }),
+        // A yes or no, never an amount: the size of the discount is the server's setting.
+        body: JSON.stringify({ status: "ACCEPTED", ...(groupDiscount !== undefined ? { groupDiscount } : {}) }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? "Failed");
+      setChoosing(null);
       router.push({ pathname: "/ride/[id]", params: { id: rideId } });
     } catch (e: unknown) {
+      setChoosing(null);
       Alert.alert("Could not accept", e instanceof Error ? e.message : "Try again");
       void fetchRides();
     } finally {
@@ -264,7 +273,9 @@ function DriverDashboard() {
                   key={ride.id}
                   testID={`accept-${ride.id}`}
                   title={ride.pickupDistanceKm !== null ? `${ride.pickupDistanceKm} km to pickup` : "Nearby"}
-                  subtitle={`${VEHICLE_LABEL[ride.vehicleType] ?? ride.vehicleType} · ${Number(ride.distanceKm).toFixed(1)} km trip · cash`}
+                  subtitle={`${VEHICLE_LABEL[ride.vehicleType] ?? ride.vehicleType} · ${
+                    (ride.passengers ?? 1) > 1 ? `${ride.passengers} people · ` : ""
+                  }${Number(ride.distanceKm).toFixed(1)} km trip · cash`}
                   amount={rands(ride.fareEstimate)}
                   /* Suburbs only until the ride is accepted; the address comes with it (RD-7). */
                   stops={[
@@ -273,7 +284,7 @@ function DriverDashboard() {
                   ]}
                   action={{
                     title: "Accept ride",
-                    onPress: () => acceptRide(ride.id),
+                    onPress: () => (ride.groupDiscount ? setChoosing(ride) : acceptRide(ride.id)),
                     loading: accepting === ride.id,
                     disabled: accepting !== null && accepting !== ride.id,
                   }}
@@ -283,6 +294,40 @@ function DriverDashboard() {
           </>
         )}
       </ScrollView>
+
+      <Sheet
+        visible={choosing !== null}
+        title={choosing ? `A ride for ${choosing.passengers} people` : ""}
+        onClose={() => setChoosing(null)}
+        locked={accepting !== null}
+        footer={
+          choosing?.groupDiscount ? (
+            <View style={{ gap: space.sm }}>
+              <Button
+                testID="accept-with-discount"
+                title={`Give ${choosing.groupDiscount.percent}% off`}
+                trailing={rands(choosing.groupDiscount.payable)}
+                onPress={() => acceptRide(choosing.id, true)}
+                loading={accepting === choosing.id}
+              />
+              <Button
+                testID="accept-full-price"
+                title="Accept at full price"
+                trailing={rands(choosing.fareEstimate)}
+                variant="outline"
+                onPress={() => acceptRide(choosing.id, false)}
+                disabled={accepting !== null}
+              />
+            </View>
+          ) : null
+        }
+      >
+        {choosing?.groupDiscount ? (
+          <Text style={type.body}>
+            {`${rands(choosing.fareEstimate)} is the fare for all ${choosing.passengers}. You can give them a ${choosing.groupDiscount.percent}% group discount: they pay you ${rands(choosing.groupDiscount.payable)} in cash, and our fee is on what they pay. They see the amount as soon as you accept.`}
+          </Text>
+        ) : null}
+      </Sheet>
     </SafeAreaView>
   );
 }

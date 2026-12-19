@@ -251,6 +251,12 @@ model Ride {
   distanceKm      Float         @default(0)
   durationMinutes Int?
   paymentMethod   PaymentMethod @default(CASH)
+  /// How many people ride (R1). fareEstimate is the fare for all of them.
+  passengers      Int           @default(1)
+  /// The group discount the driver gave when accepting; 0 when none (R1).
+  groupDiscountPercent Float    @default(0)
+  /// What the customer typed when the pickup has no name (R2).
+  pickupNote      String?
   scheduledAt     DateTime?
   acceptedAt      DateTime?
   arrivedAt       DateTime?
@@ -591,6 +597,8 @@ model PricingConfig {
   perMinuteRate      Decimal  @db.Decimal(10, 2)
   minimumFare        Decimal  @db.Decimal(10, 2)
   platformFeePercent Float    @default(30)
+  /// The discount a driver may give a ride for two or more people (R1).
+  groupDiscountPercent Float  @default(30)
   /// The delivery fee grows with the items in an order, at a falling rate (backlog R4):
   /// fee = the store's fee × items × (1 − discount). One item has no discount; two have
   /// `itemDiscountTwoPercent`, each further item adds `itemDiscountStepPercent`, and the

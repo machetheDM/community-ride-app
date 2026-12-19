@@ -18,9 +18,9 @@ import { presentRide, rideSelect, type RideRecord } from "@/lib/views";
 import { sendPushToUser } from "@/lib/notifications";
 import { emitTripEvent } from "@/lib/analytics";
 import { logger } from "@/lib/logger";
-import { loadPricingPolicy } from "@/lib/fare";
+import { amountDue, loadPricingPolicy, passengersRefusal } from "@/lib/fare";
 import { pauseRefusal } from "@/lib/group-trips";
-import { feeOn } from "@ride/db/trips";
+import { feeOn, seatsOf } from "@ride/db/trips";
 
 const RIDE_STATUS_MESSAGES: Record<string, { title: string; body: string }> = {
   ACCEPTED:       { title: "Driver found! 🚗", body: "A driver accepted your ride and is on the way." },
@@ -86,7 +86,7 @@ export const PATCH = withErrorHandler(async (req: NextRequest, ctx) => {
   const { ride, relation, previous } = await auditRefusals(
     viewer,
     { action: VERB[body.status], entityType: "Ride", entityId: id, detail: { to: body.status } },
-    () => transition(viewer, id, body.status, body.cancelReason)
+    () => transition(viewer, id, body.status, body.cancelReason, body.groupDiscount === true)
   );
 
   await afterTransition(ride, relation, previous);
@@ -97,15 +97,36 @@ async function transition(
   viewer: Viewer,
   id: string,
   to: RideStatus,
-  cancelReason: string | undefined
+  cancelReason: string | undefined,
+  groupDiscount: boolean
 ): Promise<{ ride: RideRecord; relation: RideRelation; previous: { status: RideStatus; driverId: string | null } }> {
   const current = await prisma.ride.findUnique({
     where: { id },
-    select: { id: true, status: true, customerId: true, driverId: true, fareEstimate: true },
+    select: {
+      id: true,
+      status: true,
+      customerId: true,
+      driverId: true,
+      fareEstimate: true,
+      passengers: true,
+      groupDiscountPercent: true,
+    },
   });
   if (!current) throw new NotFoundError("Ride");
 
   const accepting = to === "ACCEPTED";
+  // The group discount (R1) is the driver's to give, once, as they accept a ride
+  // for two or more. Asked for anywhere else, it is a mistake to say so, not to ignore.
+  if (groupDiscount && !accepting) {
+    throw new ValidationError("The group discount is chosen when accepting a ride", {
+      groupDiscount: ["Only when accepting"],
+    });
+  }
+  if (groupDiscount && current.passengers < 2) {
+    throw new ValidationError("The group discount is for a ride for two or more people", {
+      groupDiscount: ["This ride is for one person"],
+    });
+  }
   let relation = rideRelation(viewer, current);
 
   // A driver accepting a waiting ride is not yet its driver. They are treated as
@@ -125,7 +146,12 @@ async function transition(
   const now = new Date();
   // Our share of a completed ride, at the rate in force now, recorded as owed by
   // the driver who collected the fare (PLAN.md 3.8; AGENTS.md non-negotiable 3).
-  const feePercent = to === "COMPLETED" ? (await loadPricingPolicy()).platformFeePercent : 0;
+  const policy = to === "COMPLETED" || groupDiscount ? await loadPricingPolicy() : null;
+  const feePercent = to === "COMPLETED" && policy ? policy.platformFeePercent : 0;
+  // The size of the discount is the setting in force when the driver gives it,
+  // kept on the ride so a later change to the setting does not reprice it.
+  const discountPercent = groupDiscount && policy ? policy.groupDiscountPercent : 0;
+  const due = amountDue(Number(current.fareEstimate), current.groupDiscountPercent, 0);
 
   const ride = await prisma.$transaction(async (tx) => {
     if (accepting && actor === "DRIVER" && driverId) {
@@ -136,7 +162,7 @@ async function transition(
       await tx.$queryRaw`SELECT id FROM "ride"."Driver" WHERE id = ${driverId} FOR UPDATE`;
       const driver = await tx.driver.findUnique({
         where: { id: driverId },
-        select: { isApproved: true, isOnline: true, vehicle: { select: { isApproved: true } } },
+        select: { isApproved: true, isOnline: true, vehicle: { select: { isApproved: true, type: true, seats: true } } },
       });
       const otherActiveRides = await tx.ride.count({
         where: { driverId, status: { in: [...ACTIVE_TRIP_STATUSES] }, id: { not: id } },
@@ -145,6 +171,10 @@ async function transition(
         ? acceptRefusal(driver, otherActiveRides, viewer, current)
         : "Not a registered driver";
       if (refusal) throw new AuthorizationError(refusal);
+      // A ride for three cannot be accepted in a car with two seats (R1).
+      const seats = driver?.vehicle ? seatsOf(driver.vehicle) : 0;
+      const tooMany = current.passengers > 1 ? passengersRefusal(current.passengers, seats) : null;
+      if (tooMany) throw new ConflictError(`This ride is for ${current.passengers} people. ${tooMany}`);
       const paused = await pauseRefusal(tx, viewer.userId);
       if (paused) throw new AuthorizationError(paused);
     }
@@ -164,12 +194,13 @@ async function transition(
 
     const data = {
       status: to,
-      ...(to === "ACCEPTED" ? { driverId, acceptedAt: now } : {}),
+      ...(to === "ACCEPTED" ? { driverId, acceptedAt: now, groupDiscountPercent: discountPercent } : {}),
       ...(to === "DRIVER_ARRIVED" ? { arrivedAt: now } : {}),
       ...(to === "IN_PROGRESS" ? { startedAt: now } : {}),
       // The fare is the server's. A server recomputation from the driven route
-      // is a later change; until then the booked estimate is what is charged.
-      ...(to === "COMPLETED" ? { completedAt: now, fareActual: current.fareEstimate } : {}),
+      // is a later change; until then the booked estimate, less any group
+      // discount the driver gave, is what is charged.
+      ...(to === "COMPLETED" ? { completedAt: now, fareActual: due.payable.toFixed(2) } : {}),
       ...(to === "CANCELLED" ? { cancelledAt: now, cancelledBy: actor, cancelReason: cancelReason ?? null } : {}),
     };
 
@@ -195,7 +226,8 @@ async function transition(
 
     if (to === "COMPLETED" && driverId) {
       await tx.driver.update({ where: { id: driverId }, data: { totalRides: { increment: 1 } } });
-      const fee = feeOn(Number(current.fareEstimate), feePercent);
+      // Our share of what was paid, after the discount (the owner's answer, R1).
+      const fee = feeOn(due.payable, feePercent);
       if (fee > 0) {
         await tx.ledgerEntry.create({
           data: { operatorUserId: viewer.userId, kind: "FEE_DUE", amount: fee.toFixed(2), sourceType: "RIDE", sourceId: id },
@@ -213,6 +245,7 @@ async function transition(
         from: current.status,
         to,
         as: actor,
+        ...(accepting && current.passengers > 1 ? { passengers: current.passengers, groupDiscountPercent: discountPercent } : {}),
         ...(cancelReason ? { reason: cancelReason } : {}),
       },
     });
@@ -240,7 +273,11 @@ async function afterTransition(
     const msg = RIDE_STATUS_MESSAGES[ride.status];
     if (msg && actor !== "CUSTOMER") {
       const customer = await prisma.user.findUnique({ where: { id: ride.customerId }, select: { pushToken: true } });
-      await sendPushToUser(customer?.pushToken, msg.title, msg.body, { rideId: ride.id, screen: "ride" });
+      // A ride for two or more says what they will pay as soon as it is accepted,
+      // discount included (R1): the owner asked that the requester see it then.
+      const body =
+        ride.status === "ACCEPTED" && ride.passengers > 1 ? `${msg.body} ${amountLine(ride)}` : msg.body;
+      await sendPushToUser(customer?.pushToken, msg.title, body, { rideId: ride.id, screen: "ride" });
     }
 
     // A driver on the way to a pickup the customer has just cancelled needs to
@@ -262,4 +299,13 @@ async function afterTransition(
       error: error instanceof Error ? error.message : String(error),
     });
   }
+}
+
+/** "You pay R70.00 for 2 people (30% group discount)." */
+function amountLine(ride: RideRecord): string {
+  const due = amountDue(Number(ride.fareEstimate), ride.groupDiscountPercent, 0);
+  const people = `for ${ride.passengers} people`;
+  return due.discount > 0
+    ? `You pay R${due.payable.toFixed(2)} ${people} (${due.discountPercent}% group discount).`
+    : `You pay R${due.payable.toFixed(2)} ${people}.`;
 }
