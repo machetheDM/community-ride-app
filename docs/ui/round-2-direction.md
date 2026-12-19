@@ -53,22 +53,28 @@ no gradients or emoji. Both references fit inside those rules almost entirely:
 | Frosted top bar | `bg-canvas/95` with `backdrop-blur` (already ours) | none: translucency, not a gradient |
 | Staggered rise on page change, sheet slides | CSS keyframes (portal), `Animated` helpers (apps) | none (new motion tokens) |
 | Counting figures, filling rings | **not done**: a number that changes on screen reads as "live" when our figures are a snapshot at page load; the portal's `AutoRefresh` already reloads them | none |
-| Dark green "feature" panel | **proposed, not built** (P1 below) | would add a second dark surface |
+| Dark green "feature" panel | one `ink` panel per portal page, **approved 19 December 2026** (P1 below) | the look rule now allows it |
 | Multicolour gradient "ask AI" chip | **refused**: a gradient, and the booking flow has no assistant | no gradients |
 | Vehicle photographs in the list | **refused**: we have no vehicle artwork we own; the list keeps icons | no copied artwork |
 
-### Proposal for the owner (not built)
+### P1: approved by the owner on 19 December 2026
 
 **P1. One dark feature panel per portal page.** The dashboard reel's strongest move is one dark
 panel among white ones (a live timer, a highlighted item). Our rule reserves `ink` for the one main
 action, so a dark panel would compete with the main button. The apps already have an ink surface
 for live trips (`onInk`, `onInkMuted`, `live` in `theme.ts`), so the apps would not change. In the
 portal it would mean adding `--color-on-ink-muted` and allowing one `bg-ink` panel for "what is
-happening now" (for a store: the order being prepared). **Left to the owner**; until a yes, the
-portal has no dark panels and the "Look" rule is unchanged.
+happening now" (for a store: the order being prepared).
 
-No other rule needs to change, so AGENTS.md's "Look" convention gains only the new motion helpers
-and the tablet layout, not a new rule.
+**Decision (19 December 2026, the owner):** yes, with three conditions: at most one dark panel per
+portal page, made from the existing `ink` token, with no gradient, and text that meets WCAG AA.
+
+- **Component:** `components/ui/FeaturePanel.tsx`.
+- **Colours:** plain `bg-ink`. The title is `on-ink`, 18.4:1. Secondary text uses the new `--color-on-ink-muted` (`#c9c8c2`, the apps' `onInkMuted`), 11.0:1. Both were measured on 19 December 2026 with the WCAG 2.2 formula. The dot is `--color-live`, decoration only. Its one button is white, so the panel's action is the page's main action and no second `ink` button competes with it.
+- **Where:** the merchant overview, when orders are waiting. It shows how many orders are waiting, the one that has waited longest, and "Open orders". It replaces the green "orders need your attention" banner, so the page gains no extra block.
+- **Check:** `scripts/check-app-look.mjs` (CI's lint job) fails a portal file that renders `<FeaturePanel` twice. It also fails any gradient in the apps or the portal. Both checks were shown to fail on a planted case.
+
+AGENTS.md's "Look" convention records the rule. The apps are unchanged: they already had an ink surface for live trips.
 
 ## Layout: the portal on a tablet
 

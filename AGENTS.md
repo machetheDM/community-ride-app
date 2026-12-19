@@ -229,6 +229,10 @@ real personal data.
 - **The look:** colours come from `constants/theme.ts` (apps) or the `@theme` tokens in the
   portal's `globals.css`, never a new hex or a Tailwind hue class. Black (`ink`) is the one main
   action on a screen, brand green marks state, warm greys are surfaces. No gradients or emoji.
+  One exception, the owner's decision of 19 December 2026: a portal page may have at most one dark
+  feature panel (`FeaturePanel`, plain `ink`, text `on-ink` or `on-ink-muted`, both AA), and its
+  button is white so it stays the page's one main action. `check-app-look.mjs` fails a second
+  panel on a page and any gradient.
   Screens build from `components/ui` rather than styling their own buttons, rows and empty
   states (a trip is a `RouteCard`, grouped rows a `ListGroup`, a page is `surface` with white raised
   cards); a change to a shared component is made in both apps' copies at once
