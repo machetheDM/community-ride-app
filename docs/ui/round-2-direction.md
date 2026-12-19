@@ -74,6 +74,8 @@ portal page, made from the existing `ink` token, with no gradient, and text that
 - **Where:** the merchant overview, when orders are waiting. It shows how many orders are waiting, the one that has waited longest, and "Open orders". It replaces the green "orders need your attention" banner, so the page gains no extra block.
 - **Check:** `scripts/check-app-look.mjs` (CI's lint job) fails a portal file that renders `<FeaturePanel` twice. It also fails any gradient in the apps or the portal. Both checks were shown to fail on a planted case.
 
+Screenshots: `round2-before-feature-panel.webp` and `round2-after-feature-panel.webp`. The live dot's pulse stops under `prefers-reduced-motion`, by the global rule in `globals.css`.
+
 AGENTS.md's "Look" convention records the rule. The apps are unchanged: they already had an ink surface for live trips.
 
 ## Layout: the portal on a tablet

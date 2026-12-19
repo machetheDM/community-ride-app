@@ -18,6 +18,7 @@ database of demo data only.
 | `round2-before-portal-tablet.webp`, `round2-after-portal-tablet.webp` | Round 2 (18 December): the portal on a tablet, portrait (768) and landscape (1180) |
 | `round2-before-apps.webp`, `round2-after-apps.webp` | Round 2, part two (19 December): 22 screens of both apps in the web preview |
 | `round2-before-portal-overview.webp`, `round2-after-portal-overview.webp` | Round 2, part two: the admin overview's figure chips, at 768 and 1180 |
+| `round2-before-feature-panel.webp`, `round2-after-feature-panel.webp` | The merchant overview's one dark feature panel (owner's decision, 19 December 2026), at 768 and 1180 |
 
 ## How the screens were checked
 
