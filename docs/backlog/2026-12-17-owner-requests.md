@@ -18,6 +18,8 @@ in code.
 | R4 | Shops | The delivery fee grows with the number of items, with a discount that grows too | BUILT (18 December 2026): `itemDeliveryFee` in `apps/api/src/lib/delivery.ts`, steps on the "Delivery" `PricingConfig` row (migration `9c_delivery_fee_by_items`), the checkout quote. Not yet seen on a phone |
 | R5 | Customer app | Machine learning from each customer's history: a "did you forget to order?" reminder, recommendations, what is popular now | BUILT as rules, labelled so (`docs/ai/customer-intelligence-plan.md`): reminder, Popular now, You might like, usual weekday ride, marketing consent. Models wait for their thresholds; the reminder's schedule is PLANNED |
 | R6 | Owner | The owner's own web app: register drivers and riders, a joining fee, a small administration fee, a dashboard with analytics | PLANNED |
+| R7 | Rides | A night rate: rides from 19:30 cost more, "around R23" | PLANNED: the exact rule is the owner's to confirm (below) |
+| R8 | Events | Venue deals: we promote venues' events free, they give a group entrance discount, we sell transport and entrance together and take a service fee of about 15% per person | PLANNED: the money flow must keep non-negotiable 2 (below) |
 
 The event flow was not finished in the demo. Walk through it on the phone again before building
 anything that touches it.
@@ -213,6 +215,70 @@ Questions for the owner:
 9. How much is the joining fee? Until it is set, it is R0, and the setting and ledger events exist.
 10. Is there an administration fee, and how much? **Proposed:** none for now.
 11. Who else signs in to the owner app: only you, or staff with smaller rights too?
+
+## Revenue decisions, 19 December 2026
+
+**Running costs come out of our 30%.** The owner chose option A in the revenue calculator: operators
+keep 70%, as the pamphlets say; of our 30%, 5 points are set aside for running costs (cloud, SMS,
+maps, domain) and 25 are profit. Nothing changes for customers or operators. The owner console
+(R6) shows the split and each section's figures: everyday rides (day and night), event trips and
+deliveries. The calculator: `https://claude.ai/artifact/SUoEkvrGZsErJaWHcjRtxw` (private to the
+owner).
+
+## R7. A night rate
+
+> "Our ride can be booked even at night time, and that's where the amount increases to around R23
+> from 7:30 pm."
+
+How we read it: rides that start from 19:30 cost more. The fare is set by the server only
+(`fare.ts`; the client never sends a price), so the night rate is one more line in the quote, shown
+to the customer before booking, and saved on the ride.
+
+Questions for the owner:
+
+12. Is it R23 **added** to each night ride, or does the **base fare** rise from R15 to R23 at night?
+13. Until what time does the night rate run (05:00? 06:00?)
+14. Rides only, or deliveries and event trips too?
+
+## R8. Venue deals for event trips
+
+> "Create a Facebook page and work with the surrounding resorts, playgrounds and party clubs, and
+> promote their events without charging them. The catch: ask for entrance discounts for a certain
+> number of people, advertise the discounted price, and discount the transport too. From the
+> discounted amount there is a service fee per person, around 15%, since these trips are usually
+> above R150 per person for transport and entrance. Our only cost is Meta promotion. Someone should
+> be a part-time employee who handles the promotion."
+
+How we read it:
+
+- **A deal per event:** the venue's normal entrance, the Kasi Move entrance price, how many people
+  get it, and until when. It is recorded with the event (events and venues already exist, and a
+  person approves every event and post: ADR 0008).
+- **One price per person** on the event page and in the app: the discounted entrance plus a seat on
+  a group trip. The calculator's first numbers: R150 a person, 15% fee, R600 a month on Meta and
+  R3,000 a month for a part-time promoter. At 150 people a month the section loses about R225; it
+  pays for itself from about 160 people.
+- **The part-time promoter** needs their own sign-in to the console, limited to venues, events and
+  post drafts. The owner answered "only me" for R6 (Q11), so this is a staff role R6 is structured
+  to allow, added when the promoter starts.
+
+**The money must not pass through us** (non-negotiable 2). Ways to collect a fee on a bundle without
+holding the money:
+
+- (a) The customer pays the operator for the seat (as today) and pays the venue at the door, showing
+  a Kasi Move code. We record our fee as owed: by the operator on the transport, and by the venue on
+  the entrance, invoiced monthly by the number of codes used. Needs each venue's written agreement.
+- (b) Our fee on the transport only, and the entrance discount is the venue's own promotion cost.
+  Simplest; no venue invoicing.
+- (c) Later, a licensed payment provider that splits one payment between operator, venue and us
+  (the same route card payments need).
+
+Questions for the owner:
+
+15. Which of (a), (b) or (c) for the first events?
+16. Does the 15% replace the 30% fee on event-trip seats, or come on top of it?
+17. Who checks the code at the venue's door: the venue, or the trip's operator?
+18. What will the promoter be paid, and who approves Meta spend?
 
 ---
 

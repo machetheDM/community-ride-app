@@ -412,7 +412,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Fee (15 December 2026, the owner's decision): 30% of every ride, event trip and delivery fee,
   from `PricingConfig.platformFeePercent` (seed, schema default and the `fare.ts` fallback agree).
   The owed limit stays R500 (`OWED_LIMIT_RANDS`). The pamphlets in `marketing/pamphlets/` state
-  both, and the R300 joining fee, R150 monthly admin fee and launch offer (R6): change them together.
+  both, and the R300 joining fee, R150 monthly admin fee and launch offer (R6): change them together. Of the 30%, 5 points are set aside for running costs and 25 are profit (the owner's decision, 19 December 2026; backlog "Revenue decisions"); R7 (night rate) and R8 (venue deals) are PLANNED.
 - Demo-ready (15 December 2026): a light, deliberate look for both apps and the portal; the
   browser preview; `docs/demo-guide.md`. The ride and the store-delivery flows were clicked through
   end to end in the browser previews and the portal, and the rehearsal passed 31 of 31. Sending a
