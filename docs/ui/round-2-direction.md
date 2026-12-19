@@ -5,8 +5,11 @@ The owner asked for a second pass after the first phone demo, from two video ref
 1. **The store dashboard on a tablet.** Grocery and parcel vendors with no laptop are told to run
    the merchant portal on a tablet. Reference: a studio-dashboard concept reel (56 seconds,
    watched frame by frame in the built-in browser, not downloaded).
-2. **The transport apps.** The rider's booking flow and the driver app. Reference: a
-   self-drive booking concept on Dribbble (19 seconds, watched the same way).
+2. **The transport apps.** Reference: a self-drive booking concept on Dribbble (19 seconds,
+   watched the same way). The owner confirmed on 19 December that its design and motion cover
+   **the whole customer app and the whole driver app**, not only the ride-booking screens.
+3. **Installing.** Store owners should be able to have the dashboard "installed" on their tablet
+   (the owner's word, 19 December). See "Installing" below.
 
 We take the *style* only: proportions, rhythm, motion. No artwork, icons, text, names or code
 from either video is copied, and neither product is named in the apps.
@@ -88,6 +91,38 @@ merchant (four).
 least 44 px high and every button 44 px wide (CSS `@media (pointer: coarse)`), whatever size the
 page gave it; check boxes get a 24 px box. On a mouse nothing changes size.
 
+## Installing on a tablet
+
+The portal is a web app, so it is installed from the browser, not from an app store.
+
+- `apps/merchant-portal/src/app/manifest.ts` (served as `/manifest.webmanifest`, linked by Next on
+  every page): name "Community Ride store dashboard", short name "CR Dashboard", `display:
+  standalone`, `start_url` and `id` `/dashboard`, any orientation, `theme_color` `--color-canvas`
+  (matches the portal's top bar), `background_color` `--color-surface`.
+- Icons: a white "CR" lettermark on brand green, 192 and 512 px, a maskable 512 with the letters in
+  the middle 60%, and a 180 px `apple-icon.png` for iPads. Drawn by
+  `scripts/make-portal-icons.py`, so they can be redrawn rather than edited by hand.
+- **Android Chrome:** once the manifest is read, Chrome offers "Install app" (older versions: "Add
+  to home screen") in its menu. When Chrome also hands the page its install offer
+  (`beforeinstallprompt`), the menu sheet and the wide sidebar show **"Install on this tablet"**
+  (`components/InstallApp.tsx`); Chrome then shows its own confirmation. Where no offer comes
+  (Safari, Firefox, already installed) the button is not shown and the browser's menu still works.
+  On an iPad: Share, then "Add to Home Screen".
+- **No service worker.** Current Chrome offers to install without one (Next 16's own guide,
+  `node_modules/next/dist/docs/01-app/02-guides/progressive-web-apps.md`: install prompts work
+  without offline support), and one that
+  cached pages would keep a signed-in store's orders on the device after sign-out. Every page still
+  comes from the server per request; offline, the installed app shows the browser's offline page.
+  Adding a worker later needs its own decision (what it may cache, and never a signed-in page).
+- **CSP unchanged.** The manifest is a JSON document and the icons are images from `'self'`; the
+  button is part of the portal's bundle, so it runs under the request's nonce. No inline script,
+  no `'unsafe-inline'`, no new source in `src/lib/csp.ts`.
+
+Checked on 19 December 2026 in a local portal (127.0.0.1:3701, demo data): the manifest and icons
+are served, the page links the manifest and theme colour, and the console shows no CSP violation.
+**Not yet checked:** Chrome's own installability report (the headless check hung) and an install on
+a real Android tablet; the owner's first tablet test should do both.
+
 ## Type
 
 Unchanged faces (system UI). In the portal: page titles 28 px (32 px from `xl`), semibold, tight
@@ -125,6 +160,8 @@ final state at once when it is on. Round 1's helpers did not check it; this roun
 | Apps, cards and rows | scale to 0.98 while pressed (`PressScale`) | `Animated.spring` |
 | Apps, sheets | slide up; fade only under reduce motion | `Modal` |
 
+The app rows of this table apply to every screen of both apps, not only booking.
+
 ## Order of work
 
 1. **Shared layer (this round's first pull request).** Portal: tokens, motion and touch rules in
@@ -132,9 +169,14 @@ final state at once when it is on. Round 1's helpers did not check it; this roun
    the icon map and nav list that R3 and the support chat add to); `Card`, `StatCard`,
    `PageHeader`, `Badge`, `DataTable`, `EmptyState`. Apps: `theme.ts` motion tokens and
    `components/ui/Motion.tsx`, identical in both apps.
-2. **Later, after R1 to R5 merge.** `ride/book.tsx` and `ride/[id].tsx` (customer), the driver home
-   and ride screens (R1, R2, #55) take the booking reference's stacked cards and step motion; the
-   portal overview (`dashboard/page.tsx`, edited by R3 and the support chat) takes figure chips;
-   checkout, settings and orders after R4.
+2. **Later, after R1 to R5 merge.** The booking reference's stacked cards, dark pill action and
+   step motion go across **every screen of both apps**: first `ride/book.tsx` and `ride/[id].tsx`
+   (customer) and the driver home and ride screens (R1, R2, #55); the customer home (R5, #53); the
+   store and its photos (R3, #54); checkout and the order and delivery screens (R4, #56); then the
+   screens no open pull request touches (events, group trips, history, profile, sign-in, the
+   operator's documents and earnings). Most of it arrives through the shared components (`Button`,
+   `Card`, `ListRow`, `Sheet`) and the motion helpers, so each screen's own change is small. The
+   portal overview (`dashboard/page.tsx`, edited by R3 and the support chat) takes figure chips
+   after those merge.
 
 Screenshots: `round2-before-*.webp` and `round2-after-*.webp` beside this note.

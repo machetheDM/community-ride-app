@@ -98,6 +98,9 @@ real personal data.
   (`pauseRefusal`, ADR 0011). Do not add an automatic pause: it hands the PL-4 adversary a switch.
 - The plate reaches passengers and the share link only from `PLATE_WINDOW_HOURS` before
   departure (`vehicleNearDeparture`). A reporter sees "received" or "reviewed", never the outcome.
+- The portal installs on a tablet from its manifest (`src/app/manifest.ts`) with **no service worker**:
+  one that cached pages would leave a signed-in store's orders on the device after sign-out. Do not
+  add one without a decision on what it may cache (never a signed-in page).
 - The apps offer cash only. "Card" and "Wallet" were removed from booking and checkout: card needs
   a licensed provider that splits the payout (non-negotiable 2). Do not add them back as buttons.
   The portal shows no wallet balance either: there is no wallet to show.
@@ -140,7 +143,7 @@ real personal data.
 |---|---|---|---|
 | API | `apps/api` | 3000 | Next.js 16 route handlers. Request hook is `src/proxy.ts` (Next 16 renamed middleware), `/api` only |
 | Public event pages | `apps/api/src/app/e` | 3000 | Server-rendered, headers in `apps/api/next.config.ts` (ADR 0005) |
-| Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions. Request hook `src/proxy.ts` sets the nonce CSP (`src/lib/csp.ts`) |
+| Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions. Request hook `src/proxy.ts` sets the nonce CSP (`src/lib/csp.ts`); installable from the browser (`src/app/manifest.ts`, icons by `scripts/make-portal-icons.py`) |
 | Customer app | `apps/customer-app` | — | Expo SDK 58, React Native 0.88, React 19.3.0 (exact) |
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api`, `ride_portal` and `ride_prune` with per-table grants (`8_db_roles`, ADR 0012) |
@@ -160,7 +163,7 @@ real personal data.
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last is the migration job (Prisma CLI and migrations only) |
 | ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
 | Customer intelligence (R5) | `packages/db/src/{habits,suggest,remind}.ts`, `apps/api/src/lib/intelligence.ts`, `apps/api/scripts/send-order-reminders.ts`, `apps/customer-app/components/Suggestions.tsx` | — | Rules and counts, never called AI: the reminder (`habit-rule-v1`), Popular now, You might like, the usual weekday ride. Marketing consent `User.marketingConsentAt`, off by default, every change audited. The job runs as role `ride_remind` (migration `9e_customer_intelligence`), off unless `REMINDERS_ENABLED=true`; its schedule is PLANNED. Plan: `docs/ai/customer-intelligence-plan.md` |
-| Look | `apps/*/constants/theme.ts`, `apps/*/components/ui`, `apps/driver-app/components/OperatorKit.tsx`, `apps/merchant-portal/src/app/globals.css`, `scripts/check-app-look.mjs` | — | One palette, type, size, depth and motion scale with measured contrast; shared components (Button, ListRow, Sheet, Skeleton, EmptyState, `Alert` and more). theme.ts and components/ui are identical copies in both apps, and `check-app-look.mjs` (CI lint job) fails on a difference or on any colour literal outside theme.ts. The portal's tokens are Tailwind `@theme` names by role (`text-muted`, `border-line`, `bg-brand`); its shell turns into a top bar and slide-over menu below `lg`. Review and screenshots: `docs/ui/README.md` |
+| Look | `apps/*/constants/theme.ts`, `apps/*/components/ui`, `apps/driver-app/components/OperatorKit.tsx`, `apps/merchant-portal/src/app/globals.css`, `scripts/check-app-look.mjs` | — | One palette, type, size, depth and motion scale with measured contrast; shared components (Button, ListRow, Sheet, Skeleton, EmptyState, `Alert` and more). theme.ts and components/ui are identical copies in both apps, and `check-app-look.mjs` (CI lint job) fails on a difference or on any colour literal outside theme.ts. The portal's tokens are Tailwind `@theme` names by role (`text-muted`, `border-line`, `bg-brand`); its shell is a top bar and slide-over menu below `md`, a rail of labelled icons for tablets (`md` to `xl`) and a floating sidebar from `xl`. Motion: `components/ui/Motion.tsx` (apps) and the keyframes in `globals.css` (portal). Review and screenshots: `docs/ui/README.md`, round 2: `docs/ui/round-2-direction.md` |
 | Browser preview | `tools/web-preview`, `apps/*/metro.config.js` | 8081, 8082 | `npx expo start --web`; Metro swaps expo-secure-store and react-native-maps for stand-ins on web only. Guide: `docs/demo-guide.md` |
 
 ## Conventions
@@ -219,8 +222,13 @@ real personal data.
   Screens build from `components/ui` rather than styling their own buttons, rows and empty
   states; a change to a shared component is made in both apps' copies at once
   (`node scripts/check-app-look.mjs`). Anything a thumb presses is 44 points or more; every list
-  has a loading state that is not its empty state. Before and after screenshots and the review:
-  `docs/ui/`.
+  has a loading state that is not its empty state. Motion is short (120 to 320 ms, one curve) and
+  honours reduce motion: in the apps build it from `Rise`, `StepSwap`, `SlideUp` and `PressScale`
+  (`components/ui/Motion.tsx`, which check `useReduceMotion()`), never a bare `Animated` call; in
+  the portal from the `page-enter`, `sheet-enter` and `press` classes, which
+  `prefers-reduced-motion` stops. The portal is designed for a tablet either way round (768 to
+  1280 px): on a finger every control is 44 px (`pointer: coarse` in `globals.css`). Before and
+  after screenshots and the review: `docs/ui/`.
 
 ## Footguns found the hard way
 

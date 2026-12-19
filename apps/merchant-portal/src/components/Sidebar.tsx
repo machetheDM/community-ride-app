@@ -29,6 +29,7 @@ import {
 import { signOut, signOutEverywhere } from "@/lib/actions";
 import type { NavIcon, NavSections } from "@/lib/access";
 import { Avatar } from "@/components/ui/Avatar";
+import { InstallButton, useInstallPrompt } from "@/components/InstallApp";
 
 const icons: Record<NavIcon, React.ElementType> = {
   overview: LayoutDashboard,
@@ -115,6 +116,7 @@ export function Sidebar({ name, roleLabel, nav }: { name: string; roleLabel: str
   const isActive = (href: string) => pathname === href || (href !== "/dashboard" && pathname.startsWith(href));
   const product = roleLabel === "Administrator" ? "Admin console" : "Merchant portal";
   const current = [...nav.main, ...nav.admin].find(({ href }) => isActive(href))?.label ?? product;
+  const { canInstall, install } = useInstallPrompt();
 
   // Escape closes the menu.
   useEffect(() => {
@@ -157,6 +159,7 @@ export function Sidebar({ name, roleLabel, nav }: { name: string; roleLabel: str
       </nav>
 
       <div className="p-3 border-t border-line">
+        {canInstall && <InstallButton onInstall={install} />}
         <div className="flex items-center gap-3 px-2 py-2">
           <Avatar name={name} size="sm" />
           <div className="min-w-0">
