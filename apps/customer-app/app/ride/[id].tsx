@@ -8,8 +8,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
-import { color, radius, size, space, type, rands } from "@/constants/theme";
-import { Badge, Button, Card, EmptyState, IconButton, KeyValue, PulseDot, Skeleton, Alert } from "@/components/ui";
+import { color, radius, shadow, size, space, type, rands } from "@/constants/theme";
+import { Badge, Button, Card, EmptyState, IconButton, KeyValue, PulseDot, Rise, RouteCard, Skeleton, SlideUp, Alert } from "@/components/ui";
 
 const STAGES = ["REQUESTED", "ACCEPTED", "DRIVER_ARRIVED", "IN_PROGRESS", "COMPLETED"];
 
@@ -191,7 +191,8 @@ export default function RideDetailScreen() {
         ) : null}
 
         {/* Where the ride is, in one line, read out when it changes. */}
-        <Card tone={live ? "ink" : isCancelled ? "surface" : "brand"} style={styles.hero}>
+        <SlideUp>
+        <Card tone={live ? "ink" : isCancelled ? "raised" : "brand"} style={[styles.hero, live && shadow.float]}>
           <View style={styles.heroTop}>
             {live ? <PulseDot tone="live" /> : (
               <Ionicons name={meta.icon as never} size={22} color={isCancelled ? color.danger : color.brand} />
@@ -220,9 +221,11 @@ export default function RideDetailScreen() {
             </View>
           ) : null}
         </Card>
+        </SlideUp>
 
         {ride.driver ? (
-          <Card tone="outline">
+          <Rise index={1}>
+          <Card tone="raised">
             <Text style={styles.overline}>Your driver</Text>
             <View style={styles.driverRow}>
               <View style={styles.driverAvatar}>
@@ -266,28 +269,18 @@ export default function RideDetailScreen() {
               }
             />
           </Card>
+          </Rise>
         ) : null}
 
-        <Card tone="outline">
-          <View style={styles.routeRow}>
-            <View style={styles.dotFrom} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.overline}>Pickup</Text>
-              <Text style={type.body}>{ride.pickupAddress}</Text>
-              {ride.pickupNote ? <Text style={type.caption}>{`Note for the driver: ${ride.pickupNote}`}</Text> : null}
-            </View>
-          </View>
-          <View style={styles.routeLine} />
-          <View style={styles.routeRow}>
-            <View style={styles.dotTo} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.overline}>Drop-off</Text>
-              <Text style={type.body}>{ride.dropoffAddress}</Text>
-            </View>
-          </View>
-        </Card>
+        <Rise index={2}>
+          <RouteCard
+            from={{ label: "Pickup", title: ride.pickupAddress, detail: ride.pickupNote ? `Note for the driver: ${ride.pickupNote}` : null }}
+            to={{ label: "Drop-off", title: ride.dropoffAddress }}
+          />
+        </Rise>
 
-        <Card tone="surface">
+        <Rise index={3}>
+        <Card tone="raised">
           {/* Once a driver accepts, the amount is settled: any group discount they gave is in it (R1). */}
           <View style={styles.fareTop}>
             <Text style={type.bodyStrong}>
@@ -324,6 +317,7 @@ export default function RideDetailScreen() {
             />
           ) : null}
         </Card>
+        </Rise>
 
         {canCancel && <Button title="Cancel ride" variant="danger" onPress={cancelRide} loading={cancelling} />}
         {!live && <Button title="Back to home" onPress={() => router.replace("/(tabs)")} />}
@@ -333,10 +327,10 @@ export default function RideDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   pad: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
-  map: { height: 220, borderRadius: radius.lg },
-  hero: { gap: space.sm, padding: space.xl },
+  map: { height: 220, borderRadius: radius.xl },
+  hero: { gap: space.sm, padding: space.xl, borderRadius: radius.xl },
   heroTop: { flexDirection: "row", alignItems: "center", gap: space.md },
   heroTitle: { ...type.title, flex: 1 },
   heroSub: { ...type.body, color: color.muted },
@@ -359,10 +353,6 @@ const styles = StyleSheet.create({
   },
   plateText: { fontSize: 16, fontWeight: "800", letterSpacing: 1.5, color: color.ink },
   report: { marginTop: space.sm, marginLeft: -space.md, minHeight: size.touch },
-  routeRow: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
-  dotFrom: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink, marginTop: 4 },
-  dotTo: { width: 10, height: 10, backgroundColor: color.ink, marginTop: 4 },
-  routeLine: { width: 2, height: 16, backgroundColor: color.lineStrong, marginLeft: 4, marginVertical: space.xs },
   fareTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   fareMeta: { flexDirection: "row", gap: space.sm, marginTop: space.sm, marginBottom: space.xs },
 });
