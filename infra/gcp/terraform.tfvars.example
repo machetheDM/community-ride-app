@@ -55,6 +55,8 @@ cloud_trace_sample_ratio = 0.2
 # Africa (POPIA s72). Do not fill these in until that is written down.
 poster_reader_location = ""
 poster_reader_model    = ""
+# Facebook post drafts on the portal (ADR 0008). Needs the two settings above.
+post_draft_enabled = false
 
 # 0 during the growth phase: idle costs nothing, at the price of a cold start on
 # the first request after a quiet period. Raise to 1 once traffic is consistent
