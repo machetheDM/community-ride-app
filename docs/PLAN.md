@@ -373,8 +373,15 @@ per target role. This project is not cited to a recruiter until then.
 | Suggested price from acceptance history | A trained model | Waits for about 500 offers |
 | ETA correction | A trained model | Waits for 200 trips |
 | Seats needed per event | A forecast | Waits for about 20 events |
+| "Did you forget to order?" reminder | Rules (`habit-rule-v1`), marketing consent, at most one a day, none 20:00 to 06:00 | Built (R5); its schedule PLANNED |
+| Order-habit model | A trained model (`scripts/train_habit_model.py`), must beat the rule's F1 | Waits for about 200 customers with 8 weeks of orders |
+| Popular now | A count over the last hour and day, counts under 3 hidden | Built (R5) |
+| You might like | Rules (`co-purchase-rule-v1`), marketing consent | Built (R5) |
+| Recommendation model | Collaborative filtering, must beat the rule's Recall@5 | Waits for about 1,000 orders over 300 customers |
+| Your usual weekday ride | Rules (`ride-habit-rule-v1`), marketing consent | Built (R5); filling in the booking screen waits for R1/R2 |
 
-Nothing rule-based is called AI (ML-6).
+Nothing rule-based is called AI (ML-6). The R5 rules, their thresholds, metrics and POPIA basis:
+`docs/ai/customer-intelligence-plan.md`.
 
 ---
 

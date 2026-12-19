@@ -37,7 +37,7 @@ export function detectPosterType(bytes: Buffer): PosterType | null {
  * XMP, IPTC, maker notes) and comments. Everything from the start of scan on is
  * the compressed image and is copied as it is.
  */
-function stripJpeg(bytes: Buffer): { bytes: Buffer; removed: string[] } | null {
+export function stripJpeg(bytes: Buffer): { bytes: Buffer; removed: string[] } | null {
   const out: Buffer[] = [bytes.subarray(0, 2)];
   const removed: string[] = [];
   let i = 2;
@@ -77,7 +77,7 @@ function stripJpeg(bytes: Buffer): { bytes: Buffer; removed: string[] } | null {
 const PNG_KEEP = new Set(["IHDR", "PLTE", "IDAT", "IEND", "tRNS", "gAMA", "cHRM", "sRGB", "iCCP", "sBIT", "pHYs", "bKGD"]);
 
 /** PNG: drops text, EXIF and time chunks (tEXt, zTXt, iTXt, eXIf, tIME and any unknown ancillary chunk). */
-function stripPng(bytes: Buffer): { bytes: Buffer; removed: string[] } | null {
+export function stripPng(bytes: Buffer): { bytes: Buffer; removed: string[] } | null {
   const out: Buffer[] = [PNG_SIGNATURE];
   const removed: string[] = [];
   let i = 8;

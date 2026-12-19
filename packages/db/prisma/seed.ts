@@ -6,6 +6,7 @@ import { encryptField, protectIdNumber } from "../src/crypto";
 import { seedCenter, seedNearCenter } from "./seed-near-center";
 // A relative path, not a dependency: the migration image installs @ride/db alone (packages/db/Dockerfile).
 import { SEED_ARTICLES } from "../../help-desk/src/seed-articles";
+import { seedProductPhotos } from "./seed-photos";
 
 config({ path: path.resolve(__dirname, "../../../.env") });
 
@@ -514,6 +515,9 @@ async function main() {
   console.log(`   • ${SEED_ARTICLES.length} help articles, APPROVED for the demo only (the owner reviews them before launch)`);
   console.log(`   • 2 pricing configs, 3 delivery zones`);
   console.log(`   • 1 demo order waiting for a rider (handover code 2580) + 1 demo ride + 2 payments`);
+
+  // Product photos (backlog R3): our own drawings, two left waiting for the admin's review.
+  console.log(`   • ${await seedProductPhotos(prisma, merchantUser.id, adminUser.id)} product photos`);
 
   // Where the testers' phones are (DEV_CENTER), and the events lane (docs/phone-testing.md).
   for (const line of await seedNearCenter(prisma, seedCenter())) console.log(`   • ${line}`);

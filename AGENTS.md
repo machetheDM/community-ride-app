@@ -78,7 +78,8 @@ real personal data.
   it decides where posters are processed (POPIA s72) and is the owner's to choose.
 - The database has no public IP (ADR 0009). Do not add one to reach it from a laptop or CI.
 - No app role gets `DELETE`, or `UPDATE` on `LedgerEntry` or `AuditLog` (ADR 0012); the prune's
-  role, `ride_prune`, may delete from the three sign-in tables and nothing else. No database
+  role, `ride_prune`, may delete from the three sign-in tables and nothing else. The reminder
+  job's role, `ride_remind`, reads named columns only (no name, phone, address, items or totals). No database
   connection on Cloud Run skips verifying the server: `connection.ts` throws instead. Do not add
   `sslmode=no-verify` or `sslaccept=accept_invalid_certs` back.
 - No service-account key for FCM, and no `FIREBASE_SERVICE_ACCOUNT_JSON`: it signs with
@@ -87,7 +88,12 @@ real personal data.
   sign-in code inside the 24-hour send cap, or any audit row. Trips and GPS points are not pruned
   until the owner sets their retention.
 - No model is trained below its data threshold (`scripts/train_eta_model.py` refuses under
-  200 trips).
+  200 trips; `scripts/train_habit_model.py` under 200 customers with 8 weeks of orders).
+- No reminder or personal suggestion without marketing consent, which starts off and only the
+  customer turns on. At most one reminder a day (the `OrderReminder` unique key), none from 20:00 to
+  06:00. "Popular now" never shows a count under 3. The R5 features are rules and counts and are
+  labelled so (`basis` in every answer): do not call them AI or a model until one beats its rule
+  (`docs/ai/customer-intelligence-plan.md`).
 - Filing a report never pauses the reported operator; only an admin's hold on the report does
   (`pauseRefusal`, ADR 0011). Do not add an automatic pause: it hands the PL-4 adversary a switch.
 - The plate reaches passengers and the share link only from `PLATE_WINDOW_HOURS` before
@@ -122,6 +128,12 @@ real personal data.
   non-negotiable 4, not a fix. The ask route reads APPROVED only and `ride_api` cannot write an
   article; an edit puts an approved article back to DRAFT. Questions are not stored; a ticket exists
   only when the person presses Send, and its text is encrypted.
+- A product photo reaches customers only once an admin approves it: the store page lists APPROVED
+  photos and `/api/product-photos/[id]` checks the state on every request. `ride_api` has SELECT only
+  on `ProductPhoto`; nobody approves their own upload. The photo bucket is private (public access
+  prevention enforced) and never gets `allUsers`; the local-disk store throws in production. A
+  photo's type comes from its bytes, never its name. Do not add a public URL, a signed URL that
+  outlives a removal, or an automatic approval.
 - Billed Maps calls are limited per account (`chargeMaps`), never per address, booking
   included; the arrival check makes one routes call per ride per minute (RD-13).
 
@@ -143,6 +155,7 @@ real personal data.
 | Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only |
 | Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
+| Product photos | `packages/db/src/{photos,photo-store}.ts`, `apps/api/src/app/api/product-photos`, `apps/merchant-portal/src/app/dashboard/{products,photos}`, `apps/merchant-portal/src/lib/photo-actions.ts`, `apps/customer-app/components/ProductPhotos.tsx`, `infra/gcp/photos.tf` | — | Backlog R3. `@ride/db/photos` checks type from bytes, 2 MB, strips EXIF/XMP; `@ride/db/photo-store` is the interface: local disk in development (`.photo-store/` at the root, `PHOTO_STORE_DIR`; refuses production), Cloud Storage with ADC when `PHOTO_STORE=gcs` and `PHOTO_BUCKET` (CONFIGURED, never written to a real bucket). Up to 5 per product, each waits for an admin. Demo photos: `packages/db/prisma/demo-photos/make_photos.py` |
 | Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention, one `maintenance.prune` audit row per run |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
 | Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
@@ -151,7 +164,8 @@ real personal data.
 | Infrastructure | `infra/gcp` | — | Terraform, **never applied**: Cloud Run (API, portal, migration job), Cloud SQL on a private network (ADR 0009), WIF, secrets, budget, uptime alert |
 | Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED, never run; inert until the repository variables are set. Runbook: `docs/deploy.md` |
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last is the migration job (Prisma CLI and migrations only) |
-| ML | `scripts/train_eta_model.py` | — | Waits for 200 trips |
+| ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
+| Customer intelligence (R5) | `packages/db/src/{habits,suggest,remind}.ts`, `apps/api/src/lib/intelligence.ts`, `apps/api/scripts/send-order-reminders.ts`, `apps/customer-app/components/Suggestions.tsx` | — | Rules and counts, never called AI: the reminder (`habit-rule-v1`), Popular now, You might like, the usual weekday ride. Marketing consent `User.marketingConsentAt`, off by default, every change audited. The job runs as role `ride_remind` (migration `9e_customer_intelligence`), off unless `REMINDERS_ENABLED=true`; its schedule is PLANNED. Plan: `docs/ai/customer-intelligence-plan.md` |
 | Look | `apps/*/constants/theme.ts`, `apps/*/components/ui`, `apps/driver-app/components/OperatorKit.tsx`, `apps/merchant-portal/src/app/globals.css`, `scripts/check-app-look.mjs` | — | One palette, type, size, depth and motion scale with measured contrast; shared components (Button, ListRow, Sheet, Skeleton, EmptyState, `Alert` and more). theme.ts and components/ui are identical copies in both apps, and `check-app-look.mjs` (CI lint job) fails on a difference or on any colour literal outside theme.ts. The portal's tokens are Tailwind `@theme` names by role (`text-muted`, `border-line`, `bg-brand`); its shell turns into a top bar and slide-over menu below `lg`. Review and screenshots: `docs/ui/README.md` |
 | Browser preview | `tools/web-preview`, `apps/*/metro.config.js` | 8081, 8082 | `npx expo start --web`; Metro swaps expo-secure-store and react-native-maps for stand-ins on web only. Guide: `docs/demo-guide.md` |
 
@@ -163,7 +177,7 @@ real personal data.
   still hold CRLF; scripted edits must cope with both.
 - **Schema changes are migrations**, never `db push`. The generated client is not committed;
   turbo runs `prisma generate` first.
-- **A migration that adds a table grants it** to `ride_api`, `ride_portal` or `ride_prune` in the same file,
+- **A migration that adds a table grants it** to `ride_api`, `ride_portal`, `ride_prune` or `ride_remind` in the same file,
   or adds it to `NO_APP_ACCESS` in `db-roles.int.test.ts` (ADR 0012). A new query on a table an
   app could not touch needs a grant too: the API's show up in the integration suite, which runs
   every route as `ride_api`; the portal's do not.
@@ -234,7 +248,8 @@ real personal data.
   fails with "IP address mismatch" (it names the instance, not the IP), and every other mode
   checks nothing. The migration job runs it through `migrate-job.ts`'s verifying tunnel.
 - Prisma applies migrations in the text order of their folder names: `10_…` ran between `1_…` and
-  `2_…`. The fee migration is `9a_platform_fee_30`; name the next `9b_…`, `9c_…`.
+  `2_…`. The fee migration is `9a_platform_fee_30`; name the next `9b_…`, `9c_…` (`9d_product_photos`
+  is taken).
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -337,7 +352,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0013). Threat model: 84 rows DONE, 5 OPEN, 1
+- Decisions are in `docs/adr/` (0001 to 0013). Threat model: 94 rows DONE, 5 OPEN, 1
   PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -364,6 +379,18 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   articles and answer tickets in the portal, every approval and reply audited. Measured on 46 test
   questions: top-1 78.4%, wrong answers 10.9%, hand-over recall 88.9% (`docs/ai/support-chat.md`).
   Threat model SC-1 to SC-5. Not yet seen on a phone.
+- Product photos (18 December 2026, backlog R3): a store uploads, orders and removes up to five
+  photos per product on `/dashboard/products` (with a "no people in photos" notice); an admin approves
+  or rejects each on `/dashboard/photos`, with an audit row; the customer app's store screen shows the
+  first approved photo or a placeholder and opens a swipeable gallery. Migration `9d_product_photos`;
+  threat model UP-1 to UP-6. Checked in the browser previews and the integration suite; not yet seen
+  on a phone, and the bucket is never applied.
+- Customer intelligence, R5 (18 December 2026): the "did you forget to order?" reminder, Popular
+  now, You might like and the usual weekday ride, all rules or counts and labelled so; marketing
+  consent with a profile switch (off by default); migration `9e_customer_intelligence` with the
+  `OrderReminder` log and role `ride_remind`; the habit model's training script, which refuses below
+  its threshold; threat model MK-1 to MK-4. Not done: the job's Cloud Run job and schedule, a push to
+  a real phone, and the booking screen filling in the usual ride.
 
 ## Open
 
