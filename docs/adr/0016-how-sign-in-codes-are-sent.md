@@ -1,8 +1,9 @@
 # 0016. Sign-in codes go out through a South African SMS gateway, as a named exception to GCP-only
 
-- Status: Proposed
-- Decided: **pending the owner.** This record lays out the choice and recommends one option; nothing
-  is built, no account exists, and no credential has been asked for.
+- Status: Accepted
+- Decided: 19 December 2026, by the owner: **SMSPortal**, with BulkSMS.com as the fallback, under the
+  narrow exception to non-negotiable 5 quoted below. Nothing is built yet, no account exists, and no
+  credential has been asked for: the transport is gaps item 23.
 
 ## Context
 
@@ -120,7 +121,7 @@ customer has WhatsApp data. Worth a record of its own if SMS delivery proves poo
 
 ## Decision
 
-**Decision: pending the owner.**
+**Decision (the owner, 19 December 2026): B, with SMSPortal**, and BulkSMS.com as the fallback. The exception below is now in AGENTS.md non-negotiable 5 and ADR 0007.
 
 **Recommendation: B, with SMSPortal**, and BulkSMS.com as the fallback, under a written exception to
 non-negotiable 5 that is as narrow as it can be. Reasons:
@@ -140,8 +141,8 @@ What B gives up, honestly:
 - **A second outside service**, which is exactly what non-negotiable 5 exists to prevent. The
   exception should read: *"GCP only for cloud services. Meta is the one outside service for
   marketing. An SMS gateway (ADR 0016) carries sign-in codes and nothing else: it receives a phone
-  number and the code's text, never a name, address, trip or order."* That wording goes into
-  AGENTS.md and ADR 0007 only when the owner accepts it.
+  number and the code's text, never a name, address, trip or order."* The owner accepted it
+  on 19 December 2026; it is in AGENTS.md and ADR 0007.
 - **Pumping protection is ours to build.** Google offers a country allowlist and fraud scoring; we
   have `+27` mobiles only and per-number caps, which do not bound spend across many numbers (threat
   model AU-9). Item 23 adds a ceiling for the whole platform a day, and a prepaid balance is itself a

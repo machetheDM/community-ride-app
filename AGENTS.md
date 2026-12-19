@@ -46,7 +46,9 @@ evidence (a test that fails the build, a measured number, a written decision).
    truth.
 4. **A person approves everything a model produces** before it is published.
 5. **GCP only** for cloud services (this project's assigned cloud). Meta is the one outside
-   service, because Facebook is where the customers are.
+   service for marketing, because Facebook is where the customers are. An SMS gateway (ADR 0016:
+   SMSPortal, BulkSMS.com as fallback) carries sign-in codes and nothing else: it receives a phone
+   number and the code's text, never a name, address, trip or order.
 6. **POPIA.** ID numbers are encrypted (`packages/db/src/crypto.ts`) and only the last four
    are ever shown. Consent for trip messages and consent for marketing are separate. No
    tracking pixel or customer list goes to Meta without consent.
@@ -396,7 +398,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0014; 0016 proposed). Threat model: 94 rows DONE, 6 OPEN,
+- Decisions are in `docs/adr/` (0001 to 0014, and 0016). Threat model: 94 rows DONE, 6 OPEN,
   1 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -464,8 +466,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   the owner: `docs/backlog/2026-12-17-owner-requests.md`. Update its table as each piece lands.
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
-- Area and expected numbers: the owner's to supply. The SMS provider is the owner's to choose in
-  ADR 0016 (below).
+- Area and expected numbers: the owner's to supply.
 - How long to keep trips, orders and their GPS points (`RideLocation`, `DeliveryLocation`): the
   owner's decision under POPIA s14; nothing prunes them.
 - Database identities and server verification (IN-4, ADR 0012) are tested locally only: confirm
@@ -473,9 +474,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   page that starts reading a new table needs its grant added by hand.
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).
 - No SMS transport exists for production, so a deployment can sign nobody in. ADR 0016
-  (19 December 2026, Proposed, decision pending the owner) compares Identity Platform phone sign-in
-  with three South African gateways, prices dated, and recommends SMSPortal under a narrow written
-  exception to non-negotiable 5; non-negotiable 5 and ADR 0007 change only if the owner accepts.
+  (accepted 19 December 2026): SMSPortal, with BulkSMS.com as the fallback, under a narrow exception to
+  non-negotiable 5. Left: the owner opens the SMSPortal account (a credential and prepaid credit), then
+  gaps item 23 builds the transport and the platform's daily ceiling (threat model AU-9).
   Building the transport is gaps item 23, after the decision; SMS pumping across many numbers is
   threat model AU-9, OPEN until item 23's daily ceiling. The audit gate's three exceptions expire on
   19 January 2027 (item 1), renewed once on 16 December 2026 because no Prisma 7 release fixes them.

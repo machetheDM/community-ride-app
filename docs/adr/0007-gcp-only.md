@@ -31,3 +31,10 @@ project's cloud is GCP. The customers are on Facebook.
 
 - CI validates `infra/gcp` and scans it with Checkov, and the Terraform has no provider other
   than Google's.
+
+## Addendum, 19 December 2026: one exception for sign-in codes
+
+The owner accepted ADR 0016. An SMS gateway (SMSPortal, BulkSMS.com as fallback) carries sign-in
+codes and nothing else: it receives a phone number and the code's text, never a name, address, trip
+or order. Meta stays the one outside service for marketing. Any other outside service needs its own
+record.
