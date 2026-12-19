@@ -19,6 +19,7 @@ database of demo data only.
 | `round2-before-apps.webp`, `round2-after-apps.webp` | Round 2, part two (19 December): 22 screens of both apps in the web preview |
 | `round2-before-portal-overview.webp`, `round2-after-portal-overview.webp` | Round 2, part two: the admin overview's figure chips, at 768 and 1180 |
 | `round2-before-feature-panel.webp`, `round2-after-feature-panel.webp` | The merchant overview's one dark feature panel (owner's decision, 19 December 2026), at 768 and 1180 |
+| `round2-before-ride.webp`, `round2-after-ride.webp` | Round 2: the booking, ride and driver home screens (R1, R2), with a demo ride in progress |
 
 ## How the screens were checked
 

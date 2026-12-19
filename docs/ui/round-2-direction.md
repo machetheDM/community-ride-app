@@ -204,5 +204,11 @@ Screenshots: `round2-before-*.webp` and `round2-after-*.webp` beside this note.
   - The group trip's Board button ran off its card. It did before round 2 too.
   - The tablet rail scrolled sideways once #54 and #57 added three destinations. The rail buttons are now 64 px wide.
 - **iOS shadows:** iOS drops the shadow of a view that clips its children. `RouteCard` and `ListGroup` therefore use two views. The order screen's map, which must clip, keeps a hairline edge instead of a shadow.
-- **Still held until #55 merges:** `ride/book.tsx` and `ride/[id].tsx` (customer), and the driver home and `ride/[id].tsx`. Those screens use the shared components, so they already show the pill buttons. Their own layout is unchanged.
+- **Ride screens (prepared 19 December, on top of #55):**
+  - **Booking:** the from-and-to card is white and raised, and stays unclipped so the address suggestions hang over it. The group and cash cards are raised, and the vehicle list rises in again once real prices arrive (`StepSwap`).
+  - **Both ride screens:** the live status slides up on `ink`, the trip is a `RouteCard` with the pickup note, and blocks rise in order.
+  - **Driver home:** only the grey page; it is built from `OperatorKit`.
+  - **Driver's call button:** grey, so the bottom bar's `ink` button stays the one main action.
+  - **Fixes found in the captures:** the "Your ride" headers sit on the grey page, `RouteCard` shows addresses on two lines, and the empty state's icon disc uses `sunken`.
+  - **Before and after:** `round2-before-ride.webp` and `round2-after-ride.webp`.
 - **Not checked yet:** any of this on a phone. Every capture is the Expo web preview.
