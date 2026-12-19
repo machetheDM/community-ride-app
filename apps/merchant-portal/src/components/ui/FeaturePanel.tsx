@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
@@ -7,6 +8,8 @@ interface FeaturePanelProps {
   title: string;
   children?: React.ReactNode;
   action?: { href: string; label: string };
+  /** One picture (round 3): an approved product photo, served by /product-photo/[id] to this merchant only. */
+  image?: { src: string; alt: string };
 }
 
 /**
@@ -15,26 +18,33 @@ interface FeaturePanelProps {
  * `on-ink-muted` (11.0:1). At most one per page: `scripts/check-app-look.mjs` fails a page that
  * renders two. Its button is the page's main action, so the panel's own button is white.
  */
-export function FeaturePanel({ eyebrow, title, children, action }: FeaturePanelProps) {
+export function FeaturePanel({ eyebrow, title, children, action, image }: FeaturePanelProps) {
   return (
-    <section className="rounded-panel bg-ink text-on-ink p-6 md:p-7 shadow-[0_8px_24px_rgba(20,20,20,0.12)]">
-      <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-on-ink-muted">
-        <span className="relative flex w-2 h-2" aria-hidden>
-          <span className="absolute inline-flex h-full w-full rounded-full bg-live opacity-60 animate-ping" />
-          <span className="relative inline-flex w-2 h-2 rounded-full bg-live" />
-        </span>
-        {eyebrow}
-      </p>
-      <h2 className="mt-2 text-[22px] md:text-2xl font-semibold tracking-tight">{title}</h2>
-      {children ? <div className="mt-2 text-sm text-on-ink-muted space-y-1">{children}</div> : null}
-      {action ? (
-        <Link
-          href={action.href}
-          className="press mt-5 inline-flex items-center gap-2 h-11 px-5 rounded-pill bg-canvas text-ink text-sm font-semibold hover:bg-surface"
-        >
-          {action.label}
-          <ArrowRight size={16} aria-hidden />
-        </Link>
+    <section className="rounded-[28px] bg-ink text-on-ink p-6 md:p-8 shadow-[0_18px_40px_rgba(20,20,20,0.18)] grid gap-6 md:grid-cols-[1fr_minmax(0,240px)] items-center">
+      <div className="min-w-0">
+        <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-on-ink-muted">
+          <span className="relative flex w-2 h-2" aria-hidden>
+            <span className="absolute inline-flex h-full w-full rounded-full bg-live opacity-60 animate-ping" />
+            <span className="relative inline-flex w-2 h-2 rounded-full bg-live" />
+          </span>
+          {eyebrow}
+        </p>
+        <h2 className="mt-3 text-[32px] md:text-[40px] leading-[1.05] font-light tracking-[-0.02em]">{title}</h2>
+        {children ? <div className="mt-3 text-sm text-on-ink-muted space-y-1">{children}</div> : null}
+        {action ? (
+          <Link
+            href={action.href}
+            className="press mt-6 inline-flex items-center gap-2 h-12 px-6 rounded-pill bg-canvas text-ink text-sm font-semibold hover:bg-surface"
+          >
+            {action.label}
+            <ArrowRight size={16} aria-hidden />
+          </Link>
+        ) : null}
+      </div>
+      {image ? (
+        <div className="relative aspect-square w-full max-w-[240px] justify-self-center md:justify-self-end rounded-[22px] overflow-hidden ring-1 ring-on-ink/10">
+          <Image src={image.src} alt={image.alt} fill sizes="240px" unoptimized loading="eager" className="object-cover" />
+        </div>
       ) : null}
     </section>
   );

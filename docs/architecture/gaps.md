@@ -15,9 +15,8 @@ sitting of 1 to 2 hours is split into parts, so every item below is small.
 
 ## Phase 1: fix first, at no cloud cost
 
-**Status, 19 December 2026:** 14 of 16 done, every one that needs no owner action. Open: item 1,
-the Prisma advisories (the owner chooses Prisma 8 or a renewal before 19 January 2027), and item 3,
-the SMS decision (ADR 0016 drafted, the owner decides). "Done in code" means the change is in the
+**Status, 19 December 2026:** 15 of 16 done. Open: item 1, the Prisma advisories (the owner
+chooses Prisma 8 or a renewal before 19 January 2027). "Done in code" means the change is in the
 repository and its local check passes, but it was never applied or run in the cloud: items 4, 5, 8,
 9 and 13 are confirmed on the first deploy (`docs/deploy.md`).
 
@@ -25,7 +24,7 @@ repository and its local check passes, but it was never applied or run in the cl
 |---|---|---|---|---|---|---|---|
 | 1 | **Open, the owner's. By 19 January 2027** (renewed 16 December 2026): the three accepted advisories in `security/audit-exceptions.json` (`effect`, `@prisma/config`, `prisma`) expire; move Prisma to a release whose `@prisma/config` takes `effect` 3.22.1 or later, or renew each exception with a reason. **Checked 19 December 2026:** no fix in Prisma 7. The newest stable release is still 7.10.1, and its `@prisma/config` still pins `effect` 3.20.0. npm's `latest` tag for `prisma` now points at `8.0.0-rc.45` (17 December 2026), a release candidate that no longer depends on `@prisma/config` at all. That is a major upgrade with a new toolchain, the owner's decision, not a patch to take before the date. `node scripts/audit-gate.mjs` passes today | After that date `scripts/audit-gate.mjs` fails every build | small | `node scripts/audit-gate.mjs` exits 0 on 20 January 2027 | DevSecOps | 3 | P1 |
 | 2 | **Done, 19 December 2026 (the owner's setting):** GitHub's private vulnerability reporting is on; the check below answered `{"enabled":true}` that day | `SECURITY.md` sends reporters there | small | `gh api repos/machetheDM/community-ride-app/private-vulnerability-reporting` answers `{"enabled":true}` | Cloud security | 11 | P1 |
-| 3 | **Open, the owner's decision.** Decide how sign-in codes are sent, in an ADR: Identity Platform phone sign-in or a South African SMS gateway, with the price per SMS from each. Drafted 19 December 2026 as ADR 0016 on branch `claude/sms-provider-adr-4b8ec9` (another session; both options and prices, decision pending the owner). 0013 to 0015 were taken by other decisions | A deployment can sign nobody in (`packages/db/src/otp.ts:103-110`) | small | `docs/adr/0016-how-sign-in-codes-are-sent.md` is on `main` with both options, prices and their dates, and a decision | Cloud security | 3 | P1 |
+| 3 | Decide how sign-in codes are sent, in an ADR: Identity Platform phone sign-in or a South African SMS gateway, with the price per SMS from each. **Done 19 December 2026; the owner chose SMSPortal:** [ADR 0016](../adr/0016-how-sign-in-codes-are-sent.md) compares Identity Platform with SMSPortal, BulkSMS.com and Clickatell, prices dated, and recommends SMSPortal under a narrow exception to GCP-only | A deployment can sign nobody in (`packages/db/src/otp.ts:103-110`) | small | `docs/adr/0016-how-sign-in-codes-are-sent.md` exists with both options, prices and their dates (done), and the owner's decision in its Decision line (done: SMSPortal) | Cloud security | 3 | P1 |
 | 4 | **Done in code, 19 December 2026 (this pull request):** variable `post_draft_enabled` (off by default, refused without the reader's region and model) in `infra/gcp/variables.tf`, `post_draft_env` in `cloudrun.tf`'s `portal_env`. Never applied. Let Terraform set `POST_DRAFT_ENABLED` | Drafting can't be switched on durably in Cloud Run; a hand-set value is lost on the next apply | small | `terraform -chdir=infra/gcp validate` passes and `cloudrun.tf`'s `portal_env` names it | DevSecOps | 2 | P3 |
 | 5 | **Done in code, 19 December 2026 (this pull request):** `field-encryption-key` in `portal_secret_ids` (`secrets.tf`) and `FIELD_ENCRYPTION_KEY` in `portal_secret_env` (`cloudrun.tf`); the support desk's messages need it too. Never applied: confirm a report note shows on the first deploy | `/dashboard/reports` would show no report note on Cloud Run | small | `terraform validate` passes; both lists in `infra/gcp` name it; Checkov passes | Cloud security | 4 | P1 |
 | 6 | **Done in code, 19 December 2026 (this pull request):** the daily Maps cap per account counts in Postgres (`apps/api/src/lib/shared-limit.ts`, `@ride/db/rate-counter`, migration `9h_rate_counters`); the per-account keying came first (`2547eeb`, #38, 9 December). Count Maps calls per user per day in Postgres and refuse past a cap (part 1 of RD-13) | Limits in memory hold per instance only; one account can run up the Maps bill | small | An integration test: the cap-plus-one call answers 429 | Cloud security | 3 | P2 |
@@ -52,8 +51,8 @@ The owner's steps, in the order of `docs/deploy.md`. Each costs money from the s
 | 20 | Add the secret values with the PowerShell steps (`docs/deploy.md` step 6) | The services refuse to start without them | small | `gcloud secrets versions list` shows one version each | Cloud security | 4 | P1 |
 | 21 | Turn on Cloud SQL; create the per-workload users from items 9 and 10 | Starts billing; the database exists | small | `gcloud sql instances describe` shows no public IP | Cloud security | 4 | P1 |
 | 22 | First deploy: images by digest, then Terraform creates the services | 5.3's check | small | The workflow's summary shows deployed digest equals built digest | DevSecOps | 2 | P1 |
-| 23 | Wire the SMS route item 3 chose: transport, secret, tests | Sign-in works | small, part 1 of 2 | Unit tests for the transport pass | Cloud security | 3 | P1 |
-| 24 | SMS route, part 2: a real code received on a phone, with the send cap seen | Proves the path | small | A dated note: code received, sixth request refused | Cloud security | 3 | P1 |
+| 23 | Wire the SMS route item 3 chose: transport, secret, tests, and the platform's daily ceiling (threat model AU-9), as designed in ADR 0016 | Sign-in works | small, part 1 of 2 | Unit tests for the transport pass, and the ceiling-plus-one request answers 503 | Cloud security | 3 | P1 |
+| 24 | SMS route, part 2: a real code received on a phone, with the send cap seen | Proves the path | small | A dated note: code received, and the fourth request within fifteen minutes refused (`SEND_CAP_SHORT` is 3) | Cloud security | 3 | P1 |
 | 25 | Custom domain for the public pages, by the mechanism checked for `africa-south1` | Links in Facebook posts | small | `curl -I https://<domain>/e/<slug>` answers 200 with the CSP header | Cloud security | 3 | P2 |
 | 26 | Data-access audit logs on Secret Manager and Cloud SQL (step 12) | Who read a secret | small | A secret access appears in Logs Explorer | Security operations | 5 | P1 |
 | 27 | The phone as an alert channel; the uptime alert seen arriving (PLAN 5.5) | 5.5's check | small | A dated note with the time the alert arrived | Security operations | 5 | P1 |
@@ -103,10 +102,10 @@ Core documents first, then the Practice track. For Practice items the check is t
 
 | Phase | Items | Done | Open | Hours left (estimate) |
 |---|---|---|---|---|
-| 1: fix first | 16 (1 to 16) | 14 | 2 (1 and 3, the owner's) | about 3 |
+| 1: fix first | 16 (1 to 16) | 15 | 1 (item 1, the owner's) | about 1.5 |
 | 2: Core on GCP | 18 (17 to 34) | 0 | 18 | about 27 |
 | 3: skill lanes | 14 (35 to 48) | 0 | 14 | about 21 |
-| **Total** | **48** | **14** | **34** | **about 51** |
+| **Total** | **48** | **15** | **33** | **about 49.5** |
 
 Hours: every item is small, counted as 1.5. Counted on 19 December 2026; items 4, 5, 8, 9 and 13
 count as done in code and are confirmed on the first deploy.

@@ -35,7 +35,9 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Your ride",
-          headerStyle: { backgroundColor: color.surface },
+          // Over the map (round 3): the header floats, the map runs under it.
+          headerTransparent: true,
+          headerStyle: { backgroundColor: "transparent" },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
           headerBackButtonDisplayMode: "minimal",
@@ -71,7 +73,9 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Delivery",
-          headerStyle: { backgroundColor: color.surface },
+          // Over the map (round 3).
+          headerTransparent: true,
+          headerStyle: { backgroundColor: "transparent" },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
           headerBackButtonDisplayMode: "minimal",

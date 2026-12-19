@@ -2,6 +2,7 @@ import React from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { color, radius, shadow, space, type } from "@/constants/theme";
+import { FrostPanel } from "./Frost";
 
 /** One end of a trip: where it starts or where it ends. */
 export interface RouteStop {
@@ -29,6 +30,8 @@ interface RouteCardProps {
   children?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** `frost` floats over a map (round 3); `solid` is a white card on the grey page. */
+  tone?: "solid" | "frost";
 }
 
 /**
@@ -36,15 +39,10 @@ interface RouteCardProps {
  * rail, and optionally the times on a grey band under them. The same card in both apps,
  * for a ride, a delivery, an event trip and a history row, so a trip always reads the same way.
  */
-export function RouteCard({ from, to, times, header, children, style, testID }: RouteCardProps) {
-  return (
-    // Two views: iOS clips a shadow on a view that also clips its children (overflow: hidden).
-    <View
-      testID={testID}
-      style={[styles.lift, style]}
-      accessibilityLabel={`${from.label}: ${from.title}. ${to.label}: ${to.title}.${times ? ` ${times.from.value} to ${times.to.value}.` : ""}`}
-    >
-      <View style={styles.card}>
+export function RouteCard({ from, to, times, header, children, style, testID, tone = "solid" }: RouteCardProps) {
+  const label = `${from.label}: ${from.title}. ${to.label}: ${to.title}.${times ? ` ${times.from.value} to ${times.to.value}.` : ""}`;
+  const inner = (
+    <>
       {header ? <View style={styles.header}>{header}</View> : null}
       <View style={styles.stops}>
         <Stop stop={from} icon="radio-button-on" first />
@@ -54,17 +52,29 @@ export function RouteCard({ from, to, times, header, children, style, testID }: 
         <View style={styles.times}>
           <View style={{ flex: 1 }}>
             <Text style={type.bodyStrong}>{times.from.value}</Text>
-            <Text style={type.caption} numberOfLines={1}>{times.from.label}</Text>
+            <Text style={type.caps} numberOfLines={1}>{times.from.label}</Text>
           </View>
           <Ionicons name="arrow-forward" size={18} color={color.ink} />
           <View style={{ flex: 1, alignItems: "flex-end" }}>
             <Text style={type.bodyStrong}>{times.to.value}</Text>
-            <Text style={type.caption} numberOfLines={1}>{times.to.label}</Text>
+            <Text style={type.caps} numberOfLines={1}>{times.to.label}</Text>
           </View>
         </View>
       ) : null}
       {children ? <View style={styles.extra}>{children}</View> : null}
+    </>
+  );
+  if (tone === "frost") {
+    return (
+      <View testID={testID} style={style} accessibilityLabel={label}>
+        <FrostPanel padded={false}>{inner}</FrostPanel>
       </View>
+    );
+  }
+  return (
+    // Two views: iOS clips a shadow on a view that also clips its children (overflow: hidden).
+    <View testID={testID} style={[styles.lift, style]} accessibilityLabel={label}>
+      <View style={styles.card}>{inner}</View>
     </View>
   );
 }
@@ -74,12 +84,12 @@ function Stop({ stop, icon, first }: { stop: RouteStop; icon: React.ComponentPro
     <View style={styles.stop} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <View style={styles.rail}>
         <View style={[styles.pin, !first && styles.pinEnd]}>
-          <Ionicons name={icon} size={16} color={first ? color.ink : color.onInk} />
+          <Ionicons name={icon} size={16} color={first ? color.ink : color.canvas} />
         </View>
         {first ? <View style={styles.railLine} /> : null}
       </View>
       <View style={styles.stopText}>
-        <Text style={type.caption}>{stop.label}</Text>
+        <Text style={type.caps}>{stop.label}</Text>
         {/* Two lines: an address cut short loses what a driver needs to find it. */}
         <Text style={type.heading} numberOfLines={2}>{stop.title}</Text>
         {stop.detail ? <Text style={type.caption} numberOfLines={2}>{stop.detail}</Text> : null}
@@ -99,7 +109,8 @@ const styles = StyleSheet.create({
     width: 32, height: 32, borderRadius: 16, backgroundColor: color.surface,
     alignItems: "center", justifyContent: "center",
   },
-  pinEnd: { backgroundColor: color.ink },
+  // The destination: the one red pin, as on the reference's map (theme.ts `pin`).
+  pinEnd: { backgroundColor: color.pin },
   railLine: { width: 2, flex: 1, minHeight: 12, backgroundColor: color.line, marginVertical: space.xs },
   stopText: { flex: 1, gap: 1, paddingBottom: space.md },
   times: {

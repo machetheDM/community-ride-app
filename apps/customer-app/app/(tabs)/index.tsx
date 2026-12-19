@@ -7,7 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, shadow, size, space, type } from "@/constants/theme";
-import { Badge, Banner, Card, PulseDot, Rise, SectionHeader, Skeleton, SlideUp } from "@/components/ui";
+import { Badge, Banner, Card, PulseDot, Rise, SectionHeader, Skeleton, SlideUp, VehicleArt } from "@/components/ui";
 import { Suggestions } from "@/components/Suggestions";
 
 /** What the app does, in the order people use it: a ride first, then food, shops and events. */
@@ -17,6 +17,13 @@ const SERVICES = [
   { id: "shops", label: "Shops", hint: "Groceries and more", icon: "basket", route: "/(tabs)/stores" },
   { id: "events", label: "Events", hint: "Group trips", icon: "ticket", route: "/(tabs)/events" },
 ] as const;
+
+/** The drawn vehicle on a tile (round 3): a car for rides, a scooter for food, a minibus for events. */
+const TILE_ART: Partial<Record<(typeof SERVICES)[number]["id"], "SEDAN" | "SCOOTER" | "MINIBUS">> = {
+  ride: "SEDAN",
+  food: "SCOOTER",
+  events: "MINIBUS",
+};
 
 const RIDE_STATUS_LABEL: Record<string, string> = {
   REQUESTED: "Finding you a driver",
@@ -161,9 +168,15 @@ export default function HomeScreen() {
               accessibilityRole="button"
               accessibilityLabel={`${s.label}. ${s.hint}`}
             >
-              <View style={styles.serviceIcon}>
-                <Ionicons name={s.icon as never} size={22} color={color.ink} />
-              </View>
+              {TILE_ART[s.id] ? (
+                <View style={styles.serviceArtBox}>
+                  <VehicleArt type={TILE_ART[s.id] as string} size={72} style={styles.serviceArt} />
+                </View>
+              ) : (
+                <View style={styles.serviceIcon}>
+                  <Ionicons name={s.icon as never} size={22} color={color.ink} />
+                </View>
+              )}
               <View>
                 <Text style={styles.serviceLabel}>{s.label}</Text>
                 <Text style={styles.serviceHint} numberOfLines={1}>{s.hint}</Text>
@@ -296,6 +309,8 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   servicePressed: { backgroundColor: color.sunken, transform: [{ scale: 0.98 }] },
+  serviceArtBox: { width: 76, height: 48, alignItems: "center", justifyContent: "center", alignSelf: "flex-start" },
+  serviceArt: { transform: [{ rotate: "75deg" }] },
   serviceIcon: {
     width: size.touch,
     height: size.touch,
