@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { StatCard } from "@/components/ui/StatCard";
+import { FigureChip } from "@/components/ui/FigureChip";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -117,11 +118,11 @@ async function AdminOverview({ session }: { session: PortalSession }) {
       </div>
 
       <h2 className="text-sm font-semibold text-ink-2 mb-3">On the platform</h2>
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard label="Customers" value={String(customers)} icon={Users} color="blue" />
-        <StatCard label="Drivers" value={String(drivers)} icon={Car} color="emerald" />
-        <StatCard label="Riders" value={String(riders)} icon={Bike} color="amber" />
-        <StatCard label="Stores" value={String(stores)} icon={StoreIcon} color="purple" />
+      <div className="flex flex-wrap gap-3">
+        <FigureChip label="Customers" value={String(customers)} icon={Users} />
+        <FigureChip label="Drivers" value={String(drivers)} icon={Car} />
+        <FigureChip label="Riders" value={String(riders)} icon={Bike} />
+        <FigureChip label="Stores" value={String(stores)} icon={StoreIcon} />
       </div>
     </div>
   );

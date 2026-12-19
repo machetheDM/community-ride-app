@@ -300,7 +300,8 @@ const styles = StyleSheet.create({
   label: { ...type.overline },
   cardTitle: { ...type.heading },
   muted: { ...type.body, fontSize: 14, color: color.muted },
-  mapCard: { borderRadius: radius.xl, overflow: "hidden", backgroundColor: color.canvas, ...shadow.card },
+  // A map must clip, and iOS drops the shadow of a clipping view: a hairline edge instead.
+  mapCard: { borderRadius: radius.xl, overflow: "hidden", backgroundColor: color.canvas, borderWidth: 1, borderColor: color.line },
   map: { height: 200 },
   mapNote: { ...type.label, color: color.ink2, padding: space.md },
   riderRow: { flexDirection: "row", alignItems: "center", gap: space.md, marginTop: space.xs },

@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
-import { color, radius, size, space, type } from "@/constants/theme";
+import { color, radius, shadow, size, space, type } from "@/constants/theme";
 import { Badge, Banner, Button, EmptyState, FadeIn, HelpAvatar, IconButton, ScreenHeader, SkeletonList } from "@/components/ui";
 
 /**
@@ -383,11 +383,11 @@ function TicketCard({ ticket, token, onChanged }: { ticket: Ticket; token: strin
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   center: { textAlign: "center", color: color.muted },
-  tabs: { flexDirection: "row", marginHorizontal: space.xl, backgroundColor: color.surface, borderRadius: radius.pill, padding: space.xs },
+  tabs: { flexDirection: "row", marginHorizontal: space.xl, backgroundColor: color.sunken, borderRadius: radius.pill, padding: space.xs },
   tab: { flex: 1, minHeight: size.touch, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
-  tabOn: { backgroundColor: color.canvas, borderWidth: 1, borderColor: color.line },
+  tabOn: { backgroundColor: color.canvas, ...shadow.card },
   tabText: { ...type.label },
   tabTextOn: { color: color.ink },
   chat: { padding: space.xl, gap: space.lg, paddingBottom: space.xxl },
@@ -400,25 +400,25 @@ const styles = StyleSheet.create({
   chipText: { ...type.label, color: color.ink },
   mine: {
     alignSelf: "flex-end", maxWidth: "85%", backgroundColor: color.ink,
-    borderRadius: radius.lg, borderBottomRightRadius: radius.sm, paddingHorizontal: space.lg, paddingVertical: space.md,
+    borderRadius: radius.xl, borderBottomRightRadius: radius.sm, paddingHorizontal: space.lg, paddingVertical: space.md,
   },
   mineText: { ...type.body, color: color.onInk },
   botRow: { flexDirection: "row", alignItems: "flex-start", gap: space.xs },
   answer: {
-    flex: 1, backgroundColor: color.surface, borderRadius: radius.lg, borderTopLeftRadius: radius.sm, padding: space.lg,
+    flex: 1, backgroundColor: color.canvas, borderRadius: radius.xl, borderTopLeftRadius: radius.sm, padding: space.lg, ...shadow.card,
   },
   settleRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.md },
   thinkingRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   inputBar: {
     flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.sm,
-    borderTopWidth: 1, borderTopColor: color.line, backgroundColor: color.canvas,
+    backgroundColor: color.canvas, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, ...shadow.raised,
   },
   input: {
-    flex: 1, minHeight: size.touch, borderRadius: radius.md, borderWidth: 1, borderColor: color.lineStrong,
+    flex: 1, minHeight: size.touch, borderRadius: radius.xl, borderWidth: 1, borderColor: color.lineStrong,
     paddingHorizontal: space.md, paddingVertical: space.sm, ...type.body, color: color.ink, backgroundColor: color.canvas,
   },
   message: { flex: 0, minHeight: 88, textAlignVertical: "top", marginTop: space.md },
-  ticket: { borderWidth: 1, borderColor: color.line, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
+  ticket: { backgroundColor: color.canvas, borderRadius: radius.xl, padding: space.lg, gap: space.sm, ...shadow.card },
   ticketHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   youMsg: { paddingLeft: space.md, borderLeftWidth: 2, borderLeftColor: color.line },
   teamMsg: { paddingLeft: space.md, borderLeftWidth: 2, borderLeftColor: color.brand },

@@ -156,6 +156,18 @@ const BADGE = {
   ink: { bg: color.ink, fg: color.onInk },
 } as const;
 
+/**
+ * Rows grouped in one white card on the grey page (round 2). Two views, because iOS drops the
+ * shadow of a view that clips its children, and the rows' press colour must not leave the corners.
+ */
+export function ListGroup({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.groupLift, style]}>
+      <View style={styles.groupClip}>{children}</View>
+    </View>
+  );
+}
+
 /** A short state label: "Open", "Pending", "Delivered". Colour is never the only signal. */
 export function Badge({ label, tone = "neutral", dot }: { label: string; tone?: BadgeTone; dot?: boolean }) {
   const t = BADGE[tone];
@@ -202,9 +214,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: space.sm,
     height: 56,
-    backgroundColor: color.canvas,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: color.line,
+    // Takes the page's own colour, white or grey (round 2): no bar, no rule.
   },
   headerSide: { width: size.touch + space.sm, alignItems: "flex-start" },
   headerRight: { alignItems: "flex-end" },
@@ -231,6 +241,8 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.lg, padding: space.lg },
   cardOutline: { borderWidth: 1, borderColor: color.line },
   cardRaised: { borderRadius: radius.xl, padding: space.xl, ...shadow.card },
+  groupLift: { marginHorizontal: space.xl, borderRadius: radius.xl, backgroundColor: color.canvas, ...shadow.card },
+  groupClip: { borderRadius: radius.xl, overflow: "hidden" },
   cardPressed: { opacity: 0.92, transform: [{ scale: 0.99 }] },
   row: {
     flexDirection: "row",

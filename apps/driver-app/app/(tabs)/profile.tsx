@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "expo-router";
 import { color, radius, space, type } from "@/constants/theme";
-import { Alert, Badge, ListRow, PageTitle } from "@/components/ui";
+import { Alert, Badge, ListRow, PageTitle, ListGroup } from "@/components/ui";
 
 /** "+27820000002" as people write it: "082 000 0002". */
 function localNumber(phone?: string | null): string {
@@ -59,7 +59,7 @@ export default function DriverProfileScreen() {
         </View>
 
         <Text style={styles.group}>Work</Text>
-        <View style={styles.card}>
+        <ListGroup>
           <ListRow
             icon="document-text-outline"
             title="Documents and fees"
@@ -67,15 +67,15 @@ export default function DriverProfileScreen() {
             onPress={() => router.push("/operator" as never)}
             last
           />
-        </View>
+        </ListGroup>
 
         <Text style={styles.group}>Help</Text>
-        <View style={styles.card}>
+        <ListGroup>
           <ListRow icon="chatbubble-ellipses-outline" title="Help" subtitle="Answers from our team, or ask a person" onPress={() => router.push("/help" as never)} last />
-        </View>
+        </ListGroup>
 
         <Text style={styles.group}>Account</Text>
-        <View style={styles.card}>
+        <ListGroup>
           <ListRow icon="log-out-outline" title="Sign out" subtitle="On this phone only" onPress={confirmSignOut} />
           <ListRow
             icon="phone-portrait-outline"
@@ -85,7 +85,7 @@ export default function DriverProfileScreen() {
             destructive
             last
           />
-        </View>
+        </ListGroup>
         <Text style={styles.version}>Community Ride for operators · in development</Text>
       </ScrollView>
     </SafeAreaView>
@@ -93,7 +93,7 @@ export default function DriverProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   who: { flexDirection: "row", alignItems: "center", gap: space.lg, paddingHorizontal: space.xl, paddingVertical: space.lg },
   avatar: {
     width: 64, height: 64, borderRadius: 32, backgroundColor: color.ink,
@@ -101,6 +101,5 @@ const styles = StyleSheet.create({
   },
   avatarInitial: { fontSize: 26, fontWeight: "800", color: color.onInk },
   group: { ...type.overline, paddingHorizontal: space.xl, marginTop: space.xl, marginBottom: space.sm },
-  card: { marginHorizontal: space.xl, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, overflow: "hidden" },
   version: { ...type.caption, textAlign: "center", marginTop: space.xxl },
 });

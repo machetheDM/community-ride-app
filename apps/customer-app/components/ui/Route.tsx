@@ -38,11 +38,13 @@ interface RouteCardProps {
  */
 export function RouteCard({ from, to, times, header, children, style, testID }: RouteCardProps) {
   return (
+    // Two views: iOS clips a shadow on a view that also clips its children (overflow: hidden).
     <View
       testID={testID}
-      style={[styles.card, style]}
+      style={[styles.lift, style]}
       accessibilityLabel={`${from.label}: ${from.title}. ${to.label}: ${to.title}.${times ? ` ${times.from.value} to ${times.to.value}.` : ""}`}
     >
+      <View style={styles.card}>
       {header ? <View style={styles.header}>{header}</View> : null}
       <View style={styles.stops}>
         <Stop stop={from} icon="radio-button-on" first />
@@ -62,6 +64,7 @@ export function RouteCard({ from, to, times, header, children, style, testID }: 
         </View>
       ) : null}
       {children ? <View style={styles.extra}>{children}</View> : null}
+      </View>
     </View>
   );
 }
@@ -85,7 +88,8 @@ function Stop({ stop, icon, first }: { stop: RouteStop; icon: React.ComponentPro
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: color.canvas, borderRadius: radius.xl, overflow: "hidden", ...shadow.card },
+  lift: { borderRadius: radius.xl, backgroundColor: color.canvas, ...shadow.card },
+  card: { borderRadius: radius.xl, overflow: "hidden" },
   header: { paddingHorizontal: space.lg, paddingTop: space.lg },
   stops: { padding: space.lg, paddingBottom: space.md },
   stop: { flexDirection: "row", gap: space.md },
