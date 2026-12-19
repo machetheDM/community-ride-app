@@ -3,8 +3,9 @@
 **Date:** 4 November 2026 · **Commit audited:** `4fe55a7` (`main`) · **Owner:** the repository owner (`machetheDM`)
 
 **Status, updated 18 December 2026 for product photos (UP-1 to UP-6, backlog R3); before that, 9 December 2026 for the portal's CSP nonces (IN-11), one database identity per workload (IN-4), keyless FCM (PU-2), trip reports (PL-4), mobile token refresh (AU-4), the Facebook post draft (4.7) and Phase 5 (written, not applied):**
-94 rows DONE, 5 OPEN (RD-13 reduced but not closed; AI-5, AI-6,
-AI-8 and SC-5), 1 PLANNED (PL-10). Rows MK-1 to MK-4 were added on 18 December 2026 for reminders and
+94 rows DONE, 6 OPEN (RD-13 reduced but not closed; AU-9, AI-5, AI-6,
+AI-8 and SC-5), 1 PLANNED (PL-10). Row AU-9, SMS pumping across many numbers, was added on 19 December 2026
+with ADR 0016. Rows MK-1 to MK-4 were added on 18 December 2026 for reminders and
 suggestions (backlog R5), and SC-1 to SC-5 the same day for the support chat (ADR 0013). Rows IN-14 and IN-15 were added for Phase 5; GT-1, GT-2 and
 EV-1 for Phase 3. Each DONE
 row cites the commit that closed it. Line numbers in the Evidence column still refer to
@@ -62,7 +63,7 @@ flowchart TB
   end
   subgraph EXT["Other third parties"]
     PUSH["Expo Push and FCM"]
-    SMS["SMS provider<br/>(not chosen)"]
+    SMS["SMS provider<br/>(ADR 0016, not chosen)"]
     META["Meta / Facebook<br/>(Phase 3)"]
   end
   GH["GitHub Actions via WIF"]
@@ -163,6 +164,7 @@ consumption). "Hole n" is the row in PLAN.md §2. Paths under `app/api/` are in 
 | AU-6 | Sign-in | S | Forged tokens because production starts without a secret, or with the published development fallback | API8 | `auth.ts:25-39` fails closed in production | — | DONE |
 | AU-7 | Sign-in | S | Predictable codes, or the code returned in a production response | API2 | CSPRNG `randomInt` (`request-otp/route.ts:9-13`); code echoed only when `NODE_ENV=development` (`:28`), and the image sets `production` (`apps/api/Dockerfile:62`) | — | DONE |
 | AU-8 | Sign-in | I | Token read from app storage on a shared phone | API2 | `expo-secure-store` in both apps, now for the access token, the refresh token and the user (`apps/customer-app/lib/session.ts`, `apps/driver-app/lib/session.ts`; ADR 0010) | — | DONE |
+| AU-9 | Sign-in | D | SMS pumping (toll fraud, artificially inflated traffic): once a gateway is wired, a script requests codes for many different South African numbers, each staying inside its own cap, and the paid messages add up; some schemes share the carrier's fee with the attacker. AU-3's caps are per number, so they do not bound the total | API4, API6 | `issueOtp` caps per phone only (`packages/db/src/otp.ts`); `authLimiter` (ten requests a minute per address) and `otpSendPhoneLimiter` are in memory, per instance (`apps/api/src/proxy.ts`, `apps/api/src/lib/rate-limit.ts`) | Existing: `+27` mobiles only (`isSaMobile`), three codes in fifteen minutes and ten a day per number, ten requests a minute per address. To build with the transport (ADR 0016, gaps item 23): a ceiling for the whole platform a day, counted from `OtpCode` rows in Postgres so it holds across instances, which answers 503 and alerts past it; a small prepaid balance at the gateway with a low-balance alert, so the loss is bounded by money already spent; the day's verified-to-sent ratio watched, since pumped codes are never entered | OPEN: reduced by the per-number caps; no gateway exists yet, so nothing can be pumped today |
 
 ### 5.2 Rides, operators and Maps
 
