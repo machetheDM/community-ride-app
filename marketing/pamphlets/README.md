@@ -1,7 +1,10 @@
-# Community Ride pamphlets
+# Kasi Move pamphlets
 
 Two A4 tri-folds to hand out in person, made from HTML and CSS so they can be edited and printed
-again.
+again. Kasi Move is the product name of this repository's ride and delivery platform (working
+name in the code: Community Ride), a Businesses BlackBox solution. The pamphlets name the first
+area, Leeuwfontein & surrounds; a later township gets "Kasi Move · <township> & surrounds", with
+the same app and logo.
 
 | File | For | Pages |
 |---|---|---|
@@ -10,9 +13,23 @@ again.
 
 Previews of every side are in [`preview/`](preview/).
 
-**Status, as the pamphlets say it:** Community Ride is still being built. Nothing is deployed and
+**Status, as the pamphlets say it:** Kasi Move is still being built. Nothing is deployed and
 nobody uses it yet. The pamphlets ask people to join early; they never say live, launched or
 download, and answer "Can I get the app now?" with "Not yet".
+
+## Phone numbers stay out of this repository
+
+The repository is public, so the contact numbers and the WhatsApp QR codes are placeholders here
+(the owner's decision, 19 December 2026). The real ones live in `contacts.local.json` on the
+owner's laptop, which git ignores:
+
+```json
+{ "phasha_phone": "+27 ...", "vathi_phone": "+27 ...", "dm_phone": "+27 ..." }
+```
+
+With that file present, `python make.py` also writes `print/drivers.pdf` and
+`print/delivery.pdf` with the numbers filled in and a QR code that opens WhatsApp to each contact
+(`pip install segno` first). `print/` is ignored too. Print those, never the committed PDFs.
 
 ## How the words are written
 
@@ -33,54 +50,54 @@ Every orange, dashed box is a placeholder. None may go to print as it is.
 
 | Placeholder | Where | What to decide |
 |---|---|---|
-| `[WhatsApp number]`, `[Phone number]`, `[Website address]` | Both, back panel | The contact details for registering |
-| `[QR code: link to …]` | Both, back panel | Where the QR code points (a WhatsApp link or a sign-up page), then put the code in its place |
-| `[Company name, reg. no.]` | Both, back panel | Who runs Community Ride. It is also who holds the details people register with, under POPIA |
-| `[R___ for one item]` | Delivery inside (Money) | The delivery fee for one item. It is set per shopping centre (`Complex.deliveryFee`) and no figure is decided. More items cost more at a falling rate; the discount steps beside it are decided (below) |
-| `[to agree with each shop]` | Delivery inside (Money) | How a shop gets paid for its goods. The rider collects the cash; the repository records nothing about passing the shop its share |
-| `[to decide]` | Delivery inside (Money) | What it costs a shop to join, if anything |
+| Phone numbers and QR codes | Both, back panel | Filled from `contacts.local.json` in `print/` (above) |
+| `[offer end date]` | Both, money panel | When the launch offer ends; it matches the promotion's end date in the owner console |
+| `[reg. no.]` | Both, back panel | Businesses BlackBox's company registration number. Businesses BlackBox also holds the details people register with, under POPIA |
+| `[R___ for one item]` | Delivery, money panel | The delivery fee for one item, set per shopping centre (`Complex.deliveryFee`). The discount steps beside it are decided |
+| `[to agree with each shop]` | Delivery, money panel | How a shop gets paid for its goods. The rider collects the cash; nothing records passing the shop its share |
+| `[to decide]` | Delivery, money panel | What it costs a shop to join, if anything. The R300 joining fee is for drivers and riders |
 
 Already decided and printed: our fee is 30% of each completed trip and of each delivery fee
-(the owner's decision, 15 December 2026; `PricingConfig.platformFeePercent`), and new work pauses
-when an operator owes more than R500 (`OWED_LIMIT_RANDS`). The delivery fee grows with the items:
-the fee for one item × items × (1 − discount), 40% off for two items, 5% more for each further item,
-up to 60% (the owner's approval, 17 December 2026, backlog R4; the `itemDiscount…` settings on the
-"Delivery" `PricingConfig` row). Change any of these and the pamphlets change with them
-(`AGENTS.md`, "State").
+(15 December 2026; `PricingConfig.platformFeePercent`); new work pauses when an operator owes more
+than R500 (`OWED_LIMIT_RANDS`); the delivery fee grows with the items at a falling rate, 40% off
+for two items, 5% more for each further item, up to 60% (17 December 2026, backlog R4); joining
+R300 and R150 a month, with the launch offer (19 December 2026, backlog R6). Change any of these
+and the pamphlets change with them (`AGENTS.md`, "State").
+
+## Before you print: check the name
+
+Check "Kasi Move" with CIPC (company and trade mark search), and whether the matching domain and
+social media names are free.
 
 ## Wording to confirm
 
-These are choices I made; change any of them in the HTML.
-
-1. **The status line on both covers:** "Still being built · Join early".
-2. **The headlines:** "Your vehicle. Your town. Our app." (drivers) and "Local shops. Local riders.
+1. **The headlines:** "Your car. Your kasi. Your money." (drivers) and "Local shops. Local riders.
    Delivered." (delivery).
-3. **"A ride app for townships and small towns, where the big apps don't come."** It follows
-   `docs/PLAN.md`. It names no competitor.
-4. **The back panels' invitation:** "We are still building Community Ride, and nobody is using it
-   yet. We want to meet drivers now, before we start in your area." It is plain on purpose. Soften
-   it only if it stays true.
-5. **"What happens next":** contact us, we meet you and check your vehicle and documents, and we
-   set up your account before we start in your area. That is a promise of a manual process.
-   Nothing in the app does it. The same goes for "Can I get the app now? Not yet… we will contact
-   you first": someone has to keep the list of people who asked, and call them.
-6. **"We put your products and prices in for you. You don't type them in."** The portal has no product editor, so
-   this is true only because we would do it by hand (products are rows in the database).
-7. **"Riders… we look at your scooter."** The app needs an approved rider and an approved vehicle
-   before it shows any delivery. It asks for no rider documents, so the pamphlet names none.
-8. **Cash only.** The pamphlets say passengers and customers pay in cash. ADR 0002 also allows
-   EFT to the operator. The booking screens offer cash only since PR #42.
-9. **"Coming later: sending parcels to people."** It is planned (`docs/PLAN.md`, Lane 2, "Small
-   extension") and not built. Remove the box if you would rather not mention it.
-10. **"A person on our team reads every report."** True only while a person does: reports go to
-    `/dashboard/reports` and nothing reads them automatically (ADR 0011).
+2. **"A ride app made for the kasi, run from the kasi."** It names no competitor.
+3. **"Mr Vathi"**, without initials, and the Technical Lead's degree line as the owner wrote it:
+   "MSc Cyber Security (Cloud Security Architect)".
+4. **"What happens next"**: contact us, we meet you, we set you up before we start in your area. A
+   manual process: someone keeps the list of people who asked, and calls them.
+5. **"We put your products and prices in for you."** True because we would do it by hand.
+6. **"Coming later: sending parcels to people."** Planned, not built. Remove it if you prefer.
+7. **"A person on our team reads every report."** True only while a person does (ADR 0011).
 
 ## Every claim, and the file behind it
+
+### Both
+
+| Claim | Evidence |
+|---|---|
+| The name, Kasi Move, and the area line, "Leeuwfontein & surrounds" | The owner's decision, 19 December 2026. The code still uses the working name Kasi Move; screenshots that show it are cropped |
+| Joining fee R300 once; admin fee R150 a month | The owner's answers to backlog Q9 and Q10, 19 December 2026. Recorded in the app by R6 (owner console), being built: until it merges, the app does not yet charge them |
+| Launch offer: R150 to join, first 3 months without the admin fee, until an end date | The owner's decision, 19 December 2026; built as a promotion with start and end dates in R6. The end date is a placeholder |
+| A Businesses BlackBox solution; who you will work with; the contact addresses | The owner's instructions, 19 December 2026 |
 
 ### Drivers
 
 | Claim | Evidence |
 |---|---|
+| A passenger can book one ride for friends; each person pays the fare; the driver may give the group 30% off; the price shows when the driver accepts | Backlog R1, PR #55; `docs/adr/0014-group-rides-priced-per-person.md` |
 | We own no vehicles; operators do | `AGENTS.md`, "What this is"; `docs/PLAN.md` §1 |
 | Passengers pay the driver directly; we never hold the money | `docs/adr/0002-never-hold-customers-money.md`; `AGENTS.md` non-negotiable 2 |
 | Cars, minivans and bakkies take rides; any vehicle with enough seats can take a group trip | `VehicleType` in `packages/db/prisma/schema.prisma`; the seat check in `apps/api/src/lib/group-trips.ts` |
@@ -108,6 +125,7 @@ These are choices I made; change any of them in the HTML.
 
 | Claim | Evidence |
 |---|---|
+| The shop portal works on a tablet and can be added to its home screen | PR #58: the portal's web app manifest and its "Install on this tablet" menu item |
 | The customer picks a shop, fills a cart and checks out | `apps/customer-app/app/store/[id].tsx` |
 | Orders appear in the portal, which updates by itself | `apps/merchant-portal/src/app/dashboard/orders/page.tsx`; `AutoRefresh.tsx` |
 | Accept, Reject, Start preparing, Mark ready for pickup | `apps/merchant-portal/src/components/OrderActions.tsx` |
@@ -131,8 +149,7 @@ These are choices I made; change any of them in the HTML.
 
 ## The screenshots
 
-The screenshots are real screens of the app, run locally on the fictional demo data (the light UI
-of PR #42). `make.py` lists exactly how each image in `img/` was cut.
+The screenshots are real screens of the app, run locally on the fictional demo data (the light UI of PR #42). `make.py` lists exactly how each image in `img/` was cut.
 
 - **Every rand amount is covered** with a plain grey pill, because no fare or delivery price is
   set. A printed amount would read as a promise. Each pamphlet says amounts are hidden. The one
@@ -148,25 +165,25 @@ of PR #42). `make.py` lists exactly how each image in `img/` was cut.
 
 ## Rebuilding
 
-You need Windows (for the Bahnschrift and Segoe UI fonts), Google Chrome or Microsoft Edge, Node
-22 or later, and Python with Pillow and PyMuPDF.
+You need Google Chrome or Microsoft Edge, Node 22 or later, and Python with Pillow and PyMuPDF
+(and segno for the print copies). The fonts are in `fonts/` (Geist and Geist Mono, SIL Open Font
+License), so the layout is the same on any machine.
 
 ```powershell
 cd marketing\pamphlets
 python make.py
 ```
 
-That prints both PDFs from the HTML and redraws `preview/`. To cut `img/` again from fresh
-screenshots first:
+That prints both PDFs from the HTML, redraws `preview/` and, with `contacts.local.json`, writes
+`print/`. To cut `img/` again from fresh screenshots first:
 
 ```powershell
 python make.py --screens "C:\path\to\ui-review"
 ```
 
 `print.mjs` drives Chrome over its DevTools protocol, because Chrome's own `--print-to-pdf`
-switch ignores the page size the CSS asks for and prints US Letter. It also refuses to print
-when text runs past the bottom of a panel: panels clip what does not fit, so a long sentence would
-otherwise vanish from the PDF without a word.
+switch ignores the page size the CSS asks for. It refuses to print when text runs past the bottom
+of a panel, which would otherwise vanish from the PDF without a word.
 
 To edit in a browser, open `drivers.html` or `delivery.html`. Add `class="guides"` to `<body>` to
 see the folds.
@@ -178,31 +195,24 @@ see the folds.
 - **Both sides, flip on the short edge.** Page 1 is the outside, page 2 the inside.
 - **Fold:** with the inside facing you, fold the right-hand panel (the narrow one, 97 mm) in
   first, then fold the left-hand panel over it. The cover ends up on top.
-- Nothing sits closer than 7 mm to the edge of the sheet, so an office printer prints it all. For
-  a print shop that wants bleed, the coloured block on each cover would need extending to the edge.
-- The headings embed as Type 3 outlines (Chrome does that with Windows' variable Bahnschrift).
-  They print and search normally. If a print shop's preflight rejects Type 3 fonts, ask them to
-  convert the text to outlines.
+- No text sits closer than 7 mm to the edge of the sheet, so an office printer prints it all.
+- The dark panels run to the edge of the sheet. An office printer leaves a thin white margin
+  there; for clean edges, ask a print shop for 3 mm bleed (extend the dark panels by 3 mm).
 
 ## Why it looks like this
 
-Before designing, I looked at how established services present the same thing:
+The design follows the Businesses BlackBox family, after the Parlour Suite pamphlet: charcoal and
+warm paper panels, phones with real depth, a yellow accent, Geist type, a "who you will work
+with" panel and a contact card with a QR code. Kasi Move adds its own:
 
-- [Uber's driver page](https://www.uber.com/za/en/drive/) and
-  [requirements](https://www.uber.com/za/en/drive/requirements): one plain headline, three short
-  reasons, then "sign up, check requirements, get a vehicle" as steps.
-- [Bolt's driver page](https://bolt.eu/en-za/driver/): the same pattern ("Step 1, 2, 3", "how the
-  driver app works": accept, pick up, drive), with the small print on earnings at the bottom.
-- Mr D's partner sign-up, as [SME South Africa describes it](https://smesouthafrica.co.za/how-to-join-mr-delivery-south-africa):
-  a short form, then a representative who loads the menu and prices. Our "we add your shop and
-  products for you" is the same promise.
+- **Colour:** charcoal `#111417`, the app's brand green `#0B6B4B` (and `#3FD18F` where it must
+  read on charcoal), road-marking yellow `#F5C400`, warm paper `#F6F4EE`.
+- **The road:** a dashed yellow centre line on the covers and in the section labels, and every set
+  of steps drawn as the app's route, dots joined by a dashed line.
+- **The mark:** a green dot, a dashed route and a white pin, in a rounded square.
+- **Money as figures:** the launch offer as a dark card and each fee as a large number, so the
+  costs are read at a glance; the per-item delivery price as bars.
 
-From those I kept the structure: a promise, reasons, numbered steps, requirements and the small
-print. I left out the earnings claims, because nothing here has earned anything yet.
-
-The look is the app's own (`constants/theme.ts`):
-- **Colour:** white; ink `#141414` for headings and the one dominant shape; brand green `#0B6B4B`
-  for state; warm grey `#F4F4F1` for surfaces.
-- **Type:** Bahnschrift (a DIN, the lettering of road signs) for headings, and Segoe UI for text.
-- **Steps:** drawn as a route of numbered stops, like the trip screens.
-- **Left out on purpose:** gradients, shadows, emoji, stock photos and clip-art.
+The structure is the one established services use (a promise, reasons, numbered steps,
+requirements, small print), from Uber's and Bolt's driver pages and Mr D's partner sign-up. There
+are no earnings claims, because nothing here has earned anything yet.
