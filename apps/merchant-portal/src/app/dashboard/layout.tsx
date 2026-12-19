@@ -1,6 +1,7 @@
 import { requireSession } from "@/lib/session";
 import { navFor } from "@/lib/access";
 import { Sidebar } from "@/components/Sidebar";
+import { PageSettle } from "@/components/PageSettle";
 
 /**
  * The shell only. This check decides what the sidebar shows; it does not protect
@@ -14,6 +15,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="min-h-screen md:flex">
+      <PageSettle />
       <Sidebar
         name={session.name}
         roleLabel={session.role === "ADMIN" ? "Administrator" : "Merchant"}

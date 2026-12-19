@@ -243,13 +243,15 @@ async function MerchantOverview({ session, merchantId }: { session: PortalSessio
         ))}
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3 mb-8">
+      {/* Side by side from 1024 px; on a tablet held upright each card takes the full width, so the
+          ring captions are not squeezed beside the rings. */}
+      <div className="grid gap-4 lg:grid-cols-3 mb-8">
         <Card className="space-y-5">
           <h2 className="text-sm font-semibold text-ink">Today at a glance</h2>
           <Ring value={deliveredOfToday} total={todayList.length} label="Delivered" caption="orders from today delivered" empty="No orders yet today" />
           <Ring value={openStores} total={stores.length} label="Stores open" caption="stores accepting orders" />
         </Card>
-        <Card className="md:col-span-2">
+        <Card className="lg:col-span-2">
           <div className="flex items-baseline justify-between mb-4">
             <h2 className="text-sm font-semibold text-ink">Orders per hour today</h2>
             <span className="text-xs text-muted tabular-nums">{todayList.length} today</span>

@@ -333,6 +333,9 @@ real personal data.
 - Metro (the apps' web preview) and the portal's dev CSS do not see edits made in an agent worktree
   under `.claude/worktrees/`: the page keeps the old bundle or the old Tailwind classes. Restart
   `npx expo start --web --clear` or `next dev` after an edit there before trusting a screenshot.
+- A portal page with `AutoRefresh` can mount its blocks again on each refresh, which replays any
+  entrance animation (the board faded every 8 seconds). Entrance classes in `globals.css` apply only
+  while `<html>` is not `data-settled` (`components/PageSettle.tsx`); keep new ones behind it.
 - iOS drops the shadow of a view that also clips its children (`overflow: "hidden"`). A raised card
   that clips is two views: `RouteCard` and `ListGroup` in `components/ui` show how.
 - React Native's `Alert.alert` does nothing in a browser, so in the web preview sign out, cancel and

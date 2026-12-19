@@ -43,7 +43,7 @@ export function FeaturePanel({ eyebrow, title, children, action, image }: Featur
       </div>
       {image ? (
         <div className="relative aspect-square w-full max-w-[240px] justify-self-center md:justify-self-end rounded-[22px] overflow-hidden ring-1 ring-on-ink/10">
-          <Image src={image.src} alt={image.alt} fill sizes="240px" unoptimized className="object-cover" />
+          <Image src={image.src} alt={image.alt} fill sizes="240px" unoptimized loading="eager" className="object-cover" />
         </div>
       ) : null}
     </section>

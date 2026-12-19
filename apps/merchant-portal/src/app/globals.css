@@ -136,19 +136,21 @@
 
 @layer components {
   /* Each new page's top-level blocks, the first six 40 ms apart; the rest arrive with the sixth. */
-  .page-enter > * > * {
+  /* Only while the page is new (components/PageSettle.tsx): a refresh must not replay it. */
+  html:not([data-settled]) .page-enter > * > * {
     animation: rise var(--duration-slow) var(--ease-out) backwards;
     animation-delay: calc(var(--stagger) * 5);
   }
-  .page-enter > * > :nth-child(1) { animation-delay: 0ms; }
-  .page-enter > * > :nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
-  .page-enter > * > :nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
-  .page-enter > * > :nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
-  .page-enter > * > :nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+  html:not([data-settled]) .page-enter > * > :nth-child(1) { animation-delay: 0ms; }
+  html:not([data-settled]) .page-enter > * > :nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+  html:not([data-settled]) .page-enter > * > :nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+  html:not([data-settled]) .page-enter > * > :nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+  html:not([data-settled]) .page-enter > * > :nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
 
   .sheet-enter { animation: sheet-in var(--duration-slow) var(--ease-out) both; }
-  .ring-draw { animation: ring-draw 900ms var(--ease-out) backwards; }
-  .bar-grow { transform-origin: bottom; animation: bar-grow 600ms var(--ease-out) backwards; }
+  html:not([data-settled]) .ring-draw { animation: ring-draw 900ms var(--ease-out) backwards; }
+  .bar-grow { transform-origin: bottom; }
+  html:not([data-settled]) .bar-grow { animation: bar-grow 600ms var(--ease-out) backwards; }
   .scrim-enter { animation: scrim-in var(--duration-base) var(--ease-out) both; }
 
   /* Feedback under a finger: a pressed control shrinks a little and springs back. */

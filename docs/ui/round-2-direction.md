@@ -268,6 +268,12 @@ The rules never forbade them; round 3 makes them deliberate:
   - Cards show a progress bar, the time placed and how long ago. Accept, Reject and the next-step buttons are unchanged.
   - Two columns on a tablet held upright, four from 1024 px.
 
+### Fixed after the first review (19 December 2026, at 768 px)
+
+- **The Orders board faded every 8 seconds.** Its `AutoRefresh` could mount the page's blocks again, which replayed the rise-in, the ring and the bars. `components/PageSettle.tsx` now marks `<html data-settled>` once the entrance motion is over and clears the mark only on a navigation, and the entrance classes apply only while unsettled. A 22-second screencast of the board at 768 px showed its contrast steady across two refreshes.
+- **The hero photo box was empty in portrait.** The image now loads eagerly (`loading="eager"`, as Next 16's image docs advise for a hero). The first capture had also caught the photo route still compiling in development.
+- **Ring captions wrapped one word per line.** The rings and the hour bars sit side by side only from 1024 px; on a tablet held upright each takes the full width.
+
 ### Left out, and why
 
 - **Floating pill tab bar at the bottom.** The tablet already has a floating rail, so a second navigation would repeat it. A dark dock would also be a second dark surface on every page, beside the one feature panel the owner allowed. That would need its own decision.
