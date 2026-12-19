@@ -59,19 +59,22 @@ export function SectionHeader({
 
 interface CardProps {
   children: React.ReactNode;
-  /** `surface` sits on white; `outline` is white with a line; `ink` is the live state. */
-  tone?: "surface" | "outline" | "brand" | "ink";
+  /**
+   * `surface` sits on white; `outline` is white with a line; `raised` is a white card on the grey
+   * page (round 2); `ink` is the live state.
+   */
+  tone?: "surface" | "outline" | "raised" | "brand" | "ink";
   onPress?: () => void;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-const CARD_BG = { surface: color.surface, outline: color.canvas, brand: color.brandSoft, ink: color.ink } as const;
+const CARD_BG = { surface: color.surface, outline: color.canvas, raised: color.canvas, brand: color.brandSoft, ink: color.ink } as const;
 
 /** A grouped block. Pressable when it has `onPress`, with a press state. */
 export function Card({ children, tone = "surface", onPress, accessibilityLabel, style, testID }: CardProps) {
-  const base = [styles.card, { backgroundColor: CARD_BG[tone] }, tone === "outline" && styles.cardOutline];
+  const base = [styles.card, { backgroundColor: CARD_BG[tone] }, tone === "outline" && styles.cardOutline, tone === "raised" && styles.cardRaised];
   if (!onPress) return <View testID={testID} style={[...base, style]}>{children}</View>;
   return (
     <Pressable
@@ -227,6 +230,7 @@ const styles = StyleSheet.create({
   sectionActionText: { fontSize: 14, fontWeight: "700", color: color.brand },
   card: { borderRadius: radius.lg, padding: space.lg },
   cardOutline: { borderWidth: 1, borderColor: color.line },
+  cardRaised: { borderRadius: radius.xl, padding: space.xl, ...shadow.card },
   cardPressed: { opacity: 0.92, transform: [{ scale: 0.99 }] },
   row: {
     flexDirection: "row",
@@ -259,8 +263,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     paddingTop: space.md,
     backgroundColor: color.canvas,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.line,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
     ...shadow.raised,
   },
   bottomNote: { textAlign: "center", marginTop: space.sm },

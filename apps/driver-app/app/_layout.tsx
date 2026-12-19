@@ -47,7 +47,7 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Event trip",
-          headerStyle: { backgroundColor: color.canvas },
+          headerStyle: { backgroundColor: color.surface },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
           headerBackButtonDisplayMode: "minimal",
@@ -59,7 +59,7 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Documents and fees",
-          headerStyle: { backgroundColor: color.canvas },
+          headerStyle: { backgroundColor: color.surface },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
           headerBackButtonDisplayMode: "minimal",
@@ -71,7 +71,7 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Delivery",
-          headerStyle: { backgroundColor: color.canvas },
+          headerStyle: { backgroundColor: color.surface },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
           headerBackButtonDisplayMode: "minimal",
@@ -83,7 +83,7 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Report a problem",
-          headerStyle: { backgroundColor: color.canvas },
+          headerStyle: { backgroundColor: color.surface },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
           headerBackButtonDisplayMode: "minimal",

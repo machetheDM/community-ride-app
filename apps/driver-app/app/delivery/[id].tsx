@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Alert, Banner, Button, EmptyState, IconButton, KeyValue, Skeleton } from "@/components/ui";
+import { Alert, Banner, Button, EmptyState, IconButton, KeyValue, Rise, RouteCard, Skeleton, SlideUp } from "@/components/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api, openNavigation } from "@/lib/request";
 import { orderFeeSum } from "@/lib/delivery-fee";
-import { color, radius, space, type, rands } from "@/constants/theme";
+import { color, radius, space, type, rands, shadow } from "@/constants/theme";
 /** The order as its assigned rider sees it (GET /api/orders/{id}). */
 interface RiderOrder {
   id: string;
@@ -138,62 +137,59 @@ export default function RiderDeliveryScreen() {
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.stageBar}>
+          <Rise index={0} style={styles.stageBar}>
             <Text style={styles.stageTitle}>{stage.title}</Text>
             <Text style={styles.stageHint}>{stage.hint}</Text>
-          </View>
+          </Rise>
 
-          {/* Collect from */}
-          <View style={styles.card}>
-            <Text style={styles.label}>Collect from</Text>
-            <Text style={styles.cardTitle}>{order.store.name}</Text>
-            <Text style={styles.muted}>
-              {order.store.complex ? `${order.store.complex} · ` : ""}{order.store.address}
-            </Text>
-            {isActive ? (
-              <Text style={[styles.storeStage, order.status === "READY_FOR_PICKUP" && styles.storeStageReady]}>
-                {STORE_STAGE[order.status] ?? order.status}
-              </Text>
-            ) : null}
-            {toStore ? (
-              <Button
-                title="Navigate to the store"
-                icon="navigate"
-                variant="outline"
-                size="md"
-                style={styles.inCard}
-                onPress={() => openNavigation({ lat: order.store.lat, lng: order.store.lng, label: order.store.address })}
-              />
-            ) : null}
-          </View>
-
-          {/* Deliver to */}
-          <View style={styles.card}>
-            <Text style={styles.label}>Deliver to</Text>
-            <View style={styles.customerRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle}>{order.customer.name}</Text>
-                <Text style={styles.muted}>{order.deliveryAddress}</Text>
-              </View>
-              {order.customer.phone ? (
-                <IconButton icon="call" label="Call the customer" variant="ink" onPress={() => Linking.openURL(`tel:${order.customer.phone}`)} />
+          {/* From the store to the customer, with the step that matters now. */}
+          <Rise index={1}>
+            <RouteCard
+              from={{
+                label: "Collect from",
+                title: order.store.name,
+                detail: `${order.store.complex ? `${order.store.complex} · ` : ""}${order.store.address}`,
+              }}
+              to={{ label: "Deliver to", title: order.customer.name, detail: order.deliveryAddress }}
+            >
+              {isActive ? (
+                <Text style={[styles.storeStage, order.status === "READY_FOR_PICKUP" && styles.storeStageReady]}>
+                  {STORE_STAGE[order.status] ?? order.status}
+                </Text>
               ) : null}
-            </View>
-            {order.notes ? <Text style={styles.notes}>Note: {order.notes}</Text> : null}
-            {status === "PICKED_UP" || status === "EN_ROUTE" ? (
-              <Button
-                title="Navigate to the customer"
-                icon="navigate"
-                variant="outline"
-                size="md"
-                style={styles.inCard}
-                onPress={() => openNavigation({ lat: order.deliveryLat, lng: order.deliveryLng, label: order.deliveryAddress })}
-              />
-            ) : null}
-          </View>
+              {order.notes ? <Text style={styles.notes}>Note: {order.notes}</Text> : null}
+              <View style={styles.routeActions}>
+                {toStore ? (
+                  <Button
+                    title="Navigate to the store"
+                    icon="navigate"
+                    variant="outline"
+                    size="md"
+                    fullWidth={false}
+                    style={{ flex: 1 }}
+                    onPress={() => openNavigation({ lat: order.store.lat, lng: order.store.lng, label: order.store.address })}
+                  />
+                ) : null}
+                {status === "PICKED_UP" || status === "EN_ROUTE" ? (
+                  <Button
+                    title="Navigate to the customer"
+                    icon="navigate"
+                    variant="outline"
+                    size="md"
+                    fullWidth={false}
+                    style={{ flex: 1 }}
+                    onPress={() => openNavigation({ lat: order.deliveryLat, lng: order.deliveryLng, label: order.deliveryAddress })}
+                  />
+                ) : null}
+                {order.customer.phone ? (
+                  <IconButton icon="call" label="Call the customer" variant="filled" onPress={() => Linking.openURL(`tel:${order.customer.phone}`)} />
+                ) : null}
+              </View>
+            </RouteCard>
+          </Rise>
 
           {/* What is in the bag */}
-          <View style={styles.card}>
+          <Rise index={2} style={styles.card}>
             <Text style={styles.label}>Order</Text>
             {order.items.map((item) => (
               <Text key={item.id} style={styles.item}>
@@ -211,7 +207,7 @@ export default function RiderDeliveryScreen() {
                 <Text style={[type.caption, { color: color.muted }]}>{orderFeeSum(order)}</Text>
               ) : null}
             </View>
-          </View>
+          </Rise>
 
           {message ? (
             <Banner tone="danger" title="That did not go through" body={message} />
@@ -234,7 +230,7 @@ export default function RiderDeliveryScreen() {
           ) : null}
 
           {status === "EN_ROUTE" ? (
-            <View style={styles.card}>
+            <SlideUp style={styles.card}>
               <Text style={styles.label}>Customer's code</Text>
               <Text style={styles.muted}>
                 The customer has a 4-digit code in their app. Ask for it at the door; the delivery cannot be completed
@@ -258,7 +254,7 @@ export default function RiderDeliveryScreen() {
                 disabled={code.length !== 4}
                 onPress={() => move({ status: "DELIVERED", handoverCode: code })}
               />
-            </View>
+            </SlideUp>
           ) : null}
 
           {/* Something went wrong on the road */}
@@ -305,13 +301,13 @@ export default function RiderDeliveryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   scroll: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
-  stageBar: { backgroundColor: color.ink, borderRadius: radius.lg, padding: space.lg, gap: space.xs },
+  stageBar: { backgroundColor: color.ink, borderRadius: radius.xl, padding: space.xl, gap: space.xs },
   stageTitle: { ...type.title, fontSize: 20, color: color.onInk },
   stageHint: { ...type.body, fontSize: 14, color: color.onInkMuted },
   card: {
-    backgroundColor: color.canvas, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, padding: space.lg, gap: space.sm,
+    backgroundColor: color.canvas, borderRadius: radius.xl, padding: space.xl, gap: space.sm, ...shadow.card,
   },
   label: { ...type.overline },
   cardTitle: { ...type.heading },
@@ -319,7 +315,7 @@ const styles = StyleSheet.create({
   storeStage: { ...type.label, color: color.warn, marginTop: space.xs },
   storeStageReady: { color: color.brand },
   inCard: { marginTop: space.sm },
-  customerRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+  routeActions: { flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" },
   notes: { ...type.body, fontSize: 14, backgroundColor: color.warnSoft, color: color.ink, padding: space.md, borderRadius: radius.md },
   item: { ...type.body, color: color.ink },
   totalRow: { marginTop: space.xs, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: color.line },

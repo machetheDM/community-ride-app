@@ -6,8 +6,8 @@ import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 
-import { color, radius, size, space, type } from "@/constants/theme";
-import { Badge, EmptyState, PageTitle, SkeletonList } from "@/components/ui";
+import { color, radius, size, space, type, shadow } from "@/constants/theme";
+import { Badge, EmptyState, PageTitle, Rise, SkeletonList } from "@/components/ui";
 const CATEGORIES = ["All", "Food", "Grocery", "Pharmacy", "Fashion", "Hardware"];
 
 interface Store {
@@ -58,7 +58,8 @@ export default function StoresScreen() {
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
   }, [search, activeCategory, fetchStores]);
 
-  const renderStore = ({ item }: { item: Store }) => (
+  const renderStore = ({ item, index }: { item: Store; index: number }) => (
+    <Rise index={Math.min(index, 6)}>
     <Pressable
       style={({ pressed }) => [styles.card, pressed && { backgroundColor: color.surface }]}
       onPress={() => router.push({ pathname: "/store/[id]", params: { id: item.id } })}
@@ -100,6 +101,7 @@ export default function StoresScreen() {
         </View>
       )}
     </Pressable>
+    </Rise>
   );
 
   return (
@@ -170,26 +172,26 @@ export default function StoresScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   header: { paddingHorizontal: space.xl, paddingBottom: space.sm },
   searchBar: {
-    flexDirection: "row", alignItems: "center", backgroundColor: color.surface,
-    borderRadius: radius.md, paddingLeft: space.lg, height: size.field, gap: space.sm,
+    flexDirection: "row", alignItems: "center", backgroundColor: color.canvas,
+    borderRadius: radius.pill, paddingLeft: space.lg, height: size.field, gap: space.sm, ...shadow.card,
   },
   searchInput: { flex: 1, color: color.ink, fontSize: 16, height: size.field },
   clear: { width: size.touch, height: size.touch, alignItems: "center", justifyContent: "center" },
   catScroll: { flexGrow: 0 },
   categories: { paddingHorizontal: space.xl, paddingVertical: space.sm, gap: space.sm },
   catChip: {
-    paddingHorizontal: space.lg, height: 40, justifyContent: "center", borderRadius: radius.pill,
-    backgroundColor: color.surface,
+    paddingHorizontal: space.lg, height: 44, justifyContent: "center", borderRadius: radius.pill,
+    backgroundColor: color.canvas,
   },
   catChipActive: { backgroundColor: color.ink },
   catText: { fontSize: 14, color: color.ink2, fontWeight: "600" },
   catTextActive: { color: color.onInk, fontWeight: "700" },
   card: {
     marginHorizontal: space.xl, marginTop: space.md, backgroundColor: color.canvas,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, padding: space.lg, gap: space.md,
+    borderRadius: radius.xl, padding: space.lg, gap: space.md, ...shadow.card,
   },
   cardHeader: { flexDirection: "row", gap: space.md },
   logo: {

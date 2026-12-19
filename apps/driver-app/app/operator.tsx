@@ -5,7 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { DOCUMENT_LABELS, sastDateTime } from "@/lib/group-trips";
 
-import { color } from "@/constants/theme";
+import { color, shadow, radius, space } from "@/constants/theme";
 interface OperatorDocument {
   kind: string;
   referenceLast4: string;
@@ -177,9 +177,9 @@ export default function OperatorScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.canvas },
-  card: { backgroundColor: color.surface, borderRadius: 14, padding: 16, marginBottom: 16 },
+  container: { flex: 1, backgroundColor: color.surface },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.surface },
+  card: { backgroundColor: color.canvas, borderRadius: radius.xl, padding: space.xl, marginBottom: space.lg, ...shadow.card },
   cardTitle: { color: color.ink, fontWeight: "700", fontSize: 16 },
   label: { color: color.muted, fontSize: 11, textTransform: "uppercase", fontWeight: "700" },
   owed: { color: color.ink, fontSize: 32, fontWeight: "900", marginVertical: 4 },

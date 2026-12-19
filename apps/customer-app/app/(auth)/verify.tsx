@@ -8,7 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 
-import { color } from "@/constants/theme";
+import { color, radius } from "@/constants/theme";
 const OTP_LENGTH = 6;
 
 export default function VerifyScreen() {
@@ -162,9 +162,9 @@ export default function VerifyScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   inner: { flex: 1, paddingHorizontal: 24, paddingTop: 16, gap: 28 },
-  back: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   top: { alignItems: "center", gap: 10 },
   icon: {
     width: 60, height: 60, borderRadius: 18,
@@ -183,18 +183,18 @@ const styles = StyleSheet.create({
   otpRow: { flexDirection: "row", justifyContent: "center", gap: 10 },
   otpCell: {
     width: 48, height: 56, borderRadius: 12, borderWidth: 1.5,
-    borderColor: color.line, backgroundColor: color.surface,
+    borderColor: color.line, backgroundColor: color.canvas,
     color: color.ink, fontSize: 22, fontWeight: "700", textAlign: "center",
   },
   otpCellFilled: { borderColor: color.ink },
   btn: {
-    backgroundColor: color.ink, borderRadius: 12, paddingVertical: 15,
+    backgroundColor: color.ink, borderRadius: radius.pill, paddingVertical: 16,
     alignItems: "center", justifyContent: "center",
   },
   btnDisabled: { opacity: 0.6 },
   btnText: { fontSize: 16, fontWeight: "700", color: color.onInk },
   resendRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6 },
   resendLabel: { fontSize: 13, color: color.muted },
-  timer: { fontSize: 13, color: color.subtle },
+  timer: { fontSize: 13, color: color.muted },
   resendBtn: { fontSize: 13, color: color.brand, fontWeight: "700" },
 });

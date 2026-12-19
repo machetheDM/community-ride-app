@@ -7,8 +7,8 @@ import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { api, sastDateTime } from "@/lib/request";
 import { TRIP_STATUS, type MyTrip } from "@/lib/trips";
-import { color, radius, space, type, rands } from "@/constants/theme";
-import { Badge, EmptyState, ErrorState, PageTitle, SectionHeader, Skeleton } from "@/components/ui";
+import { color, radius, space, type, rands, shadow } from "@/constants/theme";
+import { Badge, EmptyState, ErrorState, PageTitle, Rise, SectionHeader, Skeleton } from "@/components/ui";
 
 /** An upcoming event (GET /api/events). */
 interface PublicEvent {
@@ -125,7 +125,8 @@ export default function EventsScreen() {
             />
           )
         }
-        renderItem={({ item }) => (
+        renderItem={({ item, index }) => (
+          <Rise index={Math.min(index, 6)}>
           <Pressable
             style={({ pressed }) => [styles.eventCard, styles.cardsItem, pressed && styles.pressed]}
             onPress={() => router.push({ pathname: "/event/[slug]", params: { slug: item.slug } } as never)}
@@ -153,6 +154,7 @@ export default function EventsScreen() {
             </View>
             <Ionicons name="chevron-forward" size={18} color={color.subtle} />
           </Pressable>
+          </Rise>
         )}
       />
     </SafeAreaView>
@@ -160,7 +162,7 @@ export default function EventsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   list: { paddingBottom: space.xxxl },
   sectionTight: { marginTop: space.xl },
   cards: { paddingHorizontal: space.xl, gap: space.md },
@@ -169,19 +171,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    backgroundColor: color.surface,
-    borderRadius: radius.lg,
+    backgroundColor: color.canvas,
+    borderRadius: radius.xl,
     padding: space.lg,
+    ...shadow.card,
   },
   eventCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.lg,
     backgroundColor: color.canvas,
-    borderWidth: 1,
-    borderColor: color.line,
-    borderRadius: radius.lg,
-    padding: space.md,
+    borderRadius: radius.xl,
+    padding: space.md, ...shadow.card,
   },
   pressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   poster: { width: 76, height: 100, borderRadius: radius.md, backgroundColor: color.sunken },

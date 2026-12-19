@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Pressable, ScrollView } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { api } from "@/lib/request";
-import { color, radius, rands, space, type } from "@/constants/theme";
+import { color, radius, rands, space, type, shadow } from "@/constants/theme";
 import { Badge, Card, SectionHeader, Skeleton } from "@/components/ui";
 
 /**
@@ -129,7 +129,7 @@ export function Suggestions({ token, refreshKey }: { token: string | null; refre
       {ride && forYou?.rideToWork ? (
         <View style={styles.block}>
           <Card
-            tone="surface"
+            tone="raised"
             style={styles.rideCard}
             onPress={() =>
               router.push({
@@ -200,7 +200,7 @@ export function Suggestions({ token, refreshKey }: { token: string | null; refre
       ) : null}
 
       {forYou && !forYou.marketingConsent ? (
-        <Card tone="surface" style={styles.invite} onPress={() => router.push("/(tabs)/profile" as never)} testID="suggestions-invite">
+        <Card tone="raised" style={styles.invite} onPress={() => router.push("/(tabs)/profile" as never)} testID="suggestions-invite">
           <View style={{ flex: 1, gap: space.xs }}>
             <Badge label="Off" tone="neutral" />
             <Text style={type.heading}>Reminders and suggestions</Text>
@@ -222,9 +222,10 @@ const styles = StyleSheet.create({
     width: 168,
     minHeight: 104,
     padding: space.md,
-    borderRadius: radius.lg,
-    backgroundColor: color.surface,
+    borderRadius: radius.xl,
+    backgroundColor: color.canvas,
     justifyContent: "space-between",
+    ...shadow.card,
   },
   itemName: { fontSize: 15, fontWeight: "700", color: color.ink },
   itemStore: { ...type.caption, marginTop: 2 },

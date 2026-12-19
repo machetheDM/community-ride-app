@@ -6,8 +6,8 @@ import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
-import { color, radius, size, space, type } from "@/constants/theme";
-import { Badge, Banner, Card, FadeIn, PulseDot, SectionHeader, Skeleton } from "@/components/ui";
+import { color, radius, shadow, size, space, type } from "@/constants/theme";
+import { Badge, Banner, Card, PulseDot, Rise, SectionHeader, Skeleton, SlideUp } from "@/components/ui";
 import { Suggestions } from "@/components/Suggestions";
 
 /** What the app does, in the order people use it: a ride first, then food, shops and events. */
@@ -103,10 +103,13 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
+        <Rise index={0}>
         <Text style={styles.hello} accessibilityRole="header">
           {firstName ? `Hi ${firstName},\nwhere to?` : "Where to?"}
         </Text>
+        </Rise>
 
+        <Rise index={1}>
         <Pressable
           style={({ pressed }) => [styles.whereTo, pressed && { backgroundColor: color.sunken }]}
           onPress={() => router.push("/ride/book" as never)}
@@ -119,6 +122,7 @@ export default function HomeScreen() {
           <Text style={styles.whereToText}>Where to?</Text>
           <Ionicons name="arrow-forward" size={20} color={color.ink} />
         </Pressable>
+        </Rise>
 
         {failed ? (
           <Banner
@@ -130,7 +134,7 @@ export default function HomeScreen() {
         ) : null}
 
         {activeRide && (
-          <FadeIn>
+          <SlideUp>
             <Card
               tone="ink"
               style={styles.liveCard}
@@ -145,10 +149,10 @@ export default function HomeScreen() {
               </View>
               <Ionicons name="chevron-forward" size={20} color={color.onInk} />
             </Card>
-          </FadeIn>
+          </SlideUp>
         )}
 
-        <View style={styles.services}>
+        <Rise index={2} style={styles.services}>
           {SERVICES.map((s) => (
             <Pressable
               key={s.id}
@@ -157,15 +161,18 @@ export default function HomeScreen() {
               accessibilityRole="button"
               accessibilityLabel={`${s.label}. ${s.hint}`}
             >
-              <Ionicons name={s.icon as never} size={26} color={color.ink} />
+              <View style={styles.serviceIcon}>
+                <Ionicons name={s.icon as never} size={22} color={color.ink} />
+              </View>
               <View>
                 <Text style={styles.serviceLabel}>{s.label}</Text>
                 <Text style={styles.serviceHint} numberOfLines={1}>{s.hint}</Text>
               </View>
             </Pressable>
           ))}
-        </View>
+        </Rise>
 
+        <Rise index={3}>
         <Card tone="brand" style={styles.eventsCard} onPress={() => router.push("/(tabs)/events" as never)}>
           <View style={{ flex: 1 }}>
             <Text style={styles.eventsOverline}>Group trips</Text>
@@ -176,6 +183,7 @@ export default function HomeScreen() {
             <Ionicons name="arrow-forward" size={20} color={color.onInk} />
           </View>
         </Card>
+        </Rise>
 
         <Suggestions token={token} refreshKey={refreshKey} />
 
@@ -224,7 +232,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -247,18 +255,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    backgroundColor: color.surface,
+    backgroundColor: color.canvas,
     marginHorizontal: space.xl,
     marginTop: space.xl,
     paddingHorizontal: space.sm,
     paddingRight: space.lg,
-    height: 60,
-    borderRadius: radius.lg,
+    height: 64,
+    borderRadius: radius.pill,
+    ...shadow.card,
   },
   whereToIcon: {
-    width: size.touch,
-    height: size.touch,
-    borderRadius: radius.md,
+    width: size.touch + 4,
+    height: size.touch + 4,
+    borderRadius: radius.pill,
     backgroundColor: color.ink,
     alignItems: "center",
     justifyContent: "center",
@@ -280,12 +289,21 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     gap: space.md,
     padding: space.lg,
-    minHeight: 104,
-    borderRadius: radius.lg,
-    backgroundColor: color.surface,
+    minHeight: 120,
+    borderRadius: radius.xl,
+    backgroundColor: color.canvas,
     justifyContent: "space-between",
+    ...shadow.card,
   },
   servicePressed: { backgroundColor: color.sunken, transform: [{ scale: 0.98 }] },
+  serviceIcon: {
+    width: size.touch,
+    height: size.touch,
+    borderRadius: size.touch / 2,
+    backgroundColor: color.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   serviceLabel: { fontSize: 16, fontWeight: "800", color: color.ink },
   serviceHint: { ...type.caption, marginTop: 2 },
   eventsCard: {
@@ -295,6 +313,7 @@ const styles = StyleSheet.create({
     marginHorizontal: space.xl,
     marginTop: space.lg,
     padding: space.xl,
+    borderRadius: radius.xl,
   },
   eventsOverline: { ...type.overline, color: color.brand },
   eventsTitle: { ...type.title, marginTop: space.xs },
@@ -312,8 +331,8 @@ const styles = StyleSheet.create({
   storeCard: { width: 176 },
   storeArt: {
     height: 112,
-    borderRadius: radius.lg,
-    backgroundColor: color.sunken,
+    borderRadius: radius.xl,
+    backgroundColor: color.canvas,
     alignItems: "center",
     justifyContent: "center",
   },

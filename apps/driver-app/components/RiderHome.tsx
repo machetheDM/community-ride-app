@@ -273,7 +273,7 @@ export function RiderHome() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   scroll: { paddingBottom: space.xxxl },
   inset: { marginHorizontal: space.xl },
   offline: { marginTop: space.lg },

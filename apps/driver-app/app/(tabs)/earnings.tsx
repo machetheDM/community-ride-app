@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
-import { color, radius, space, type } from "@/constants/theme";
+import { color, radius, space, type, shadow } from "@/constants/theme";
 
 interface Ride {
   id: string;
@@ -146,7 +146,7 @@ export default function EarningsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   title: { ...type.title, paddingHorizontal: space.xl, paddingTop: space.lg },
   hero: { paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.lg },
   heroLabel: type.label,
@@ -154,9 +154,10 @@ const styles = StyleSheet.create({
   heroSub: { ...type.body, color: color.muted },
   list: {
     marginHorizontal: space.xl,
-    borderRadius: radius.md,
-    backgroundColor: color.surface,
+    borderRadius: radius.xl,
+    backgroundColor: color.canvas,
     paddingHorizontal: space.lg,
+    ...shadow.card,
   },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: space.lg },
   rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
@@ -170,9 +171,9 @@ const styles = StyleSheet.create({
     marginHorizontal: space.xl,
     marginTop: space.lg,
     padding: space.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: color.line,
+    borderRadius: radius.xl,
+    backgroundColor: color.canvas,
+    ...shadow.card,
   },
   owedLabel: type.label,
   owedAmount: { fontSize: 24, fontWeight: "800", color: color.ink, marginTop: 2 },

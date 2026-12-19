@@ -8,8 +8,8 @@ import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { orderFeeSum } from "@/lib/delivery-fee";
-import { color, radius, space, type, rands } from "@/constants/theme";
-import { Button, EmptyState, FadeIn, KeyValue, Skeleton, Alert } from "@/components/ui";
+import { color, radius, shadow, space, type, rands } from "@/constants/theme";
+import { Button, EmptyState, KeyValue, Skeleton, Alert, Rise, RouteCard, SlideUp } from "@/components/ui";
 
 /** The order as its customer sees it (GET /api/orders/{id}). */
 interface CustomerOrder {
@@ -145,9 +145,10 @@ export default function OrderScreen() {
     return (
       <SafeAreaView style={styles.container} edges={["bottom"]}>
         <View style={styles.scroll} accessibilityLabel="Loading your order" accessibilityRole="progressbar">
-          <Skeleton height={76} rounded={radius.lg} />
-          <Skeleton height={190} rounded={radius.lg} />
-          <Skeleton height={140} rounded={radius.lg} />
+          <Skeleton height={76} rounded={radius.xl} />
+          <Skeleton height={150} rounded={radius.xl} />
+          <Skeleton height={190} rounded={radius.xl} />
+          <Skeleton height={140} rounded={radius.xl} />
         </View>
       </SafeAreaView>
     );
@@ -179,18 +180,26 @@ export default function OrderScreen() {
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={[styles.statusBar, cancelled && styles.statusBarOff]}>
+        <Rise index={0} style={[styles.statusBar, cancelled && styles.statusBarOff]}>
           <Text style={[styles.statusTitle, cancelled && styles.statusTitleOff]}>{headline(order)}</Text>
           <Text style={styles.muted}>
             {order.store.name}
             {order.store.complex ? ` · ${order.store.complex}` : ""}
           </Text>
           {cancelled && order.cancelReason ? <Text style={styles.muted}>Reason: {order.cancelReason}</Text> : null}
-        </View>
+        </Rise>
+
+        {/* The trip at a glance: from the store to the customer's door. */}
+        <Rise index={1}>
+          <RouteCard
+            from={{ label: "From the store", title: order.store.name, detail: order.store.complex ?? order.store.address }}
+            to={{ label: "To you", title: "Your address", detail: order.deliveryAddress }}
+          />
+        </Rise>
 
         {/* The code: what the rider needs from you at the door. */}
         {delivery?.handoverCode ? (
-          <FadeIn style={styles.codeCard}>
+          <SlideUp style={styles.codeCard}>
             <Text style={[styles.label, { color: color.onInkMuted }]}>Your delivery code</Text>
             <Text style={styles.code} testID="handover-code">
               {delivery.handoverCode.split("").join(" ")}
@@ -199,21 +208,21 @@ export default function OrderScreen() {
               Give this code to the rider when your order is in your hands. They cannot mark it delivered without it,
               so do not share it before then.
             </Text>
-          </FadeIn>
+          </SlideUp>
         ) : null}
 
         {/* Where the rider is, once they have the order. */}
         {riderAt && dropoff ? (
-          <View style={styles.mapCard}>
+          <Rise index={2} style={styles.mapCard}>
             <RouteMap style={styles.map} pickup={riderAt} dropoff={dropoff} driver={riderAt} />
             <Text style={styles.mapNote}>
               About {kmBetween(riderAt, dropoff).toFixed(1)} km away, in a straight line
             </Text>
-          </View>
+          </Rise>
         ) : null}
 
         {rider ? (
-          <View style={styles.card}>
+          <Rise index={3} style={styles.card}>
             <Text style={styles.label}>Your rider</Text>
             <View style={styles.riderRow}>
               <View style={styles.avatar}>
@@ -228,11 +237,11 @@ export default function OrderScreen() {
                 ) : null}
               </View>
             </View>
-          </View>
+          </Rise>
         ) : null}
 
         {!cancelled ? (
-          <View style={styles.card}>
+          <Rise index={4} style={styles.card}>
             <Text style={styles.label}>Progress</Text>
             {STEPS.map((step, index) => {
               const done = stepIndex > index || order.status === "DELIVERED";
@@ -252,10 +261,10 @@ export default function OrderScreen() {
                 </View>
               );
             })}
-          </View>
+          </Rise>
         ) : null}
 
-        <View style={styles.card}>
+        <Rise index={5} style={styles.card}>
           <Text style={styles.label}>Order</Text>
           {order.items.map((item) => (
             <KeyValue key={item.id} label={`${item.quantity} × ${item.product.name}`} value={rands(item.totalPrice)} />
@@ -268,8 +277,7 @@ export default function OrderScreen() {
           <Text style={styles.muted}>
             {order.paymentMethod === "CASH" ? "Pay the rider in cash" : `Paid by ${order.paymentMethod.toLowerCase()}`}
           </Text>
-          <Text style={styles.muted}>To: {order.deliveryAddress}</Text>
-        </View>
+        </Rise>
 
         {order.status === "PENDING" ? (
           <Button title="Cancel order" variant="danger" onPress={cancel} loading={cancelling} />
@@ -280,22 +288,19 @@ export default function OrderScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   scroll: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
-  statusBar: { backgroundColor: color.brandSoft, borderRadius: radius.lg, padding: space.lg, gap: space.xs },
+  statusBar: { backgroundColor: color.brandSoft, borderRadius: radius.xl, padding: space.xl, gap: space.xs },
   statusBarOff: { backgroundColor: color.dangerSoft },
   statusTitle: { ...type.title, fontSize: 20, color: color.brand },
   statusTitleOff: { color: color.danger },
-  card: {
-    backgroundColor: color.canvas, borderRadius: radius.lg, borderWidth: 1, borderColor: color.line,
-    padding: space.lg, gap: space.sm,
-  },
-  codeCard: { backgroundColor: color.ink, borderRadius: radius.lg, padding: space.xl, gap: space.sm, alignItems: "center" },
+  card: { backgroundColor: color.canvas, borderRadius: radius.xl, padding: space.xl, gap: space.sm, ...shadow.card },
+  codeCard: { backgroundColor: color.ink, borderRadius: radius.xl, padding: space.xl, gap: space.sm, alignItems: "center", ...shadow.float },
   code: { fontSize: 44, fontWeight: "800", color: color.onInk, letterSpacing: 8, fontVariant: ["tabular-nums"] },
   label: { ...type.overline },
   cardTitle: { ...type.heading },
   muted: { ...type.body, fontSize: 14, color: color.muted },
-  mapCard: { borderRadius: radius.lg, overflow: "hidden", borderWidth: 1, borderColor: color.line, backgroundColor: color.surface },
+  mapCard: { borderRadius: radius.xl, overflow: "hidden", backgroundColor: color.canvas, ...shadow.card },
   map: { height: 200 },
   mapNote: { ...type.label, color: color.ink2, padding: space.md },
   riderRow: { flexDirection: "row", alignItems: "center", gap: space.md, marginTop: space.xs },

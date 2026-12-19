@@ -8,7 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { sastDateTime, type OperatorTrip, type Standing, type TripOffer } from "@/lib/group-trips";
 
-import { color } from "@/constants/theme";
+import { color, shadow, radius, space } from "@/constants/theme";
 /**
  * Group trips to events, for drivers (docs/PLAN.md 3.6, 3.7).
  *
@@ -188,7 +188,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   title: { color: color.ink, fontSize: 26, fontWeight: "800" },
   link: { flexDirection: "row", gap: 6, alignItems: "center" },
@@ -196,7 +196,7 @@ const styles = StyleSheet.create({
   warning: { flexDirection: "row", gap: 10, backgroundColor: color.warnSoft, borderRadius: 12, padding: 14, marginTop: 16 },
   warningText: { color: color.warn, flex: 1, lineHeight: 20 },
   section: { color: color.ink2, fontWeight: "700", fontSize: 13, textTransform: "uppercase", marginTop: 20, marginBottom: 8 },
-  card: { backgroundColor: color.surface, borderRadius: 14, padding: 14, marginBottom: 10 },
+  card: { backgroundColor: color.canvas, borderRadius: radius.xl, padding: space.lg, marginBottom: space.md, ...shadow.card },
   cardTitle: { color: color.ink, fontWeight: "700", fontSize: 16 },
   muted: { color: color.muted, fontSize: 13, marginTop: 2 },
   badge: { fontWeight: "700", fontSize: 12, marginTop: 8 },

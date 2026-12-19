@@ -1,11 +1,11 @@
 import { useCallback, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
-import { color, radius, space, type, rands } from "@/constants/theme";
-import { Badge, EmptyState, ErrorState, PageTitle, SkeletonList } from "@/components/ui";
+import { color, radius, shadow, space, type, rands } from "@/constants/theme";
+import { Badge, EmptyState, ErrorState, PageTitle, PressScale, Rise, SkeletonList } from "@/components/ui";
 
 /** A ride as GET /api/rides lists it for its driver. */
 interface Ride {
@@ -142,9 +142,10 @@ export default function HistoryScreen() {
               />
             )
           }
-          renderItem={({ item }) => (
-            <Pressable
-              style={({ pressed }) => [styles.row, pressed && { backgroundColor: color.surface }]}
+          renderItem={({ item, index }) => (
+            <Rise index={Math.min(index, 6)}>
+            <PressScale
+              style={styles.row}
               onPress={item.open}
               accessibilityRole="button"
               accessibilityLabel={`${item.title}. ${item.status.label}. ${item.when}${item.amount ? `. ${item.amount}` : ""}`}
@@ -158,7 +159,8 @@ export default function HistoryScreen() {
                 </View>
               </View>
               {item.amount ? <Text style={type.amount}>{item.amount}</Text> : null}
-            </Pressable>
+            </PressScale>
+            </Rise>
           )}
         />
       )}
@@ -167,16 +169,17 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
     marginHorizontal: space.xl,
-    paddingVertical: space.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: color.line,
-    borderRadius: radius.sm,
+    marginTop: space.md,
+    padding: space.lg,
+    backgroundColor: color.canvas,
+    borderRadius: radius.xl,
+    ...shadow.card,
   },
   meta: { flexDirection: "row", alignItems: "center", gap: space.sm, marginTop: space.xs },
 });

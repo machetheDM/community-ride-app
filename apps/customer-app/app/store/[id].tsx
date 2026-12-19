@@ -9,7 +9,7 @@ import { authFetch } from "@/lib/session";
 import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { DeliveryFeeLine, useDeliveryQuote } from "@/components/DeliveryFeeQuote";
-import { color, radius, size, space, type, rands } from "@/constants/theme";
+import { color, radius, size, space, type, rands, shadow } from "@/constants/theme";
 import {
   Badge, Banner, BottomBar, Button, Divider, EmptyState, Field, KeyValue, Sheet, Skeleton, Alert,
 } from "@/components/ui";
@@ -400,7 +400,7 @@ export default function StoreDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   storeHeader: { padding: space.xl, gap: space.md },
   heroLogo: {
     width: 72, height: 72, borderRadius: radius.lg, backgroundColor: color.brandSoft,
@@ -415,8 +415,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: space.md,
     paddingHorizontal: space.sm,
-    borderRadius: radius.lg,
-    backgroundColor: color.surface,
+    borderRadius: radius.xl,
+    backgroundColor: color.canvas,
+    ...shadow.card,
   },
   fact: { flex: 1, alignItems: "center", gap: 2, paddingHorizontal: space.xs },
   factValue: { ...type.amount, fontSize: 15 },

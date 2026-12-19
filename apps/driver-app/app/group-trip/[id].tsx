@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { Alert } from "@/components/ui";
-import { Ionicons } from "@expo/vector-icons";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, Badge, Banner, Button, Rise, RouteCard, SlideUp } from "@/components/ui";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api, openNavigation } from "@/lib/request";
 import { sastDateTime, type OperatorTrip } from "@/lib/group-trips";
 
-import { color } from "@/constants/theme";
+import { color, radius, shadow, size, space, type } from "@/constants/theme";
 /** A passenger in these states was booked on this trip, so they can be reported (threat model PL-4). */
 const REPORTABLE = ["BOOKED", "BOARDED", "COMPLETED", "NO_SHOW"];
 
@@ -108,58 +107,74 @@ export default function GroupTripScreen() {
   const onBoard = trip.passengerList.filter((p) => p.status === "BOARDED").reduce((n, p) => n + p.seats, 0);
   const left = new Date(trip.departAt).getTime() <= Date.now();
 
-  return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-      <Text style={styles.title}>
-        {trip.direction === "TO_EVENT" ? "To" : "Back from"} {trip.event.title}
-      </Text>
-      <Text style={styles.muted}>
-        Leaves {sastDateTime(trip.departAt)} from {trip.pickupPoint.name}
-      </Text>
+  const toEvent = trip.direction === "TO_EVENT";
+  const pickup = { label: "Pickup", title: trip.pickupPoint.name, detail: trip.pickupPoint.address };
+  const venue = { label: toEvent ? "The event" : "From the event", title: trip.event.title, detail: trip.event.venue };
 
-      <TouchableOpacity
-        style={styles.ghost}
-        onPress={() => openNavigation({ lat: trip.pickupPoint.lat, lng: trip.pickupPoint.lng, label: trip.pickupPoint.address })}
-      >
-        <Ionicons name="navigate" size={18} color={color.brand} />
-        <Text style={styles.ghostText}>Directions to the pickup point</Text>
-      </TouchableOpacity>
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.scroll}>
+      <Rise index={0}>
+        <Text style={styles.title}>
+          {toEvent ? "To" : "Back from"} {trip.event.title}
+        </Text>
+      </Rise>
+
+      <Rise index={1}>
+        <RouteCard
+          from={toEvent ? pickup : venue}
+          to={toEvent ? venue : { ...pickup, label: "Drop-off" }}
+        >
+          <Text style={styles.value}>Leaves {sastDateTime(trip.departAt)} from {trip.pickupPoint.name}</Text>
+          <Button
+            title="Directions to the pickup point"
+            icon="navigate"
+            variant="outline"
+            size="md"
+            onPress={() => openNavigation({ lat: trip.pickupPoint.lat, lng: trip.pickupPoint.lng, label: trip.pickupPoint.address })}
+          />
+        </RouteCard>
+      </Rise>
 
       {trip.status === "COUNTERED" && (
-        <Text style={styles.note}>
-          Your counter of R{trip.counterPricePerSeat} a seat is with the passengers until{" "}
-          {trip.counterExpiresAt ? sastDateTime(trip.counterExpiresAt) : "it lapses"}. The trip is yours if they agree.
-        </Text>
+        <Rise index={2}>
+          <Banner
+            tone="info"
+            title={`Your counter: R${trip.counterPricePerSeat} a seat`}
+            body={`It is with the passengers until ${trip.counterExpiresAt ? sastDateTime(trip.counterExpiresAt) : "it lapses"}. The trip is yours if they agree.`}
+          />
+        </Rise>
       )}
 
-      <View style={styles.card}>
+      <Rise index={3} style={styles.card}>
         <Text style={styles.cardTitle}>
           Passengers · {onBoard} of {trip.seats} seats on board
         </Text>
-        {trip.passengerList.map((p) => (
-          <View key={p.id} style={styles.passenger}>
-            <Text style={styles.value}>
+        {trip.passengerList.map((p, i) => (
+          <View key={p.id} style={[styles.passenger, i === trip.passengerList.length - 1 && { borderBottomWidth: 0 }]}>
+            <Text style={[styles.value, { flex: 1 }]}>
               {p.firstName} · {p.seats} seat{p.seats === 1 ? "" : "s"} · R{p.pricePerSeat}
             </Text>
             <View style={{ alignItems: "flex-end" }}>
-              <Text style={[styles.muted, p.status === "BOARDED" && { color: color.brand }]}>{PASSENGER_STATUS[p.status] ?? p.status}</Text>
+              <Badge label={PASSENGER_STATUS[p.status] ?? p.status} tone={p.status === "BOARDED" ? "brand" : "neutral"} />
               {REPORTABLE.includes(p.status) && (
-                <TouchableOpacity
+                <Pressable
                   onPress={() =>
                     router.push({ pathname: "/report", params: { kind: "trip", id: p.id, side: "OPERATOR", about: p.firstName } } as never)
                   }
+                  accessibilityRole="button"
                   accessibilityLabel={`Report ${p.firstName}`}
+                  style={styles.reportLink}
                 >
-                  <Text style={{ color: color.danger, fontSize: 12, marginTop: 4 }}>Report</Text>
-                </TouchableOpacity>
+                  <Text style={styles.reportText}>Report</Text>
+                </Pressable>
               )}
             </View>
           </View>
         ))}
-      </View>
+      </Rise>
 
       {booked && (
-        <View style={styles.card}>
+        <SlideUp style={styles.card}>
           <Text style={styles.cardTitle}>Board a passenger</Text>
           <Text style={styles.muted}>Type the 4-digit code on their phone.</Text>
           <View style={styles.row}>
@@ -171,59 +186,50 @@ export default function GroupTripScreen() {
               placeholder="0000"
               placeholderTextColor={color.subtle}
               style={styles.codeInput}
+              accessibilityLabel="Passenger's boarding code"
             />
-            <TouchableOpacity style={styles.button} onPress={board} disabled={busy}>
-              <Text style={styles.buttonText}>Board</Text>
-            </TouchableOpacity>
+            <Button title="Board" onPress={board} loading={busy} fullWidth={false} variant="secondary" />
           </View>
-          {message && <Text style={{ color: message.ok ? color.brand : color.danger, marginTop: 8 }}>{message.text}</Text>}
-        </View>
+          {message && <Text style={{ color: message.ok ? color.brand : color.danger, marginTop: space.sm }}>{message.text}</Text>}
+        </SlideUp>
       )}
 
       {booked && (
-        <TouchableOpacity style={[styles.button, { marginTop: 20 }, !left && { opacity: 0.5 }]} onPress={finish} disabled={busy || !left}>
-          <Text style={styles.buttonText}>{left ? "Finish the trip" : "Finish (after departure)"}</Text>
-        </TouchableOpacity>
+        <Rise index={4}>
+          <Button title={left ? "Finish the trip" : "Finish (after departure)"} onPress={finish} disabled={busy || !left} />
+        </Rise>
       )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.canvas, padding: 24 },
-  title: { color: color.ink, fontSize: 22, fontWeight: "800" },
-  muted: { color: color.muted, fontSize: 13, marginTop: 2 },
-  note: { color: color.info, marginTop: 16, lineHeight: 20 },
-  card: { backgroundColor: color.surface, borderRadius: 14, padding: 16, marginTop: 16 },
-  cardTitle: { color: color.ink, fontWeight: "700", fontSize: 16, marginBottom: 6 },
-  passenger: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: color.line },
-  value: { color: color.ink },
-  row: { flexDirection: "row", gap: 8, marginTop: 10, alignItems: "center" },
+  container: { flex: 1, backgroundColor: color.surface },
+  scroll: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.surface, padding: space.xl },
+  title: { ...type.title },
+  muted: { ...type.body, fontSize: 14, color: color.muted, marginTop: 2 },
+  card: { backgroundColor: color.canvas, borderRadius: radius.xl, padding: space.xl, gap: space.xs, ...shadow.card },
+  cardTitle: { ...type.heading, marginBottom: space.xs },
+  passenger: {
+    flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space.md,
+    paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line,
+  },
+  value: { ...type.body, color: color.ink },
+  reportLink: { minHeight: size.touch, justifyContent: "center" },
+  reportText: { color: color.danger, fontSize: 13, fontWeight: "700" },
+  row: { flexDirection: "row", gap: space.sm, marginTop: space.md, alignItems: "center" },
   codeInput: {
     flex: 1,
+    height: size.field,
     backgroundColor: color.canvas,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: color.line,
-    borderRadius: 10,
-    padding: 12,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
     color: color.ink,
     fontSize: 24,
     letterSpacing: 8,
     textAlign: "center",
   },
-  button: { backgroundColor: color.ink, borderRadius: 10, paddingVertical: 14, paddingHorizontal: 18, alignItems: "center" },
-  buttonText: { color: color.onInk, fontWeight: "800" },
-  ghost: {
-    flexDirection: "row",
-    gap: 8,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: color.ink,
-    borderRadius: 10,
-    paddingVertical: 10,
-    marginTop: 14,
-  },
-  ghostText: { color: color.brand, fontWeight: "700" },
 });

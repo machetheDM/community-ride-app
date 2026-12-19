@@ -6,8 +6,8 @@ import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
-import { color, radius, size, space, type, rands } from "@/constants/theme";
-import { Badge, EmptyState, PageTitle, SkeletonList } from "@/components/ui";
+import { color, radius, size, space, type, rands, shadow } from "@/constants/theme";
+import { Badge, EmptyState, PageTitle, Rise, SkeletonList } from "@/components/ui";
 
 const STATUS_TABS = [
   { key: "ALL", label: "All" },
@@ -84,12 +84,13 @@ export default function OrdersScreen() {
   const formatDate = (iso: string) =>
     new Date(iso).toLocaleDateString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-  const renderOrder = ({ item }: { item: Order }) => {
+  const renderOrder = ({ item, index }: { item: Order; index: number }) => {
     const meta = STATUS_META[item.status] ?? { label: item.status, tone: "neutral" as const };
     const itemSummary = item.items.slice(0, 2).map((i) => `${i.quantity}× ${i.product.name}`).join(", ");
     const extra = item.items.length > 2 ? ` +${item.items.length - 2} more` : "";
 
     return (
+      <Rise index={Math.min(index, 6)}>
       <Pressable
         style={({ pressed }) => [styles.card, pressed && styles.pressed]}
         // Cast like the other pushes in this app: expo-router's generated route
@@ -114,6 +115,7 @@ export default function OrdersScreen() {
           <Ionicons name="chevron-forward" size={18} color={color.subtle} />
         </View>
       </Pressable>
+      </Rise>
     );
   };
 
@@ -170,19 +172,19 @@ export default function OrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   tabScroll: { flexGrow: 0 },
   tabs: { paddingHorizontal: space.xl, paddingVertical: space.sm, gap: space.sm },
   tab: {
-    paddingHorizontal: space.lg, height: 40, justifyContent: "center", borderRadius: radius.pill,
-    backgroundColor: color.surface,
+    paddingHorizontal: space.lg, height: 44, justifyContent: "center", borderRadius: radius.pill,
+    backgroundColor: color.canvas,
   },
   tabActive: { backgroundColor: color.ink },
   tabText: { fontSize: 14, color: color.ink2, fontWeight: "600" },
   tabTextActive: { color: color.onInk, fontWeight: "700" },
   card: {
     marginHorizontal: space.xl, marginTop: space.md, backgroundColor: color.canvas,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, padding: space.lg, gap: space.sm,
+    borderRadius: radius.xl, padding: space.lg, gap: space.sm, ...shadow.card,
   },
   pressed: { backgroundColor: color.surface },
   cardTop: { flexDirection: "row", alignItems: "center", gap: space.md },

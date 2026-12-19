@@ -1,8 +1,7 @@
-import { StyleSheet } from "react-native";
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
-import { color } from "@/constants/theme";
+import { color, shadow } from "@/constants/theme";
 export default function TabLayout() {
   return (
     <Tabs
@@ -10,8 +9,9 @@ export default function TabLayout() {
         headerShown: false,
         tabBarStyle: {
           backgroundColor: color.canvas,
-          borderTopColor: color.line,
-          borderTopWidth: StyleSheet.hairlineWidth,
+          // Lifted off the grey page by a shadow, not a rule (round 2).
+          borderTopWidth: 0,
+          ...shadow.raised,
           height: 64,
           paddingTop: 4,
           paddingBottom: 8,
