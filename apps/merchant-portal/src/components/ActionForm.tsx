@@ -21,13 +21,20 @@ export interface FieldSpec {
 const inputClass =
   "w-full bg-surface border border-line focus:border-ink rounded-lg px-3 py-2.5 text-sm text-ink placeholder-subtle outline-none transition-colors";
 
-function Submit({ label }: { label: string }) {
+const SUBMIT_CLASS = {
+  /** The one main action on a card. */
+  primary: "bg-ink hover:bg-ink-2 text-on-ink",
+  /** A second action beside it, such as closing without a reply. */
+  quiet: "bg-surface hover:bg-line text-ink border border-line",
+} as const;
+
+function Submit({ label, variant }: { label: string; variant: keyof typeof SUBMIT_CLASS }) {
   const { pending } = useFormStatus();
   return (
     <button
       type="submit"
       disabled={pending}
-      className="inline-flex items-center gap-2 bg-ink hover:bg-ink-2 disabled:opacity-60 text-on-ink font-semibold text-sm rounded-lg px-4 py-2.5 transition-colors"
+      className={`inline-flex items-center gap-2 ${SUBMIT_CLASS[variant]} disabled:opacity-60 font-semibold text-sm rounded-lg px-4 py-2.5 transition-colors`}
     >
       {pending ? "Saving…" : label}
     </button>
@@ -104,12 +111,14 @@ export function ActionForm({
   hidden,
   submitLabel,
   successMessage = "Saved.",
+  submitVariant = "primary",
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   fields: FieldSpec[];
   hidden?: Record<string, string>;
   submitLabel: string;
   successMessage?: string;
+  submitVariant?: keyof typeof SUBMIT_CLASS;
 }) {
   const [state, formAction] = useActionState<FormState, FormData>(action, {});
   const formRef = useRef<HTMLFormElement>(null);
@@ -128,7 +137,7 @@ export function ActionForm({
         <Field key={field.name} field={field} error={errors[field.name]} />
       ))}
       <div className="md:col-span-2 flex items-center gap-4">
-        <Submit label={submitLabel} />
+        <Submit label={submitLabel} variant={submitVariant} />
         {state.ok && <span className="text-sm text-ok">{successMessage}</span>}
         {state.error && (
           <span role="alert" className="text-sm text-danger">
