@@ -144,6 +144,12 @@ real personal data.
   outlives a removal, or an automatic approval.
 - Billed Maps calls are limited per account (`chargeMaps`), never per address, booking
   included; the arrival check makes one routes call per ride per minute (RD-13).
+- `ride_portal` never gets INSERT on `User`: it adds a member only through
+  `ride.register_member_user`, which refuses any role but DRIVER and RIDER (ADR 0015, OC-1). No role
+  gets UPDATE on `FeeSchedule` or `Membership`: a fee change is a new version, and a member keeps
+  the terms written at approval. A free month raises nothing; do not add a R0 or "waived" ledger row.
+  The joining fee never counts towards the R500 limit; it gates going online instead. The running-cost
+  and profit split of our 30% is a view over FEE_DUE and FEE_PAID (`REVENUE_SPLIT`): never a ledger kind.
 
 ---
 
@@ -173,6 +179,7 @@ real personal data.
 | Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED, never run; inert until the repository variables are set. Runbook: `docs/deploy.md` |
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last is the migration job (Prisma CLI and migrations only) |
 | ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
+| Owner's console (R6) | `packages/db/src/{membership,members,owner}.ts`, `apps/merchant-portal/src/app/dashboard/{owner,members,fees}`, `apps/merchant-portal/src/lib/{member-actions,member-forms,offer}.ts`, `apps/api/src/lib/membership.ts` | — | Joining and administration fees as ledger events (`JOINING_FEE_*`, `ADMIN_FEE_*`), the normal plan as `FeeSchedule` versions, offers as `Promotion`, terms copied to `Membership` at approval (migration `9g_membership_fees`, ADR 0015). Going online needs the joining fee paid. `raiseAdminFees` is idempotent per member and month, run from the Fees page; its schedule is PLANNED. Dashboard and three insights are counts and rules (`@ride/db/owner`). Capabilities in `lib/access.ts` (`can`), ADMIN holds all |
 | Customer intelligence (R5) | `packages/db/src/{habits,suggest,remind}.ts`, `apps/api/src/lib/intelligence.ts`, `apps/api/scripts/send-order-reminders.ts`, `apps/customer-app/components/Suggestions.tsx` | — | Rules and counts, never called AI: the reminder (`habit-rule-v1`), Popular now, You might like, the usual weekday ride. Marketing consent `User.marketingConsentAt`, off by default, every change audited. The job runs as role `ride_remind` (migration `9e_customer_intelligence`), off unless `REMINDERS_ENABLED=true`; its schedule is PLANNED. Plan: `docs/ai/customer-intelligence-plan.md` |
 | Look | `apps/*/constants/theme.ts`, `apps/*/components/ui`, `apps/driver-app/components/OperatorKit.tsx`, `apps/merchant-portal/src/app/globals.css`, `scripts/check-app-look.mjs` | — | One palette, type, size, depth and motion scale with measured contrast; shared components (Button, ListRow, Sheet, Skeleton, EmptyState, `Alert` and more). theme.ts and components/ui are identical copies in both apps, and `check-app-look.mjs` (CI lint job) fails on a difference or on any colour literal outside theme.ts. The portal's tokens are Tailwind `@theme` names by role (`text-muted`, `border-line`, `bg-brand`); its shell is a top bar and slide-over menu below `md`, a rail of labelled icons for tablets (`md` to `xl`) and a floating sidebar from `xl`. Motion: `components/ui/Motion.tsx` (apps) and the keyframes in `globals.css` (portal). Review and screenshots: `docs/ui/README.md`, round 2: `docs/ui/round-2-direction.md` |
 | Browser preview | `tools/web-preview`, `apps/*/metro.config.js` | 8081, 8082 | `npx expo start --web`; Metro swaps expo-secure-store and react-native-maps for stand-ins on web only. Guide: `docs/demo-guide.md` |
@@ -268,8 +275,8 @@ real personal data.
 - Prisma applies migrations in the text order of their folder names: `10_…` ran between `1_…` and
   `2_…`. The fee migration is `9a_platform_fee_30`, group rides are `9b_ride_passengers`, the delivery
   fee by items is `9c_delivery_fee_by_items`, product photos are `9d_product_photos`, customer
-  intelligence is `9e_customer_intelligence`, the support chat is `9f_help_support`; name the next
-  `9g_…`, `9h_…`.
+  intelligence is `9e_customer_intelligence`, the support chat is `9f_help_support`, membership fees
+  are `9g_membership_fees`; name the next `9h_…`, `9i_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -344,6 +351,11 @@ real personal data.
   `ride_phone` without their migration. Start a demo from the main checkout, and before editing in
   a worktree, check that no server on 3000 or 3001 runs from it (`Get-CimInstance Win32_Process`
   shows the command line).
+- `owedBalance` once counted every ledger kind but `FEE_PAID` as owed, so the first new payment
+  kind (`JOINING_FEE_PAID`) would have raised a member's debt. Each kind now has an explicit sign in
+  `OWED_SIGN` (`packages/db/src/trips.ts`); a new kind must be added there.
+- Prisma's `$queryRaw` cannot read a `void` column, so `SELECT ride.register_member_user(...)` goes
+  through `$executeRaw`.
 - The development stand-in names a point only within 500 m of a TEST place
   (`STANDIN_NAME_RADIUS_KM`); farther away, "Use my current location" answers an unnamed point,
   which is what an unlabelled street looks like.
@@ -391,7 +403,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0014). Threat model: 94 rows DONE, 5 OPEN, 1
+- Decisions are in `docs/adr/` (0001 to 0015). Threat model: 99 rows DONE, 5 OPEN, 1
   PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -451,12 +463,26 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   white raised cards, route cards and motion that honours reduce motion. Seen in the browser
   previews only.
 
+- The owner's console, R6 (19 December 2026, the owner's answers to Q9 to Q11 and the launch offer):
+  the owner registers drivers and scooter riders, records their documents and approves them in the
+  portal (Members), which writes their terms and raises the joining fee; a member cannot go online
+  until it is paid. R300 to join and R150 a month are `FeeSchedule` settings with history; the launch
+  offer (R150, 3 months free, dates set in the portal) is a `Promotion`, shown as "R300, now R150" and
+  "3 months free" from the server's values. Administration fees are raised per month from the Fees
+  page (the schedule is PLANNED). The Owner dashboard counts jobs, earnings, our 30% (split 5 points running
+  costs, 25 profit: the owner's decision, a view only), fees and the offer's cost by day, week and month,
+  per section (everyday rides by day and night, event trips, deliveries), who is near R500, and three rules (busiest hours and areas,
+  unanswered requests, activity drops); a churn model is PLANNED. Migration `9g_membership_fees`,
+  ADR 0015 (three points Proposed), threat model OC-1 to OC-5. The pamphlets are being redesigned in another
+  change, which adds these fees. Seen in a local portal
+  (`docs/ui/r6/`); not on a phone. Converting a customer account into a member is not built.
+
 ## Open
 
-- The owner's requests after the first phone demo (17 December 2026): group rides with a discount,
-  pickup at the current location, food photos, an item-based delivery fee, customer reminders and
-  recommendations, and an owner console with a joining fee. All PLANNED, with eleven questions for
-  the owner: `docs/backlog/2026-12-17-owner-requests.md`. Update its table as each piece lands.
+- The owner's requests after the first phone demo (17 December 2026): all six are built
+  (`docs/backlog/2026-12-17-owner-requests.md`). Left for the owner: the three Proposed points of
+  ADR 0015 (grandfathering, the admin fee towards the R500 limit, and only months worked owing it),
+  the launch offer's dates, and the monthly fee job's schedule and role.
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
 - Area, expected numbers and the SMS provider: the owner's to supply.

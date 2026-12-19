@@ -1,6 +1,8 @@
 import { describe, it, expect } from "@jest/globals";
 import {
+  CAPABILITIES,
   accessForPath,
+  can,
   isMerchantSettableOrderStatus,
   mayOpen,
   navFor,
@@ -17,7 +19,7 @@ const merchant: PortalPrincipal = { role: "MERCHANT", merchantId: "merchant_1" }
 const adminWithoutStore: PortalPrincipal = { role: "ADMIN", merchantId: null };
 const adminWithStore: PortalPrincipal = { role: "ADMIN", merchantId: "merchant_9" };
 
-const ADMIN_PAGES = ["users", "drivers", "riders", "stores", "complexes", "venues", "events", "operators", "reports", "support", "help", "photos", "payments", "settings", "analytics"];
+const ADMIN_PAGES = ["users", "drivers", "riders", "stores", "complexes", "venues", "events", "operators", "reports", "support", "help", "photos", "payments", "settings", "analytics", "owner", "members", "fees"];
 
 describe("mayOpen", () => {
   it.each(ADMIN_PAGES)("refuses a merchant the %s page", (page) => {
@@ -104,5 +106,21 @@ describe("statuses a merchant may set", () => {
 
   it.each(["DELIVERED", "OUT_FOR_DELIVERY", "PENDING", "confirmed", 42, null])("exclude %p", (status) => {
     expect(isMerchantSettableOrderStatus(status)).toBe(false);
+  });
+});
+
+describe("the owner's console capabilities (R6)", () => {
+  it.each(CAPABILITIES)("gives an admin %s", (capability) => {
+    expect(can(adminWithoutStore, capability)).toBe(true);
+  });
+
+  it.each(CAPABILITIES)("gives a merchant no %s", (capability) => {
+    expect(can(merchant, capability)).toBe(false);
+  });
+
+  it("closes the console's pages to a merchant, whatever comes after the path", () => {
+    for (const path of ["/dashboard/owner", "/dashboard/members", "/dashboard/fees", "/dashboard/fees/anything"]) {
+      expect(mayOpen(merchant, accessForPath(path)!)).toBe(false);
+    }
   });
 });

@@ -155,12 +155,38 @@ export function feeOn(amount: number, percent: number): number {
  */
 export const OWED_LIMIT_RANDS = 500;
 
-/** The kinds of ledger row and the sign each carries towards what an operator owes. */
-export type LedgerKindName = "FEE_DUE" | "FEE_PAID" | "ADJUSTMENT";
+/** The kinds of ledger row. */
+export type LedgerKindName =
+  | "FEE_DUE"
+  | "FEE_PAID"
+  | "ADJUSTMENT"
+  | "JOINING_FEE_DUE"
+  | "JOINING_FEE_PAID"
+  | "ADMIN_FEE_DUE"
+  | "ADMIN_FEE_PAID";
 
 /**
- * What an operator owes, derived from their ledger rows and never stored
- * (AGENTS.md non-negotiable 3): fees due and adjustments add, payments subtract.
+ * The sign each kind carries towards what counts against the R500 limit. The
+ * joining fee is kept apart (0): it decides whether a member may go online at
+ * all (`joiningFeeOutstanding`, @ride/db/membership), and counting it here would
+ * pause a member for the fee they have not yet been able to work towards. An
+ * unpaid administration fee counts (ADR 0015, proposed to the owner).
+ */
+export const OWED_SIGN: Record<LedgerKindName, -1 | 0 | 1> = {
+  FEE_DUE: 1,
+  ADJUSTMENT: 1,
+  ADMIN_FEE_DUE: 1,
+  FEE_PAID: -1,
+  ADMIN_FEE_PAID: -1,
+  JOINING_FEE_DUE: 0,
+  JOINING_FEE_PAID: 0,
+};
+
+/**
+ * What an operator owes towards the limit, derived from their ledger rows and
+ * never stored (AGENTS.md non-negotiable 3): fees due, administration fees and
+ * adjustments add, payments subtract. A kind not in `OWED_SIGN` counts nothing:
+ * it once counted as owed, so a payment of a new kind would have raised the debt.
  * Amounts come from Decimal columns, so they arrive as anything `Number()` reads.
  */
 export function owedBalance(entries: { kind: LedgerKindName | string; amount: unknown }[]): number {
@@ -168,8 +194,8 @@ export function owedBalance(entries: { kind: LedgerKindName | string; amount: un
   for (const e of entries) {
     const value = Math.round(Number(String(e.amount)) * 100);
     if (!Number.isFinite(value)) continue;
-    if (e.kind === "FEE_PAID") cents -= value;
-    else cents += value;
+    const sign = OWED_SIGN[e.kind as LedgerKindName] ?? 0;
+    cents += sign * value;
   }
   return cents / 100;
 }

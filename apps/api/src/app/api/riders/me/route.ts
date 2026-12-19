@@ -6,6 +6,7 @@ import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { AuthorizationError, NotFoundError } from "@/lib/errors";
 import { goOnlineRefusal } from "@/lib/policy";
+import { joiningFeeRefusal } from "@/lib/membership";
 import { riderSelfSelect } from "@/lib/views";
 
 /**
@@ -28,7 +29,8 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 /**
  * The rider goes online or offline, or reports where they are.
  *
- * - Going online needs an approved operator and an approved vehicle (403).
+ * - Going online needs an approved operator, an approved vehicle and a paid
+ *   joining fee (403; backlog R6).
  * - A position is stored only while the rider is approved and online, and going
  *   offline clears it, so the table never holds where an off-duty rider lives.
  * - The stored position is what the dispatch list measures from and, between
@@ -48,7 +50,7 @@ export const PATCH = withErrorHandler(async (req: NextRequest) => {
     if (!current) throw new NotFoundError("Rider profile");
 
     if (body.isOnline === true) {
-      const refusal = goOnlineRefusal(current);
+      const refusal = goOnlineRefusal(current) ?? (await joiningFeeRefusal(viewer.userId));
       if (refusal) throw new AuthorizationError(refusal);
     }
 

@@ -33,6 +33,9 @@ export type NavIcon =
   | "products"
   | "photos"
   | "analytics"
+  | "owner"
+  | "members"
+  | "fees"
   | "stores"
   | "complexes"
   | "venues"
@@ -59,6 +62,9 @@ export const PORTAL_PAGES: readonly PortalPage[] = [
   { href: "/dashboard/orders", label: "Orders", icon: "orders", access: "merchant" },
   { href: "/dashboard/store", label: "My Store", icon: "store", access: "merchant" },
   { href: "/dashboard/products", label: "Products", icon: "products", access: "merchant" },
+  { href: "/dashboard/owner", label: "Owner dashboard", icon: "owner", access: "admin" },
+  { href: "/dashboard/members", label: "Members", icon: "members", access: "admin" },
+  { href: "/dashboard/fees", label: "Fees and offer", icon: "fees", access: "admin" },
   { href: "/dashboard/analytics", label: "Analytics", icon: "analytics", access: "admin" },
   { href: "/dashboard/stores", label: "Stores", icon: "stores", access: "admin" },
   { href: "/dashboard/complexes", label: "Complexes", icon: "complexes", access: "admin" },
@@ -75,6 +81,32 @@ export const PORTAL_PAGES: readonly PortalPage[] = [
   { href: "/dashboard/payments", label: "Payments", icon: "payments", access: "admin" },
   { href: "/dashboard/settings", label: "Settings", icon: "settings", access: "admin" },
 ];
+
+/**
+ * What the owner's console lets someone do (backlog R6, ADR 0015). Only the owner
+ * signs in today, with the ADMIN role, and ADMIN holds every capability. Actions
+ * check a capability rather than the role, so a smaller staff role (say, one that
+ * records payments but cannot change fees) is one new row here, not a hunt
+ * through every action. No such role exists: the owner answered "only me" (Q11).
+ */
+export const CAPABILITIES = [
+  "members.register",
+  "members.approve",
+  "fees.record",
+  "fees.configure",
+  "fees.raise",
+  "owner.dashboard",
+] as const;
+export type Capability = (typeof CAPABILITIES)[number];
+
+export const ROLE_CAPABILITIES: Record<PortalRole, readonly Capability[]> = {
+  ADMIN: CAPABILITIES,
+  MERCHANT: [],
+};
+
+export function can(principal: PortalPrincipal, capability: Capability): boolean {
+  return ROLE_CAPABILITIES[principal.role]?.includes(capability) ?? false;
+}
 
 export function mayOpen(principal: PortalPrincipal, access: PageAccess): boolean {
   switch (access) {

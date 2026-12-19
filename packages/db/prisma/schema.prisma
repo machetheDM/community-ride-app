@@ -144,6 +144,7 @@ model User {
   supportTickets    SupportTicket[]
   refreshFamilies   RefreshTokenFamily[]
   orderReminders    OrderReminder[]
+  membership        Membership?
 
   @@schema("ride")
 }
@@ -996,6 +997,17 @@ enum LedgerKind {
   FEE_PAID
   /// A correction by an admin, signed: positive adds to what is owed.
   ADJUSTMENT
+  /// The joining fee a member owes once an admin approves them (R6, ADR 0015).
+  /// Kept apart from the trip fees: it decides whether they may go online, and
+  /// does not count towards the R500 limit.
+  JOINING_FEE_DUE
+  /// A payment towards the joining fee, by EFT or cash, recorded by an admin.
+  JOINING_FEE_PAID
+  /// One month's administration fee, raised once per member per month by
+  /// `raiseAdminFees` (@ride/db/membership). Counts towards the R500 limit.
+  ADMIN_FEE_DUE
+  /// A payment towards administration fees, recorded by an admin.
+  ADMIN_FEE_PAID
 
   @@schema("ride")
 }
@@ -1012,6 +1024,8 @@ model LedgerEntry {
   sourceType     String
   sourceId       String?
   note           String?
+  /// EFT or CASH, on a payment an admin records (R6). Null on fees and older rows.
+  paymentMethod  String?
   recordedById   String?
   createdAt      DateTime   @default(now())
 
@@ -1343,5 +1357,92 @@ model SupportMessage {
   createdAt    DateTime      @default(now())
 
   @@index([ticketId, createdAt])
+  @@schema("ride")
+}
+
+// ─────────────────────────────────────────────
+// Membership: joining and administration fees (backlog R6, ADR 0015)
+// ─────────────────────────────────────────────
+
+enum MemberKind {
+  /// A driver or minibus operator (lane 1).
+  DRIVER
+  /// A scooter rider (lane 2).
+  RIDER
+
+  @@schema("ride")
+}
+
+/// The normal plan's fees, as versions. A change inserts a row and never edits
+/// one, so the fee in force on any day can be shown later. The newest row whose
+/// `effectiveFrom` has passed is in force. Rows are only ever inserted.
+model FeeSchedule {
+  id              String   @id @default(cuid())
+  /// Charged once, when an admin approves a member.
+  joiningFee      Decimal  @db.Decimal(10, 2)
+  /// Charged for each month a member works, from their first billable month.
+  adminFeeMonthly Decimal  @db.Decimal(10, 2)
+  effectiveFrom   DateTime
+  note            String?
+  createdById     String?
+  createdAt       DateTime @default(now())
+
+  memberships Membership[]
+
+  @@index([effectiveFrom])
+  @@schema("ride")
+}
+
+/// An offer on the joining fee and the first months' administration fee, such
+/// as the launch offer (R150 to join, three months free). A member who joins
+/// while it runs keeps its terms after it ends: they are copied to Membership.
+model Promotion {
+  id              String   @id @default(cuid())
+  name            String
+  /// The joining fee during the offer, in place of the normal plan's.
+  joiningFee      Decimal  @db.Decimal(10, 2)
+  /// Months, counted from the month of joining, with no administration fee.
+  freeAdminMonths Int
+  startsAt        DateTime
+  /// The offer runs while startsAt <= now < endsAt.
+  endsAt          DateTime
+  createdById     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  memberships Membership[]
+
+  @@schema("ride")
+}
+
+/// A member's terms, written once when an admin approves them and never
+/// changed: what they were charged to join, which offer applied, and the first
+/// month they owe an administration fee. Rows are only ever inserted.
+model Membership {
+  id                String      @id @default(cuid())
+  userId            String      @unique
+  user              User        @relation(fields: [userId], references: [id])
+  kind              MemberKind
+  joinedAt          DateTime    @default(now())
+  /// The plan in force when they joined; null for a grandfathered member.
+  feeScheduleId     String?
+  feeSchedule       FeeSchedule? @relation(fields: [feeScheduleId], references: [id])
+  /// The offer that applied, if any.
+  promotionId       String?
+  promotion         Promotion?  @relation(fields: [promotionId], references: [id])
+  /// Approved before R6: no joining fee is due (ADR 0015).
+  grandfathered     Boolean     @default(false)
+  /// The normal plan's joining fee at the time, so a discount can be shown.
+  normalJoiningFee  Decimal     @db.Decimal(10, 2)
+  /// What they were charged to join.
+  joiningFee        Decimal     @db.Decimal(10, 2)
+  freeAdminMonths   Int         @default(0)
+  /// The first month, "YYYY-MM" in South African time, that can carry an
+  /// administration fee. Earlier months raise nothing.
+  adminFeeFromMonth String
+  approvedById      String?
+  createdAt         DateTime    @default(now())
+
+  @@index([promotionId])
   @@schema("ride")
 }
