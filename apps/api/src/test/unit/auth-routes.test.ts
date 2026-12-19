@@ -22,7 +22,15 @@ let verifyOtpRoute: Handler;
 let logoutAll: Handler;
 
 const env = process.env as Record<string, string | undefined>;
-const ORIGINAL = { NODE_ENV: env.NODE_ENV, SMS_PROVIDER: env.SMS_PROVIDER, LOG_LEVEL: env.LOG_LEVEL };
+const ORIGINAL = {
+  NODE_ENV: env.NODE_ENV,
+  SMS_PROVIDER: env.SMS_PROVIDER,
+  LOG_LEVEL: env.LOG_LEVEL,
+  BULKSMS_TOKEN_ID: env.BULKSMS_TOKEN_ID,
+  BULKSMS_TOKEN_SECRET: env.BULKSMS_TOKEN_SECRET,
+  SMS_DAILY_CEILING: env.SMS_DAILY_CEILING,
+  OTP_HASH_KEY: env.OTP_HASH_KEY,
+};
 const PHONE = "+27821234567";
 
 beforeAll(async () => {
@@ -42,6 +50,7 @@ beforeEach(() => {
   __resetRateLimitStore();
   env.NODE_ENV = "test";
   delete env.SMS_PROVIDER;
+  delete env.SMS_DAILY_CEILING;
 });
 
 afterEach(() => {
@@ -111,6 +120,75 @@ describe("POST /api/auth/request-otp", () => {
     const fourth = await send({ phone: PHONE }, { "x-forwarded-for": "198.51.100.4" });
     expect(fourth.status).toBe(429);
     expect(Number(fourth.headers.get("retry-after"))).toBeGreaterThan(0);
+  });
+
+  it("answers 503 past the platform's daily ceiling (AU-9), for any number, and writes one audit row", async () => {
+    env.SMS_DAILY_CEILING = "2";
+    const quiet = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    expect((await send({ phone: "+27821000001" })).status).toBe(200);
+    expect((await send({ phone: "+27821000002" })).status).toBe(200);
+    const third = await send({ phone: "+27821000003" });
+    const fourth = await send({ phone: "+27821000004" });
+    quiet.mockRestore();
+    expect(third.status).toBe(503);
+    expect((await third.json()).error).toBe("Sign-in codes are paused for today. Please try again later.");
+    expect(Number(third.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(fourth.status).toBe(503);
+    expect(db.state.otps).toHaveLength(2);
+    expect(db.state.audits.filter((row) => row.action === "auth.otp.ceiling_reached")).toHaveLength(1);
+  });
+
+  describe("with BulkSMS in production", () => {
+    beforeEach(() => {
+      env.NODE_ENV = "production";
+      env.SMS_PROVIDER = "bulksms";
+      env.BULKSMS_TOKEN_ID = "test-token-id";
+      env.BULKSMS_TOKEN_SECRET = "test-token-secret";
+      // Production refuses the published development key (packages/db/src/crypto.ts).
+      env.OTP_HASH_KEY = "unit-test-otp-hash-key-not-used-anywhere-else";
+    });
+
+    it("says 'OTP sent' only once BulkSMS accepted the message, and never returns the code", async () => {
+      const spy = jest
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(new Response(JSON.stringify([{ id: "1", status: { type: "ACCEPTED" } }]), { status: 201 }));
+      const quiet = jest.spyOn(console, "info").mockImplementation(() => undefined);
+      const res = await send({ phone: PHONE });
+      quiet.mockRestore();
+      expect(res.status).toBe(200);
+      expect((await res.json()).data).not.toHaveProperty("code");
+      expect(spy).toHaveBeenCalledTimes(1);
+      const body = JSON.parse(String(spy.mock.calls[0][1]?.body));
+      expect(Object.keys(body).sort()).toEqual(["body", "to"]);
+      spy.mockRestore();
+    });
+
+    it("answers 503, never 'sent', when BulkSMS refuses, and burns the code nobody received", async () => {
+      const spy = jest
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValue(new Response(JSON.stringify({ type: "x#insufficient-credits", status: 403 }), { status: 403 }));
+      const quiet = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      const res = await send({ phone: PHONE });
+      const logged = quiet.mock.calls.map((call) => call.map(String).join(" ")).join("\n");
+      quiet.mockRestore();
+      spy.mockRestore();
+      expect(res.status).toBe(503);
+      expect((await res.json()).error).toBe("We could not send the code just now. Please try again in a minute.");
+      expect(db.state.otps).toHaveLength(1);
+      expect(db.state.otps[0].used).toBe(true);
+      expect(logged).toContain("credits");
+      expect(logged).not.toContain(PHONE);
+      expect(logged).not.toContain("test-token-secret");
+    });
+
+    it("answers 503 when the network fails (the test setup's fetch refuses every call)", async () => {
+      const quiet = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+      const loud = jest.spyOn(console, "error").mockImplementation(() => undefined);
+      const res = await send({ phone: PHONE });
+      quiet.mockRestore();
+      loud.mockRestore();
+      expect(res.status).toBe(503);
+    });
   });
 
   it("supersedes the earlier code when a new one is requested", async () => {

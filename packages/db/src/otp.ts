@@ -1,6 +1,9 @@
 import { randomInt } from "node:crypto";
+import { recordAudit, type AuditWriter } from "./audit";
 import { hashesEqual, keyedHash } from "./crypto";
+import { saClock } from "./habits";
 import { isSaMobile, maskPhone } from "./phone";
+import { bulksmsTransport } from "./sms-bulksms";
 import type { Prisma } from "./generated/prisma/index";
 
 /**
@@ -26,6 +29,11 @@ import type { Prisma } from "./generated/prisma/index";
  *
  * With all four, an attacker gets at most fifty guesses a day at a million codes.
  *
+ * - **A ceiling for the whole platform**: `SMS_DAILY_CEILING` codes a South African
+ *   day (default 500), counted in Postgres (`SmsDailyCount`), so it holds across
+ *   every instance. The per-phone caps do not bound spend across many numbers
+ *   (AU-9); this does. Past it, sign-in answers 503 and one audit row a day says so.
+ *
  * Takes the database client as a parameter rather than importing the singleton, so
  * the rules are tested against an in-memory fake and never need a database.
  */
@@ -47,7 +55,17 @@ const DAY_MS = 24 * 60 * 60_000;
  * the tests implements exactly this, so a query the rules depend on cannot be added
  * here without the tests seeing it.
  */
-export interface OtpStore {
+export interface OtpStore extends AuditWriter {
+  smsDailyCount: {
+    updateMany(args: {
+      where: Prisma.SmsDailyCountWhereInput;
+      data: Prisma.SmsDailyCountUpdateManyMutationInput;
+    }): Promise<{ count: number }>;
+    createMany(args: {
+      data: { day: string; sent: number };
+      skipDuplicates: true;
+    }): Promise<{ count: number }>;
+  };
   otpCode: {
     findMany(args: {
       where: Prisma.OtpCodeWhereInput;
@@ -91,34 +109,119 @@ export const consoleSmsTransport: SmsTransport = {
   },
 };
 
+export interface SmsEnv {
+  NODE_ENV?: string;
+  SMS_PROVIDER?: string;
+  BULKSMS_TOKEN_ID?: string;
+  BULKSMS_TOKEN_SECRET?: string;
+}
+
 /**
  * The transport this environment can honestly use, or null when there is none.
  *
- * `SMS_PROVIDER` names the provider. No provider is integrated yet (it needs a
- * credential the owner has not chosen), so in production every value means "not
- * configured" and the caller must say so rather than claim a code was sent: the
- * old route answered "OTP sent" to every request while nothing could deliver it.
- * Outside production the console transport stands in, unset or `console`.
+ * `SMS_PROVIDER` names the provider:
+ *
+ * - `bulksms` (ADR 0016): BulkSMS.com, with `BULKSMS_TOKEN_ID` and
+ *   `BULKSMS_TOKEN_SECRET`. Either secret missing means no transport, in any
+ *   environment: a half-configured provider would fail every send.
+ * - `console`, or unset: the development console, never in production.
+ *
+ * Anything else, and production without BulkSMS, is null, and the caller must say
+ * so (503) rather than claim a code was sent: the old route answered "OTP sent" to
+ * every request while nothing could deliver it.
  */
-export function smsTransportFromEnv(
-  env: { NODE_ENV?: string; SMS_PROVIDER?: string } = process.env
-): SmsTransport | null {
+export function smsTransportFromEnv(env: SmsEnv = process.env): SmsTransport | null {
   const provider = env.SMS_PROVIDER?.trim() ?? "";
+  if (provider === "bulksms") {
+    const tokenId = env.BULKSMS_TOKEN_ID?.trim() ?? "";
+    const tokenSecret = env.BULKSMS_TOKEN_SECRET?.trim() ?? "";
+    if (!tokenId || !tokenSecret) return null;
+    return bulksmsTransport({ tokenId, tokenSecret });
+  }
   if (env.NODE_ENV === "production") return null;
   if (provider === "" || provider === "console") return consoleSmsTransport;
   return null;
+}
+
+export { SmsSendError, type SmsFailure } from "./sms-bulksms";
+
+// ── The platform's daily ceiling (AU-9) ─────────────────────────────────────
+
+export const DEFAULT_SMS_DAILY_CEILING = 500;
+
+/**
+ * `SMS_DAILY_CEILING`: codes the whole platform may send in a South African day.
+ * A whole number, 0 or more (0 stops every send, a switch for an attack). Unset or
+ * unreadable is the default, never "no limit".
+ */
+export function smsDailyCeilingFromEnv(env: { SMS_DAILY_CEILING?: string; [name: string]: string | undefined } = process.env): number {
+  const raw = env.SMS_DAILY_CEILING?.trim() ?? "";
+  if (!/^\d{1,7}$/.test(raw)) return DEFAULT_SMS_DAILY_CEILING;
+  return Number(raw);
+}
+
+/** Seconds until the next South African midnight, when the day's count starts again. */
+function secondsToSaMidnight(now: Date): number {
+  const { minute } = saClock(now);
+  const secondsIntoDay = minute * 60 + now.getUTCSeconds();
+  return Math.max(1, 24 * 60 * 60 - secondsIntoDay);
+}
+
+/**
+ * Takes one send from today's allowance, or reports that none is left.
+ *
+ * Every step is a single statement, so two instances can never both take the last
+ * send: Postgres re-checks `sent < ceiling` on the locked row before it updates.
+ * The first send of a day creates the row; if another instance created it first,
+ * the insert does nothing and the conditional update is tried again.
+ *
+ * `enforce: false` counts the send without refusing it (the portal, see
+ * `IssueOtpOptions.exemptFromCeiling`).
+ */
+async function takeDailySend(db: OtpStore, day: string, ceiling: number, enforce: boolean): Promise<boolean> {
+  const where = enforce ? { day, sent: { lt: ceiling } } : { day };
+  const bump = () => db.smsDailyCount.updateMany({ where, data: { sent: { increment: 1 } } });
+  if ((await bump()).count === 1) return true;
+  if (enforce && ceiling < 1) return false;
+  const created = await db.smsDailyCount.createMany({ data: { day, sent: 1 }, skipDuplicates: true });
+  if (created.count === 1) return true;
+  return (await bump()).count === 1;
+}
+
+/** Marks the day's ceiling as reached, once; true only for the call that marked it. */
+async function markCeilingReached(db: OtpStore, day: string, now: Date): Promise<boolean> {
+  // A ceiling of 0 refuses before the day has a row; otherwise this does nothing.
+  await db.smsDailyCount.createMany({ data: { day, sent: 0 }, skipDuplicates: true });
+  const marked = await db.smsDailyCount.updateMany({
+    where: { day, ceilingReachedAt: null },
+    data: { ceilingReachedAt: now },
+  });
+  return marked.count === 1;
 }
 
 // ── Issue ───────────────────────────────────────────────────────────────────
 
 export type IssueOtpResult =
   | { ok: true; code: string; expiresAt: Date }
-  | { ok: false; reason: "send_cap"; retryAfterSeconds: number };
+  | { ok: false; reason: "send_cap" | "platform_ceiling"; retryAfterSeconds: number };
 
 export interface IssueOtpOptions {
   sms: SmsTransport;
   /** Injected by tests; the database's own clock is never consulted. */
   now?: Date;
+  /** Codes the platform may send today; `SMS_DAILY_CEILING` when not given. */
+  dailyCeiling?: number;
+  /**
+   * Counted against the ceiling but never refused by it. Only for the portal, which
+   * sends codes to merchant and admin numbers it already holds, so it cannot be used
+   * to pump messages, and an admin must still be able to sign in during an attack.
+   */
+  exemptFromCeiling?: boolean;
+}
+
+/** The one SMS a person receives: one GSM-7 segment, the brand first (no sender ID in South Africa). */
+export function otpMessage(code: string): string {
+  return `Kasi Move: your sign-in code is ${code}. It expires in 10 minutes. Never share it.`;
 }
 
 /** Six digits from the CSPRNG, zero-padded so all million codes are possible. */
@@ -157,6 +260,23 @@ export async function issueOtp(db: OtpStore, phone: string, options: IssueOtpOpt
     return { ok: false, reason: "send_cap", retryAfterSeconds: Math.max(1, Math.ceil((freesAt - nowMs) / 1000)) };
   }
 
+  // The whole platform's allowance, after the phone's own caps so one number
+  // hammering its cap spends none of it (AU-9).
+  const ceiling = options.dailyCeiling ?? smsDailyCeilingFromEnv();
+  const day = saClock(now).day;
+  if (!(await takeDailySend(db, day, ceiling, !options.exemptFromCeiling))) {
+    if (await markCeilingReached(db, day, now)) {
+      // One row a day, never one per refused request: the refusals are the attack.
+      await recordAudit(db, {
+        action: "auth.otp.ceiling_reached",
+        entityType: "SmsDailyCount",
+        entityId: day,
+        detail: { ceiling },
+      });
+    }
+    return { ok: false, reason: "platform_ceiling", retryAfterSeconds: secondsToSaMidnight(now) };
+  }
+
   // Void every earlier live code before the new one exists, so a phone never
   // holds more than one guessable code.
   await db.otpCode.updateMany({ where: { phone, used: false }, data: { used: true } });
@@ -169,14 +289,12 @@ export async function issueOtp(db: OtpStore, phone: string, options: IssueOtpOpt
   });
 
   try {
-    await options.sms.send(
-      phone,
-      `Your Community Ride code is ${code}. It expires in 10 minutes. Never share it with anyone.`
-    );
+    await options.sms.send(phone, otpMessage(code));
   } catch (error) {
     // Nobody received this code, so nobody should be able to guess it either.
-    // The row still counts towards the send cap: a failing provider is not a
-    // reason to let one phone trigger unlimited attempts at sending.
+    // The row still counts towards the send cap, and the send towards the
+    // platform's ceiling: a failing provider is not a reason to let one phone
+    // trigger unlimited attempts at sending, and a timed-out send may have gone.
     await db.otpCode.updateMany({ where: { id: row.id }, data: { used: true } });
     throw error;
   }

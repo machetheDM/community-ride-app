@@ -105,6 +105,8 @@ export function createFakeDb() {
     users: [] as FakeUser[],
     audits: [] as Array<Record<string, unknown>>,
     families: [] as FakeRefreshFamily[],
+    /** The platform's daily SMS counts (AU-9), one row per South African day. */
+    smsDays: [] as Array<{ day: string; sent: number; ceilingReachedAt: Date | null }>,
     /** Every `where` passed to `otpCode.findFirst`, for asserting what a lookup was keyed on. */
     otpLookups: [] as Where[],
   };
@@ -117,6 +119,7 @@ export function createFakeDb() {
       state.users.length = 0;
       state.audits.length = 0;
       state.families.length = 0;
+      state.smsDays.length = 0;
       state.otpLookups.length = 0;
     },
 
@@ -242,6 +245,28 @@ export function createFakeDb() {
           }
         }
         return { count };
+      },
+    },
+
+    smsDailyCount: {
+      async updateMany(args: { where: Where; data: Data }) {
+        for (const key of Object.keys(args.where)) {
+          if (!["day", "sent", "ceilingReachedAt"].includes(key)) throw new Error(`fake db: unsupported SmsDailyCount filter ${key}`);
+        }
+        let count = 0;
+        for (const row of state.smsDays) {
+          if (matches(row as unknown as Record<string, unknown>, args.where)) {
+            apply(row as unknown as Record<string, unknown>, args.data);
+            count++;
+          }
+        }
+        return { count };
+      },
+      // `skipDuplicates`, as Postgres's ON CONFLICT DO NOTHING: a day that has a row keeps it.
+      async createMany(args: { data: { day: string; sent: number }; skipDuplicates: true }) {
+        if (state.smsDays.some((row) => row.day === args.data.day)) return { count: 0 };
+        state.smsDays.push({ ...args.data, ceilingReachedAt: null });
+        return { count: 1 };
       },
     },
 

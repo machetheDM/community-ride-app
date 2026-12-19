@@ -2,8 +2,10 @@
 
 - Status: Accepted
 - Decided: 19 December 2026, by the owner: **SMSPortal**, with BulkSMS.com as the fallback, under the
-  narrow exception to non-negotiable 5 quoted below. Nothing is built yet, no account exists, and no
-  credential has been asked for: the transport is gaps item 23.
+  narrow exception to non-negotiable 5 quoted below.
+- Amended: 19 December 2026, **BulkSMS.com is built first**, because the owner already holds an
+  account with API tokens; SMSPortal stays the alternative. See "Note: BulkSMS first" below. The
+  transport is built (gaps item 23) and CONFIGURED: no message has been sent through it yet (item 24).
 
 ## Context
 
@@ -152,6 +154,35 @@ What B gives up, honestly:
 
 If the owner puts the GCP-only rule above cost, take **A2** (the exchange), not A1, and supersede
 this record.
+
+## Note: BulkSMS first (19 December 2026)
+
+The owner already holds a BulkSMS.com account with API tokens, and SMSPortal has no account yet, so
+gaps item 23 builds the **BulkSMS** transport first. SMSPortal stays the alternative: it is a second
+class behind the same `SmsTransport` and a new `SMS_PROVIDER` value, with nothing else changed. The
+reasons for SMSPortal above still hold (price, Teraco hosting); two of BulkSMS's unknowns are the
+owner's to close before launch, as for any gateway: where BulkSMS keeps messages (s72, [S16]) and its
+operator terms (s21).
+
+What was built differs from the design below in three places, each on purpose:
+
+- **Variable names name the provider**: `BULKSMS_TOKEN_ID` and `BULKSMS_TOKEN_SECRET`, Secret
+  Manager `bulksms-token-id` and `bulksms-token-secret`, not the neutral `SMS_API_CLIENT_ID` and
+  `SMS_API_SECRET`. BulkSMS calls them a token id and secret, and a provider's key can then never
+  be sent to another provider's endpoint after a switch. A change of gateway changes two names in
+  Terraform; that is the price.
+- **The ceiling is a counter**, `SmsDailyCount` (migration `9g_sms_daily_ceiling`), one row per South
+  African day, taken by one conditional `UPDATE … WHERE sent < ceiling`. Counting `OtpCode` rows
+  would let parallel requests overshoot, and the nightly prune deletes those rows. The day is a
+  calendar day in South Africa, not a rolling 24 hours.
+- **The portal is counted but not refused** by the ceiling: it sends only to merchant and admin
+  numbers it already holds, so it cannot pump, and an admin must be able to sign in during an attack.
+
+The API reference was read on 19 December 2026 (https://www.bulksms.com/developer/json/v1/, the
+OpenAPI document it renders, and its error list): `POST https://api.bulksms.com/v1/messages`, Basic
+auth with the token id and secret, `201` on success, problem bodies for 400, 401, 403 (credits or
+quota) and 429 or 5xx. The request carries `to` and `body` only. BulkSMS also offers a daily **quota**
+per account, a second ceiling the owner can set there.
 
 ## The transport (design only; built in gaps item 23, after the decision)
 

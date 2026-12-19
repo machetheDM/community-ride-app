@@ -49,6 +49,10 @@ alert_email = ""
 cloud_trace_enabled      = true
 cloud_trace_sample_ratio = 0.2
 
+# Sign-in codes the whole platform may send in a South African day (threat model
+# AU-9, ADR 0016). About three times the expected daily sign-ins.
+sms_daily_ceiling = 500
+
 # The poster reader stays OFF while either is empty. The region is YOUR decision
 # (docs/deploy.md step 9): Google's list showed no Gemini model in
 # africa-south1 on 26 November 2026, so posters would be processed outside South

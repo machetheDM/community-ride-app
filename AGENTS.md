@@ -47,7 +47,7 @@ evidence (a test that fails the build, a measured number, a written decision).
 4. **A person approves everything a model produces** before it is published.
 5. **GCP only** for cloud services (this project's assigned cloud). Meta is the one outside
    service for marketing, because Facebook is where the customers are. An SMS gateway (ADR 0016:
-   SMSPortal, BulkSMS.com as fallback) carries sign-in codes and nothing else: it receives a phone
+   BulkSMS.com, built first because the owner holds an account; SMSPortal the alternative) carries sign-in codes and nothing else: it receives a phone
    number and the code's text, never a name, address, trip or order.
 6. **POPIA.** ID numbers are encrypted (`packages/db/src/crypto.ts`) and only the last four
    are ever shown. Consent for trip messages and consent for marketing are separate. No
@@ -81,7 +81,17 @@ real personal data.
 - `POST /api/maps/reverse-geocode` never refuses a point for having no name: it answers the point
   itself with `named: false`, and the customer adds a note (R2). A plus code is not a name.
 - An OTP request in production with no SMS provider answers 503; it never pretends a code
-  was sent.
+  was sent. A send BulkSMS refused or did not answer is a 503 too, and the code is burned.
+- The BulkSMS request carries `to` and `body` and nothing else (ADR 0016's exception), is made once
+  with a 5-second timeout and **no retry** (a retry is a second paid message), and nothing logs the
+  text, the full number, the token or BulkSMS's `detail`. Its keys are `BULKSMS_TOKEN_ID` and
+  `BULKSMS_TOKEN_SECRET`, from Secret Manager or the owner's git-ignored `apps/api/.env.local`; keys
+  alone never switch it on (`SMS_PROVIDER=bulksms` does). No session sends a real SMS: the live test
+  is the owner's (`scripts/sms-smoke.ps1`).
+- The platform's daily SMS ceiling (AU-9) never reads an unset or unreadable `SMS_DAILY_CEILING` as
+  "no limit" (default 500), and is taken by one conditional UPDATE on `SmsDailyCount`, never a
+  count-then-insert. The portal is counted but exempt (it sends only to numbers with portal
+  access); do not exempt the API.
 - Terraform never receives a secret value or a database password; values go to Secret Manager
   with `gcloud` (`docs/deploy.md` step 6). The poster reader's Vertex AI region has no default:
   it decides where posters are processed (POPIA s72) and is the owner's to choose.
@@ -169,6 +179,7 @@ real personal data.
 | Mobile sessions | `packages/db/src/refresh.ts`, `apps/*/lib/session.ts` | — | 15-minute access token, rotating refresh token kept as a keyed hash (ADR 0010) |
 | Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only. Reverse geocoding names the phone's position for the pickup (`namePoint` in `apps/api/src/lib/maps.ts`, R2) |
+| Sign-in SMS | `packages/db/src/{otp,sms-bulksms}.ts`, `packages/db/scripts/sms-smoke.ts`, `scripts/sms-smoke.ps1` | — | ADR 0016. BulkSMS.com transport (`SMS_PROVIDER=bulksms`, `BULKSMS_TOKEN_ID`, `BULKSMS_TOKEN_SECRET`; secrets `bulksms-token-id` and `bulksms-token-secret`), CONFIGURED: no message sent until the owner's live test (gaps item 24). The platform's daily ceiling (`SMS_DAILY_CEILING`, default 500, AU-9) in `SmsDailyCount` (migration `9g_sms_daily_ceiling`); the log alert "Sign-in codes are not being sent" (`infra/gcp/monitoring.tf`) |
 | Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
 | Product photos | `packages/db/src/{photos,photo-store}.ts`, `apps/api/src/app/api/product-photos`, `apps/merchant-portal/src/app/dashboard/{products,photos}`, `apps/merchant-portal/src/lib/photo-actions.ts`, `apps/customer-app/components/ProductPhotos.tsx`, `infra/gcp/photos.tf` | — | Backlog R3. `@ride/db/photos` checks type from bytes, 2 MB, strips EXIF/XMP; `@ride/db/photo-store` is the interface: local disk in development (`.photo-store/` at the root, `PHOTO_STORE_DIR`; refuses production), Cloud Storage with ADC when `PHOTO_STORE=gcs` and `PHOTO_BUCKET` (CONFIGURED, never written to a real bucket). Up to 5 per product, each waits for an admin. Demo photos: `packages/db/prisma/demo-photos/make_photos.py` |
 | Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention, one `maintenance.prune` audit row per run |
@@ -280,8 +291,8 @@ real personal data.
 - Prisma applies migrations in the text order of their folder names: `10_…` ran between `1_…` and
   `2_…`. The fee migration is `9a_platform_fee_30`, group rides are `9b_ride_passengers`, the delivery
   fee by items is `9c_delivery_fee_by_items`, product photos are `9d_product_photos`, customer
-  intelligence is `9e_customer_intelligence`, the support chat is `9f_help_support`; name the next
-  `9g_…`, `9h_…`.
+  intelligence is `9e_customer_intelligence`, the support chat is `9f_help_support`, the SMS ceiling is
+  `9g_sms_daily_ceiling`; name the next `9h_…`, `9i_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -470,6 +481,10 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   blur-and-focus step motion; the portal floats its page as a sheet with a title capsule, draws the
   merchant's figures (rings, hour bars) from server counts, shows orders as a board and makes the
   dark panel the overview's hero with an approved product photo. Seen in the browser previews only.
+- Sign-in SMS (19 December 2026, gaps item 23): codes go out through BulkSMS.com when
+  `SMS_PROVIDER=bulksms` and both token secrets are set, behind a platform-wide daily ceiling counted in
+  Postgres (AU-9). Unit tests with an injected fetch, an integration test (ceiling plus one answers 503;
+  twelve requests at once against a ceiling of five send five). CONFIGURED: no real message sent yet.
 
 ## Open
 
@@ -486,12 +501,13 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   on the first deploy (`docs/deploy.md` step 8). The portal has no route-level tests, so a portal
   page that starts reading a new table needs its grant added by hand.
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).
-- No SMS transport exists for production, so a deployment can sign nobody in. ADR 0016
-  (accepted 19 December 2026): SMSPortal, with BulkSMS.com as the fallback, under a narrow exception to
-  non-negotiable 5. Left: the owner opens the SMSPortal account (a credential and prepaid credit), then
-  gaps item 23 builds the transport and the platform's daily ceiling (threat model AU-9).
-  Building the transport is gaps item 23, after the decision; SMS pumping across many numbers is
-  threat model AU-9, OPEN until item 23's daily ceiling. The audit gate's three exceptions expire on
+- Sign-in SMS (19 December 2026, ADR 0016 and its note): the BulkSMS transport and the platform's
+  daily ceiling are built (gaps item 23, threat model AU-9 done in code), CONFIGURED only. Left, all
+  the owner's: the live test to the owner's own phone and a refused fourth code (gaps item 24,
+  `docs/phone-testing.md` "Real SMS"), after which it is WIRED; the two production secrets
+  (`docs/deploy.md` step 6); a low-balance alert and daily quota at BulkSMS; BulkSMS's operator terms
+  (POPIA s21) and where it keeps messages (s72). SMSPortal stays the alternative behind the same
+  `SmsTransport`. Not built: the day's verified-to-sent ratio. The audit gate's three exceptions expire on
   19 January 2027 (item 1), renewed once on 16 December 2026 because no Prisma 7 release fixes them.
 - The support chat's 19 seed articles are APPROVED in the demo seed only: the owner reads and approves
   each in `/dashboard/help` before launch. How long tickets are kept is the owner's decision (POPIA

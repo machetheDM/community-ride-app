@@ -5,6 +5,8 @@ import {
   verifyOtp,
   smsTransportFromEnv,
   consoleSmsTransport,
+  smsDailyCeilingFromEnv,
+  otpMessage,
   MAX_ATTEMPTS_PER_CODE,
   type SmsTransport,
 } from "@ride/db/otp";
@@ -245,11 +247,119 @@ describe("verifyOtp", () => {
   });
 });
 
+describe("the platform's daily ceiling (AU-9)", () => {
+  const OTHER = (i: number) => `+2782${String(1000000 + i).padStart(7, "0")}`;
+
+  it("refuses the ceiling-plus-one code across different numbers, and sends nothing for it", async () => {
+    const { sms, sent } = captureSms();
+    for (let i = 0; i < 3; i++) {
+      expect((await issueOtp(db, OTHER(i), { sms, now: at(i), dailyCeiling: 3 })).ok).toBe(true);
+    }
+    const refused = await issueOtp(db, OTHER(3), { sms, now: at(4), dailyCeiling: 3 });
+    expect(refused).toMatchObject({ ok: false, reason: "platform_ceiling" });
+    expect(sent).toHaveLength(3);
+    expect(db.state.otps).toHaveLength(3);
+    expect(db.state.smsDays).toEqual([expect.objectContaining({ sent: 3 })]);
+  });
+
+  it("writes one audit row a day however many requests are refused", async () => {
+    const { sms } = captureSms();
+    for (let i = 0; i < 6; i++) await issueOtp(db, OTHER(i), { sms, now: at(i), dailyCeiling: 2 });
+    const rows = db.state.audits.filter((row) => row.action === "auth.otp.ceiling_reached");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ entityType: "SmsDailyCount", entityId: "2026-11-04", detail: { ceiling: 2 } });
+  });
+
+  it("counts by South African day: 22:00 UTC is already the next day, with a fresh allowance", async () => {
+    const { sms } = captureSms();
+    clock = Date.UTC(2026, 10, 4, 21, 59, 0); // 23:59 in South Africa
+    expect((await issueOtp(db, OTHER(0), { sms, now: at(), dailyCeiling: 1 })).ok).toBe(true);
+    const refused = await issueOtp(db, OTHER(1), { sms, now: at(), dailyCeiling: 1 });
+    expect(refused).toMatchObject({ ok: false, reason: "platform_ceiling", retryAfterSeconds: 60 });
+    expect((await issueOtp(db, OTHER(1), { sms, now: at(MINUTE), dailyCeiling: 1 })).ok).toBe(true);
+    expect(db.state.smsDays.map((row) => row.day)).toEqual(["2026-11-04", "2026-11-05"]);
+  });
+
+  it("checks the phone's own cap first, so one number hammering it spends none of the allowance", async () => {
+    for (let i = 0; i < 3; i++) await issue(i);
+    const { sms } = captureSms();
+    expect((await issueOtp(db, PHONE, { sms, now: at(3), dailyCeiling: 10 })).ok).toBe(false);
+    expect(db.state.smsDays[0].sent).toBe(3);
+  });
+
+  it("counts a send that failed, since a timed-out message may have gone", async () => {
+    const failing: SmsTransport = {
+      async send() {
+        throw new Error("provider down");
+      },
+    };
+    await expect(issueOtp(db, PHONE, { sms: failing, now: at(), dailyCeiling: 1 })).rejects.toThrow("provider down");
+    const { sms } = captureSms();
+    expect(await issueOtp(db, OTHER(1), { sms, now: at(1), dailyCeiling: 1 })).toMatchObject({ reason: "platform_ceiling" });
+  });
+
+  it("stops every send at a ceiling of 0, and still writes its audit row once", async () => {
+    const { sms, sent } = captureSms();
+    for (let i = 0; i < 2; i++) {
+      expect(await issueOtp(db, OTHER(i), { sms, now: at(i), dailyCeiling: 0 })).toMatchObject({ reason: "platform_ceiling" });
+    }
+    expect(sent).toHaveLength(0);
+    expect(db.state.audits.filter((row) => row.action === "auth.otp.ceiling_reached")).toHaveLength(1);
+  });
+
+  it("counts the portal's sends without refusing them, so an admin can sign in during an attack", async () => {
+    const { sms, sent } = captureSms();
+    await issueOtp(db, OTHER(0), { sms, now: at(), dailyCeiling: 1 });
+    const admin = await issueOtp(db, OTHER(1), { sms, now: at(1), dailyCeiling: 1, exemptFromCeiling: true });
+    expect(admin.ok).toBe(true);
+    expect(sent).toHaveLength(2);
+    expect(db.state.smsDays[0].sent).toBe(2);
+  });
+
+  it("reads SMS_DAILY_CEILING, and never reads an unset or unreadable value as no limit", () => {
+    expect(smsDailyCeilingFromEnv({})).toBe(500);
+    expect(smsDailyCeilingFromEnv({ SMS_DAILY_CEILING: "1200" })).toBe(1200);
+    expect(smsDailyCeilingFromEnv({ SMS_DAILY_CEILING: "0" })).toBe(0);
+    for (const bad of ["", "-1", "1e9", "lots", "12.5", "Infinity"]) {
+      expect(smsDailyCeilingFromEnv({ SMS_DAILY_CEILING: bad })).toBe(500);
+    }
+  });
+});
+
+describe("otpMessage", () => {
+  it("fits one plain SMS and names the brand first, since South Africa shows no sender ID", () => {
+    const text = otpMessage("123456");
+    expect(text.startsWith("Kasi Move:")).toBe(true);
+    expect(text).toContain("123456");
+    expect(text.length).toBeLessThanOrEqual(160);
+    expect(text).toMatch(/^[A-Za-z0-9 .,:;!?'()-]+$/);
+  });
+});
+
 describe("smsTransportFromEnv", () => {
-  it("has nothing to offer in production while no provider is integrated", () => {
+  const KEYS = { BULKSMS_TOKEN_ID: "test-id", BULKSMS_TOKEN_SECRET: "test-secret" };
+
+  it("has nothing to offer in production without BulkSMS and both its secrets", () => {
     expect(smsTransportFromEnv({ NODE_ENV: "production" })).toBeNull();
     expect(smsTransportFromEnv({ NODE_ENV: "production", SMS_PROVIDER: "console" })).toBeNull();
     expect(smsTransportFromEnv({ NODE_ENV: "production", SMS_PROVIDER: "twilio" })).toBeNull();
+    expect(smsTransportFromEnv({ NODE_ENV: "production", SMS_PROVIDER: "bulksms" })).toBeNull();
+    expect(smsTransportFromEnv({ NODE_ENV: "production", SMS_PROVIDER: "bulksms", BULKSMS_TOKEN_ID: "test-id" })).toBeNull();
+    expect(
+      smsTransportFromEnv({ NODE_ENV: "production", SMS_PROVIDER: "bulksms", BULKSMS_TOKEN_SECRET: "test-secret" })
+    ).toBeNull();
+    expect(smsTransportFromEnv({ NODE_ENV: "production", SMS_PROVIDER: "bulksms", ...KEYS, BULKSMS_TOKEN_ID: "  " })).toBeNull();
+  });
+
+  it("uses BulkSMS in production once SMS_PROVIDER=bulksms and both secrets are set", () => {
+    const sms = smsTransportFromEnv({ NODE_ENV: "production", SMS_PROVIDER: "bulksms", ...KEYS });
+    expect(sms).not.toBeNull();
+    expect(sms).not.toBe(consoleSmsTransport);
+  });
+
+  it("does not let BulkSMS keys alone switch the provider on", () => {
+    expect(smsTransportFromEnv({ NODE_ENV: "production", ...KEYS })).toBeNull();
+    expect(smsTransportFromEnv({ NODE_ENV: "development", ...KEYS })).toBe(consoleSmsTransport);
   });
 
   it("uses the console transport outside production", () => {
