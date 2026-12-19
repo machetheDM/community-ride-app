@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "@jest/globals";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { NextRequest } from "next/server";
 import { countHits } from "@ride/db/rate-counter";
 import { POST as geocode } from "@/app/api/maps/geocode/route";
@@ -7,17 +7,17 @@ import { POST as requestOtp } from "@/app/api/auth/request-otp/route";
 import { POST as verifyOtp } from "@/app/api/auth/verify-otp/route";
 import { __resetRateLimitStore } from "@/lib/rate-limit";
 import { MAPS_CALLS_PER_DAY, SIGN_IN_PER_ADDRESS_PER_MINUTE } from "@/lib/shared-limit";
-import { call, createUser, fakePhone, prisma, request } from "./helpers";
+import { call, createUser, prisma, request } from "./helpers";
 
 /**
  * Limits that hold across API instances (threat model RD-13, docs/architecture/gaps.md
  * items 6 and 7), against Postgres, where the upsert, its row lock and `now()` are real.
  *
  * A second instance is simulated by clearing the in-memory limiters
- * (`__resetRateLimitStore`): that is all a new Cloud Run instance would know. On the
- * code before 19 December 2026 the daily Maps cap and the sign-in address limit lived
- * only in memory, so every "after a new instance" expectation of 429 here answered
- * 503 or 200 instead.
+ * (`__resetRateLimitStore`): that is all a new Cloud Run instance would know. Before
+ * 19 December 2026 the daily Maps cap and the sign-in address limit lived only in
+ * memory, so a fresh instance started from nothing; that follows from the old code,
+ * and these tests were not run against it.
  *
  * The route handlers run as `ride_api` (setup-env.ts), so these also prove the
  * migration's grants are enough. The suite has no Maps key: a call past the limits
@@ -103,10 +103,14 @@ describe("item 6: the Maps daily cap holds across instances", () => {
 });
 
 describe("item 7: the sign-in address limit holds across instances", () => {
+  // The sign-in routes accept South African mobile numbers only (`normaliseSaMobile`),
+  // which `fakePhone()`'s unallocated +27 00 range is not. Each call its own number,
+  // so the per-phone limits never answer before the address limit.
+  const mobile = () => `+2782${String(randomInt(0, 10_000_000)).padStart(7, "0")}`;
   const send = (address: string) =>
-    call(requestOtp, from(address, request("POST", "/api/auth/request-otp", { body: { phone: fakePhone() } })));
+    call(requestOtp, from(address, request("POST", "/api/auth/request-otp", { body: { phone: mobile() } })));
   const guess = (address: string) =>
-    call(verifyOtp, from(address, request("POST", "/api/auth/verify-otp", { body: { phone: fakePhone(), code: "000000" } })));
+    call(verifyOtp, from(address, request("POST", "/api/auth/verify-otp", { body: { phone: mobile(), code: "000000" } })));
 
   it("refuses the eleventh request in a minute from one address, spread over two instances", async () => {
     const address = freshAddress();
