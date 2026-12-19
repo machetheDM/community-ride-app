@@ -8,14 +8,14 @@ still the owner's to answer.
 A **proposed default** is used until the owner answers. It is a setting, never a constant buried
 in code.
 
-**Status:** R1 and R2 are built (18 December 2026); the rest is PLANNED. Update this table as each
-piece lands.
+**Status:** R1, R2, R3 and R5 are built (18 December 2026); R4 and R6 are PLANNED. Update this
+table as each piece lands.
 
 | # | Area | Request | State |
 |---|---|---|---|
 | R1 | Rides | Travelling with others: choose how many people, charge per person, a 30% group discount | WIRED: `fareForPassengers` and `amountDue` in `apps/api/src/lib/fare.ts`, the driver's choice on accept, ADR 0013; not yet seen on a phone |
 | R2 | Rides | "Use my current location" for the pickup | WIRED: `POST /api/maps/reverse-geocode`, the pickup row, note and draggable pin in `apps/customer-app/app/ride/book.tsx`; the pin drag only on a phone, not yet seen on one |
-| R3 | Shops | A photo gallery for each food item | PLANNED |
+| R3 | Shops | A photo gallery for each food item | BUILT (18 December 2026): upload, order and remove in the portal, an admin review queue, the gallery in the customer app. Local disk in development; the Cloud Storage bucket is CONFIGURED, never applied. Not yet seen on a phone |
 | R4 | Shops | The delivery fee grows with the number of items, with a discount that grows too | PLANNED |
 | R5 | Customer app | Machine learning from each customer's history: a "did you forget to order?" reminder, recommendations, what is popular now | BUILT as rules, labelled so (`docs/ai/customer-intelligence-plan.md`): reminder, Popular now, You might like, usual weekday ride, marketing consent. Models wait for their thresholds; the reminder's schedule is PLANNED |
 | R6 | Owner | The owner's own web app: register drivers and riders, a joining fee, a small administration fee, a dashboard with analytics | PLANNED |

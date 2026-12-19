@@ -128,6 +128,12 @@ real personal data.
 - `/api/health` is liveness and never touches the database; the database check is
   `/api/health/ready`, cached per instance (IN-11). Cloud Run's liveness probe stays on the
   former: a database outage must not restart every instance.
+- A product photo reaches customers only once an admin approves it: the store page lists APPROVED
+  photos and `/api/product-photos/[id]` checks the state on every request. `ride_api` has SELECT only
+  on `ProductPhoto`; nobody approves their own upload. The photo bucket is private (public access
+  prevention enforced) and never gets `allUsers`; the local-disk store throws in production. A
+  photo's type comes from its bytes, never its name. Do not add a public URL, a signed URL that
+  outlives a removal, or an automatic approval.
 - Billed Maps calls are limited per account (`chargeMaps`), never per address, booking
   included; the arrival check makes one routes call per ride per minute (RD-13).
 
@@ -149,6 +155,7 @@ real personal data.
 | Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only. Reverse geocoding names the phone's position for the pickup (`namePoint` in `apps/api/src/lib/maps.ts`, R2) |
 | Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
+| Product photos | `packages/db/src/{photos,photo-store}.ts`, `apps/api/src/app/api/product-photos`, `apps/merchant-portal/src/app/dashboard/{products,photos}`, `apps/merchant-portal/src/lib/photo-actions.ts`, `apps/customer-app/components/ProductPhotos.tsx`, `infra/gcp/photos.tf` | — | Backlog R3. `@ride/db/photos` checks type from bytes, 2 MB, strips EXIF/XMP; `@ride/db/photo-store` is the interface: local disk in development (`.photo-store/` at the root, `PHOTO_STORE_DIR`; refuses production), Cloud Storage with ADC when `PHOTO_STORE=gcs` and `PHOTO_BUCKET` (CONFIGURED, never written to a real bucket). Up to 5 per product, each waits for an admin. Demo photos: `packages/db/prisma/demo-photos/make_photos.py` |
 | Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention, one `maintenance.prune` audit row per run |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
 | Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
@@ -236,8 +243,9 @@ real personal data.
   fails with "IP address mismatch" (it names the instance, not the IP), and every other mode
   checks nothing. The migration job runs it through `migrate-job.ts`'s verifying tunnel.
 - Prisma applies migrations in the text order of their folder names: `10_…` ran between `1_…` and
-  `2_…`. The fee migration is `9a_platform_fee_30`, group rides are `9b_ride_passengers`, customer
-  intelligence is `9e_customer_intelligence`; `9c_…` and `9d_…` are free for R3 and R4, then `9f_…`.
+  `2_…`. The fee migration is `9a_platform_fee_30`, group rides are `9b_ride_passengers`, product
+  photos are `9d_product_photos`, customer intelligence is `9e_customer_intelligence`; `9c_…` is free
+  for R4, then `9f_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -350,7 +358,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0012). Threat model: 80 rows DONE, 4 OPEN, 1
+- Decisions are in `docs/adr/` (0001 to 0012). Threat model: 90 rows DONE, 4 OPEN, 1
   PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -380,6 +388,12 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   point with a note, and the pin can be dragged on a phone. Unit and integration tests; the
   rehearsal has a ride for two (38 steps). Checked in the browser previews; the drag and GPS not
   yet seen on a phone.
+- Product photos (18 December 2026, backlog R3): a store uploads, orders and removes up to five
+  photos per product on `/dashboard/products` (with a "no people in photos" notice); an admin approves
+  or rejects each on `/dashboard/photos`, with an audit row; the customer app's store screen shows the
+  first approved photo or a placeholder and opens a swipeable gallery. Migration `9d_product_photos`;
+  threat model UP-1 to UP-6. Checked in the browser previews and the integration suite; not yet seen
+  on a phone, and the bucket is never applied.
 - Customer intelligence, R5 (18 December 2026): the "did you forget to order?" reminder, Popular
   now, You might like and the usual weekday ride, all rules or counts and labelled so; marketing
   consent with a profile switch (off by default); migration `9e_customer_intelligence` with the

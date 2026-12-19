@@ -21,6 +21,8 @@ import {
   CalendarDays,
   BadgeCheck,
   Flag,
+  Package,
+  Images,
   Menu,
   X,
 } from "lucide-react";
@@ -32,6 +34,8 @@ const icons: Record<NavIcon, React.ElementType> = {
   overview: LayoutDashboard,
   orders: ShoppingBag,
   store: Store,
+  products: Package,
+  photos: Images,
   analytics: BarChart3,
   stores: Building2,
   complexes: Landmark,
