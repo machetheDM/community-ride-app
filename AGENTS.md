@@ -396,8 +396,8 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0014). Threat model: 94 rows DONE, 5 OPEN, 1
-  PLANNED.
+- Decisions are in `docs/adr/` (0001 to 0014; 0016 proposed). Threat model: 94 rows DONE, 6 OPEN,
+  1 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Nothing deployed. No GCP project. No real users or data.
@@ -464,15 +464,20 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   the owner: `docs/backlog/2026-12-17-owner-requests.md`. Update its table as each piece lands.
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
-- Area, expected numbers and the SMS provider: the owner's to supply.
+- Area and expected numbers: the owner's to supply. The SMS provider is the owner's to choose in
+  ADR 0016 (below).
 - How long to keep trips, orders and their GPS points (`RideLocation`, `DeliveryLocation`): the
   owner's decision under POPIA s14; nothing prunes them.
 - Database identities and server verification (IN-4, ADR 0012) are tested locally only: confirm
   on the first deploy (`docs/deploy.md` step 8). The portal has no route-level tests, so a portal
   page that starts reading a new table needs its grant added by hand.
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).
-- No SMS transport exists for production, so a deployment can sign nobody in; the provider is an
-  ADR to write (`docs/architecture/gaps.md` item 3). The audit gate's three exceptions expire on
+- No SMS transport exists for production, so a deployment can sign nobody in. ADR 0016
+  (19 December 2026, Proposed, decision pending the owner) compares Identity Platform phone sign-in
+  with three South African gateways, prices dated, and recommends SMSPortal under a narrow written
+  exception to non-negotiable 5; non-negotiable 5 and ADR 0007 change only if the owner accepts.
+  Building the transport is gaps item 23, after the decision; SMS pumping across many numbers is
+  threat model AU-9, OPEN until item 23's daily ceiling. The audit gate's three exceptions expire on
   19 January 2027 (item 1), renewed once on 16 December 2026 because no Prisma 7 release fixes them.
 - The support chat's 19 seed articles are APPROVED in the demo seed only: the owner reads and approves
   each in `/dashboard/help` before launch. How long tickets are kept is the owner's decision (POPIA
