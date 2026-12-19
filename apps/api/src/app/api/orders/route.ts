@@ -12,7 +12,7 @@ import { orderSelect, presentOrder } from "@/lib/views";
 import { countItems, deliveryFeeFor, itemDeliveryFee, newHandoverCode, outsideZoneRefusal } from "@/lib/delivery";
 import { loadItemDiscount } from "@/lib/delivery-pricing";
 import { geocodeCached, withMaps } from "@/lib/maps";
-import { chargeMaps } from "@/lib/rate-limit";
+import { chargeMaps } from "@/lib/shared-limit";
 
 /** What pricing and the zone check read about the store and its complex. */
 const storeForOrder = {
@@ -240,7 +240,7 @@ async function deliveryPoint(userId: string, body: {
   });
   if (!store?.complex?.isActive) return null;
   // A billed call like booking's, under the same per-account limits (RD-13).
-  chargeMaps(userId);
+  await chargeMaps(userId);
   const found = await withMaps(() => geocodeCached(body.deliveryAddress));
   return { lat: found.lat, lng: found.lng };
 }

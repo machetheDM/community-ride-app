@@ -645,6 +645,21 @@ model OtpCode {
   @@schema("ride")
 }
 
+// A fixed-window counter shared by every API instance (packages/db/src/rate-counter.ts,
+// threat model RD-13). One row per limit and caller, reset in place when its window ends,
+// so the table holds at most one row per account or address a limit has seen; the nightly
+// prune deletes rows whose window has ended. `key` is an account id or a client address.
+model RateCounter {
+  scope   String
+  key     String
+  count   Int
+  resetAt DateTime @db.Timestamptz(3)
+
+  @@id([scope, key])
+  @@index([resetAt])
+  @@schema("ride")
+}
+
 // ─────────────────────────────────────────────
 // Mobile sign-in sessions (ADR 0010, threat model AU-4)
 // ─────────────────────────────────────────────

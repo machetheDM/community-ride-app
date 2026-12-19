@@ -21,9 +21,10 @@
   put around it, so the testers' phones are near them.
 
 .PARAMETER ResetSignInCodes
-  Deletes the sign-in codes in ride_phone and stops. The API allows a number only a few
-  codes a day, so a long session of testing can run out; this clears the count. Local
-  database only, and nothing else in it changes.
+  Deletes the sign-in codes in ride_phone, and the per-address sign-in counters, and
+  stops. The API allows a number only a few codes a day, and an address ten sign-in
+  requests a minute, so a long session of testing can run out; this clears both counts.
+  Local database only, and nothing else in it changes.
 
 .EXAMPLE
   .\scripts\phone-test.ps1 -Center "-25.5310,28.0950"
@@ -78,7 +79,9 @@ if ("$exists".Trim() -ne "1") {
 if ($ResetSignInCodes) {
   # Through stdin: Windows PowerShell 5.1 strips the inner double quotes from a native
   # command's argument, so -c 'delete from ride."OtpCode"' reached psql as ride.OtpCode.
-  'delete from ride."OtpCode";' | docker exec -i community-ride-db psql -U ride -d ride_phone -q | Out-Null
+  # The address counter (migration 9h_rate_counters) only if this database has it yet.
+  'delete from ride."OtpCode"; do $$ begin if to_regclass(''ride."RateCounter"'') is not null then delete from ride."RateCounter" where scope = ''auth.address''; end if; end $$;' |
+    docker exec -i community-ride-db psql -U ride -d ride_phone -q | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Could not clear the sign-in codes in ride_phone." }
   Write-Host "Sign-in codes cleared in ride_phone (local only). Every demo number can sign in again." -ForegroundColor Green
   return
