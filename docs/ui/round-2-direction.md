@@ -53,22 +53,30 @@ no gradients or emoji. Both references fit inside those rules almost entirely:
 | Frosted top bar | `bg-canvas/95` with `backdrop-blur` (already ours) | none: translucency, not a gradient |
 | Staggered rise on page change, sheet slides | CSS keyframes (portal), `Animated` helpers (apps) | none (new motion tokens) |
 | Counting figures, filling rings | **not done**: a number that changes on screen reads as "live" when our figures are a snapshot at page load; the portal's `AutoRefresh` already reloads them | none |
-| Dark green "feature" panel | **proposed, not built** (P1 below) | would add a second dark surface |
+| Dark green "feature" panel | one `ink` panel per portal page, **approved 19 December 2026** (P1 below) | the look rule now allows it |
 | Multicolour gradient "ask AI" chip | **refused**: a gradient, and the booking flow has no assistant | no gradients |
 | Vehicle photographs in the list | **refused**: we have no vehicle artwork we own; the list keeps icons | no copied artwork |
 
-### Proposal for the owner (not built)
+### P1: approved by the owner on 19 December 2026
 
 **P1. One dark feature panel per portal page.** The dashboard reel's strongest move is one dark
 panel among white ones (a live timer, a highlighted item). Our rule reserves `ink` for the one main
 action, so a dark panel would compete with the main button. The apps already have an ink surface
 for live trips (`onInk`, `onInkMuted`, `live` in `theme.ts`), so the apps would not change. In the
 portal it would mean adding `--color-on-ink-muted` and allowing one `bg-ink` panel for "what is
-happening now" (for a store: the order being prepared). **Left to the owner**; until a yes, the
-portal has no dark panels and the "Look" rule is unchanged.
+happening now" (for a store: the order being prepared).
 
-No other rule needs to change, so AGENTS.md's "Look" convention gains only the new motion helpers
-and the tablet layout, not a new rule.
+**Decision (19 December 2026, the owner):** yes, with three conditions: at most one dark panel per
+portal page, made from the existing `ink` token, with no gradient, and text that meets WCAG AA.
+
+- **Component:** `components/ui/FeaturePanel.tsx`.
+- **Colours:** plain `bg-ink`. The title is `on-ink`, 18.4:1. Secondary text uses the new `--color-on-ink-muted` (`#c9c8c2`, the apps' `onInkMuted`), 11.0:1. Both were measured on 19 December 2026 with the WCAG 2.2 formula. The dot is `--color-live`, decoration only. Its one button is white, so the panel's action is the page's main action and no second `ink` button competes with it.
+- **Where:** the merchant overview, when orders are waiting. It shows how many orders are waiting, the one that has waited longest, and "Open orders". It replaces the green "orders need your attention" banner, so the page gains no extra block.
+- **Check:** `scripts/check-app-look.mjs` (CI's lint job) fails a portal file that renders `<FeaturePanel` twice. It also fails any gradient in the apps or the portal. Both checks were shown to fail on a planted case.
+
+Screenshots: `round2-before-feature-panel.webp` and `round2-after-feature-panel.webp`. The live dot's pulse stops under `prefers-reduced-motion`, by the global rule in `globals.css`.
+
+AGENTS.md's "Look" convention records the rule. The apps are unchanged: they already had an ink surface for live trips.
 
 ## Layout: the portal on a tablet
 
@@ -180,3 +188,27 @@ The app rows of this table apply to every screen of both apps, not only booking.
    after those merge.
 
 Screenshots: `round2-before-*.webp` and `round2-after-*.webp` beside this note.
+
+## Progress (19 December 2026)
+
+- **Shared layer:** merged in #58.
+- **Part two (this branch):** every screen of both apps that #55 does not edit.
+  - **Shared components:** pill-ended `Button`. A `raised` tone for `Card`. `RouteCard`: from and to on a rail, with optional times and a header. `ListGroup`: rows in one white card. `ScreenHeader` takes the page's colour. `BottomBar` has rounded top corners. Tab bars are lifted by a shadow instead of a rule.
+  - **Screens:** move to the grey page with white raised cards, and their blocks rise in order.
+  - **Route cards:** the order, the delivery, the event trip, the group trip and the operator's job cards are built around one.
+  - **Slide up:** codes and live jobs.
+  - **Admin overview:** the platform totals become figure chips (`components/ui/FigureChip.tsx`). The figures an admin acts on stay cards.
+  - **Before and after:** `round2-before-apps.webp`, `round2-after-apps.webp`, `round2-before-portal-overview.webp`, `round2-after-portal-overview.webp`. All 22 screens were captured from the same demo data.
+- **Found in the captures and fixed:**
+  - The report screens' answer options were grey on the grey page.
+  - The group trip's Board button ran off its card. It did before round 2 too.
+  - The tablet rail scrolled sideways once #54 and #57 added three destinations. The rail buttons are now 64 px wide.
+- **iOS shadows:** iOS drops the shadow of a view that clips its children. `RouteCard` and `ListGroup` therefore use two views. The order screen's map, which must clip, keeps a hairline edge instead of a shadow.
+- **Ride screens (prepared 19 December, on top of #55):**
+  - **Booking:** the from-and-to card is white and raised, and stays unclipped so the address suggestions hang over it. The group and cash cards are raised, and the vehicle list rises in again once real prices arrive (`StepSwap`).
+  - **Both ride screens:** the live status slides up on `ink`, the trip is a `RouteCard` with the pickup note, and blocks rise in order.
+  - **Driver home:** only the grey page; it is built from `OperatorKit`.
+  - **Driver's call button:** grey, so the bottom bar's `ink` button stays the one main action.
+  - **Fixes found in the captures:** the "Your ride" headers sit on the grey page, `RouteCard` shows addresses on two lines, and the empty state's icon disc uses `sunken`.
+  - **Before and after:** `round2-before-ride.webp` and `round2-after-ride.webp`.
+- **Not checked yet:** any of this on a phone. Every capture is the Expo web preview.

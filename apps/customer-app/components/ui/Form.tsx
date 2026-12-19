@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     borderColor: color.line,
     backgroundColor: color.canvas,
   },
-  optionSelected: { borderColor: color.ink, backgroundColor: color.surface },
+  optionSelected: { borderColor: color.ink, backgroundColor: color.canvas },
   optionIcon: {
     width: 48,
     height: 48,

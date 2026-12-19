@@ -234,8 +234,13 @@ real personal data.
 - **The look:** colours come from `constants/theme.ts` (apps) or the `@theme` tokens in the
   portal's `globals.css`, never a new hex or a Tailwind hue class. Black (`ink`) is the one main
   action on a screen, brand green marks state, warm greys are surfaces. No gradients or emoji.
+  One exception, the owner's decision of 19 December 2026: a portal page may have at most one dark
+  feature panel (`FeaturePanel`, plain `ink`, text `on-ink` or `on-ink-muted`, both AA), and its
+  button is white so it stays the page's one main action. `check-app-look.mjs` fails a second
+  panel on a page and any gradient.
   Screens build from `components/ui` rather than styling their own buttons, rows and empty
-  states; a change to a shared component is made in both apps' copies at once
+  states (a trip is a `RouteCard`, grouped rows a `ListGroup`, a page is `surface` with white raised
+  cards); a change to a shared component is made in both apps' copies at once
   (`node scripts/check-app-look.mjs`). Anything a thumb presses is 44 points or more; every list
   has a loading state that is not its empty state. Motion is short (120 to 320 ms, one curve) and
   honours reduce motion: in the apps build it from `Rise`, `StepSwap`, `SlideUp` and `PressScale`
@@ -320,6 +325,11 @@ real personal data.
 - A long test session runs out of sign-in codes (the OTP send cap, per number per 24 hours) and
   sign-in answers 429. `scripts/phone-test.ps1 -Center … -ResetSignInCodes` clears them in
   `ride_phone` only.
+- Metro (the apps' web preview) and the portal's dev CSS do not see edits made in an agent worktree
+  under `.claude/worktrees/`: the page keeps the old bundle or the old Tailwind classes. Restart
+  `npx expo start --web --clear` or `next dev` after an edit there before trusting a screenshot.
+- iOS drops the shadow of a view that also clips its children (`overflow: "hidden"`). A raised card
+  that clips is two views: `RouteCard` and `ListGroup` in `components/ui` show how.
 - React Native's `Alert.alert` does nothing in a browser, so in the web preview sign out, cancel and
   every error message silently vanished. Import `Alert` from `@/components/ui`, never from
   `react-native`: it is the native dialog on a phone and the browser's own `alert`/`confirm` on web.
@@ -436,6 +446,10 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   `OrderReminder` log and role `ride_remind`; the habit model's training script, which refuses below
   its threshold; threat model MK-1 to MK-4. Not done: the job's Cloud Run job and schedule, a push to
   a real phone. The booking screen fills in the usual ride's destination since R1 and R2 (#55).
+- UI round 2 (18 and 19 December 2026), from two video references (`docs/ui/round-2-direction.md`):
+  the portal laid out for a tablet and installable (#58), then every app screen on a grey page with
+  white raised cards, route cards and motion that honours reduce motion. Seen in the browser
+  previews only.
 
 ## Open
 

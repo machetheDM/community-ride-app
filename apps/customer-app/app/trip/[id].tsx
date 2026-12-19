@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { Alert } from "@/components/ui";
+import { ActivityIndicator, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Alert, Button, Rise, RouteCard, SlideUp } from "@/components/ui";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
@@ -8,7 +8,7 @@ import { API_URL } from "@/constants/api";
 import { api, sastDateTime } from "@/lib/request";
 import { REPORTABLE_TRIP_STATUSES, TRIP_STATUS, type MyTrip } from "@/lib/trips";
 
-import { color } from "@/constants/theme";
+import { color, radius, shadow, space, type } from "@/constants/theme";
 /**
  * One group trip from the passenger's side (docs/PLAN.md 3.6 and 3.9): where it
  * stands, a counter-offer to answer, and once booked the vehicle, the boarding
@@ -89,46 +89,50 @@ export default function TripScreen() {
   const status = TRIP_STATUS[trip.status] ?? { label: trip.status, color: color.muted };
   const v = trip.operator?.vehicle ?? null;
 
-  return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-      <Text style={[styles.status, { color: status.color }]}>{status.label}</Text>
-      <Text style={styles.title}>
-        {trip.direction === "TO_EVENT" ? "To" : "Back from"} {trip.event.title}
-      </Text>
-      <Text style={styles.muted}>{trip.event.venue}</Text>
+  const toEvent = trip.direction === "TO_EVENT";
+  const pickup = { label: "Pickup", title: trip.pickupPoint.name, detail: trip.pickupPoint.address };
+  const venue = { label: toEvent ? "The event" : "From the event", title: trip.event.title, detail: trip.event.venue };
 
-      <View style={styles.card}>
-        <Row icon="location" label="Pickup" value={`${trip.pickupPoint.name}\n${trip.pickupPoint.address}`} />
-        <Row icon="time" label="Leaves" value={trip.departAt ? sastDateTime(trip.departAt) : "When the trip is set"} />
-        <Row icon="people" label="Seats" value={`${trip.seats} × R${trip.pricePerSeat} = R${trip.total.toFixed(2)}, paid to the operator`} />
-      </View>
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.scroll}>
+      <Rise index={0}>
+        <Text style={[styles.status, { color: status.color }]}>{status.label}</Text>
+        <Text style={styles.title}>
+          {toEvent ? "To" : "Back from"} {trip.event.title}
+        </Text>
+      </Rise>
+
+      <Rise index={1}>
+        <RouteCard from={toEvent ? pickup : venue} to={toEvent ? venue : { ...pickup, label: "Drop-off" }}>
+          <Row icon="time" label="Leaves" value={trip.departAt ? sastDateTime(trip.departAt) : "When the trip is set"} />
+          <Row icon="people" label="Seats" value={`${trip.seats} × R${trip.pricePerSeat} = R${trip.total.toFixed(2)}, paid to the operator`} />
+        </RouteCard>
+      </Rise>
 
       {trip.status === "WAITING" && (
-        <Text style={styles.note}>
-          Your request is with the operators near your pickup point. Others leaving from there join the same trip.
-        </Text>
+        <Rise index={2}>
+          <Text style={styles.note}>
+            Your request is with the operators near your pickup point. Others leaving from there join the same trip.
+          </Text>
+        </Rise>
       )}
 
       {trip.counter && (
-        <View style={[styles.card, { borderColor: color.info, borderWidth: 1 }]}>
+        <SlideUp style={[styles.card, styles.offer]}>
           <Text style={styles.cardTitle}>An operator offers R{trip.counter.pricePerSeat} a seat</Text>
           <Text style={styles.muted}>
             Everyone on this trip pays the same. Answer by {sastDateTime(trip.counter.expiresAt)}, or the offer lapses and
             your own price stands.
           </Text>
-          <View style={[styles.row, { marginTop: 12 }]}>
-            <TouchableOpacity style={[styles.button, { flex: 1 }]} onPress={() => answer(true)} disabled={busy}>
-              <Text style={styles.buttonText}>Accept R{trip.counter.pricePerSeat}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={[styles.ghost, { flex: 1 }]} onPress={() => answer(false)} disabled={busy}>
-              <Text style={styles.ghostText}>Decline</Text>
-            </TouchableOpacity>
+          <View style={styles.actions}>
+            <Button title={`Accept R${trip.counter.pricePerSeat}`} onPress={() => answer(true)} disabled={busy} fullWidth={false} style={{ flex: 1 }} />
+            <Button title="Decline" variant="outline" onPress={() => answer(false)} disabled={busy} fullWidth={false} style={{ flex: 1 }} />
           </View>
-        </View>
+        </SlideUp>
       )}
 
       {trip.operator && (
-        <View style={styles.card}>
+        <Rise index={3} style={styles.card}>
           <Text style={styles.cardTitle}>Your operator: {trip.operator.firstName}</Text>
           {v && (
             <>
@@ -148,52 +152,48 @@ export default function TripScreen() {
               )}
             </>
           )}
-        </View>
+        </Rise>
       )}
 
       {trip.checkInCode && (
-        <View style={[styles.card, { alignItems: "center" }]}>
-          <Text style={styles.muted}>Show this code when you board</Text>
+        <SlideUp style={[styles.card, styles.codeCard]}>
+          <Text style={styles.codeLabel}>Show this code when you board</Text>
           <Text style={styles.code} accessibilityLabel={`Boarding code ${trip.checkInCode.split("").join(" ")}`}>
             {trip.checkInCode}
           </Text>
-          <Text style={[styles.muted, { textAlign: "center" }]}>The operator types it in. Do not send it to anyone.</Text>
-        </View>
+          <Text style={[styles.codeLabel, { textAlign: "center" }]}>The operator types it in. Do not send it to anyone.</Text>
+        </SlideUp>
       )}
 
-      {trip.sharePath && (
-        <TouchableOpacity style={styles.ghost} onPress={share}>
-          <Ionicons name="share-social" size={18} color={color.brand} />
-          <Text style={styles.ghostText}>Send the trip details to family</Text>
-        </TouchableOpacity>
-      )}
+      <Rise index={4} style={styles.footer}>
+        {trip.sharePath && (
+          <Button title="Send the trip details to family" icon="share-social" variant="outline" onPress={share} />
+        )}
 
-      {trip.operator && REPORTABLE_TRIP_STATUSES.includes(trip.status) && (
-        <TouchableOpacity
-          onPress={() =>
-            router.push({
-              pathname: "/report",
-              params: { kind: "trip", id: trip.id, side: "PASSENGER", about: trip.operator?.firstName ?? "" },
-            } as never)
-          }
-          style={{ marginTop: 20, alignItems: "center" }}
-        >
-          <Text style={{ color: color.danger, fontWeight: "600" }}>Report the operator</Text>
-        </TouchableOpacity>
-      )}
+        {trip.operator && REPORTABLE_TRIP_STATUSES.includes(trip.status) && (
+          <Button
+            title="Report the operator"
+            variant="ghost"
+            onPress={() =>
+              router.push({
+                pathname: "/report",
+                params: { kind: "trip", id: trip.id, side: "PASSENGER", about: trip.operator?.firstName ?? "" },
+              } as never)
+            }
+          />
+        )}
 
-      {["WAITING", "CONFIRMING", "BOOKED"].includes(trip.status) && (
-        <TouchableOpacity onPress={cancel} disabled={busy} style={{ marginTop: 20, alignItems: "center" }}>
-          <Text style={{ color: color.danger, fontWeight: "600" }}>Cancel my seats</Text>
-        </TouchableOpacity>
-      )}
+        {["WAITING", "CONFIRMING", "BOOKED"].includes(trip.status) && (
+          <Button title="Cancel my seats" variant="danger" onPress={cancel} disabled={busy} />
+        )}
+      </Rise>
     </ScrollView>
   );
 }
 
 function Row({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
   return (
-    <View style={[styles.row, { alignItems: "flex-start", marginBottom: 10 }]}>
+    <View style={styles.row}>
       <Ionicons name={icon} size={18} color={color.brand} style={{ marginTop: 2 }} />
       <View style={{ flex: 1 }}>
         <Text style={styles.label}>{label}</Text>
@@ -204,31 +204,23 @@ function Row({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; lab
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.canvas, padding: 24 },
-  status: { fontWeight: "800", textTransform: "uppercase", fontSize: 12 },
-  title: { color: color.ink, fontSize: 22, fontWeight: "800", marginTop: 4 },
-  muted: { color: color.muted, fontSize: 13, marginTop: 2 },
-  note: { color: color.ink2, marginTop: 12, lineHeight: 20 },
-  card: { backgroundColor: color.surface, borderRadius: 14, padding: 16, marginTop: 16 },
-  cardTitle: { color: color.ink, fontSize: 17, fontWeight: "700", marginBottom: 4 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  label: { color: color.muted, fontSize: 11, textTransform: "uppercase", fontWeight: "700" },
-  value: { color: color.ink, fontSize: 15, marginTop: 2 },
+  container: { flex: 1, backgroundColor: color.surface },
+  scroll: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.surface, padding: space.xl },
+  status: { ...type.overline },
+  title: { ...type.title, marginTop: space.xs },
+  muted: { ...type.body, fontSize: 14, color: color.muted, marginTop: 2 },
+  note: { ...type.body },
+  card: { backgroundColor: color.canvas, borderRadius: radius.xl, padding: space.xl, gap: space.xs, ...shadow.card },
+  offer: { borderWidth: 1.5, borderColor: color.info },
+  actions: { flexDirection: "row", gap: space.md, marginTop: space.md },
+  cardTitle: { ...type.heading, marginBottom: space.xs },
+  row: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
+  label: { ...type.overline },
+  value: { ...type.body, color: color.ink, marginTop: 2 },
   plate: { color: color.brand, fontSize: 28, fontWeight: "900", letterSpacing: 3, marginVertical: 6 },
-  code: { color: color.ink, fontSize: 48, fontWeight: "900", letterSpacing: 12, marginVertical: 8 },
-  button: { backgroundColor: color.ink, borderRadius: 12, paddingVertical: 13, alignItems: "center" },
-  buttonText: { color: color.onInk, fontWeight: "800" },
-  ghost: {
-    flexDirection: "row",
-    gap: 8,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: color.ink,
-    borderRadius: 12,
-    paddingVertical: 12,
-    marginTop: 16,
-  },
-  ghostText: { color: color.brand, fontWeight: "700" },
+  codeCard: { backgroundColor: color.ink, alignItems: "center", ...shadow.float },
+  codeLabel: { ...type.body, fontSize: 14, color: color.onInkMuted },
+  code: { color: color.onInk, fontSize: 48, fontWeight: "900", letterSpacing: 12, marginVertical: space.sm, fontVariant: ["tabular-nums"] },
+  footer: { gap: space.sm, marginTop: space.md },
 });

@@ -16,6 +16,10 @@ database of demo data only.
 | `after-click-through.webp` | The ride flow and the store-delivery flow, clicked through end to end |
 | `customer-app.webp`, `driver-app.webp`, `portal.webp` | The 15 December look, kept for history |
 | `round2-before-portal-tablet.webp`, `round2-after-portal-tablet.webp` | Round 2 (18 December): the portal on a tablet, portrait (768) and landscape (1180) |
+| `round2-before-apps.webp`, `round2-after-apps.webp` | Round 2, part two (19 December): 22 screens of both apps in the web preview |
+| `round2-before-portal-overview.webp`, `round2-after-portal-overview.webp` | Round 2, part two: the admin overview's figure chips, at 768 and 1180 |
+| `round2-before-feature-panel.webp`, `round2-after-feature-panel.webp` | The merchant overview's one dark feature panel (owner's decision, 19 December 2026), at 768 and 1180 |
+| `round2-before-ride.webp`, `round2-after-ride.webp` | Round 2: the booking, ride and driver home screens (R1, R2), with a demo ride in progress |
 
 ## How the screens were checked
 

@@ -16,6 +16,10 @@
   --color-muted: #6e6f6c;
   --color-subtle: #8a8b87;
   --color-on-ink: #ffffff;
+  /* Secondary text on an ink surface: 11.0:1 (white is 18.4:1), measured 19 December 2026. */
+  --color-on-ink-muted: #c9c8c2;
+  /* The "live" dot on an ink surface; decoration only, never text. Same value as the apps' color.live. */
+  --color-live: #3fd18f;
   --color-brand: #0b6b4b;
   --color-brand-strong: #08573d;
   --color-brand-soft: #e4f1ea;

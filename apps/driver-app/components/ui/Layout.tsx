@@ -59,19 +59,22 @@ export function SectionHeader({
 
 interface CardProps {
   children: React.ReactNode;
-  /** `surface` sits on white; `outline` is white with a line; `ink` is the live state. */
-  tone?: "surface" | "outline" | "brand" | "ink";
+  /**
+   * `surface` sits on white; `outline` is white with a line; `raised` is a white card on the grey
+   * page (round 2); `ink` is the live state.
+   */
+  tone?: "surface" | "outline" | "raised" | "brand" | "ink";
   onPress?: () => void;
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-const CARD_BG = { surface: color.surface, outline: color.canvas, brand: color.brandSoft, ink: color.ink } as const;
+const CARD_BG = { surface: color.surface, outline: color.canvas, raised: color.canvas, brand: color.brandSoft, ink: color.ink } as const;
 
 /** A grouped block. Pressable when it has `onPress`, with a press state. */
 export function Card({ children, tone = "surface", onPress, accessibilityLabel, style, testID }: CardProps) {
-  const base = [styles.card, { backgroundColor: CARD_BG[tone] }, tone === "outline" && styles.cardOutline];
+  const base = [styles.card, { backgroundColor: CARD_BG[tone] }, tone === "outline" && styles.cardOutline, tone === "raised" && styles.cardRaised];
   if (!onPress) return <View testID={testID} style={[...base, style]}>{children}</View>;
   return (
     <Pressable
@@ -153,6 +156,18 @@ const BADGE = {
   ink: { bg: color.ink, fg: color.onInk },
 } as const;
 
+/**
+ * Rows grouped in one white card on the grey page (round 2). Two views, because iOS drops the
+ * shadow of a view that clips its children, and the rows' press colour must not leave the corners.
+ */
+export function ListGroup({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[styles.groupLift, style]}>
+      <View style={styles.groupClip}>{children}</View>
+    </View>
+  );
+}
+
 /** A short state label: "Open", "Pending", "Delivered". Colour is never the only signal. */
 export function Badge({ label, tone = "neutral", dot }: { label: string; tone?: BadgeTone; dot?: boolean }) {
   const t = BADGE[tone];
@@ -199,9 +214,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: space.sm,
     height: 56,
-    backgroundColor: color.canvas,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: color.line,
+    // Takes the page's own colour, white or grey (round 2): no bar, no rule.
   },
   headerSide: { width: size.touch + space.sm, alignItems: "flex-start" },
   headerRight: { alignItems: "flex-end" },
@@ -227,6 +240,9 @@ const styles = StyleSheet.create({
   sectionActionText: { fontSize: 14, fontWeight: "700", color: color.brand },
   card: { borderRadius: radius.lg, padding: space.lg },
   cardOutline: { borderWidth: 1, borderColor: color.line },
+  cardRaised: { borderRadius: radius.xl, padding: space.xl, ...shadow.card },
+  groupLift: { marginHorizontal: space.xl, borderRadius: radius.xl, backgroundColor: color.canvas, ...shadow.card },
+  groupClip: { borderRadius: radius.xl, overflow: "hidden" },
   cardPressed: { opacity: 0.92, transform: [{ scale: 0.99 }] },
   row: {
     flexDirection: "row",
@@ -259,8 +275,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     paddingTop: space.md,
     backgroundColor: color.canvas,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.line,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
     ...shadow.raised,
   },
   bottomNote: { textAlign: "center", marginTop: space.sm },

@@ -8,6 +8,10 @@
  *    workspace configuration. It fails when a file differs or exists in one app only.
  * 2. No screen writes its own colour: a hex or rgb() literal anywhere in an app outside
  *    constants/theme.ts fails, so every colour is a named token whose contrast was measured.
+ * 3. No gradient anywhere in the apps or the portal (a gradient class, CSS gradient or
+ *    LinearGradient), outside comments.
+ * 4. The portal's dark feature panel (owner's decision, 19 December 2026): a portal file renders
+ *    `<FeaturePanel` at most once, so a page has at most one dark panel.
  *
  *   node scripts/check-app-look.mjs
  */
@@ -54,9 +58,28 @@ for (const app of apps) {
   }
 }
 
+const GRADIENT = /gradient/i;
+const portal = "apps/merchant-portal/src";
+const scanned = [
+  ...apps.flatMap((app) => ["app", "components", "lib", "hooks", "context", "constants"].map((d) => join(root, app, d))),
+  join(root, portal),
+];
+for (const file of scanned.flatMap((dir) => files(dir))) {
+  if (!/\.(tsx?|jsx?|css)$/.test(file)) continue;
+  const rel = relative(root, file).replace(/\\/g, "/");
+  const lines = read(file).split("\n");
+  lines.forEach((line, i) => {
+    if (GRADIENT.test(line) && !/^\s*(\*|\/\/|\/\*)/.test(line)) problems.push(`${rel}:${i + 1}: a gradient; the look has none`);
+  });
+  if (rel.startsWith(portal)) {
+    const panels = (lines.join("\n").match(/<FeaturePanel\b/g) ?? []).length;
+    if (panels > 1) problems.push(`${rel}: ${panels} FeaturePanels; a portal page has at most one dark panel`);
+  }
+}
+
 if (problems.length) {
   console.error(`The apps' look has drifted (${problems.length}):`);
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log(`Theme and components/ui are identical in ${apps.join(" and ")}, and no screen writes its own colour.`);
+console.log(`Theme and components/ui are identical in ${apps.join(" and ")}, no screen writes its own colour, nothing uses a gradient, and no portal page has more than one dark panel.`);

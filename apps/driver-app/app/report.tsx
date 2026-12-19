@@ -7,7 +7,7 @@ import { api } from "@/lib/request";
 import { sastDateTime } from "@/lib/group-trips";
 import { REPORT_CATEGORIES, REPORT_NOTE_MAX, REPORT_NOTE_MIN, type MyReport, type ReportSide } from "@/lib/reports";
 
-import { color } from "@/constants/theme";
+import { color, shadow, radius, space } from "@/constants/theme";
 /**
  * Reporting the other person on a trip (threat model PL-4). Opened from a trip
  * or a ride with the trip's id and which side the caller is on; the server
@@ -134,8 +134,8 @@ export default function ReportScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.canvas, padding: 24 },
+  container: { flex: 1, backgroundColor: color.surface },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.surface, padding: 24 },
   title: { color: color.ink, fontSize: 22, fontWeight: "800", marginTop: 16 },
   muted: { color: color.muted, fontSize: 13, marginTop: 4, lineHeight: 19 },
   label: { color: color.muted, fontSize: 11, textTransform: "uppercase", fontWeight: "700", marginTop: 20, marginBottom: 8 },
@@ -143,13 +143,13 @@ const styles = StyleSheet.create({
   dangerText: { color: color.danger, flex: 1, lineHeight: 19 },
   call: { flexDirection: "row", gap: 6, alignItems: "center", alignSelf: "flex-start", marginTop: 8, padding: 6 },
   callText: { color: color.danger, fontWeight: "700" },
-  card: { backgroundColor: color.surface, borderRadius: 14, padding: 16, marginTop: 16 },
+  card: { backgroundColor: color.canvas, borderRadius: radius.xl, padding: space.xl, marginTop: space.lg, ...shadow.card },
   cardTitle: { color: color.ink, fontSize: 17, fontWeight: "700" },
-  option: { flexDirection: "row", gap: 10, alignItems: "center", backgroundColor: color.surface, borderRadius: 10, padding: 12, marginBottom: 6 },
+  option: { flexDirection: "row", gap: 10, alignItems: "center", backgroundColor: color.canvas, borderRadius: radius.lg, padding: space.md, minHeight: 48, marginBottom: space.sm },
   optionOn: { borderWidth: 1, borderColor: color.ink },
   optionText: { color: color.ink, flex: 1 },
   input: {
-    backgroundColor: color.surface,
+    backgroundColor: color.canvas,
     borderRadius: 10,
     padding: 12,
     color: color.ink,

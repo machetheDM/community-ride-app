@@ -10,8 +10,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
-import { color, radius, space, type, rands } from "@/constants/theme";
-import { Banner, BottomBar, Button, FadeIn, IconButton, OptionRow, ScreenHeader, TextField, Alert } from "@/components/ui";
+import { color, radius, space, type, rands, shadow } from "@/constants/theme";
+import { Banner, BottomBar, Button, FadeIn, IconButton, OptionRow, ScreenHeader, TextField, Alert, Rise, StepSwap } from "@/components/ui";
 
 /* Seats are the server's (each quote's maxPassengers), shown once a quote arrives. */
 const VEHICLES = [
@@ -316,7 +316,7 @@ export default function BookRideScreen() {
           ) : null}
 
           {pickup && (dropoff || pickupSource === "gps") ? (
-            <FadeIn>
+            <Rise>
               <RouteMap
                 style={styles.map}
                 pickup={{ lat: pickup.lat, lng: pickup.lng }}
@@ -325,7 +325,7 @@ export default function BookRideScreen() {
                 // On a phone the pin can be dragged to where you stand (R2).
                 onPickupMoved={pickupSource === "gps" ? (point) => void nameAndSetPickup(point) : undefined}
               />
-            </FadeIn>
+            </Rise>
           ) : null}
 
           {pickup && dropoff ? null : (
@@ -358,7 +358,7 @@ export default function BookRideScreen() {
           ) : null}
 
           {/* R1: not travelling alone. Off by default; the panel opens when it is on. */}
-          <View style={styles.groupCard}>
+          <Rise index={1} style={styles.groupCard}>
             <View style={styles.groupTop}>
               <View style={{ flex: 1 }}>
                 <Text style={type.bodyStrong}>Not travelling alone?</Text>
@@ -407,9 +407,11 @@ export default function BookRideScreen() {
                 )}
               </FadeIn>
             ) : null}
-          </View>
+          </Rise>
 
           <Text style={styles.sectionLabel} accessibilityRole="header">Choose a ride</Text>
+          {/* The list rises in again when real prices arrive, as the next step of the booking. */}
+          <StepSwap step={quote && !quoting ? "priced" : "unpriced"}>
           <View style={styles.vehicleList} accessibilityRole="radiogroup">
             {VEHICLES.map((v, idx) => {
               const q = quote?.quotes.find((x) => x.vehicleType === v.type);
@@ -432,6 +434,7 @@ export default function BookRideScreen() {
               );
             })}
           </View>
+          </StepSwap>
 
           {quoting ? (
             <View style={[styles.block, styles.quoting]} accessibilityLabel="Pricing your trip" accessibilityRole="progressbar">
@@ -448,7 +451,7 @@ export default function BookRideScreen() {
             </View>
           ) : null}
 
-          <View style={styles.cashRow}>
+          <Rise index={2} style={styles.cashRow}>
             <View style={styles.cashIcon}>
               <Ionicons name="cash-outline" size={20} color={color.brand} />
             </View>
@@ -456,7 +459,7 @@ export default function BookRideScreen() {
               <Text style={type.bodyStrong}>Cash</Text>
               <Text style={type.caption}>You pay the driver at the end of the trip.</Text>
             </View>
-          </View>
+          </Rise>
         </ScrollView>
 
         <BottomBar>
@@ -476,14 +479,16 @@ export default function BookRideScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   routeCard: {
     flexDirection: "row",
     margin: space.xl,
     marginBottom: space.md,
     paddingLeft: space.lg,
-    backgroundColor: color.surface,
-    borderRadius: radius.lg,
+    backgroundColor: color.canvas,
+    borderRadius: radius.xl,
+    // Not clipped: the address suggestions hang below it.
+    ...shadow.card,
   },
   rail: { width: 12, alignItems: "center", paddingVertical: 24 },
   railFrom: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink },
@@ -491,7 +496,7 @@ const styles = StyleSheet.create({
   railTo: { width: 10, height: 10, backgroundColor: color.ink },
   routeRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.md, minHeight: 56 },
   routeDivider: { height: 1, backgroundColor: color.line, marginLeft: space.md },
-  map: { height: 180, marginHorizontal: space.xl, marginBottom: space.sm, borderRadius: radius.lg },
+  map: { height: 180, marginHorizontal: space.xl, marginBottom: space.sm, borderRadius: radius.xl },
   hint: { flexDirection: "row", alignItems: "center", gap: space.sm, marginHorizontal: space.xl, marginBottom: space.sm },
   hintText: { ...type.body, color: color.muted, flex: 1 },
   block: { marginHorizontal: space.xl, marginTop: space.md },
@@ -501,9 +506,9 @@ const styles = StyleSheet.create({
     marginHorizontal: space.xl,
     marginTop: space.xl,
     padding: space.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.line,
+    borderRadius: radius.xl,
+    backgroundColor: color.canvas,
+    ...shadow.card,
   },
   groupTop: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },
   groupPanel: { marginTop: space.md, gap: space.sm },
@@ -519,9 +524,9 @@ const styles = StyleSheet.create({
     marginHorizontal: space.xl,
     marginTop: space.xl,
     padding: space.lg,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.line,
+    borderRadius: radius.xl,
+    backgroundColor: color.canvas,
+    ...shadow.card,
   },
   cashIcon: {
     width: 40, height: 40, borderRadius: radius.md, backgroundColor: color.brandSoft,

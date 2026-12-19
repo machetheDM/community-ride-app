@@ -1,9 +1,8 @@
-import { StyleSheet } from "react-native";
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/context/AuthContext";
 
-import { color } from "@/constants/theme";
+import { color, shadow } from "@/constants/theme";
 export default function TabLayout() {
   // Event trips are for drivers; a scooter rider never sees the tab.
   const { user } = useAuth();
@@ -14,8 +13,9 @@ export default function TabLayout() {
         headerShown: false,
         tabBarStyle: {
           backgroundColor: color.canvas,
-          borderTopColor: color.line,
-          borderTopWidth: StyleSheet.hairlineWidth,
+          // Lifted off the grey page by a shadow, not a rule (round 2).
+          borderTopWidth: 0,
+          ...shadow.raised,
           height: 64,
           paddingTop: 4,
           paddingBottom: 8,

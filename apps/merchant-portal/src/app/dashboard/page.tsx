@@ -7,6 +7,8 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { StatCard } from "@/components/ui/StatCard";
+import { FigureChip } from "@/components/ui/FigureChip";
+import { FeaturePanel } from "@/components/ui/FeaturePanel";
 import { Avatar } from "@/components/ui/Avatar";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -117,11 +119,11 @@ async function AdminOverview({ session }: { session: PortalSession }) {
       </div>
 
       <h2 className="text-sm font-semibold text-ink-2 mb-3">On the platform</h2>
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard label="Customers" value={String(customers)} icon={Users} color="blue" />
-        <StatCard label="Drivers" value={String(drivers)} icon={Car} color="emerald" />
-        <StatCard label="Riders" value={String(riders)} icon={Bike} color="amber" />
-        <StatCard label="Stores" value={String(stores)} icon={StoreIcon} color="purple" />
+      <div className="flex flex-wrap gap-3">
+        <FigureChip label="Customers" value={String(customers)} icon={Users} />
+        <FigureChip label="Drivers" value={String(drivers)} icon={Car} />
+        <FigureChip label="Riders" value={String(riders)} icon={Bike} />
+        <FigureChip label="Stores" value={String(stores)} icon={StoreIcon} />
       </div>
     </div>
   );
@@ -132,7 +134,7 @@ async function MerchantOverview({ session, merchantId }: { session: PortalSessio
   startOfDay.setHours(0, 0, 0, 0);
   const storeWhere = { store: { merchantId } };
 
-  const [todayOrders, pendingOrders, activeProducts, deliveredToday, stores, recentOrders] = await Promise.all([
+  const [todayOrders, pendingOrders, activeProducts, deliveredToday, stores, recentOrders, oldestWaiting] = await Promise.all([
     prisma.order.count({ where: { ...storeWhere, createdAt: { gte: startOfDay } } }),
     prisma.order.count({ where: { ...storeWhere, status: { in: ["PENDING", "CONFIRMED", "PREPARING"] } } }),
     prisma.product.count({ where: { store: { merchantId }, isAvailable: true } }),
@@ -151,6 +153,12 @@ async function MerchantOverview({ session, merchantId }: { session: PortalSessio
       take: 6,
       include: { customer: { select: { name: true } }, store: { select: { name: true } } },
     }),
+    // The order that has waited longest: what the dark panel is about.
+    prisma.order.findFirst({
+      where: { ...storeWhere, status: { in: ["PENDING", "CONFIRMED", "PREPARING"] } },
+      orderBy: { createdAt: "asc" },
+      select: { status: true, createdAt: true, store: { select: { name: true } }, _count: { select: { items: true } } },
+    }),
   ]);
 
   const revenueToday = deliveredToday.reduce((sum, o) => sum + Number(o.total), 0);
@@ -164,24 +172,22 @@ async function MerchantOverview({ session, merchantId }: { session: PortalSessio
         subtitle={new Date().toLocaleDateString("en-ZA", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
       />
 
-      {pendingOrders > 0 && (
-        <Link
-          href="/dashboard/orders"
-          className="mb-8 flex items-center justify-between gap-3 p-4 bg-brand-soft border border-brand/30 rounded-2xl hover:bg-brand-soft transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-brand-soft">
-              <ShoppingBag size={18} className="text-brand shrink-0" />
-            </div>
-            <div>
-              <p className="text-brand text-sm font-semibold">
-                {pendingOrders} {pendingOrders === 1 ? "order needs" : "orders need"} your attention
-              </p>
-              <p className="text-ink-2 text-xs mt-0.5">Open Orders to accept them and mark them ready.</p>
-            </div>
-          </div>
-          <ArrowRight size={18} className="text-brand shrink-0" />
-        </Link>
+      {/* The page's one dark panel (P1, 19 December 2026): what is happening now. */}
+      {pendingOrders > 0 && oldestWaiting && (
+        <div className="mb-8">
+          <FeaturePanel
+            eyebrow="Now"
+            title={`${pendingOrders} ${pendingOrders === 1 ? "order needs" : "orders need"} you`}
+            action={{ href: "/dashboard/orders", label: "Open orders" }}
+          >
+            <p>
+              Waiting longest: {oldestWaiting.store.name} · {oldestWaiting._count.items}{" "}
+              {oldestWaiting._count.items === 1 ? "item" : "items"} · {statusLabel[oldestWaiting.status] ?? oldestWaiting.status}, placed{" "}
+              {oldestWaiting.createdAt.toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+            </p>
+            <p>Accept new orders and mark them ready, so a rider can collect them.</p>
+          </FeaturePanel>
+        </div>
       )}
 
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-8">

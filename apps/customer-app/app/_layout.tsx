@@ -35,7 +35,7 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Your ride",
-          headerStyle: { backgroundColor: color.canvas },
+          headerStyle: { backgroundColor: color.surface },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
           headerBackButtonDisplayMode: "minimal",
@@ -47,7 +47,7 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Store",
-          headerStyle: { backgroundColor: color.canvas },
+          headerStyle: { backgroundColor: color.surface },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
           headerBackButtonDisplayMode: "minimal",
@@ -59,7 +59,7 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Your order",
-          headerStyle: { backgroundColor: color.canvas },
+          headerStyle: { backgroundColor: color.surface },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
           headerBackButtonDisplayMode: "minimal",
@@ -71,7 +71,7 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Event",
-          headerStyle: { backgroundColor: color.canvas },
+          headerStyle: { backgroundColor: color.surface },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
           headerBackButtonDisplayMode: "minimal",
@@ -83,7 +83,7 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Your trip",
-          headerStyle: { backgroundColor: color.canvas },
+          headerStyle: { backgroundColor: color.surface },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
           headerBackButtonDisplayMode: "minimal",
@@ -95,7 +95,7 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Report a problem",
-          headerStyle: { backgroundColor: color.canvas },
+          headerStyle: { backgroundColor: color.surface },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
           headerBackButtonDisplayMode: "minimal",

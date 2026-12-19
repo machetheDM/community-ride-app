@@ -123,7 +123,7 @@ export default function EventScreen() {
   const canAsk = Boolean(point) && Number.isFinite(offer) && offer > 0 && !belowFloor;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.canvas }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.surface }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView style={styles.container} contentContainerStyle={[styles.pad, { paddingBottom: 160 }]} keyboardShouldPersistTaps="handled">
         {event.hasPoster ? (
           <Image
@@ -273,36 +273,36 @@ export default function EventScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   pad: { padding: space.xl, gap: space.lg },
-  poster: { width: "100%", height: 300, borderRadius: radius.lg, backgroundColor: color.surface },
+  poster: { width: "100%", height: 300, borderRadius: radius.xl, backgroundColor: color.sunken },
   when: { ...type.label, color: color.brand, fontSize: 14 },
   factRow: { flexDirection: "row", alignItems: "flex-start", gap: space.sm },
   offer: { gap: space.lg, marginTop: space.md, paddingTop: space.xl, borderTopWidth: 1, borderTopColor: color.line },
-  segment: { flexDirection: "row", backgroundColor: color.surface, borderRadius: radius.md, padding: space.xs, gap: space.xs },
-  segmentItem: { flex: 1, height: size.touch, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
+  segment: { flexDirection: "row", backgroundColor: color.sunken, borderRadius: radius.pill, padding: space.xs, gap: space.xs },
+  segmentItem: { flex: 1, height: size.touch, borderRadius: radius.pill, alignItems: "center", justifyContent: "center" },
   segmentOn: { backgroundColor: color.canvas, ...{ shadowColor: color.ink, shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 } },
   segmentText: { fontSize: 15, fontWeight: "600", color: color.muted },
   segmentTextOn: { color: color.ink, fontWeight: "700" },
   stepper: {
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-    borderWidth: 1.5, borderColor: color.line, borderRadius: radius.md, padding: space.xs,
+    borderWidth: 1.5, borderColor: color.line, borderRadius: radius.pill, padding: space.xs, backgroundColor: color.canvas,
   },
   stepBtn: {
-    width: size.touch, height: size.touch, borderRadius: radius.sm, backgroundColor: color.surface,
+    width: size.touch, height: size.touch, borderRadius: radius.pill, backgroundColor: color.surface,
     alignItems: "center", justifyContent: "center",
   },
   seats: { ...type.heading },
   priceBox: {
     flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: size.field,
-    borderWidth: 1.5, borderColor: color.line, borderRadius: radius.md, paddingHorizontal: space.lg,
+    borderWidth: 1.5, borderColor: color.line, borderRadius: radius.md, paddingHorizontal: space.lg, backgroundColor: color.canvas,
   },
   currency: { fontSize: 20, fontWeight: "800", color: color.ink },
   priceInput: { flex: 1, fontSize: 22, fontWeight: "700", color: color.ink, paddingVertical: space.sm },
   quick: { flexDirection: "row", gap: space.sm },
   quickChip: {
     paddingHorizontal: space.lg, height: 40, borderRadius: radius.pill, justifyContent: "center",
-    backgroundColor: color.surface,
+    backgroundColor: color.canvas,
   },
   quickChipOn: { backgroundColor: color.ink },
   quickText: { fontSize: 14, fontWeight: "700", color: color.ink },

@@ -131,7 +131,8 @@ const styles = StyleSheet.create({
   base: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: radius.md,
+    // Pill-ended, like the booking reference's main action (docs/ui/round-2-direction.md).
+    borderRadius: radius.pill,
     borderWidth: 1.5,
     gap: space.sm,
   },

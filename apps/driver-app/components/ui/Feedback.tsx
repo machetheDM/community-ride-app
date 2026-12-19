@@ -171,7 +171,8 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: color.surface,
+    // Sunken, not surface: it must show on the grey page as well as on white.
+    backgroundColor: color.sunken,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: space.sm,

@@ -8,8 +8,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
-import { color, radius, space, type, rands } from "@/constants/theme";
-import { Alert, Badge, BottomBar, Button, Card, EmptyState, IconButton, KeyValue, PulseDot, Skeleton } from "@/components/ui";
+import { color, radius, shadow, space, type, rands } from "@/constants/theme";
+import { Alert, Badge, BottomBar, Button, Card, EmptyState, IconButton, KeyValue, PulseDot, Rise, RouteCard, Skeleton, SlideUp } from "@/components/ui";
 // Maps the current status to the next action a driver can take.
 const NEXT_ACTION: Record<string, { label: string; next: string } | null> = {
   ACCEPTED:       { label: "I have arrived at the pickup", next: "DRIVER_ARRIVED" },
@@ -184,7 +184,8 @@ export default function DriverRideScreen() {
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.pad, { paddingBottom: 140 }]}>
-        <Card tone={isDone ? (ride.status === "COMPLETED" ? "brand" : "surface") : "ink"} style={styles.status}>
+        <SlideUp>
+        <Card tone={isDone ? (ride.status === "COMPLETED" ? "brand" : "raised") : "ink"} style={[styles.status, !isDone && shadow.float]}>
           {!isDone ? <PulseDot tone="live" /> : null}
           <Text
             style={[styles.statusText, !isDone && { color: color.onInk }, ride.status === "CANCELLED" && { color: color.danger }]}
@@ -195,9 +196,10 @@ export default function DriverRideScreen() {
           </Text>
           <Text style={[type.amount, !isDone && { color: color.onInk }]}>{rands(toCollect(ride))}</Text>
         </Card>
+        </SlideUp>
 
         {ride.pickupLat && ride.dropoffLat && !isDone ? (
-          <View style={{ gap: space.sm }}>
+          <Rise index={1} style={{ gap: space.sm }}>
             <RouteMap
               style={styles.map}
               pickup={{ lat: ride.pickupLat, lng: ride.pickupLng }}
@@ -216,10 +218,11 @@ export default function DriverRideScreen() {
                   : openNavigation(ride.pickupLat, ride.pickupLng, ride.pickupAddress)
               }
             />
-          </View>
+          </Rise>
         ) : null}
 
-        <Card tone="outline">
+        <Rise index={2}>
+        <Card tone="raised">
           <Text style={styles.overline}>Customer</Text>
           <View style={styles.custRow}>
             <View style={styles.custAvatar}>
@@ -230,7 +233,8 @@ export default function DriverRideScreen() {
               {ride.customer.phone ? <Text style={type.caption}>{ride.customer.phone}</Text> : null}
             </View>
             {ride.customer.phone ? (
-              <IconButton icon="call" label={`Call ${ride.customer.name}`} variant="ink" onPress={() => Linking.openURL(`tel:${ride.customer.phone}`)} />
+              // Grey, not ink: the ink button in the bottom bar is the screen's one main action.
+              <IconButton icon="call" label={`Call ${ride.customer.name}`} variant="filled" onPress={() => Linking.openURL(`tel:${ride.customer.phone}`)} />
             ) : null}
           </View>
           <Button
@@ -248,27 +252,17 @@ export default function DriverRideScreen() {
             }
           />
         </Card>
+        </Rise>
 
-        <Card tone="outline">
-          <View style={styles.routeRow}>
-            <View style={styles.dotFrom} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.overline}>Pickup</Text>
-              <Text style={type.body}>{ride.pickupAddress}</Text>
-              {ride.pickupNote ? <Text style={type.bodyStrong}>{`Note: ${ride.pickupNote}`}</Text> : null}
-            </View>
-          </View>
-          <View style={styles.routeLine} />
-          <View style={styles.routeRow}>
-            <View style={styles.dotTo} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.overline}>Drop-off</Text>
-              <Text style={type.body}>{ride.dropoffAddress}</Text>
-            </View>
-          </View>
-        </Card>
+        <Rise index={3}>
+          <RouteCard
+            from={{ label: "Pickup", title: ride.pickupAddress, detail: ride.pickupNote ? `Note: ${ride.pickupNote}` : null }}
+            to={{ label: "Drop-off", title: ride.dropoffAddress }}
+          />
+        </Rise>
 
-        <Card tone="surface">
+        <Rise index={4}>
+        <Card tone="raised">
           <KeyValue label="Fare" value={rands(toCollect(ride))} strong />
           <View style={styles.badges}>
             <Badge label={ride.paymentMethod === "CASH" ? "Collect cash" : ride.paymentMethod} tone="brand" />
@@ -281,6 +275,7 @@ export default function DriverRideScreen() {
             ) : null}
           </View>
         </Card>
+        </Rise>
 
         {isDone ? <Button title="Back to the dashboard" onPress={() => router.replace("/(tabs)")} /> : null}
       </ScrollView>
@@ -295,11 +290,11 @@ export default function DriverRideScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   pad: { padding: space.xl, gap: space.md },
-  status: { flexDirection: "row", alignItems: "center", gap: space.md },
+  status: { flexDirection: "row", alignItems: "center", gap: space.md, borderRadius: radius.xl, padding: space.xl },
   statusText: { ...type.heading, flex: 1 },
-  map: { height: 220, borderRadius: radius.lg },
+  map: { height: 220, borderRadius: radius.xl },
   overline: { ...type.overline, marginBottom: space.xs },
   custRow: { flexDirection: "row", alignItems: "center", gap: space.md },
   custAvatar: {
@@ -308,9 +303,5 @@ const styles = StyleSheet.create({
   },
   custAvatarText: { fontSize: 18, fontWeight: "800", color: color.ink },
   report: { marginTop: space.sm, marginLeft: -space.md },
-  routeRow: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
-  dotFrom: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink, marginTop: 4 },
-  dotTo: { width: 10, height: 10, backgroundColor: color.ink, marginTop: 4 },
-  routeLine: { width: 2, height: 16, backgroundColor: color.lineStrong, marginLeft: 4, marginVertical: space.xs },
-  badges: { flexDirection: "row", gap: space.sm, marginTop: space.sm },
+  badges: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.sm },
 });

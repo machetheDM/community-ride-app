@@ -4,7 +4,7 @@ import { Alert } from "@/components/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { TextInputInstance } from "react-native";
 import { useRouter } from "expo-router";
-import { color, radius, space, type } from "@/constants/theme";
+import { color, radius, space, type, shadow } from "@/constants/theme";
 import { API_URL } from "@/constants/api";
 import { toSaMobile } from "@/lib/phone";
 
@@ -86,7 +86,7 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.canvas },
+  container: { flex: 1, backgroundColor: color.surface },
   inner: { flex: 1, paddingHorizontal: space.xl, paddingTop: space.xxl, paddingBottom: space.xl, justifyContent: "space-between" },
   overline: { ...type.overline, color: color.brand },
   title: { ...type.display, marginTop: space.sm },
@@ -94,14 +94,14 @@ const styles = StyleSheet.create({
   label: { ...type.label, marginTop: space.xxl, marginBottom: space.sm },
   field: {
     flexDirection: "row", alignItems: "center", height: 56,
-    backgroundColor: color.surface, borderRadius: radius.md, paddingHorizontal: space.lg,
+    backgroundColor: color.canvas, borderRadius: radius.pill, paddingHorizontal: space.xl, ...shadow.card,
   },
   prefix: { fontSize: 17, fontWeight: "700", color: color.ink },
   divider: { width: 1, height: 24, backgroundColor: color.line, marginHorizontal: space.md },
   input: { flex: 1, minWidth: 0, height: "100%", fontSize: 17, fontWeight: "500", color: color.ink, outlineWidth: 0 },
   hint: { ...type.caption, marginTop: space.sm },
   btn: {
-    backgroundColor: color.ink, borderRadius: radius.md, height: 56,
+    backgroundColor: color.ink, borderRadius: radius.pill, height: 56,
     alignItems: "center", justifyContent: "center",
   },
   btnDisabled: { opacity: 0.6 },

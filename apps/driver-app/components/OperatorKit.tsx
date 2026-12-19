@@ -2,7 +2,7 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { color, radius, shadow, size, space, type } from "@/constants/theme";
-import { Badge, Banner, Button, FadeIn, PulseDot, Skeleton } from "@/components/ui";
+import { Badge, Banner, Button, FadeIn, PulseDot, Rise, RouteCard, Skeleton, SlideUp } from "@/components/ui";
 
 /**
  * The pieces the driver's and the rider's home share: who is signed in, the online switch,
@@ -97,44 +97,38 @@ interface JobCardProps {
   testID?: string;
 }
 
-/** A job on offer: what it pays, where from and to, and one button to take it. */
+/** A job on offer: what it pays, where from and to, and one button to take it (a route card). */
 export function JobCard({ title, subtitle, amount, stops, facts, action, testID }: JobCardProps) {
   return (
-    <FadeIn style={styles.job}>
-      <View style={styles.jobTop}>
-        <View style={{ flex: 1 }}>
-          <Text style={type.heading} numberOfLines={1}>{title}</Text>
-          {subtitle ? <Text style={type.caption} numberOfLines={1}>{subtitle}</Text> : null}
-        </View>
-        <Text style={type.amountLarge} accessibilityLabel={`Pays ${amount}`}>{amount}</Text>
-      </View>
-      <View style={styles.stops}>
-        {stops.map((s, i) => (
-          <View key={s.label} style={styles.stopRow}>
-            <View style={styles.stopRail}>
-              <View style={i === 0 ? styles.stopFrom : styles.stopTo} />
-              {i === 0 ? <View style={styles.stopLine} /> : null}
+    <Rise style={styles.job}>
+      <RouteCard
+        header={
+          <View style={styles.jobTop}>
+            <View style={{ flex: 1 }}>
+              <Text style={type.heading} numberOfLines={1}>{title}</Text>
+              {subtitle ? <Text style={type.caption} numberOfLines={1}>{subtitle}</Text> : null}
             </View>
-            <View style={{ flex: 1, paddingBottom: i === 0 ? space.sm : 0 }}>
-              <Text style={type.overline}>{s.label}</Text>
-              <Text style={type.body} numberOfLines={1}>{s.text}</Text>
-            </View>
+            <Text style={type.amountLarge} accessibilityLabel={`Pays ${amount}`}>{amount}</Text>
           </View>
-        ))}
-      </View>
-      {facts && facts.length > 0 ? (
-        <View style={styles.facts}>
-          {facts.map((f) => <Badge key={f} label={f} />)}
-        </View>
-      ) : null}
-      <Button testID={testID} title={action.title} onPress={action.onPress} loading={action.loading} disabled={action.disabled} />
-    </FadeIn>
+        }
+        from={{ label: stops[0].label, title: stops[0].text }}
+        to={{ label: stops[1].label, title: stops[1].text }}
+      >
+        {facts && facts.length > 0 ? (
+          <View style={styles.facts}>
+            {facts.map((f) => <Badge key={f} label={f} />)}
+          </View>
+        ) : null}
+        <Button testID={testID} title={action.title} onPress={action.onPress} loading={action.loading} disabled={action.disabled} />
+      </RouteCard>
+    </Rise>
   );
 }
 
 /** The job in hand, on ink so it cannot be missed. */
 export function CurrentJob({ stage, title, detail, amount, onPress }: { stage: string; title: string; detail: string; amount?: string; onPress: () => void }) {
   return (
+    <SlideUp>
     <Pressable
       style={({ pressed }) => [styles.current, pressed && { opacity: 0.92 }]}
       onPress={onPress}
@@ -155,6 +149,7 @@ export function CurrentJob({ stage, title, detail, amount, onPress }: { stage: s
         </View>
       </View>
     </Pressable>
+    </SlideUp>
   );
 }
 
@@ -179,30 +174,21 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontSize: 16, fontWeight: "800", color: color.onInk },
   switchWrap: { paddingHorizontal: space.xl, marginTop: space.xl, gap: space.md },
-  goOnline: { height: 60, borderRadius: radius.lg },
+  goOnline: { height: 60, borderRadius: radius.pill },
   onlineCard: {
     flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg,
-    borderRadius: radius.lg, backgroundColor: color.brandSoft,
+    borderRadius: radius.xl, backgroundColor: color.brandSoft,
   },
   stats: {
     flexDirection: "row", marginHorizontal: space.xl, marginTop: space.lg,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: color.line, paddingVertical: space.md,
+    borderRadius: radius.xl, backgroundColor: color.canvas, paddingVertical: space.lg, ...shadow.card,
   },
   stat: { flex: 1, alignItems: "center", gap: 2 },
   statDivider: { borderLeftWidth: 1, borderLeftColor: color.line },
-  job: {
-    marginHorizontal: space.xl, marginBottom: space.md, padding: space.lg, gap: space.md,
-    borderRadius: radius.lg, backgroundColor: color.canvas, borderWidth: 1, borderColor: color.line, ...shadow.card,
-  },
+  job: { marginHorizontal: space.xl, marginBottom: space.md },
   jobTop: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
-  stops: { gap: 0 },
-  stopRow: { flexDirection: "row", gap: space.md },
-  stopRail: { width: 10, alignItems: "center", paddingTop: 4 },
-  stopFrom: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink },
-  stopTo: { width: 10, height: 10, backgroundColor: color.ink },
-  stopLine: { flex: 1, width: 2, backgroundColor: color.lineStrong, marginTop: 3 },
   facts: { flexDirection: "row", flexWrap: "wrap", gap: space.xs },
-  current: { marginHorizontal: space.xl, padding: space.lg, borderRadius: radius.lg, backgroundColor: color.ink, gap: space.sm },
+  current: { marginHorizontal: space.xl, padding: space.xl, borderRadius: radius.xl, backgroundColor: color.ink, gap: space.sm, ...shadow.float },
   currentTop: { flexDirection: "row", alignItems: "center", gap: space.sm },
   currentStage: { flex: 1, fontSize: 13, fontWeight: "700", color: color.live },
   currentTitle: { ...type.title, color: color.onInk },
