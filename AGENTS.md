@@ -126,6 +126,11 @@ real personal data.
 - `/api/health` is liveness and never touches the database; the database check is
   `/api/health/ready`, cached per instance (IN-11). Cloud Run's liveness probe stays on the
   former: a database outage must not restart every instance.
+- The support chat only shows help articles a person approved, word for word, or hands over to a
+  person (ADR 0013). No model writes a reply: generated answers (RAG) are the owner's decision under
+  non-negotiable 4, not a fix. The ask route reads APPROVED only and `ride_api` cannot write an
+  article; an edit puts an approved article back to DRAFT. Questions are not stored; a ticket exists
+  only when the person presses Send, and its text is encrypted.
 - A product photo reaches customers only once an admin approves it: the store page lists APPROVED
   photos and `/api/product-photos/[id]` checks the state on every request. `ride_api` has SELECT only
   on `ProductPhoto`; nobody approves their own upload. The photo bucket is private (public access
@@ -157,6 +162,7 @@ real personal data.
 | Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention, one `maintenance.prune` audit row per run |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
 | Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
+| Support chat | `packages/help-desk`, `apps/api/src/lib/support.ts`, `apps/api/src/app/api/support`, `apps/*/app/help.tsx`, `apps/*/components/ui/HelpAvatar.tsx`, portal `/dashboard/help` and `/dashboard/support` | — | Shows an APPROVED `HelpArticle` word for word or hands over to a `SupportTicket` (ADR 0013, migration `9f_help_support`). BM25 WIRED; a Vertex AI embedding retriever CONFIGURED behind `Retriever`, off unless `HELP_RETRIEVER=vertex`. Evaluation `npm run eval -w @ride/help-desk` in CI, card `docs/ai/support-chat.md`. Seed articles `src/seed-articles.ts`, APPROVED in the demo seed only |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
 | Infrastructure | `infra/gcp` | — | Terraform, **never applied**: Cloud Run (API, portal, migration job), Cloud SQL on a private network (ADR 0009), WIF, secrets, budget, uptime alert |
 | Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED, never run; inert until the repository variables are set. Runbook: `docs/deploy.md` |
@@ -209,6 +215,10 @@ real personal data.
   `packages/poster-reader/src/fields.ts`). Change either and bump it: answers recorded for the
   old version stop counting, and accuracy needs a new live run. The post drafter's are
   `POST_PROMPT_VERSION` in `src/post-fields.ts`, the same rule.
+- **The support chat's threshold and articles carry numbers**: changing `MIN_CONFIDENCE`, the
+  tokenizer or a seed article changes the evaluation; run `npm run eval -w @ride/help-desk` and put
+  its table in the pull request. Choose the threshold on dev questions only, and never lower a floor
+  to pass. A seed article states facts from the code: change it with the code it describes.
 - **Phone tests** (`docs/phone-testing.md`): `scripts/phone-test.ps1 -Center "lat,lng"` sets up a
   local database (`ride_phone` in the `community-ride-db` container), seeds the demo around the
   testers (`packages/db/prisma/seed-near-center.ts`) and prints each window's command; the apps run
@@ -354,7 +364,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0012). Threat model: 90 rows DONE, 4 OPEN, 1
+- Decisions are in `docs/adr/` (0001 to 0013). Threat model: 94 rows DONE, 5 OPEN, 1
   PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -375,6 +385,12 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   `docs/ui/README.md`. Checked in the browser previews (a 19-step click-through of both flows) and
   the rehearsal (31 of 31); not yet seen on a phone.
 
+- Support chat (18 December 2026): a Help entry on both apps' profile screens opens a chat with an
+  original, breathing avatar (blinks, "thinks" while it looks, still under reduce motion). It shows
+  approved help articles word for word or sends the question to our team; admins write and approve
+  articles and answer tickets in the portal, every approval and reply audited. Measured on 46 test
+  questions: top-1 78.4%, wrong answers 10.9%, hand-over recall 88.9% (`docs/ai/support-chat.md`).
+  Threat model SC-1 to SC-5. Not yet seen on a phone.
 - Delivery fee by items (18 December 2026, backlog R4, the owner's approved defaults): the store's
   fee × items (each unit) × (1 − discount), 40% off for two items, 5% more for each further item, up
   to 60%, no cap. The steps are `itemDiscount…` on the "Delivery" `PricingConfig` row (migration
@@ -413,4 +429,8 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - No SMS transport exists for production, so a deployment can sign nobody in; the provider is an
   ADR to write (`docs/architecture/gaps.md` item 3). The audit gate's three exceptions expire on
   19 January 2027 (item 1), renewed once on 16 December 2026 because no Prisma 7 release fixes them.
+- The support chat's 19 seed articles are APPROVED in the demo seed only: the owner reads and approves
+  each in `/dashboard/help` before launch. How long tickets are kept is the owner's decision (POPIA
+  s14), like trips. Its questions were written by the articles' author; a set from other people is
+  the next evaluation step (`docs/ai/support-chat.md`).
 - GitHub's private vulnerability reporting was off on 6 December 2026; `SECURITY.md` relies on it.

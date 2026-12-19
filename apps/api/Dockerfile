@@ -38,6 +38,7 @@ COPY packages/push-service/package.json ./packages/push-service/
 COPY packages/analytics/package.json ./packages/analytics/
 COPY packages/poster-reader/package.json ./packages/poster-reader/
 COPY packages/telemetry/package.json ./packages/telemetry/
+COPY packages/help-desk/package.json ./packages/help-desk/
 
 # `npm ci` rather than `install`: the lockfile is the contract, and a resolution
 # that drifts between local and image is exactly the class of bug that only shows

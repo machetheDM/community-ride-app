@@ -4,6 +4,8 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/index";
 import { encryptField, protectIdNumber } from "../src/crypto";
 import { seedCenter, seedNearCenter } from "./seed-near-center";
+// A relative path, not a dependency: the migration image installs @ride/db alone (packages/db/Dockerfile).
+import { SEED_ARTICLES } from "../../help-desk/src/seed-articles";
 import { seedProductPhotos } from "./seed-photos";
 
 config({ path: path.resolve(__dirname, "../../../.env") });
@@ -486,6 +488,27 @@ async function main() {
     },
   });
 
+  // ── Help articles (ADR 0013) ───────────────────────────────────
+  // APPROVED here so the demo chat has answers. That is the demo's approval, not the
+  // owner's: before launch the owner reads each one in the portal (/dashboard/help) and
+  // approves it there, and a real deployment starts them as DRAFT. Re-seeding resets the
+  // text to the file's, so an edit made in a local portal does not survive a seed.
+  for (const a of SEED_ARTICLES) {
+    const fields = { title: a.title, body: a.body, examples: a.examples, audience: a.audience };
+    await prisma.helpArticle.upsert({
+      where: { slug: a.slug },
+      update: { ...fields, status: "APPROVED", approvedById: adminUser.id, approvedAt: new Date() },
+      create: {
+        slug: a.slug,
+        ...fields,
+        status: "APPROVED",
+        createdById: adminUser.id,
+        approvedById: adminUser.id,
+        approvedAt: new Date(),
+      },
+    });
+  }
+
   console.log("✅ Seeded:");
   console.log(`   • 1 merchant`);
   console.log(`   • 1 shopping complex (Demo Junction) holding 2 of the 4 stores`);
@@ -496,6 +519,7 @@ async function main() {
   console.log(`   • 1 rider (Thandi Rider, +27820000003, Red Honda Wave DEMO 002)`);
   console.log(`   • 1 customer (Lerato Customer, +27830000004)`);
   console.log(`   • 1 admin (+27810000000)`);
+  console.log(`   • ${SEED_ARTICLES.length} help articles, APPROVED for the demo only (the owner reviews them before launch)`);
   console.log(`   • 2 pricing configs, 3 delivery zones`);
   console.log(`   • 1 demo order waiting for a rider (handover code 2580) + 1 demo ride + 2 payments`);
 
