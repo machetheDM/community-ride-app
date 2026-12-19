@@ -479,3 +479,13 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   s14), like trips. Its questions were written by the articles' author; a set from other people is
   the next evaluation step (`docs/ai/support-chat.md`).
 - GitHub's private vulnerability reporting was off on 6 December 2026; `SECURITY.md` relies on it.
+- Repository move (the owner's decision, 19 December 2026): all work stays in this public
+  `community-ride-app` until the product is about 99% complete, then moves in one step to the private
+  `machetheDM/community-ride-platform` (created that day; its `main` is a copy of this one, and its
+  GitHub Actions are turned off so it spends no free-plan minutes). Until then no session, branch,
+  pull request or Terraform setting points at it. At the move: turn its Actions back on; switch the
+  remotes (this repository stays as a showcase the owner refreshes); move open branches; add Semgrep
+  in place of CodeQL and merge by hand once checks pass (the free plan has neither CodeQL nor branch
+  protection on private repositories, and 2,000 Actions minutes a month); update
+  `terraform.tfvars.example`'s `github_repository` and ids; write the ADR; and replace the
+  repository and branch-protection lines in this file.
