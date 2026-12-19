@@ -36,14 +36,17 @@ Every orange, dashed box is a placeholder. None may go to print as it is.
 | `[WhatsApp number]`, `[Phone number]`, `[Website address]` | Both, back panel | The contact details for registering |
 | `[QR code: link to …]` | Both, back panel | Where the QR code points (a WhatsApp link or a sign-up page), then put the code in its place |
 | `[Company name, reg. no.]` | Both, back panel | Who runs Community Ride. It is also who holds the details people register with, under POPIA |
-| `[R___ per order]` | Delivery inside (Money) | The delivery fee customers pay. It is set per shopping centre (`StoreComplex.deliveryFee`) and no figure is decided |
+| `[R___ for one item]` | Delivery inside (Money) | The delivery fee for one item. It is set per shopping centre (`Complex.deliveryFee`) and no figure is decided. More items cost more at a falling rate; the discount steps beside it are decided (below) |
 | `[to agree with each shop]` | Delivery inside (Money) | How a shop gets paid for its goods. The rider collects the cash; the repository records nothing about passing the shop its share |
 | `[to decide]` | Delivery inside (Money) | What it costs a shop to join, if anything |
 
 Already decided and printed: our fee is 30% of each completed trip and of each delivery fee
 (the owner's decision, 15 December 2026; `PricingConfig.platformFeePercent`), and new work pauses
-when an operator owes more than R500 (`OWED_LIMIT_RANDS`). Change either and the pamphlets change
-with it (`AGENTS.md`, "State").
+when an operator owes more than R500 (`OWED_LIMIT_RANDS`). The delivery fee grows with the items:
+the fee for one item × items × (1 − discount), 40% off for two items, 5% more for each further item,
+up to 60% (the owner's approval, 17 December 2026, backlog R4; the `itemDiscount…` settings on the
+"Delivery" `PricingConfig` row). Change any of these and the pamphlets change with them
+(`AGENTS.md`, "State").
 
 ## Wording to confirm
 
@@ -118,6 +121,7 @@ These are choices I made; change any of them in the HTML.
 | No delivered without the customer's 4-digit code; five wrong tries lock it | `checkHandover` in `apps/api/src/app/api/deliveries/[id]/status/route.ts`; `apps/api/src/lib/delivery.ts`; threat model DL-1 |
 | Can't deliver? Say why, and our team follows up | `FAILED` with a reason in `apps/driver-app/app/delivery/[id].tsx` |
 | The customer pays the rider in cash | "Collect in cash" in `apps/driver-app/app/delivery/[id].tsx`; ADR 0002 |
+| Each extra item costs less: 40% off for two items, up to 60% off from six | `itemDeliveryFee` in `apps/api/src/lib/delivery.ts`; the steps on the "Delivery" `PricingConfig` row |
 | Our fee is a share of the delivery fee, owed by the rider | The `FEE_DUE` row in `apps/api/src/app/api/deliveries/[id]/status/route.ts` |
 | The phone number only while the delivery is under way | Threat model DL-3 |
 | Customers see the rider only between the shop and the door; no history kept | Threat model DL-5; `apps/api/src/app/api/riders/me/route.ts` |

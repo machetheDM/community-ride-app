@@ -1,6 +1,7 @@
 import { Clock, MapPin, Package } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireMerchant } from "@/lib/session";
+import { orderFeeSum } from "@/lib/delivery-fee";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { OrderActions } from "@/components/OrderActions";
 
@@ -122,6 +123,11 @@ export default async function OrdersPage() {
                     “{order.notes}”
                   </p>
                 )}
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-ink-2">Delivery</span>
+                  <span className="text-muted">R {Number(order.deliveryFee).toFixed(2)}</span>
+                </div>
+                {orderFeeSum(order) && <p className="text-xs text-muted">{orderFeeSum(order)}</p>}
                 <div className="flex items-start gap-1.5 text-xs text-muted pt-2 border-t border-line mt-2">
                   <MapPin size={12} className="mt-0.5 shrink-0" />
                   <span>{order.deliveryAddress}</span>

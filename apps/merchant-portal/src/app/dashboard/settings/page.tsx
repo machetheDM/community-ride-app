@@ -65,6 +65,16 @@ export default async function SettingsPage() {
                       <p className="text-muted text-xs mb-1">Platform Fee</p>
                       <p className="text-ink font-medium">{config.platformFeePercent}%</p>
                     </div>
+                    {config.name === "Delivery" && (
+                      // The delivery fee by number of items (backlog R4): only this row's steps are read.
+                      <div className="col-span-3">
+                        <p className="text-muted text-xs mb-1">Delivery discount by items</p>
+                        <p className="text-ink font-medium">
+                          {config.itemDiscountTwoPercent}% off for 2 items, {config.itemDiscountStepPercent}% more for each further
+                          item, up to {config.itemDiscountMaxPercent}%
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}

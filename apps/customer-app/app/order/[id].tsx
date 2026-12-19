@@ -7,6 +7,7 @@ import { RouteMap } from "@ride/maps-service/native";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
+import { orderFeeSum } from "@/lib/delivery-fee";
 import { color, radius, space, type, rands } from "@/constants/theme";
 import { Button, EmptyState, FadeIn, KeyValue, Skeleton, Alert } from "@/components/ui";
 
@@ -16,6 +17,9 @@ interface CustomerOrder {
   status: string;
   subtotal: string;
   deliveryFee: string;
+  deliveryBaseFee?: string | null;
+  deliveryItemCount?: number | null;
+  deliveryDiscountPercent?: number | null;
   total: string;
   deliveryAddress: string;
   deliveryLat: number;
@@ -257,6 +261,7 @@ export default function OrderScreen() {
             <KeyValue key={item.id} label={`${item.quantity} × ${item.product.name}`} value={rands(item.totalPrice)} />
           ))}
           <KeyValue label="Delivery" value={rands(order.deliveryFee)} />
+          {orderFeeSum(order) ? <Text style={styles.muted}>{orderFeeSum(order)}</Text> : null}
           <View style={styles.totalRow}>
             <KeyValue label="Total" value={rands(order.total)} strong />
           </View>

@@ -8,6 +8,7 @@ import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
+import { DeliveryFeeLine, useDeliveryQuote } from "@/components/DeliveryFeeQuote";
 import { color, radius, size, space, type, rands } from "@/constants/theme";
 import {
   Badge, Banner, BottomBar, Button, Divider, EmptyState, Field, KeyValue, Sheet, Skeleton, Alert,
@@ -108,8 +109,9 @@ export default function StoreDetailScreen() {
     (sum, item) => sum + Number(item.product.price) * item.qty, 0
   );
   const cartCount = Object.values(cart).reduce((sum, item) => sum + item.qty, 0);
-  const deliveryFee = store ? Number(store.deliveryFee) : 0;
-  const orderTotal = cartTotal + deliveryFee;
+  // The fee grows with the items (backlog R4); the server quotes it, never this screen.
+  const deliveryQuote = useDeliveryQuote(store?.id, cartCount);
+  const orderTotal = deliveryQuote ? cartTotal + Number(deliveryQuote.fee) : null;
 
   const placeOrder = async () => {
     if (!token) { Alert.alert("Please sign in first"); return; }
@@ -226,7 +228,7 @@ export default function StoreDetailScreen() {
               <View style={styles.fact}>
                 <Ionicons name="bicycle-outline" size={18} color={color.ink} />
                 <Text style={styles.factValue}>R{Number(store.deliveryFee).toFixed(0)}</Text>
-                <Text style={styles.factLabel}>delivery</Text>
+                <Text style={styles.factLabel}>delivery, 1 item</Text>
               </View>
               <View style={styles.factDivider} />
               <View style={styles.fact}>
@@ -303,7 +305,7 @@ export default function StoreDetailScreen() {
           <Button
             testID="view-basket"
             title={`View basket · ${cartCount} item${cartCount === 1 ? "" : "s"}`}
-            trailing={rands(orderTotal)}
+            trailing={orderTotal === null ? undefined : rands(orderTotal)}
             onPress={() => setCheckoutOpen(true)}
             disabled={shortOfMinimum > 0}
           />
@@ -326,10 +328,10 @@ export default function StoreDetailScreen() {
           <Button
             testID="place-order"
             title="Place order"
-            trailing={rands(orderTotal)}
+            trailing={orderTotal === null ? undefined : rands(orderTotal)}
             onPress={placeOrder}
             loading={placing}
-            disabled={!deliveryAddress.trim()}
+            disabled={!deliveryAddress.trim() || orderTotal === null}
             accessibilityHint={deliveryAddress.trim() ? undefined : "Enter your delivery address first"}
           />
         )}
@@ -357,8 +359,8 @@ export default function StoreDetailScreen() {
             <Divider />
             <View style={{ paddingVertical: space.sm }}>
               <KeyValue label="Subtotal" value={rands(cartTotal)} />
-              <KeyValue label="Delivery fee" value={rands(deliveryFee)} />
-              <KeyValue label="Total" value={rands(orderTotal)} strong />
+              <DeliveryFeeLine quote={deliveryQuote} />
+              {orderTotal !== null && <KeyValue label="Total" value={rands(orderTotal)} strong />}
             </View>
 
             <Field
