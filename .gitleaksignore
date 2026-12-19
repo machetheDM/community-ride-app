@@ -12,3 +12,6 @@
 # TLS with a Cloud SQL-shaped certificate. It protects nothing and nothing trusts its
 # CA outside that test (fixtures/db-tls/README.md, ADR 0012).
 df2cde0c7d4e87ca09af2d58c3bda669fc6dfdb6:apps/api/src/test/unit/fixtures/db-tls/server.key:private-key:1
+# Reviewed 19 December 2026: the same fixed UUID as above, a form's entryKey named KEY
+# in the owner's console form tests (backlog R6). Not a credential.
+fa4280c8c848ff88098bc8ba73af01309cf745d3:apps/api/src/test/unit/member-forms.test.ts:generic-api-key:12
