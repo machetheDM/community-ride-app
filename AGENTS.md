@@ -484,7 +484,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   `za.co.businessesblackbox.kasimove(.driver)`, permanent once on Play and the owner's to confirm;
   icons, splash and favicon from the pamphlets' mark; `eas.json` profiles; version 0.1.0, versionCode 1;
   the owner's runbook with the data-safety mapping, `docs/store-release.md`. All CONFIGURED: no Expo
-  or Play account, no build. Before Play: a deployed https API, an SMS provider, a privacy policy page
+  or Play account, no build. Before Play: a deployed https API, the SMS transport (ADR 0016), a privacy policy page
   and account deletion (that file, "What still blocks"). Screens and the launcher mock-up:
   `docs/ui/kasi-move/`.
 

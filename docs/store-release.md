@@ -47,8 +47,9 @@ These are not configuration; each is work or a decision of its own.
 1. **No deployed API.** `eas.json` holds placeholders on the reserved `.invalid` domain, so a preview
    build installs and opens but cannot sign in, and a production build refuses to start. The address
    comes from Phase 5 (`docs/deploy.md`).
-2. **No SMS provider.** Sign-in is by a code sent by SMS; production has no SMS transport
-   (`docs/architecture/gaps.md` item 3), so nobody, Google's reviewers included, can sign in.
+2. **No SMS transport yet.** Sign-in is by a code sent by SMS. The owner chose SMSPortal (ADR 0016),
+   but the transport is not built (`docs/architecture/gaps.md` items 23 and 24), so a deployment signs
+   nobody in, Google's reviewers included. The SMSPortal account is the owner's **[account] [money]**.
 3. **No privacy policy page.** Google Play requires a public URL (a web page, not a PDF). None exists.
    It needs the owner's details as the responsible party under POPIA (the information officer, the
    registration number) and should say what the data-safety table below says.
