@@ -69,3 +69,20 @@ describe("the stand-in's distances", () => {
     expect(route.distanceKm).toBeGreaterThan(3);
   });
 });
+
+describe("naming the phone's position (R2)", () => {
+  it("names a point near a test place after it, labelled as the stand-in", async () => {
+    const taxiRank = testPlaces().find((p) => p.id === "standin:taxi-rank")!;
+    const near = offset(taxiRank, 90, 0.1);
+    const named = await standinMaps.reverseGeocode({}, near);
+    expect(named.formatted).toContain("TEST Taxi Rank");
+    expect(named.formatted).toContain("development stand-in");
+    // The point stays the phone's, not the place's.
+    expect(named).toMatchObject({ lat: near.lat, lng: near.lng });
+  });
+
+  it("has no name for a point far from every test place, as on an unlabelled street", async () => {
+    const nowhere = offset(DEFAULT_DEV_CENTER, 160, 9);
+    await expect(standinMaps.reverseGeocode({}, nowhere)).rejects.toThrow("No stand-in place");
+  });
+});

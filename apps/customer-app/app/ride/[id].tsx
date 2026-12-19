@@ -49,6 +49,11 @@ interface Ride {
   fareActual: number | null;
   vehicleType: string;
   paymentMethod: string;
+  /** How many people (R1), and the note left for the driver (R2). */
+  passengers?: number;
+  pickupNote?: string | null;
+  /** What is paid, after any group discount the driver gave; worked out by the server. */
+  amountDue?: { fare: number; discountPercent: number; discount: number; payable: number };
   driver: RideDriver | null;
 }
 
@@ -269,6 +274,7 @@ export default function RideDetailScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.overline}>Pickup</Text>
               <Text style={type.body}>{ride.pickupAddress}</Text>
+              {ride.pickupNote ? <Text style={type.caption}>{`Note for the driver: ${ride.pickupNote}`}</Text> : null}
             </View>
           </View>
           <View style={styles.routeLine} />
@@ -282,12 +288,31 @@ export default function RideDetailScreen() {
         </Card>
 
         <Card tone="surface">
+          {/* Once a driver accepts, the amount is settled: any group discount they gave is in it (R1). */}
           <View style={styles.fareTop}>
-            <Text style={type.bodyStrong}>{ride.fareActual ? "Final fare" : "Estimated fare"}</Text>
-            <Text style={type.amountLarge}>{rands(ride.fareActual ?? ride.fareEstimate)}</Text>
+            <Text style={type.bodyStrong}>
+              {ride.fareActual ? "Final fare" : ride.status === "REQUESTED" ? "Estimated fare" : "You pay"}
+            </Text>
+            <Text style={type.amountLarge} testID="amount-due">
+              {rands(ride.fareActual ?? ride.amountDue?.payable ?? ride.fareEstimate)}
+            </Text>
           </View>
+          {ride.amountDue && ride.amountDue.discount > 0 ? (
+            <View accessibilityLiveRegion="polite">
+              <KeyValue label={`Fare for ${ride.passengers ?? 2} people`} value={rands(ride.amountDue.fare)} />
+              <KeyValue
+                label={`Group discount from your driver (${ride.amountDue.discountPercent}%)`}
+                value={`-${rands(ride.amountDue.discount)}`}
+              />
+            </View>
+          ) : (ride.passengers ?? 1) > 1 && ride.status === "REQUESTED" ? (
+            <Text style={type.caption}>
+              {`For ${ride.passengers} people. The driver who accepts may give a group discount; you see the final amount here as soon as they accept.`}
+            </Text>
+          ) : null}
           <View style={styles.fareMeta}>
             <Badge label={ride.paymentMethod === "CASH" ? "Cash" : ride.paymentMethod} tone="brand" />
+            {(ride.passengers ?? 1) > 1 ? <Badge label={`${ride.passengers} people`} /> : null}
             <Badge label={ride.vehicleType.charAt(0) + ride.vehicleType.slice(1).toLowerCase()} />
           </View>
           {/* Real routed figures, only when present: an older ride booked before routing

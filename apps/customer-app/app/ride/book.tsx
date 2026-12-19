@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform } from "react-native";
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform, Switch } from "react-native";
+import * as Location from "expo-location";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { AddressAutocomplete, RouteMap } from "@ride/maps-service/native";
 import type { Address } from "@ride/maps-service/client";
 import { useAuth } from "@/context/AuthContext";
@@ -10,14 +11,15 @@ import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, space, type, rands } from "@/constants/theme";
-import { Banner, BottomBar, Button, FadeIn, OptionRow, ScreenHeader, Alert } from "@/components/ui";
+import { Banner, BottomBar, Button, FadeIn, IconButton, OptionRow, ScreenHeader, TextField, Alert } from "@/components/ui";
 
+/* Seats are the server's (each quote's maxPassengers), shown once a quote arrives. */
 const VEHICLES = [
-  { type: "SEDAN",   label: "Sedan",   icon: "car-outline",       seats: 4, hint: "Everyday rides" },
-  { type: "MINIVAN", label: "Minivan", icon: "bus-outline",       seats: 8, hint: "Family or a group" },
-  { type: "BAKKIE",  label: "Bakkie",  icon: "car-sport-outline", seats: 2, hint: "Room for a load" },
-  { type: "SCOOTER", label: "Scooter", icon: "bicycle-outline",   seats: 1, hint: "Quick and cheap" },
-  { type: "BICYCLE", label: "Bicycle", icon: "bicycle-outline",   seats: 1, hint: "Short hops" },
+  { type: "SEDAN",   label: "Sedan",   icon: "car-outline",       hint: "Everyday rides" },
+  { type: "MINIVAN", label: "Minivan", icon: "bus-outline",       hint: "Family or a group" },
+  { type: "BAKKIE",  label: "Bakkie",  icon: "car-sport-outline", hint: "Room for a load" },
+  { type: "SCOOTER", label: "Scooter", icon: "bicycle-outline",   hint: "Quick and cheap" },
+  { type: "BICYCLE", label: "Bicycle", icon: "bicycle-outline",   hint: "Short hops" },
 ];
 
 /*
@@ -33,23 +35,44 @@ interface FareQuote {
   distanceFare: number;
   timeFare: number;
   minimumApplied: boolean;
+  /** The one-person fare; each person pays it (R1). */
+  perPerson: number;
+  /** The most people this type carries. */
+  maxPassengers: number;
+  /** The price for each count this type carries, so the people counter needs no new quote. */
+  byPassengers: { passengers: number; total: number; withGroupDiscount: number | null }[];
 }
 
 interface QuoteResponse {
   distanceKm: number;
   durationMinutes: number;
+  /** The discount a driver may give a ride for two or more, in percent (the server's setting). */
+  groupDiscountPercent: number;
   quotes: FareQuote[];
+}
+
+/** Where the pickup came from: typed and chosen, or the phone's position (R2). */
+type PickupSource = "search" | "gps";
+
+/** The destination in the route's params, when all three parts are there and the point is a number. */
+function sentDestination(p: { dropoffAddress?: string; dropoffLat?: string; dropoffLng?: string }): Address | null {
+  const lat = Number(p.dropoffLat);
+  const lng = Number(p.dropoffLng);
+  if (!p.dropoffAddress || !p.dropoffLat || !p.dropoffLng || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng, formatted: p.dropoffAddress };
 }
 
 export default function BookRideScreen() {
   const router = useRouter();
   const { token } = useAuth();
+  // A destination sent by another screen, such as R5's "Ride to work" card: filled in, still editable.
+  const params = useLocalSearchParams<{ dropoffAddress?: string; dropoffLat?: string; dropoffLng?: string }>();
   const mapsClient = useMapsClient();
 
   const [pickupText, setPickupText] = useState("");
-  const [dropoffText, setDropoffText] = useState("");
+  const [dropoffText, setDropoffText] = useState(() => params.dropoffAddress ?? "");
   const [pickup, setPickup] = useState<Address | null>(null);
-  const [dropoff, setDropoff] = useState<Address | null>(null);
+  const [dropoff, setDropoff] = useState<Address | null>(() => sentDestination(params));
 
   const [quote, setQuote] = useState<QuoteResponse | null>(null);
   const [quoting, setQuoting] = useState(false);
@@ -57,12 +80,25 @@ export default function BookRideScreen() {
   const [routePolyline, setRoutePolyline] = useState<string | null>(null);
 
   const [selectedVehicle, setSelectedVehicle] = useState(0);
-    const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  // R1: travelling with others. Off by default; the panel opens when it is on.
+  const [group, setGroup] = useState(false);
+  const [people, setPeople] = useState(2);
+
+  // R2: the pickup from the phone's position, and a note when the point has no name.
+  const [pickupSource, setPickupSource] = useState<PickupSource>("search");
+  const [pickupNamed, setPickupNamed] = useState(true);
+  const [pickupNote, setPickupNote] = useState("");
+  const [locating, setLocating] = useState(false);
 
   const quoteAbort = useRef<AbortController | null>(null);
 
   const vehicle = VEHICLES[selectedVehicle];
+  const passengers = group ? people : 1;
   const selectedQuote = quote?.quotes.find((q) => q.vehicleType === vehicle.type) ?? null;
+  const selectedPrice = selectedQuote?.byPassengers.find((p) => p.passengers === passengers) ?? null;
+  const seatsInVehicle = selectedQuote?.maxPassengers ?? null;
 
   /**
    * Prices the trip once both endpoints have coordinates.
@@ -124,6 +160,49 @@ export default function BookRideScreen() {
 
   useEffect(() => () => quoteAbort.current?.abort(), []);
 
+  // A smaller vehicle chosen after the count: bring the count down to its seats.
+  useEffect(() => {
+    if (group && seatsInVehicle !== null && seatsInVehicle >= 2 && people > seatsInVehicle) setPeople(seatsInVehicle);
+  }, [group, seatsInVehicle, people]);
+
+  /** Names a point after the nearest place; with no name, keeps the point (the server never refuses one). */
+  const nameAndSetPickup = useCallback(
+    async (point: { lat: number; lng: number }) => {
+      setPickupSource("gps");
+      // The point is the pickup at once; the name follows when the server answers.
+      setPickup({ ...point, formatted: pickupText || "Your location" });
+      try {
+        const named = await mapsClient.reverseGeocode(point);
+        setPickup({ lat: named.lat, lng: named.lng, formatted: named.formatted });
+        setPickupText(named.formatted);
+        setPickupNamed(named.named);
+      } catch {
+        // Maps unreachable or over the limit: still a pickup, as the point itself.
+        const label = `Pinned point ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
+        setPickup({ ...point, formatted: label });
+        setPickupText(label);
+        setPickupNamed(false);
+      }
+    },
+    [mapsClient, pickupText]
+  );
+
+  const useCurrentLocation = async () => {
+    setLocating(true);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== "granted") {
+        Alert.alert("Location is off", "Allow Community Ride to use your location, or type the pickup instead.");
+        return;
+      }
+      const here = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      await nameAndSetPickup({ lat: here.coords.latitude, lng: here.coords.longitude });
+    } catch {
+      Alert.alert("Could not find you", "Try again in the open, or type the pickup instead.");
+    } finally {
+      setLocating(false);
+    }
+  };
   const requestRide = async () => {
     if (!pickup) { Alert.alert("Choose a pickup address"); return; }
     if (!dropoff) { Alert.alert("Choose a dropoff address"); return; }
@@ -146,6 +225,9 @@ export default function BookRideScreen() {
           dropoffLng: dropoff.lng,
           vehicleType: vehicle.type,
           paymentMethod: "CASH",
+          // A count, never a price: the server multiplies its own fare (R1).
+          passengers,
+          ...(pickupSource === "gps" && pickupNote.trim() ? { pickupNote: pickupNote.trim() } : {}),
         }),
       });
       const json = await res.json();
@@ -159,7 +241,8 @@ export default function BookRideScreen() {
     }
   };
 
-  const canRequest = Boolean(pickup && dropoff && selectedQuote && !quoting && !loading);
+  const fits = seatsInVehicle === null || passengers <= seatsInVehicle;
+  const canRequest = Boolean(pickup && dropoff && selectedPrice && fits && !quoting && !loading && !locating);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -184,10 +267,16 @@ export default function BookRideScreen() {
                 <AddressAutocomplete
                   testID="pickup-input"
                   client={mapsClient}
-                  placeholder="Pickup: where are you?"
+                  placeholder={locating ? "Finding you…" : "Pickup: where are you?"}
                   value={pickupText}
-                  onChangeText={(t) => { setPickupText(t); setPickup(null); }}
-                  onSelect={(addr) => { setPickup(addr); setPickupText(addr.formatted); }}
+                  onChangeText={(t) => { setPickupText(t); setPickup(null); setPickupSource("search"); setPickupNamed(true); }}
+                  onSelect={(addr) => { setPickup(addr); setPickupText(addr.formatted); setPickupSource("search"); setPickupNamed(true); }}
+                  topAction={{
+                    label: "Use my current location",
+                    hint: "For streets with no name: you can move the pin after",
+                    onPress: useCurrentLocation,
+                    testID: "use-current-location",
+                  }}
                 />
               </View>
               <View style={styles.routeDivider} />
@@ -205,16 +294,41 @@ export default function BookRideScreen() {
             </View>
           </View>
 
-          {pickup && dropoff ? (
+          {pickupSource === "gps" && pickup ? (
+            <View style={[styles.block, { marginBottom: space.md }]}>
+              {!pickupNamed ? (
+                <Banner
+                  tone="info"
+                  title="No street name here"
+                  body="We keep the exact point. Add a note so your driver finds you, and move the pin if it is not quite right."
+                />
+              ) : null}
+              <TextField
+                testID="pickup-note"
+                label="Note for the driver"
+                placeholder="Blue gate next to the spaza"
+                value={pickupNote}
+                onChangeText={setPickupNote}
+                maxLength={140}
+                containerStyle={{ marginTop: space.md }}
+              />
+            </View>
+          ) : null}
+
+          {pickup && (dropoff || pickupSource === "gps") ? (
             <FadeIn>
               <RouteMap
                 style={styles.map}
                 pickup={{ lat: pickup.lat, lng: pickup.lng }}
-                dropoff={{ lat: dropoff.lat, lng: dropoff.lng }}
-                polyline={routePolyline}
+                dropoff={dropoff ? { lat: dropoff.lat, lng: dropoff.lng } : null}
+                polyline={dropoff ? routePolyline : null}
+                // On a phone the pin can be dragged to where you stand (R2).
+                onPickupMoved={pickupSource === "gps" ? (point) => void nameAndSetPickup(point) : undefined}
               />
             </FadeIn>
-          ) : (
+          ) : null}
+
+          {pickup && dropoff ? null : (
             <View style={styles.hint}>
               <Ionicons name="navigate-circle-outline" size={22} color={color.muted} />
               <Text style={styles.hintText}>Choose a pickup and a drop-off to see the price of each ride.</Text>
@@ -243,20 +357,76 @@ export default function BookRideScreen() {
             </Text>
           ) : null}
 
+          {/* R1: not travelling alone. Off by default; the panel opens when it is on. */}
+          <View style={styles.groupCard}>
+            <View style={styles.groupTop}>
+              <View style={{ flex: 1 }}>
+                <Text style={type.bodyStrong}>Not travelling alone?</Text>
+                <Text style={type.caption}>Book for friends or family riding with you.</Text>
+              </View>
+              <Switch
+                testID="group-switch"
+                value={group}
+                onValueChange={setGroup}
+                trackColor={{ false: color.lineStrong, true: color.brand }}
+                thumbColor={color.canvas}
+                accessibilityLabel="Not travelling alone"
+              />
+            </View>
+            {group ? (
+              <FadeIn style={styles.groupPanel}>
+                <View style={styles.counter}>
+                  <Text style={[type.body, { flex: 1 }]}>People, you included</Text>
+                  <IconButton
+                    testID="people-minus"
+                    icon="remove"
+                    label="One fewer person"
+                    onPress={() => setPeople((n) => Math.max(2, n - 1))}
+                    disabled={people <= 2}
+                  />
+                  <Text style={styles.count} accessibilityLiveRegion="polite" testID="people-count">{people}</Text>
+                  <IconButton
+                    testID="people-plus"
+                    icon="add"
+                    label="One more person"
+                    onPress={() => setPeople((n) => n + 1)}
+                    disabled={seatsInVehicle !== null && people >= seatsInVehicle}
+                  />
+                </View>
+                {seatsInVehicle !== null && seatsInVehicle < 2 ? (
+                  <Text style={type.caption}>{`A ${vehicle.label.toLowerCase()} carries one person. Choose a car below.`}</Text>
+                ) : selectedQuote && selectedPrice && quote ? (
+                  <Text style={type.caption} testID="group-price">
+                    {`Each person pays the fare: ${rands(selectedQuote.perPerson)} × ${people} = ${rands(selectedPrice.total)}. `}
+                    {selectedPrice.withGroupDiscount !== null
+                      ? `Your driver may give ${quote.groupDiscountPercent}% off, making it ${rands(selectedPrice.withGroupDiscount)}. You see the final amount as soon as a driver accepts.`
+                      : ""}
+                  </Text>
+                ) : (
+                  <Text style={type.caption}>Each person pays the fare, and your driver may give a group discount. Choose a pickup and a drop-off to see the price.</Text>
+                )}
+              </FadeIn>
+            ) : null}
+          </View>
+
           <Text style={styles.sectionLabel} accessibilityRole="header">Choose a ride</Text>
           <View style={styles.vehicleList} accessibilityRole="radiogroup">
             {VEHICLES.map((v, idx) => {
               const q = quote?.quotes.find((x) => x.vehicleType === v.type);
+              const price = q?.byPassengers.find((p) => p.passengers === passengers);
+              const seats = q ? `${q.maxPassengers} seat${q.maxPassengers > 1 ? "s" : ""} · ` : "";
+              const tooSmall = q ? passengers > q.maxPassengers : false;
               return (
                 <OptionRow
                   key={v.type}
                   testID={`vehicle-${v.type}`}
                   icon={v.icon as never}
                   title={v.label}
-                  subtitle={`${v.seats} seat${v.seats > 1 ? "s" : ""} · ${v.hint}`}
+                  subtitle={tooSmall ? `Too small for ${passengers} people` : `${seats}${v.hint}`}
                   /* Only a real quote shows a price: a made-up fare is worse than none. */
-                  value={quoting ? undefined : q ? rands(q.total) : undefined}
+                  value={quoting || tooSmall ? undefined : price ? rands(price.total) : undefined}
                   selected={selectedVehicle === idx}
+                  disabled={tooSmall}
                   onPress={() => setSelectedVehicle(idx)}
                 />
               );
@@ -273,6 +443,7 @@ export default function BookRideScreen() {
               <Text style={type.caption}>
                 {vehicle.label}: base {rands(selectedQuote.baseFare)} · distance {rands(selectedQuote.distanceFare)} · time {rands(selectedQuote.timeFare)}
                 {selectedQuote.minimumApplied ? " · minimum fare for a short trip" : ""}
+                {passengers > 1 ? ` · per person, × ${passengers}` : ""}
               </Text>
             </View>
           ) : null}
@@ -291,8 +462,8 @@ export default function BookRideScreen() {
         <BottomBar>
           <Button
             testID="request-ride"
-            title={`Request ${vehicle.label}`}
-            trailing={selectedQuote && !quoting ? rands(selectedQuote.total) : undefined}
+            title={passengers > 1 ? `Request ${vehicle.label} for ${passengers}` : `Request ${vehicle.label}`}
+            trailing={selectedPrice && !quoting ? rands(selectedPrice.total) : undefined}
             onPress={requestRide}
             disabled={!canRequest}
             loading={loading}
@@ -326,6 +497,18 @@ const styles = StyleSheet.create({
   block: { marginHorizontal: space.xl, marginTop: space.md },
   quoting: { flexDirection: "row", alignItems: "center", gap: space.md },
   tripMeta: { ...type.label, marginHorizontal: space.xl, marginTop: space.xs },
+  groupCard: {
+    marginHorizontal: space.xl,
+    marginTop: space.xl,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  groupTop: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },
+  groupPanel: { marginTop: space.md, gap: space.sm },
+  counter: { flexDirection: "row", alignItems: "center", gap: space.md },
+  count: { ...type.title, minWidth: 28, textAlign: "center" },
   sectionLabel: { ...type.heading, paddingHorizontal: space.xl, marginTop: space.xl, marginBottom: space.md },
   vehicleList: { paddingHorizontal: space.xl, gap: space.sm },
   breakdown: { marginHorizontal: space.xl, marginTop: space.md },

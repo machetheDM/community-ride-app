@@ -70,7 +70,12 @@ real personal data.
 - The Maps stand-in (`apps/api/src/lib/maps-standin.ts`) answers only when NODE_ENV is
   `development`, MAPS_DEV_STANDIN is `true` and there is no Maps key (`mapsStandinActive`). Do not
   widen it: in production a missing key is a 503, never invented places or estimated fares.
-- `POST /api/rides` never accepts a price from the client.
+- `POST /api/rides` never accepts a price from the client. A ride for several people sends
+  `passengers`, a count, and the driver's discount is `groupDiscount: true | false`, never a
+  percentage: its size is `PricingConfig.groupDiscountPercent` (ADR 0014). Our fee is on what is
+  paid after the discount; do not move it back to the fare before it.
+- `POST /api/maps/reverse-geocode` never refuses a point for having no name: it answers the point
+  itself with `named: false`, and the customer adds a note (R2). A plus code is not a name.
 - An OTP request in production with no SMS provider answers 503; it never pretends a code
   was sent.
 - Terraform never receives a secret value or a database password; values go to Secret Manager
@@ -156,7 +161,7 @@ real personal data.
 | Shared crypto and audit | `packages/db/src/{crypto,audit}.ts` | — | `@ride/db/crypto`, `recordAudit` |
 | Mobile sessions | `packages/db/src/refresh.ts`, `apps/*/lib/session.ts` | — | 15-minute access token, rotating refresh token kept as a keyed hash (ADR 0010) |
 | Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
-| Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only |
+| Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only. Reverse geocoding names the phone's position for the pickup (`namePoint` in `apps/api/src/lib/maps.ts`, R2) |
 | Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
 | Product photos | `packages/db/src/{photos,photo-store}.ts`, `apps/api/src/app/api/product-photos`, `apps/merchant-portal/src/app/dashboard/{products,photos}`, `apps/merchant-portal/src/lib/photo-actions.ts`, `apps/customer-app/components/ProductPhotos.tsx`, `infra/gcp/photos.tf` | — | Backlog R3. `@ride/db/photos` checks type from bytes, 2 MB, strips EXIF/XMP; `@ride/db/photo-store` is the interface: local disk in development (`.photo-store/` at the root, `PHOTO_STORE_DIR`; refuses production), Cloud Storage with ADC when `PHOTO_STORE=gcs` and `PHOTO_BUCKET` (CONFIGURED, never written to a real bucket). Up to 5 per product, each waits for an admin. Demo photos: `packages/db/prisma/demo-photos/make_photos.py` |
 | Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention, one `maintenance.prune` audit row per run |
@@ -223,7 +228,7 @@ real personal data.
   local database (`ride_phone` in the `community-ride-db` container), seeds the demo around the
   testers (`packages/db/prisma/seed-near-center.ts`) and prints each window's command; the apps run
   in Expo Go on the laptop's Wi-Fi. `node scripts/rehearse-phone-flows.mjs <api>` runs all three
-  lanes through the API first and must end 31 of 31.
+  lanes through the API first and must end 38 of 38 (31 before the ride for two, R1 and R2).
 - Next.js 16 differs from older versions: read `node_modules/next/dist/docs/` before using
   an unfamiliar API.
 - **The look:** colours come from `constants/theme.ts` (apps) or the `@theme` tokens in the
@@ -256,8 +261,10 @@ real personal data.
   fails with "IP address mismatch" (it names the instance, not the IP), and every other mode
   checks nothing. The migration job runs it through `migrate-job.ts`'s verifying tunnel.
 - Prisma applies migrations in the text order of their folder names: `10_…` ran between `1_…` and
-  `2_…`. The fee migration is `9a_platform_fee_30`; name the next `9b_…`, `9c_…` (`9d_product_photos`
-  is taken).
+  `2_…`. The fee migration is `9a_platform_fee_30`, group rides are `9b_ride_passengers`, the delivery
+  fee by items is `9c_delivery_fee_by_items`, product photos are `9d_product_photos`, customer
+  intelligence is `9e_customer_intelligence`, the support chat is `9f_help_support`; name the next
+  `9g_…`, `9h_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -321,6 +328,16 @@ real personal data.
   script that signs in many times from one laptop gets 429 for about a minute; wait, or restart
   the local API. `-ResetSignInCodes` clears only the database cap.
 
+- A `next dev` started from an agent worktree keeps running from it: on 18 December 2026 the
+  owner's phone demo on port 3000 was found running from `.claude/worktrees/pamphlets-4205e6`,
+  which a later session was given to work in, so its edits hot-reloaded into the demo against a
+  `ride_phone` without their migration. Start a demo from the main checkout, and before editing in
+  a worktree, check that no server on 3000 or 3001 runs from it (`Get-CimInstance Win32_Process`
+  shows the command line).
+- The development stand-in names a point only within 500 m of a TEST place
+  (`STANDIN_NAME_RADIUS_KM`); farther away, "Use my current location" answers an unnamed point,
+  which is what an unlabelled street looks like.
+
 ## Verification
 
 ```powershell
@@ -364,7 +381,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0013). Threat model: 94 rows DONE, 5 OPEN, 1
+- Decisions are in `docs/adr/` (0001 to 0014). Threat model: 94 rows DONE, 5 OPEN, 1
   PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -385,6 +402,15 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   `docs/ui/README.md`. Checked in the browser previews (a 19-step click-through of both flows) and
   the rehearsal (31 of 31); not yet seen on a phone.
 
+- Rides for several people and the current-location pickup (18 December 2026, R1 and R2 of
+  `docs/backlog/2026-12-17-owner-requests.md`): a "Not travelling alone?" switch and people counter
+  on booking, each person charged the fare, the seats checked at booking and again on accept; the
+  driver chooses on accept whether to give the 30% group discount (a setting), the customer sees
+  the amount as soon as the ride is accepted, and the fee is on what is paid (ADR 0014, migration
+  `9b_ride_passengers`). "Use my current location" names the phone's position, keeps an unnamed
+  point with a note, and the pin can be dragged on a phone. Unit and integration tests; the
+  rehearsal has a ride for two (38 steps). Checked in the browser previews; the drag and GPS not
+  yet seen on a phone.
 - Support chat (18 December 2026): a Help entry on both apps' profile screens opens a chat with an
   original, breathing avatar (blinks, "thinks" while it looks, still under reduce motion). It shows
   approved help articles word for word or sends the question to our team; admins write and approve
@@ -409,7 +435,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   consent with a profile switch (off by default); migration `9e_customer_intelligence` with the
   `OrderReminder` log and role `ride_remind`; the habit model's training script, which refuses below
   its threshold; threat model MK-1 to MK-4. Not done: the job's Cloud Run job and schedule, a push to
-  a real phone, and the booking screen filling in the usual ride.
+  a real phone. The booking screen fills in the usual ride's destination since R1 and R2 (#55).
 
 ## Open
 

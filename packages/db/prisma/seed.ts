@@ -352,9 +352,9 @@ async function main() {
   const ITEM_DISCOUNT = { itemDiscountTwoPercent: 40, itemDiscountStepPercent: 5, itemDiscountMaxPercent: 60 };
   await prisma.pricingConfig.upsert({
     where: { id: "pricing-standard" },
-    // The fee and the delivery item discount are set again on every seed, so a local
-    // database picks up a change to them.
-    update: { platformFeePercent: 30, ...ITEM_DISCOUNT },
+    // The fee, the group discount (R1) and the delivery item discount (R4) are set again on every
+    // seed, so a local database picks up a change to them.
+    update: { platformFeePercent: 30, groupDiscountPercent: 30, ...ITEM_DISCOUNT },
     create: {
       id: "pricing-standard",
       name: "Standard Ride",
@@ -363,6 +363,7 @@ async function main() {
       perMinuteRate: "1.5",
       minimumFare: "25",
       platformFeePercent: 30,
+      groupDiscountPercent: 30,
       ...ITEM_DISCOUNT,
       isActive: true,
     },

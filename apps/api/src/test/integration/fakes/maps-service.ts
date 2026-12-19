@@ -11,6 +11,9 @@
 
 import type { EtaResult, LatLng, MapsConfig } from "../../../../../../packages/maps-service/src/types";
 
+import { NoResultError } from "../../../../../../packages/maps-service/src/errors";
+import type { Address } from "../../../../../../packages/maps-service/src/types";
+
 export { MapsError, NoResultError, QuotaError } from "../../../../../../packages/maps-service/src/errors";
 export { decodePolyline, boundsOf } from "../../../../../../packages/maps-service/src/polyline";
 export type {
@@ -36,7 +39,16 @@ function offline(): never {
 }
 
 export const geocodeAddress = offline;
-export const reverseGeocode = offline;
+export const reverseGeocodeCalls: LatLng[] = [];
+
+/** The one point the fake can name; every other point has no name, as on an unlabelled street (R2). */
+export const NAMED_POINT = { lat: -26.2101, lng: 28.0502, formatted: "1 Test Corner, Testville, Fakecity" };
+
+export async function reverseGeocode(_config: MapsConfig, point: LatLng): Promise<Address> {
+  reverseGeocodeCalls.push(point);
+  if (point.lat === NAMED_POINT.lat && point.lng === NAMED_POINT.lng) return { ...point, formatted: NAMED_POINT.formatted };
+  throw new NoResultError("No named place for those coordinates");
+}
 export const getRoute = offline;
 export const getEtaMatrix = offline;
 export const placesAutocomplete = offline;

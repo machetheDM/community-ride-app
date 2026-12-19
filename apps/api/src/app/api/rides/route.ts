@@ -8,7 +8,8 @@ import { withErrorHandler } from "@/lib/handler";
 import { getPagination, paginatedResponse } from "@/lib/pagination";
 import { geocodeCached, getMapsConfig, maps, withMaps } from "@/lib/maps";
 import { chargeMaps } from "@/lib/rate-limit";
-import { calculateFare, loadPricingPolicy } from "@/lib/fare";
+import { calculateFare, fareForPassengers, loadPricingPolicy, maxPassengers, passengersRefusal } from "@/lib/fare";
+import { ValidationError } from "@/lib/errors";
 import { sendPushToMany } from "@/lib/notifications";
 import { logger } from "@/lib/logger";
 import { coarseArea } from "@/lib/geo";
@@ -82,6 +83,12 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   const viewer = await requireViewer(req);
   const body = await parseBody(req, rideCreateSchema);
 
+  // How many people (R1), checked against the seats of the vehicle type asked
+  // for, before any billed call. The driver's own vehicle is checked again when
+  // they accept.
+  const tooMany = passengersRefusal(body.passengers, maxPassengers(body.vehicleType));
+  if (tooMany) throw new ValidationError(tooMany, { passengers: [tooMany] });
+
   // Every booking routes the trip, and geocodes each end the app sent no point
   // for. Those are billed Maps calls like the ones behind /api/maps/*, and used
   // to have no limit at all (threat model RD-13): counted against the account
@@ -111,8 +118,13 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     loadPricingPolicy(),
   ]);
 
-  // Priced here, not by the caller. The client no longer has a say.
-  const fare = calculateFare(body.vehicleType, eta.distanceKm, eta.durationMinutes, policy);
+  // Priced here, not by the caller. The client no longer has a say. Each person
+  // pays the one-person fare (R1); the client sent a count, never an amount.
+  const fare = fareForPassengers(
+    calculateFare(body.vehicleType, eta.distanceKm, eta.durationMinutes, policy),
+    body.passengers,
+    policy
+  );
 
   const ride = await prisma.ride.create({
     data: {
@@ -128,6 +140,8 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
       durationMinutes: eta.durationMinutes,
       vehicleType: fare.vehicleType,
       paymentMethod: body.paymentMethod,
+      passengers: fare.passengers,
+      ...(body.pickupNote ? { pickupNote: body.pickupNote } : {}),
       ...(body.scheduledAt ? { scheduledAt: new Date(body.scheduledAt) } : {}),
     },
     select: rideSelect,
@@ -140,7 +154,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   //
   // Deliberately not awaited into the response path: a slow or failing push must
   // not delay or fail a ride that is already created.
-  notifyAvailableDrivers(ride.id, viewer.userId, pickup.address, fare.total, eta.distanceKm).catch(() => {
+  notifyAvailableDrivers(ride.id, viewer.userId, pickup.address, fare.total, eta.distanceKm, fare.passengers).catch(() => {
     /* notifyAvailableDrivers already logs; a failed alert never fails a booking */
   });
 
@@ -165,7 +179,8 @@ async function notifyAvailableDrivers(
   customerId: string,
   pickupAddress: string,
   fare: number,
-  distanceKm: number
+  distanceKm: number,
+  passengers: number
 ): Promise<void> {
   try {
     const drivers = await prisma.driver.findMany({
@@ -188,7 +203,9 @@ async function notifyAvailableDrivers(
     await sendPushToMany(
       drivers.map((d) => d.user.pushToken),
       "New ride request 🚗",
-      `${area ? `Pickup in ${area}` : "Pickup nearby"} · ${distanceKm.toFixed(1)} km trip · R${fare.toFixed(2)}`,
+      `${area ? `Pickup in ${area}` : "Pickup nearby"} · ${distanceKm.toFixed(1)} km trip · ${
+        passengers > 1 ? `${passengers} people · ` : ""
+      }R${fare.toFixed(2)}`,
       { rideId, screen: "available" }
     );
   } catch (error) {

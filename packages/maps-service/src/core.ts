@@ -143,7 +143,14 @@ export async function geocodeAddress(config: MapsConfig, address: string): Promi
   return { lat: loc.lat, lng: loc.lng, formatted: first.formatted_address ?? trimmed };
 }
 
-/** Coordinates → address string. Used to label a driver's current position. */
+/**
+ * Coordinates → the nearest named place. Used to name the pickup when a customer
+ * taps "Use my current location" (R2), and to label a driver's position.
+ *
+ * A result that is only a plus code ("8VCP+XX Soweto") is not a name a driver
+ * can look for, so it is skipped; when nothing else is left the answer is
+ * `NoResultError`, and the caller keeps the point itself.
+ */
 export async function reverseGeocode(config: MapsConfig, point: LatLng): Promise<Address> {
   const c = cfg(config);
 
@@ -155,21 +162,20 @@ export async function reverseGeocode(config: MapsConfig, point: LatLng): Promise
 
   const body = (await request(c.doFetch, c.timeoutMs, url, { method: "GET" })) as {
     status?: string;
-    results?: Array<{ formatted_address?: string }>;
+    results?: Array<{ formatted_address?: string; types?: string[] }>;
   };
 
   if (body.status === "OVER_QUERY_LIMIT" || body.status === "REQUEST_DENIED") {
     throw new QuotaError(`Reverse geocoding rejected: ${body.status}`);
   }
-  if (!body.results?.length) {
-    throw new NoResultError("No address for those coordinates");
+  const named = (body.results ?? []).find(
+    (r) => r.formatted_address && !(r.types ?? []).includes("plus_code")
+  );
+  if (!named?.formatted_address) {
+    throw new NoResultError("No named place for those coordinates");
   }
 
-  return {
-    lat: point.lat,
-    lng: point.lng,
-    formatted: body.results[0].formatted_address ?? `${point.lat}, ${point.lng}`,
-  };
+  return { lat: point.lat, lng: point.lng, formatted: named.formatted_address };
 }
 
 // ─── Routes ───────────────────────────────────────────────────

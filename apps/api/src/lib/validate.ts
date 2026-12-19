@@ -86,6 +86,18 @@ export const rideCreateSchema = z.object({
   vehicleType: z.enum(["SEDAN", "MINIVAN", "BAKKIE", "SCOOTER", "BICYCLE"]).default("SEDAN"),
   paymentMethod: z.enum(["CASH", "CARD", "YOCO", "OZOW", "WALLET"]).default("CASH"),
   scheduledAt: z.string().datetime().optional(),
+  /**
+   * How many people ride (R1). A count, never a price: the server multiplies its
+   * own fare by it and checks it against the vehicle's seats.
+   */
+  passengers: z.number().int().min(1).max(15).default(1),
+  /** Where exactly, when the pickup has no name: "blue gate next to the spaza" (R2). */
+  pickupNote: z
+    .string()
+    .trim()
+    .max(140, "Keep the note under 140 characters")
+    .optional()
+    .transform((n) => (n ? n : undefined)),
 });
 
 // ── Maps proxy schemas ──
@@ -98,6 +110,12 @@ const latLngSchema = z.object({
 export const geocodeSchema = z.object({
   address: z.string().min(1, "Address is required").max(300),
 });
+
+/**
+ * The phone's position, to be named after the nearest place (R2). Any point on
+ * Earth parses; one outside South Africa is answered unnamed without a Maps call.
+ */
+export const reverseGeocodeSchema = latLngSchema;
 
 export const routeSchema = z.object({
   origin: latLngSchema,
@@ -126,6 +144,8 @@ export const fareQuoteSchema = z.object({
   origin: latLngSchema,
   destination: latLngSchema,
   vehicleType: z.enum(["SEDAN", "MINIVAN", "BAKKIE", "SCOOTER", "BICYCLE"]).default("SEDAN"),
+  /** People travelling (R1); a type that cannot carry this many is quoted as unavailable. */
+  passengers: z.number().int().min(1).max(15).default(1),
 });
 
 /** A free-text reason: trimmed, and blank treated as absent so "   " is no reason. */
@@ -150,6 +170,11 @@ const reasonSchema = z
 export const rideTransitionSchema = z.object({
   status: z.enum(RIDE_STATUSES),
   cancelReason: reasonSchema,
+  /**
+   * The driver's choice, when accepting a ride for two or more, to give the group
+   * discount (R1). A yes or no, never a percentage: the size is `PricingConfig`'s.
+   */
+  groupDiscount: z.boolean().optional(),
 });
 
 const orderItemSchema = z.object({

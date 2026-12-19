@@ -22,6 +22,11 @@ export interface AddressAutocompleteProps {
   /** Biases results toward the rider's current position. */
   bias?: { center: LatLng; radiusMeters: number };
   testID?: string;
+  /**
+   * A row shown first whenever the field is focused, above any suggestions, such
+   * as "Use my current location" on the pickup (R2).
+   */
+  topAction?: { label: string; hint?: string; onPress: () => void; testID?: string };
 }
 
 const DEBOUNCE_MS = 300;
@@ -52,6 +57,7 @@ export function AddressAutocomplete({
   onSelect,
   bias,
   testID,
+  topAction,
 }: AddressAutocompleteProps) {
   const [suggestions, setSuggestions] = useState<AutocompleteSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -147,7 +153,7 @@ export function AddressAutocomplete({
     [client, onChangeText, onSelect]
   );
 
-  const showList = focused && suggestions.length > 0;
+  const showList = focused && (suggestions.length > 0 || Boolean(topAction));
 
   return (
     <View style={styles.wrapper}>
@@ -170,6 +176,28 @@ export function AddressAutocomplete({
 
       {showList ? (
         <View style={styles.list}>
+          {topAction ? (
+            <TouchableOpacity
+              testID={topAction.testID}
+              style={[styles.row, styles.actionRow]}
+              onPress={() => {
+                setSuggestions([]);
+                setFocused(false);
+                topAction.onPress();
+              }}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+            >
+              <Text style={styles.actionText} numberOfLines={1}>
+                {topAction.label}
+              </Text>
+              {topAction.hint ? (
+                <Text style={styles.secondaryText} numberOfLines={1}>
+                  {topAction.hint}
+                </Text>
+              ) : null}
+            </TouchableOpacity>
+          ) : null}
           <FlatList
             data={suggestions}
             keyExtractor={(item) => item.placeId}
@@ -216,5 +244,7 @@ const styles = StyleSheet.create({
   },
   row: { paddingHorizontal: 14, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: "#FFFFFF" },
   mainText: { color: "#141414", fontSize: 14, fontWeight: "600" },
+  actionRow: { minHeight: 48, justifyContent: "center" },
+  actionText: { color: "#0B6B4B", fontSize: 14, fontWeight: "700" },
   secondaryText: { color: "#6E6F6C", fontSize: 12, marginTop: 2 },
 });

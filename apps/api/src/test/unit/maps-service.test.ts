@@ -5,6 +5,7 @@ import {
   getETA,
   placesAutocomplete,
   getPlaceCoordinates,
+  reverseGeocode,
   decodePolyline,
   boundsOf,
   NoResultError,
@@ -97,6 +98,47 @@ describe("geocodeAddress", () => {
 
     await expect(geocodeAddress(configWith(fetchMock), "   ")).rejects.toBeInstanceOf(MapsError);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("reverseGeocode (R2)", () => {
+  const point = { lat: -26.2382, lng: 27.9089 };
+
+  it("keeps the phone's point and takes the first named result", async () => {
+    const fetchMock = jest.fn(async () =>
+      jsonResponse({ status: "OK", results: [{ formatted_address: "Vilakazi St, Orlando West", types: ["route"] }] })
+    );
+    expect(await reverseGeocode(configWith(fetchMock), point)).toEqual({
+      ...point,
+      formatted: "Vilakazi St, Orlando West",
+    });
+  });
+
+  it("skips a result that is only a plus code, which no driver can look for", async () => {
+    const fetchMock = jest.fn(async () =>
+      jsonResponse({
+        status: "OK",
+        results: [
+          { formatted_address: "8VCP+XX Soweto", types: ["plus_code"] },
+          { formatted_address: "Orlando West, Soweto", types: ["sublocality"] },
+        ],
+      })
+    );
+    expect((await reverseGeocode(configWith(fetchMock), point)).formatted).toBe("Orlando West, Soweto");
+  });
+
+  it("answers NoResultError when only a plus code or nothing comes back, so the caller keeps the point", async () => {
+    const plusOnly = jest.fn(async () =>
+      jsonResponse({ status: "OK", results: [{ formatted_address: "8VCP+XX", types: ["plus_code"] }] })
+    );
+    const empty = jest.fn(async () => jsonResponse({ status: "ZERO_RESULTS", results: [] }));
+    await expect(reverseGeocode(configWith(plusOnly), point)).rejects.toBeInstanceOf(NoResultError);
+    await expect(reverseGeocode(configWith(empty), point)).rejects.toBeInstanceOf(NoResultError);
+  });
+
+  it("reports a rejected key as a quota problem, not as an unnamed point", async () => {
+    const denied = jest.fn(async () => jsonResponse({ status: "REQUEST_DENIED" }));
+    await expect(reverseGeocode(configWith(denied), point)).rejects.toBeInstanceOf(QuotaError);
   });
 });
 

@@ -27,6 +27,8 @@ import { NoResultError } from "@ride/maps-service";
 export const DEFAULT_DEV_CENTER: LatLng = { lat: -26.265, lng: 27.859 };
 
 const ROAD_FACTOR = 1.3;
+/** How close (km) a point must be to a test place to take its name (R2). */
+export const STANDIN_NAME_RADIUS_KM = 0.5;
 const SPEED_KMH = 30;
 
 /** Places at a bearing (degrees from north) and distance (km) from the centre. */
@@ -116,6 +118,19 @@ export const standinMaps = {
     const place = testPlaces().find((p) => p.id === placeId);
     if (!place) throw new NoResultError("Unknown stand-in place");
     return { lat: place.lat, lng: place.lng, formatted: place.formatted };
+  },
+
+  /**
+   * The nearest test place within half a kilometre names the point; farther from
+   * all of them there is no name, as on an unlabelled street, and the caller
+   * keeps the point (R2).
+   */
+  async reverseGeocode(_config: unknown, point: LatLng): Promise<Address> {
+    const nearest = testPlaces()
+      .map((p) => ({ p, km: straightKm(point, p) }))
+      .sort((a, b) => a.km - b.km)[0];
+    if (!nearest || nearest.km > STANDIN_NAME_RADIUS_KM) throw new NoResultError("No stand-in place near this point");
+    return { lat: point.lat, lng: point.lng, formatted: `Near ${nearest.p.formatted}` };
   },
 
   /** A typed address is matched against the test places; anything else resolves to the centre, labelled as such. */
