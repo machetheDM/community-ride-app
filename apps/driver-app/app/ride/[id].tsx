@@ -9,7 +9,7 @@ import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, shadow, space, type, rands } from "@/constants/theme";
-import { Alert, Badge, BottomBar, Button, Card, EmptyState, IconButton, KeyValue, PulseDot, Rise, RouteCard, Skeleton, SlideUp } from "@/components/ui";
+import { Alert, Badge, BottomBar, Button, Card, EmptyState, FrostPanel, IconButton, KeyValue, MapCanvas, PulseDot, Rise, RouteCard, Skeleton, SlideUp } from "@/components/ui";
 // Maps the current status to the next action a driver can take.
 const NEXT_ACTION: Record<string, { label: string; next: string } | null> = {
   ACCEPTED:       { label: "I have arrived at the pickup", next: "DRIVER_ARRIVED" },
@@ -181,9 +181,26 @@ export default function DriverRideScreen() {
   const isDone = ride.status === "COMPLETED" || ride.status === "CANCELLED";
   const headingTo = ride.status === "IN_PROGRESS" ? "drop-off" : "pickup";
 
+  const showMap = Boolean(ride.pickupLat && ride.dropoffLat && !isDone);
   return (
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
+    <View style={styles.container}>
+      {/* The job in hand is the map (round 3): the route behind everything, the job's cards
+          frosted over it. A drawn town stands in once the trip is over. */}
+      <View style={StyleSheet.absoluteFill}>
+        {showMap ? (
+          <RouteMap
+            style={StyleSheet.absoluteFill}
+            pickup={{ lat: ride.pickupLat, lng: ride.pickupLng }}
+            dropoff={{ lat: ride.dropoffLat, lng: ride.dropoffLng }}
+            polyline={polyline}
+          />
+        ) : (
+          <MapCanvas />
+        )}
+      </View>
+    <SafeAreaView style={{ flex: 1 }} edges={["bottom"]}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.pad, { paddingBottom: 140 }]}>
+        <View style={styles.window} pointerEvents="none" />
         <SlideUp>
         <Card tone={isDone ? (ride.status === "COMPLETED" ? "brand" : "raised") : "ink"} style={[styles.status, !isDone && shadow.float]}>
           {!isDone ? <PulseDot tone="live" /> : null}
@@ -198,14 +215,8 @@ export default function DriverRideScreen() {
         </Card>
         </SlideUp>
 
-        {ride.pickupLat && ride.dropoffLat && !isDone ? (
-          <Rise index={1} style={{ gap: space.sm }}>
-            <RouteMap
-              style={styles.map}
-              pickup={{ lat: ride.pickupLat, lng: ride.pickupLng }}
-              dropoff={{ lat: ride.dropoffLat, lng: ride.dropoffLng }}
-              polyline={polyline}
-            />
+        {showMap ? (
+          <Rise index={1}>
             {/* Before the trip starts the driver is heading to the customer; after it starts,
                 to the destination. Outlined: the ink button below is the screen's main action. */}
             <Button
@@ -222,7 +233,7 @@ export default function DriverRideScreen() {
         ) : null}
 
         <Rise index={2}>
-        <Card tone="raised">
+        <FrostPanel>
           <Text style={styles.overline}>Customer</Text>
           <View style={styles.custRow}>
             <View style={styles.custAvatar}>
@@ -251,18 +262,24 @@ export default function DriverRideScreen() {
               } as never)
             }
           />
-        </Card>
+        </FrostPanel>
         </Rise>
 
         <Rise index={3}>
           <RouteCard
+            tone="frost"
             from={{ label: "Pickup", title: ride.pickupAddress, detail: ride.pickupNote ? `Note: ${ride.pickupNote}` : null }}
             to={{ label: "Drop-off", title: ride.dropoffAddress }}
+            // Only what the server sent: the routed distance and minutes.
+            times={ride.distanceKm > 0 && ride.durationMinutes ? {
+              from: { value: `${ride.distanceKm.toFixed(1)} km`, label: "Distance" },
+              to: { value: `about ${ride.durationMinutes} min`, label: "On the road" },
+            } : null}
           />
         </Rise>
 
         <Rise index={4}>
-        <Card tone="raised">
+        <FrostPanel>
           <KeyValue label="Fare" value={rands(toCollect(ride))} strong />
           <View style={styles.badges}>
             <Badge label={ride.paymentMethod === "CASH" ? "Collect cash" : ride.paymentMethod} tone="brand" />
@@ -270,11 +287,8 @@ export default function DriverRideScreen() {
             {ride.amountDue && ride.amountDue.discount > 0 ? (
               <Badge label={`${ride.amountDue.discountPercent}% group discount, was ${rands(ride.amountDue.fare)}`} />
             ) : null}
-            {ride.distanceKm > 0 ? (
-              <Badge label={`${ride.distanceKm.toFixed(1)} km${ride.durationMinutes ? ` · ${ride.durationMinutes} min` : ""}`} />
-            ) : null}
           </View>
-        </Card>
+        </FrostPanel>
         </Rise>
 
         {isDone ? <Button title="Back to the dashboard" onPress={() => router.replace("/(tabs)")} /> : null}
@@ -286,11 +300,13 @@ export default function DriverRideScreen() {
         </BottomBar>
       )}
     </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
+  container: { flex: 1, backgroundColor: color.sunken },
+  window: { height: 200 },
   pad: { padding: space.xl, gap: space.md },
   status: { flexDirection: "row", alignItems: "center", gap: space.md, borderRadius: radius.xl, padding: space.xl },
   statusText: { ...type.heading, flex: 1 },

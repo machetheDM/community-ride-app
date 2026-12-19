@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Alert, Banner, Button, EmptyState, IconButton, KeyValue, Rise, RouteCard, Skeleton, SlideUp } from "@/components/ui";
+import { Alert, Banner, Button, EmptyState, IconButton, KeyValue, MapCanvas, Rise, RouteCard, Skeleton, SlideUp } from "@/components/ui";
+import { RouteMap } from "@ride/maps-service/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
@@ -105,7 +106,7 @@ export default function RiderDeliveryScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <SafeAreaView style={styles.page} edges={["bottom"]}>
         <View style={styles.scroll} accessibilityLabel="Loading the delivery" accessibilityRole="progressbar">
           <Skeleton height={72} rounded={radius.lg} />
           <Skeleton height={120} rounded={radius.lg} />
@@ -117,7 +118,7 @@ export default function RiderDeliveryScreen() {
 
   if (missing || !order || !order.delivery) {
     return (
-      <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <SafeAreaView style={styles.page} edges={["bottom"]}>
         <EmptyState
           icon="cube-outline"
           tone="danger"
@@ -133,10 +134,22 @@ export default function RiderDeliveryScreen() {
   const toStore = status === "ASSIGNED";
   const waitingForStore = toStore && order.status !== "READY_FOR_PICKUP";
 
+  // The job in hand is the map (round 3): the store-to-door route behind the job's cards, or a
+  // drawn town when the store's position is not known or the delivery is over.
+  const storeAt = order.store.lat != null && order.store.lng != null ? { lat: order.store.lat, lng: order.store.lng } : null;
   return (
+    <View style={styles.page}>
+      <View style={StyleSheet.absoluteFill}>
+        {storeAt && isActive ? (
+          <RouteMap style={StyleSheet.absoluteFill} pickup={storeAt} dropoff={{ lat: order.deliveryLat, lng: order.deliveryLng }} />
+        ) : (
+          <MapCanvas />
+        )}
+      </View>
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <View style={styles.window} pointerEvents="none" />
           <Rise index={0} style={styles.stageBar}>
             <Text style={styles.stageTitle}>{stage.title}</Text>
             <Text style={styles.stageHint}>{stage.hint}</Text>
@@ -145,6 +158,7 @@ export default function RiderDeliveryScreen() {
           {/* From the store to the customer, with the step that matters now. */}
           <Rise index={1}>
             <RouteCard
+              tone="frost"
               from={{
                 label: "Collect from",
                 title: order.store.name,
@@ -297,11 +311,14 @@ export default function RiderDeliveryScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
+  page: { flex: 1, backgroundColor: color.sunken },
+  container: { flex: 1 },
+  window: { height: 170 },
   scroll: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
   stageBar: { backgroundColor: color.ink, borderRadius: radius.xl, padding: space.xl, gap: space.xs },
   stageTitle: { ...type.title, fontSize: 20, color: color.onInk },

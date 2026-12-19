@@ -1,6 +1,6 @@
 import React, { useState, useRef } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from "react-native";
-import { Alert } from "@/components/ui";
+import { Alert, MapCanvas, SlideIn, VehicleArt } from "@/components/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { TextInputInstance } from "react-native";
 import { useRouter } from "expo-router";
@@ -45,6 +45,16 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.container}>
       <KeyboardAvoidingView style={styles.inner} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View>
+          {/* The intro leads with a picture (round 3): our own drawn vehicle over a drawn town. */}
+          <View style={styles.art}>
+            <MapCanvas />
+            <SlideIn value="intro">
+              <View style={styles.pair}>
+                <VehicleArt type="SCOOTER" size={150} style={styles.carLeft} />
+                <VehicleArt type="SEDAN" size={190} style={styles.car} />
+              </View>
+            </SlideIn>
+          </View>
           <Text style={styles.overline}>Community Ride for operators</Text>
           <Text style={styles.title}>Drive, deliver, get paid</Text>
           <Text style={styles.subtitle}>Sign in with the number you registered with.</Text>
@@ -89,7 +99,15 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.surface },
   inner: { flex: 1, paddingHorizontal: space.xl, paddingTop: space.xxl, paddingBottom: space.xl, justifyContent: "space-between" },
   overline: { ...type.overline, color: color.brand },
-  title: { ...type.display, marginTop: space.sm },
+  art: {
+    height: 230, marginHorizontal: -space.xl, marginTop: -space.xxl, marginBottom: space.xl,
+    alignItems: "center", justifyContent: "center", overflow: "hidden",
+    borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl,
+  },
+  car: { transform: [{ rotate: "-14deg" }] },
+  carLeft: { transform: [{ rotate: "-14deg" }], marginRight: space.lg, marginTop: space.xxl },
+  pair: { flexDirection: "row", alignItems: "center" },
+  title: { ...type.hero, marginTop: space.sm },
   subtitle: { ...type.body, color: color.muted, marginTop: space.sm },
   label: { ...type.label, marginTop: space.xxl, marginBottom: space.sm },
   field: {
