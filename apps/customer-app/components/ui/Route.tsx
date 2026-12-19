@@ -80,7 +80,8 @@ function Stop({ stop, icon, first }: { stop: RouteStop; icon: React.ComponentPro
       </View>
       <View style={styles.stopText}>
         <Text style={type.caption}>{stop.label}</Text>
-        <Text style={type.heading} numberOfLines={1}>{stop.title}</Text>
+        {/* Two lines: an address cut short loses what a driver needs to find it. */}
+        <Text style={type.heading} numberOfLines={2}>{stop.title}</Text>
         {stop.detail ? <Text style={type.caption} numberOfLines={2}>{stop.detail}</Text> : null}
       </View>
     </View>

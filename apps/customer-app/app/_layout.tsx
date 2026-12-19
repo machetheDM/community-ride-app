@@ -35,7 +35,7 @@ function AppStack() {
         options={{
           headerShown: true,
           headerTitle: "Your ride",
-          headerStyle: { backgroundColor: color.canvas },
+          headerStyle: { backgroundColor: color.surface },
           headerShadowVisible: false,
           headerTitleStyle: { fontWeight: "700", fontSize: 17, color: color.ink },
           headerBackButtonDisplayMode: "minimal",
