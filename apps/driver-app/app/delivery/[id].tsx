@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api, openNavigation } from "@/lib/request";
+import { orderFeeSum } from "@/lib/delivery-fee";
 import { color, radius, space, type, rands } from "@/constants/theme";
 /** The order as its assigned rider sees it (GET /api/orders/{id}). */
 interface RiderOrder {
@@ -15,6 +16,9 @@ interface RiderOrder {
   deliveryLat: number;
   deliveryLng: number;
   deliveryFee: string | number;
+  deliveryBaseFee?: string | number | null;
+  deliveryItemCount?: number | null;
+  deliveryDiscountPercent?: number | null;
   total: string | number;
   paymentMethod: string;
   notes: string | null;
@@ -203,6 +207,9 @@ export default function RiderDeliveryScreen() {
                 strong
               />
               <KeyValue label="Your delivery fee" value={rands(order.deliveryFee)} />
+              {orderFeeSum(order) ? (
+                <Text style={[type.caption, { color: color.muted }]}>{orderFeeSum(order)}</Text>
+              ) : null}
             </View>
           </View>
 

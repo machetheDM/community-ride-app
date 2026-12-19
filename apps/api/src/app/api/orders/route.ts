@@ -9,7 +9,8 @@ import { getPagination, paginatedResponse } from "@/lib/pagination";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { orderListScope, orderRelation, storeOrderRefusal } from "@/lib/policy";
 import { orderSelect, presentOrder } from "@/lib/views";
-import { deliveryFeeFor, newHandoverCode, outsideZoneRefusal } from "@/lib/delivery";
+import { countItems, deliveryFeeFor, itemDeliveryFee, newHandoverCode, outsideZoneRefusal } from "@/lib/delivery";
+import { loadItemDiscount } from "@/lib/delivery-pricing";
 import { geocodeCached, withMaps } from "@/lib/maps";
 import { chargeMaps } from "@/lib/rate-limit";
 
@@ -81,6 +82,9 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
  *   typed address geocoded when it sent none (503 without a Maps key, as booking
  *   a ride does); an order the rider could not sensibly reach is refused at
  *   checkout. A stand-alone store keeps its own fee and has no radius.
+ * - The delivery fee is the store's fee × the number of items (each unit) × (1 −
+ *   the discount from the "Delivery" pricing row), and the order keeps how it
+ *   was worked out (backlog R4).
  * - Every order gets a 4-digit handover code, stored encrypted, which the
  *   customer gives the rider at the door.
  */
@@ -156,7 +160,10 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
           throw new ValidationError(`This store's minimum order is R${new Prisma.Decimal(store.minimumOrder).toFixed(2)}`);
         }
 
-        const deliveryFee = new Prisma.Decimal(deliveryFeeFor(store));
+        // The fee grows with the items, at a falling rate (backlog R4). Worked out here
+        // from the database alone; the client never sends a fee.
+        const priced = itemDeliveryFee(deliveryFeeFor(store), countItems(body.items), await loadItemDiscount(tx));
+        const deliveryFee = new Prisma.Decimal(priced.fee);
         const total = subtotal.add(deliveryFee);
         const handover = newHandoverCode();
 
@@ -166,6 +173,9 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
             store: { connect: { id: store.id } },
             subtotal,
             deliveryFee,
+            deliveryBaseFee: new Prisma.Decimal(priced.baseFee),
+            deliveryItemCount: priced.items,
+            deliveryDiscountPercent: priced.discountPercent,
             total,
             deliveryAddress: body.deliveryAddress,
             deliveryLat: dropoff?.lat ?? 0,
@@ -184,7 +194,13 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
           action: "order.create",
           entityType: "Order",
           entityId: placed.id,
-          detail: { storeId: store.id, total: total.toFixed(2), items: lines.length },
+          detail: {
+            storeId: store.id,
+            total: total.toFixed(2),
+            items: lines.length,
+            deliveryFee: priced.fee,
+            deliveryDiscountPercent: priced.discountPercent,
+          },
         });
 
         return placed;

@@ -344,11 +344,15 @@ async function main() {
     }));
 
   // ── Pricing Configs ────────────────────────────────────────────
+  // The delivery fee's item discount (backlog R4, the owner's approved defaults): 40% for two
+  // items, 5% more for each further item, up to 60%. Only the "Delivery" row is read; both rows
+  // carry it so neither shows a value that differs from the schema default.
+  const ITEM_DISCOUNT = { itemDiscountTwoPercent: 40, itemDiscountStepPercent: 5, itemDiscountMaxPercent: 60 };
   await prisma.pricingConfig.upsert({
     where: { id: "pricing-standard" },
-    // The fee is set again on every seed, so a local database picks up a change to it.
-    // The group discount (R1) likewise: 30% off a ride for two or more, if the driver gives it.
-    update: { platformFeePercent: 30, groupDiscountPercent: 30 },
+    // The fee, the group discount (R1) and the delivery item discount (R4) are set again on every
+    // seed, so a local database picks up a change to them.
+    update: { platformFeePercent: 30, groupDiscountPercent: 30, ...ITEM_DISCOUNT },
     create: {
       id: "pricing-standard",
       name: "Standard Ride",
@@ -358,13 +362,14 @@ async function main() {
       minimumFare: "25",
       platformFeePercent: 30,
       groupDiscountPercent: 30,
+      ...ITEM_DISCOUNT,
       isActive: true,
     },
   });
 
   await prisma.pricingConfig.upsert({
     where: { id: "pricing-delivery" },
-    update: { platformFeePercent: 30 },
+    update: { platformFeePercent: 30, ...ITEM_DISCOUNT },
     create: {
       id: "pricing-delivery",
       name: "Delivery",
@@ -373,6 +378,7 @@ async function main() {
       perMinuteRate: "1",
       minimumFare: "35",
       platformFeePercent: 30,
+      ...ITEM_DISCOUNT,
       isActive: true,
     },
   });

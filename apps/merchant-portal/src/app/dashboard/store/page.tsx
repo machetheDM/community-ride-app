@@ -74,7 +74,7 @@ export default async function StorePage() {
               </div>
 
               <div className="flex items-center gap-4 mt-3 text-xs text-muted">
-                <span>Delivery fee: <span className="text-ink-2">R {Number(store.deliveryFee).toFixed(2)}</span></span>
+                <span>Delivery fee, 1 item: <span className="text-ink-2">R {Number(store.deliveryFee).toFixed(2)}</span></span>
                 <span>Min order: <span className="text-ink-2">R {Number(store.minimumOrder).toFixed(2)}</span></span>
                 {store.openTime && <span>Hours: <span className="text-ink-2">{store.openTime}–{store.closeTime}</span></span>}
               </div>

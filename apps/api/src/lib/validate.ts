@@ -211,6 +211,14 @@ export const orderStatusSchema = z.object({
   cancelReason: reasonSchema,
 });
 
+/**
+ * A delivery fee quote: how many items (units) are in the cart. The most an order
+ * can hold is 50 lines of 99, so a larger number is not a cart (backlog R4).
+ */
+export const deliveryQuoteQuerySchema = z.object({
+  items: z.coerce.number().int().min(1, "At least one item").max(50 * 99, "Too many items"),
+});
+
 export const orderListQuerySchema = z.object({
   status: z.enum(ORDER_STATUSES).optional(),
 });

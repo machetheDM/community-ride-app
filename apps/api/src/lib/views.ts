@@ -324,6 +324,9 @@ export const orderSelect = {
   storeId: true,
   subtotal: true,
   deliveryFee: true,
+  deliveryBaseFee: true,
+  deliveryItemCount: true,
+  deliveryDiscountPercent: true,
   total: true,
   deliveryAddress: true,
   deliveryLat: true,
@@ -473,6 +476,10 @@ function presentOrderBase(order: OrderRecord) {
     storeId: order.storeId,
     subtotal: order.subtotal,
     deliveryFee: order.deliveryFee,
+    // How the fee was worked out (backlog R4); null on orders placed before it grew with the items.
+    deliveryBaseFee: order.deliveryBaseFee,
+    deliveryItemCount: order.deliveryItemCount,
+    deliveryDiscountPercent: order.deliveryDiscountPercent,
     total: order.total,
     deliveryAddress: order.deliveryAddress,
     deliveryLat: order.deliveryLat,
@@ -529,6 +536,7 @@ export const availableDeliverySelect = {
       status: true,
       customerId: true,
       deliveryFee: true,
+      deliveryItemCount: true,
       deliveryAddress: true,
       deliveryLat: true,
       deliveryLng: true,
@@ -551,7 +559,8 @@ export function presentAvailableDelivery(delivery: AvailableDeliveryRecord, dist
     distanceToStoreKm: roundKm(distanceToStoreKm),
     dropoffArea: coarseArea(order.deliveryAddress),
     storeToDropoffKm: dropoff ? roughDistanceKm({ lat: order.store.lat, lng: order.store.lng }, dropoff) : null,
-    itemCount: order._count.items,
+    // Units, as the fee counts them; an order from before R4 has only its lines.
+    itemCount: order.deliveryItemCount ?? order._count.items,
     deliveryFee: order.deliveryFee,
     waitingSince: order.createdAt,
   };

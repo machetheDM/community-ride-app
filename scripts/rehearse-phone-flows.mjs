@@ -156,6 +156,11 @@ await step("customer: open the store and order", async () => {
   // Enough of it to clear the store's minimum order, as a customer would.
   const minimum = Number(page.minimumOrder ?? store.minimumOrder ?? 0);
   const quantity = Math.min(9, Math.max(1, Math.ceil((minimum + 1) / Number(product.price))));
+  // The fee grows with the items (backlog R4): checkout asks the server for it first.
+  const feeQuote = expectOk(
+    await call("GET", `/api/stores/${store.id}/delivery-fee?items=${quantity}`, tokens.customer),
+    "delivery fee quote"
+  );
   order = expectOk(
     await call("POST", "/api/orders", tokens.customer, {
       storeId: store.id,
@@ -167,7 +172,18 @@ await step("customer: open the store and order", async () => {
     }),
     "place the order"
   );
-  return `order ${order.id}, ${quantity} x ${product.name}`;
+  // The order charges what checkout quoted, and the quote is the store's fee × items × (1 − discount),
+  // with the approved steps (40% for two items, 5% more each, up to 60%) unless the setting was changed.
+  const base = Number(page.deliveryFee);
+  const discount = quantity <= 1 ? 0 : Math.min(60, 40 + 5 * (quantity - 2));
+  const expected = (Math.round(base * 100 * quantity * (100 - discount) / 100) / 100).toFixed(2);
+  if (Number(order.deliveryFee).toFixed(2) !== feeQuote.fee) {
+    throw new Error(`the order charged R${order.deliveryFee} for delivery; checkout quoted R${feeQuote.fee}`);
+  }
+  if (feeQuote.fee !== expected) {
+    throw new Error(`delivery is R${feeQuote.fee} for ${quantity} items at R${base}; the approved steps give R${expected}`);
+  }
+  return `order ${order.id}, ${quantity} x ${product.name}, delivery R${base} x ${quantity}, ${discount}% off = R${feeQuote.fee}`;
 });
 for (const status of ["CONFIRMED", "PREPARING", "READY_FOR_PICKUP"]) {
   await step(`merchant: order ${status}`, async () => {

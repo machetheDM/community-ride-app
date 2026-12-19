@@ -78,13 +78,97 @@ export interface StoreForPricing {
 }
 
 /**
- * What the customer pays for delivery: the complex's fee for a store in an active
+ * The fee for one item: the complex's fee for a store in an active
  * complex, the store's own fee otherwise. One fee per complex is the product
  * (PLAN.md §4, lane 2): the same price for bread or a phone charger from the
- * same mall. Returned as stored; the caller wraps it in `Prisma.Decimal`.
+ * same mall. Returned as stored. More items cost more, at a falling rate:
+ * `itemDeliveryFee` turns this base into what the customer pays.
  */
 export function deliveryFeeFor(store: StoreForPricing): Money {
   return store.complex?.isActive ? store.complex.deliveryFee : store.deliveryFee;
+}
+
+// ─── The fee by number of items (backlog R4) ──────────────────
+
+/**
+ * The discount steps from the "Delivery" pricing row. Percentages, so 40 is 40%.
+ * The owner approved these defaults on 17 December 2026; a database without the
+ * row (a fresh test database) charges by them too.
+ */
+export interface ItemDiscountSteps {
+  /** The discount on two items. */
+  twoPercent: number;
+  /** Added for each item after the second. */
+  stepPercent: number;
+  /** The discount never goes past this, however many items. */
+  maxPercent: number;
+}
+
+export const DEFAULT_ITEM_DISCOUNT: ItemDiscountSteps = { twoPercent: 40, stepPercent: 5, maxPercent: 60 };
+
+/** Which pricing row holds the steps. */
+export const DELIVERY_PRICING_NAME = "Delivery";
+
+/** An item is each unit: three of the same plate are three items (the owner's answer to question 5). */
+export function countItems(lines: ReadonlyArray<{ quantity: number }>): number {
+  return lines.reduce((sum, line) => sum + line.quantity, 0);
+}
+
+/**
+ * The discount on `items` items, in percent: none for one, `twoPercent` for two,
+ * then `stepPercent` more for each further item, up to `maxPercent`. Held between
+ * 0 and 100 whatever the settings say, so a mistyped setting cannot make the fee
+ * negative.
+ */
+export function itemDiscountPercent(items: number, steps: ItemDiscountSteps): number {
+  if (!Number.isFinite(items) || items <= 1) return 0;
+  const raw = Math.min(steps.maxPercent, steps.twoPercent + steps.stepPercent * (items - 2));
+  return Math.min(100, Math.max(0, raw));
+}
+
+export interface ItemDeliveryFee {
+  /** The store's (or its complex's) fee for one item, two decimals. */
+  baseFee: string;
+  items: number;
+  discountPercent: number;
+  /** What the customer pays for delivery, two decimals. */
+  fee: string;
+}
+
+/**
+ * The delivery fee for an order of `items` items: base × items × (1 − discount).
+ *
+ * Worked in whole cents and basis points, so the only rounding is one half-up to
+ * the cent at the end: at a R18 base, 3 items at 45% off is exactly R29.70, and no
+ * float error can make it R29.69. No cap: the fee rises with every item (the
+ * owner's answer to question 6).
+ */
+export function itemDeliveryFee(base: Money, items: number, steps: ItemDiscountSteps): ItemDeliveryFee {
+  const baseCents = Math.round(Number(String(base)) * 100);
+  if (!Number.isFinite(baseCents) || baseCents < 0) throw new Error("A delivery fee must be a sum of money");
+  const count = Math.max(0, Math.floor(items));
+  const discountPercent = itemDiscountPercent(count, steps);
+  const basisPoints = Math.round(discountPercent * 100);
+  const numerator = baseCents * count * (10_000 - basisPoints);
+  const feeCents = Math.floor((numerator + 5_000) / 10_000);
+  return {
+    baseFee: (baseCents / 100).toFixed(2),
+    items: count,
+    discountPercent: basisPoints / 100,
+    fee: (feeCents / 100).toFixed(2),
+  };
+}
+
+/** The steps from a pricing row, or the defaults when there is no active row. */
+export function itemDiscountFrom(
+  row: { itemDiscountTwoPercent: number; itemDiscountStepPercent: number; itemDiscountMaxPercent: number } | null
+): ItemDiscountSteps {
+  if (!row) return DEFAULT_ITEM_DISCOUNT;
+  return {
+    twoPercent: row.itemDiscountTwoPercent,
+    stepPercent: row.itemDiscountStepPercent,
+    maxPercent: row.itemDiscountMaxPercent,
+  };
 }
 
 /**

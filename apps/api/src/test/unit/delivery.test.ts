@@ -1,8 +1,14 @@
 import { describe, it, expect } from "@jest/globals";
 import { encryptField } from "@ride/db/crypto";
+import { Prisma } from "@ride/db";
 import {
   checkHandoverCode,
+  countItems,
+  DEFAULT_ITEM_DISCOUNT,
   deliveryFeeFor,
+  itemDeliveryFee,
+  itemDiscountFrom,
+  itemDiscountPercent,
   HANDOVER_MAX_ATTEMPTS,
   newHandoverCode,
   outsideZoneRefusal,
@@ -95,5 +101,79 @@ describe("who may take a delivery", () => {
     expect(riderAcceptRefusal(working, 0, rider, { customerId: "u-cust" })).toBeNull();
     expect(riderAcceptRefusal(working, 1, rider, { customerId: "u-cust" })).toMatch(/Finish your current delivery/);
     expect(riderAcceptRefusal(working, 0, rider, { customerId: "u-rider" })).toMatch(/your own order/);
+  });
+});
+
+describe("the delivery fee by number of items (backlog R4)", () => {
+  const steps = DEFAULT_ITEM_DISCOUNT;
+
+  it("matches the owner's table at a R18 base", () => {
+    const table: Array<[number, number, string]> = [
+      [1, 0, "18.00"],
+      [2, 40, "21.60"],
+      [3, 45, "29.70"],
+      [4, 50, "36.00"],
+      [5, 55, "40.50"],
+      [6, 60, "43.20"],
+    ];
+    for (const [items, discount, fee] of table) {
+      expect(itemDeliveryFee(18, items, steps)).toEqual({ baseFee: "18.00", items, discountPercent: discount, fee });
+    }
+  });
+
+  it("stops the discount at 60% but never caps the fee", () => {
+    expect(itemDiscountPercent(7, steps)).toBe(60);
+    expect(itemDiscountPercent(40, steps)).toBe(60);
+    // R7.20 an item from the sixth on: the fee keeps rising with every item.
+    expect(itemDeliveryFee(18, 7, steps).fee).toBe("50.40");
+    expect(itemDeliveryFee(18, 100, steps).fee).toBe("720.00");
+    let last = 0;
+    for (let n = 1; n <= 30; n++) {
+      const fee = Number(itemDeliveryFee(18, n, steps).fee);
+      expect(fee).toBeGreaterThan(last);
+      last = fee;
+    }
+  });
+
+  it("rounds once, half up, to the cent", () => {
+    // 17.99 × 3 × 0.55 = 29.6835
+    expect(itemDeliveryFee("17.99", 3, steps).fee).toBe("29.68");
+    // 0.10 × 3 × 0.55 = 0.165, exactly half a cent: up, not to even and not down by float error.
+    expect(itemDeliveryFee("0.10", 3, steps).fee).toBe("0.17");
+    // 0.15 × 2 × 0.6 = 0.18; floats give 0.18 as 0.17999999999999997 if multiplied naively.
+    expect(itemDeliveryFee("0.15", 2, steps).fee).toBe("0.18");
+    // A fractional step still rounds to a basis point first.
+    expect(itemDeliveryFee(20, 3, { twoPercent: 33.333, stepPercent: 0, maxPercent: 60 })).toMatchObject({
+      discountPercent: 33.33,
+      fee: "40.00",
+    });
+  });
+
+  it("reads a Decimal base as a stored column comes back", () => {
+    expect(itemDeliveryFee(new Prisma.Decimal("18.00"), 3, steps).fee).toBe("29.70");
+  });
+
+  it("follows the settings, held between 0% and 100%", () => {
+    expect(itemDeliveryFee(18, 2, { twoPercent: 0, stepPercent: 0, maxPercent: 0 }).fee).toBe("36.00");
+    expect(itemDiscountPercent(3, { twoPercent: 150, stepPercent: 5, maxPercent: 200 })).toBe(100);
+    expect(itemDiscountPercent(3, { twoPercent: -20, stepPercent: 5, maxPercent: 60 })).toBe(0);
+    expect(itemDiscountPercent(4, { twoPercent: 30, stepPercent: 10, maxPercent: 45 })).toBe(45);
+  });
+
+  it("refuses a base that is not money", () => {
+    expect(() => itemDeliveryFee("abc", 2, steps)).toThrow();
+    expect(() => itemDeliveryFee(-1, 2, steps)).toThrow();
+  });
+
+  it("counts each unit as an item", () => {
+    expect(countItems([{ quantity: 3 }])).toBe(3);
+    expect(countItems([{ quantity: 2 }, { quantity: 1 }])).toBe(3);
+  });
+
+  it("uses the defaults when there is no active Delivery row", () => {
+    expect(itemDiscountFrom(null)).toEqual({ twoPercent: 40, stepPercent: 5, maxPercent: 60 });
+    expect(
+      itemDiscountFrom({ itemDiscountTwoPercent: 30, itemDiscountStepPercent: 10, itemDiscountMaxPercent: 50 })
+    ).toEqual({ twoPercent: 30, stepPercent: 10, maxPercent: 50 });
   });
 });

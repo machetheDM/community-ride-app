@@ -407,6 +407,11 @@ model Order {
   status          OrderStatus   @default(PENDING)
   subtotal        Decimal       @db.Decimal(10, 2)
   deliveryFee     Decimal       @db.Decimal(10, 2)
+  /// How `deliveryFee` was worked out, kept so every screen can show the sum the server
+  /// charged (backlog R4). Null on orders placed before the fee grew with the items.
+  deliveryBaseFee         Decimal? @db.Decimal(10, 2)
+  deliveryItemCount       Int?
+  deliveryDiscountPercent Float?
   total           Decimal       @db.Decimal(10, 2)
   deliveryAddress String
   deliveryLat     Float
@@ -593,6 +598,13 @@ model PricingConfig {
   platformFeePercent Float    @default(30)
   /// The discount a driver may give a ride for two or more people (R1).
   groupDiscountPercent Float  @default(30)
+  /// The delivery fee grows with the items in an order, at a falling rate (backlog R4):
+  /// fee = the store's fee × items × (1 − discount). One item has no discount; two have
+  /// `itemDiscountTwoPercent`, each further item adds `itemDiscountStepPercent`, and the
+  /// discount stops at `itemDiscountMaxPercent`. Read from the "Delivery" row only.
+  itemDiscountTwoPercent  Float @default(40)
+  itemDiscountStepPercent Float @default(5)
+  itemDiscountMaxPercent  Float @default(60)
   isActive           Boolean  @default(false)
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
