@@ -83,3 +83,7 @@ packages/db/src/generated/
 
 # Product photos in development (packages/db/src/photo-store.ts)
 .photo-store/
+
+# Real contact numbers stay on the owner laptop (public repository)
+marketing/pamphlets/contacts.local.json
+marketing/pamphlets/print/

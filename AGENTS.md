@@ -16,7 +16,9 @@ Refusals, so a later session does not undo it.
 ## What this is
 
 A ride and delivery platform for small South African townships and rural towns that the big
-ride-hailing companies do not serve. **We do not own vehicles.** Independent operators own
+ride-hailing companies do not serve. Its product name is **Kasi Move**, a Businesses BlackBox
+solution, shown with the area it serves ("Kasi Move · Leeuwfontein & surrounds"; the owner's
+decision, 19 December 2026). The code still uses the working name Community Ride. **We do not own vehicles.** Independent operators own
 them; we own the app, the matching and the intelligence, and take a small share of each trip
 and delivery.
 
@@ -109,6 +111,9 @@ real personal data.
 - The apps offer cash only. "Card" and "Wallet" were removed from booking and checkout: card needs
   a licensed provider that splits the payout (non-negotiable 2). Do not add them back as buttons.
   The portal shows no wallet balance either: there is no wallet to show.
+- The pamphlets in this public repository never carry a real phone number or a WhatsApp QR code:
+  they are placeholders, filled from the git-ignored `marketing/pamphlets/contacts.local.json` into
+  the ignored `print/` (the owner's decision, 19 December 2026).
 - No screen shows a number the server did not send: the driver earnings screen once showed
   hardcoded zeros and a weekly payout, and profile menus listed items that did nothing. A feature
   that is not built is left off the screen, not mocked.
@@ -399,7 +404,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Fee (15 December 2026, the owner's decision): 30% of every ride, event trip and delivery fee,
   from `PricingConfig.platformFeePercent` (seed, schema default and the `fare.ts` fallback agree).
   The owed limit stays R500 (`OWED_LIMIT_RANDS`). The pamphlets in `marketing/pamphlets/` state
-  both: change them together.
+  both, and the R300 joining fee, R150 monthly admin fee and launch offer (R6): change them together.
 - Demo-ready (15 December 2026): a light, deliberate look for both apps and the portal; the
   browser preview; `docs/demo-guide.md`. The ride and the store-delivery flows were clicked through
   end to end in the browser previews and the portal, and the rehearsal passed 31 of 31. Sending a
@@ -474,3 +479,13 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   s14), like trips. Its questions were written by the articles' author; a set from other people is
   the next evaluation step (`docs/ai/support-chat.md`).
 - GitHub's private vulnerability reporting was off on 6 December 2026; `SECURITY.md` relies on it.
+- Repository move (the owner's decision, 19 December 2026): all work stays in this public
+  `community-ride-app` until the product is about 99% complete, then moves in one step to the private
+  `machetheDM/community-ride-platform` (created that day; its `main` is a copy of this one, and its
+  GitHub Actions are turned off so it spends no free-plan minutes). Until then no session, branch,
+  pull request or Terraform setting points at it. At the move: turn its Actions back on; switch the
+  remotes (this repository stays as a showcase the owner refreshes); move open branches; add Semgrep
+  in place of CodeQL and merge by hand once checks pass (the free plan has neither CodeQL nor branch
+  protection on private repositories, and 2,000 Actions minutes a month); update
+  `terraform.tfvars.example`'s `github_repository` and ids; write the ADR; and replace the
+  repository and branch-protection lines in this file.

@@ -1,11 +1,11 @@
-"""Build the Community Ride pamphlets: screenshots, PDFs and page previews.
+"""Build the Kasi Move pamphlets: screenshots, PDFs and page previews.
 
     python make.py                      # PDFs and previews from what is in img/
+                                        # + print/ copies with real numbers, if contacts.local.json exists
     python make.py --screens <folder>   # first re-cut img/ from a folder of app screenshots
 
-Needs Pillow, PyMuPDF (`fitz`) and Google Chrome or Microsoft Edge. The pages use
-Bahnschrift and Segoe UI, which ship with Windows; elsewhere the browser substitutes
-other fonts and the layout must be checked again.
+Needs Pillow, PyMuPDF (`fitz`) and Google Chrome or Microsoft Edge. The pages use Geist,
+shipped in fonts/ (SIL Open Font License), so they print the same on any machine.
 
 The screenshots come from the app running locally on fictional demo data. Every rand
 amount on them is covered, because fares and delivery prices are not set yet and a
@@ -136,14 +136,69 @@ def preview(path: Path, dpi: int = 110) -> None:
         raise SystemExit(f"{path.name} has {len(doc)} pages; a tri-fold has 2")
 
 
+def derive() -> None:
+    """Images cut from the committed ones. The shop portal's sidebar still says the app's
+    working name, Community Ride, so the pamphlets use the orders area only."""
+    with Image.open(IMG / "portal-new-order.png") as im:
+        im.crop((240, 0, im.width, im.height)).save(IMG / "portal-orders.png")
+
+
+CONTACTS = HERE / "contacts.local.json"
+PRINT = HERE / "print"
+
+
+def print_copies() -> None:
+    """The public repository keeps phone numbers as placeholders (the owner's decision,
+    19 December 2026). On the owner's laptop, contacts.local.json holds the real ones, and
+    this writes print/<name>.pdf with them filled in. Both are git-ignored.
+
+    contacts.local.json: {"phasha_phone": "+27 ...", "vathi_phone": "+27 ...", "dm_phone": "+27 ..."}
+    """
+    if not CONTACTS.exists():
+        print("contacts.local.json not found: only the placeholder PDFs were made")
+        return
+    import json
+    import re
+
+    import segno  # pip install segno
+
+    contacts = json.loads(CONTACTS.read_text(encoding="utf-8"))
+    PRINT.mkdir(exist_ok=True)
+    for name in PAMPHLETS:
+        html = (HERE / f"{name}.html").read_text(encoding="utf-8")
+
+        def number(match: re.Match) -> str:
+            return contacts[match.group(1)]
+
+        def qr(match: re.Match) -> str:
+            digits = re.sub(r"\D", "", contacts[match.group(1)])
+            code = segno.make(f"https://wa.me/{digits}", error="m")
+            return f'<div>{code.svg_inline(dark="#111417", light="#ffffff", border=1, scale=1, omitsize=True)}</div>'
+
+        html = re.sub(r'<span class="ph" data-fill="(\w+)">[^<]*</span>', number, html)
+        html = re.sub(r'<div class="qr-ph" data-fill-qr="(\w+)">[^<]*</div>', qr, html)
+        html = html.replace("<head>", '<head>\n<base href="../">', 1)
+        page = PRINT / f"{name}.html"
+        page.write_text(html, encoding="utf-8")
+        out = PRINT / f"{name}.pdf"
+        result = subprocess.run(
+            ["node", str(HERE / "print.mjs"), browser(), str(page), str(out)], capture_output=True, text=True
+        )
+        if result.returncode != 0:
+            raise SystemExit(f"Printing print/{name}.html failed:\n{result.stderr}")
+        print(f"print/{out.name}  written, with real numbers (not committed)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--screens", type=Path, help="folder of app screenshots to cut img/ from")
     args = parser.parse_args()
     if args.screens:
         cut(args.screens)
+    derive()
     for name in PAMPHLETS:
         preview(pdf(name))
+    print_copies()
 
 
 if __name__ == "__main__":

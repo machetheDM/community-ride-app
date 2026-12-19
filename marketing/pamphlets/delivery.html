@@ -2,15 +2,13 @@
 <html lang="en-ZA">
 <head>
 <meta charset="utf-8">
-<title>Community Ride: local delivery, for shops and scooter riders</title>
+<title>Kasi Move: for shops and scooter riders</title>
 <link rel="stylesheet" href="pamphlet.css">
 </head>
 <body>
 <!--
   Every claim here is checked against the repository: see README.md for the file behind each
-  one. Orange boxes (class "ph") are placeholders the author fills in before printing.
-  Deliveries are orders from shops only. Sending a parcel between two people is planned
-  (docs/PLAN.md, Lane 2) and not built: it appears here only as "coming later".
+  one. Orange dashed boxes (class "ph") are placeholders to fill before printing.
   Write the way you would say it to a shop owner behind the counter: short sentences,
   everyday words, "you" and "we". Never promise what the app does not do.
 -->
@@ -19,81 +17,100 @@
 <section class="sheet outside">
 
   <!-- Flap: seen first when the cover opens -->
-  <div class="panel">
-    <p class="overline">How it works</p>
-    <h2 class="mb-3">From the shop to the door</h2>
+  <div class="panel light">
+    <div class="kicker">How it works</div>
+    <h2>From the shop counter to the customer's door.</h2>
+    <p class="lead mb3">Four steps, and the customer's phone shows every one of them.</p>
 
-    <ol class="steps mb-3">
-      <li><b>The customer orders</b><p>On their phone, the customer picks a shop nearby, chooses what they want and places the order.</p></li>
-      <li><b>The shop gets it ready</b><p>The order pops up on the shop's computer. The shop accepts it, packs it and marks it ready.</p></li>
-      <li><b>A rider fetches it</b><p>Riders nearby see the delivery. The first one to take it fetches the order from the shop.</p></li>
-      <li><b>A code at the door</b><p>The customer gives the rider a 4-digit code from their phone. That proves the order reached the right person.</p></li>
+    <ol class="route">
+      <li><b>The customer orders</b><p>On their phone, they pick a shop nearby, choose what they want and place the order.</p></li>
+      <li><b>The shop gets it ready</b><p>The order pops up on the shop's screen. The shop accepts it, packs it and marks it ready.</p></li>
+      <li><b>A rider fetches it</b><p>Riders nearby see the delivery. The first one to take it fetches the order.</p></li>
+      <li><b>A code at the door</b><p>The customer gives the rider a 4-digit code. That proves the order reached the right person.</p></li>
     </ol>
 
-    <div class="screens" style="grid-template-columns: 40mm 1fr;">
-      <figure class="screen"><img src="img/customer-code.png" alt="The customer's order screen with a 4-digit delivery code"><figcaption>The customer's delivery code. Demo data.</figcaption></figure>
+    <div style="display:grid;grid-template-columns:34mm 1fr;gap:4mm;align-items:center;margin-top:5mm">
+      <div class="phone"><img src="img/customer-code.png" alt="The customer's order screen with a 4-digit delivery code"></div>
       <div>
         <h3>Any shop in the centre</h3>
-        <p class="small">Takeaways, grocers, clothing shops and other local shops can all sell through the app.</p>
+        <p class="muted">Takeaways, grocers, clothing shops, pharmacies and other local shops can all sell through the app.</p>
       </div>
     </div>
 
-    <div class="box push">
-      <p class="overline mb-0">Coming later</p>
-      <p class="mb-0"><strong>Sending parcels to people.</strong> We plan to let people send a parcel to someone else. That is not built yet.</p>
+    <div class="lanes mt3">
+      <div><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg><b>Customers</b><span>Order on their phone</span></div>
+      <div><svg viewBox="0 0 24 24"><path d="M4 10l1.5-5h13L20 10M4 10v9h16v-9M4 10h16M10 19v-5h4v5"/></svg><b>Shops</b><span>Take orders on a screen</span></div>
+      <div style="background:var(--green);opacity:1"><svg viewBox="0 0 24 24"><circle cx="6.5" cy="16.5" r="2.5"/><circle cx="17.5" cy="16.5" r="2.5"/><path d="M6.5 16.5l4-7h4l3 7M13 9.5l-1-3h-2"/></svg><b>Riders</b><span>Deliver on a scooter</span></div>
+    </div>
+
+    <div class="card push">
+      <div class="kicker" style="margin-bottom:1.2mm">Coming later</div>
+      <p><b>Sending parcels to people.</b> We plan to let people send a parcel to someone else. That is not built yet.</p>
     </div>
   </div>
 
-  <!-- Back -->
-  <div class="panel">
-    <p class="overline">Join early</p>
-    <h2>Be part of it from the start</h2>
-    <p class="lede">We are still building Community Ride, and nobody is using it yet. We want to meet shops and scooter riders now, before we start in your area.</p>
+  <!-- Back: money -->
+  <div class="panel white">
+    <div class="kicker">What it costs</div>
+    <h2>The more you order, the less each item costs.</h2>
 
-    <h3>Shops</h3>
-    <p>We visit your shop. We put your shop, products and prices into the app for you, and show you how to take orders.</p>
-    <h3 class="mt-2">Scooter riders</h3>
-    <p>We meet you, look at your scooter and set up your account. You sign in with your cellphone number and a code we send you.</p>
-
-    <dl class="faq mt-2 mb-3">
-      <dt>Can I start now?</dt>
-      <dd>Not yet. It is still being built. Leave your details and we will contact you first.</dd>
-    </dl>
-
-    <div class="box push mb-3">
-      <h3>Talk to us</h3>
-      <div class="contact">
-        <dl>
-          <dt>WhatsApp</dt>
-          <dd><span class="ph">[WhatsApp number]</span></dd>
-          <dt>Phone</dt>
-          <dd><span class="ph">[Phone number]</span></dd>
-          <dt>Website</dt>
-          <dd><span class="ph">[Website address]</span></dd>
-        </dl>
-        <div class="qr">[QR code: link to where shops and riders register]</div>
+    <div class="card">
+      <h3>Delivery fee per item</h3>
+      <p class="small muted">One item costs <span class="ph">[R___ for one item]</span>, set for each shopping centre. Each extra item is cheaper:</p>
+      <div class="bars">
+        <div><em>full</em><i style="height:100%"></i><span>1 item</span></div>
+        <div><em>−40%</em><i style="height:60%"></i><span>2</span></div>
+        <div><em>−45%</em><i style="height:55%"></i><span>3</span></div>
+        <div><em>−50%</em><i style="height:50%"></i><span>4</span></div>
+        <div><em>−55%</em><i style="height:45%"></i><span>5</span></div>
+        <div><em>−60%</em><i style="height:40%"></i><span>6 or more</span></div>
       </div>
-      <p class="small">Community Ride is run by <span class="ph">[Company name, reg. no.]</span></p>
+      <p class="small muted mt1">The customer pays the rider in cash when the order arrives.</p>
     </div>
 
-    <p class="fineprint">Community Ride is being built and is not open to the public yet. The screens in this leaflet come from the app while it is being built and show made-up demo data: the names, shops and places are not real. Delivery prices are not set yet, so amounts on the screens are hidden.</p>
+    <div class="offer mt2">
+      <div class="tagline">Launch offer for riders</div>
+      <div class="big"><b>R150</b><s>R300</s><span style="font-size:7.4pt;color:#dcdde0">to join</span></div>
+      <span class="free">First 3 months: no admin fee</span>
+      <p class="small mt1" style="color:#9a9ea5">For riders who join before <span class="ph">[offer end date]</span>.</p>
+    </div>
+
+    <div class="fees" style="margin-top:2mm">
+      <div class="fee"><div class="n">R300<small>Riders, once</small></div><p><b>Joining fee.</b> R150 while the launch offer runs.</p></div>
+      <div class="fee"><div class="n">R150<small>A month</small></div><p><b>Admin fee for riders.</b> Free for your first 3 months on the launch offer.</p></div>
+      <div class="fee"><div class="n">30%<small>Per delivery</small></div><p><b>Our share of the delivery fee.</b> The app writes it down as money the rider owes us. Pay by EFT or cash.</p></div>
+      <div class="fee"><div class="n">R500<small>Limit</small></div><p><b>If a rider owes more than R500,</b> new deliveries stop until they pay.</p></div>
+    </div>
+
+    <div class="push small muted">
+      <p><b style="color:var(--text)">Shops:</b> how you get paid for your goods: <span class="ph">[to agree with each shop]</span>. What it costs to join: <span class="ph">[to decide]</span>.</p>
+    </div>
   </div>
 
   <!-- Cover -->
-  <div class="panel cover">
-    <div class="wordmark">
-      <svg viewBox="0 0 21 8" aria-hidden="true"><circle cx="4" cy="4" r="3.2" fill="#0B6B4B"/><path d="M8.6 4h4.6" stroke="#141414" stroke-width="1.4" stroke-linecap="round"/><circle cx="17" cy="4" r="2.5" fill="none" stroke="#141414" stroke-width="1.4"/></svg>
-      Community Ride
-    </div>
-    <span class="tag">Still being built · Join early</span>
-    <p class="overline">For shops and scooter riders</p>
-    <h1>Local shops.<br>Local riders.<br>Delivered.</h1>
-    <p class="lede">Your customers order from their phones. A rider from your area brings it to their door.</p>
+  <div class="panel dark">
+    <svg class="road" viewBox="0 0 100 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path d="M-20 222 C 20 170, 40 150, 72 118 S 112 80, 130 70" fill="none" stroke="#1a1f25" stroke-width="30"/>
+      <path d="M-20 222 C 20 170, 40 150, 72 118 S 112 80, 130 70" fill="none" stroke="#f5c400" stroke-width=".9" stroke-dasharray="5 4" opacity=".75"/>
+    </svg>
 
-    <div class="stage green" style="--stage-h: 94mm; --phone-w: 62mm;">
-      <div class="phone"><img src="img/customer-progress.png" alt="The customer's order screen: delivered, with every step ticked off"></div>
-      <span class="stage-note">Demo screen</span>
+    <div class="brand" style="position:relative">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect x=".5" y=".5" width="39" height="39" rx="10" fill="#1c2128" stroke="#3a4048"/><path d="M11 29 C 14 22, 21 27, 27 20.5" fill="none" stroke="#f5c400" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="2.4 2.6"/><circle cx="11" cy="29" r="3.2" fill="#3fd18f"/><path d="M27 5.5a6 6 0 0 1 6 6c0 4.6-6 10-6 10s-6-5.4-6-10a6 6 0 0 1 6-6z" fill="#fff"/><circle cx="27" cy="11.5" r="2.2" fill="#1c2128"/></svg>
+      <div><b>Kasi Move</b><small>Leeuwfontein &amp; surrounds</small></div>
     </div>
+    <span class="status" style="position:relative">Still being built · Join early</span>
+
+    <div class="kicker mt3" style="position:relative">For shops and scooter riders</div>
+    <h1 style="position:relative">Local shops.<br>Local riders.<br><span class="y">Delivered.</span></h1>
+    <p class="lead mt2" style="position:relative">Your customers order from their phones. A rider from your area brings it to their door.</p>
+
+    <div class="sticker" style="right:8mm;top:96mm"><small>Riders</small><b>R150</b><s>R300</s><span>to join</span></div>
+
+    <div style="position:relative;margin-top:auto;height:96mm">
+      <div class="phone" style="position:absolute;left:2mm;bottom:0;width:45mm;transform:rotate(-5deg);z-index:2"><img src="img/customer-progress.png" alt="The customer's order screen: delivered, with every step ticked off"></div>
+      <div class="phone" style="position:absolute;left:41mm;bottom:9mm;width:40mm;transform:rotate(6deg)"><img src="img/rider-available.png" alt="A delivery waiting for a rider"></div>
+    </div>
+    <p class="made mt2" style="position:relative">A Businesses BlackBox solution · Made in Limpopo</p>
   </div>
 </section>
 
@@ -101,78 +118,106 @@
 <section class="sheet inside">
 
   <!-- For shops -->
-  <div class="panel">
-    <p class="overline">For shops</p>
-    <h2>Orders come to your screen</h2>
-    <p class="lede">You see and handle orders on a computer or laptop, in a web browser. We call this the shop portal.</p>
+  <div class="panel light">
+    <div class="kicker">For shops</div>
+    <h2>Orders come <span class="hl">to your screen.</span></h2>
+    <p class="lead mb2">On a laptop, a computer or a tablet, in a web browser. We call this the shop portal. On a tablet you can add it to the home screen, like an app.</p>
 
-    <ol class="steps mb-3">
-      <li><b>An order comes in</b><p>It appears on your Orders page by itself. You don't need to refresh.</p></li>
-      <li><b>Accept or reject it</b><p>Can you make it? Click <strong>Accept</strong>. Riders nearby can now see it, and the customer can no longer cancel in the app.</p></li>
-      <li><b>Get it ready</b><p>Click <strong>Start preparing</strong>. The customer's phone shows that you are on it.</p></li>
-      <li><b>Mark it ready</b><p>Click <strong>Mark ready for pickup</strong>. No rider can take the order before you do.</p></li>
-      <li><b>Hand it over</b><p>Give the order to the rider. When the customer has it, it shows as <strong>Delivered</strong>.</p></li>
+    <ol class="route">
+      <li><b>An order comes in</b><p>It appears on your Orders page by itself. No need to refresh.</p></li>
+      <li><b>Accept or reject it</b><p>Can you make it? Accept. Riders nearby can now see it, and the customer can no longer cancel in the app.</p></li>
+      <li><b>Get it ready</b><p>Start preparing. The customer's phone shows you are on it.</p></li>
+      <li><b>Mark it ready</b><p>No rider can take the order before you do.</p></li>
+      <li><b>Hand it over</b><p>When the customer has it, it shows as Delivered.</p></li>
     </ol>
 
-    <figure class="screen web push"><img src="img/portal-new-order.png" alt="A new order in the merchant portal, with Accept and Reject buttons"><figcaption>A new order in the shop portal. Demo data, amounts hidden.</figcaption></figure>
-    <ul class="ticks mt-2 mb-0">
+    <div class="screen push"><div class="bar"><i></i><i></i><i></i></div><img src="img/portal-orders.png" alt="A new order in the shop portal, with Accept and Reject buttons"></div>
+    <p class="cap">A new order in the shop portal. Demo data, amounts hidden.</p>
+    <ul class="ticks mt2">
       <li>Busy or closing? One switch stops new orders.</li>
       <li>We put your products and prices in for you. You don't type them in.</li>
     </ul>
   </div>
 
   <!-- For scooter riders -->
-  <div class="panel">
-    <p class="overline">For scooter riders</p>
-    <h2>How a delivery works</h2>
+  <div class="panel white">
+    <div class="kicker">For scooter riders</div>
+    <h2>How a delivery works.</h2>
 
-    <ol class="steps mb-3">
-      <li><b>Go online</b><p>Tap <strong>Go online</strong>. Deliveries near you show up on your screen.</p></li>
-      <li><b>Take a delivery</b><p>You see the shop, how far it is and roughly where the order goes. Tap <strong>Take this delivery</strong>, and you get the customer's name and address.</p></li>
-      <li><b>Fetch the order</b><p>Go to the shop. When the shop has marked it ready, tap <strong>I have collected the order</strong>.</p></li>
-      <li><b>Ride</b><p>Tap <strong>I am on my way</strong> and ride to the customer.</p></li>
-      <li><b>Hand over with the code</b><p>At the door, ask the customer for their 4-digit code and type it in. Without the right code, the delivery can't be finished.</p></li>
+    <ol class="route mt1">
+      <li><b>Go online</b><p>Deliveries near you show up on your screen.</p></li>
+      <li><b>Take a delivery</b><p>You see the shop, how far it is and roughly where it goes. Take it, and you get the customer's name and address.</p></li>
+      <li><b>Fetch the order</b><p>When the shop has marked it ready, tap I have collected the order.</p></li>
+      <li><b>Ride</b><p>Tap I am on my way and ride to the customer.</p></li>
+      <li><b>Hand over with the code</b><p>Ask for the customer's 4-digit code and type it in. Without the right code, the delivery can't be finished.</p></li>
     </ol>
 
-    <div class="screens push">
-      <figure class="screen"><img src="img/rider-available.png" alt="A delivery waiting for a rider, with Take this delivery"><figcaption>A delivery near you</figcaption></figure>
+    <div style="display:grid;grid-template-columns:36mm 1fr;gap:4mm;align-items:end;margin-top:4mm">
+      <div class="phone"><img src="img/rider-available.png" alt="A delivery waiting for a rider"></div>
       <div>
-        <figure class="screen"><img src="img/rider-code.png" alt="The rider types in the customer's 4-digit code"><figcaption>The customer's code, at the door</figcaption></figure>
-        <p class="note mt-2">Can't deliver? Tell us why in the app. Our team follows up with the customer and the shop.</p>
+        <div class="cardshot"><img src="img/rider-code.png" alt="The rider types in the customer's 4-digit code"></div>
+        <p class="cap">The customer's code, at the door. Demo screens.</p>
+        <p class="note mt2">Can't deliver? Say why in the app. Our team follows up with the customer and the shop.</p>
       </div>
     </div>
-    <p class="fineprint mt-1">Demo screens. Amounts are hidden until prices are set.</p>
+
+    <div class="card push">
+      <h3 class="mb1">Safety and trust, built in</h3>
+      <div class="trust">
+        <div><b>The code proves it</b>After five wrong tries the delivery locks and our team checks it.</div>
+        <div><b>Addresses stay private</b>Riders see an address only after taking a delivery.</div>
+        <div><b>No tracking history</b>Customers see the rider only between the shop and their door.</div>
+        <div><b>One at a time</b>A rider carries one delivery at a time. Our team approves every rider and scooter.</div>
+      </div>
+    </div>
   </div>
 
-  <!-- Money and trust -->
-  <div class="panel">
-    <p class="overline">Money</p>
-    <h2>Cash at the door</h2>
-    <ul class="points">
-      <li>The customer pays the rider in cash when the order arrives.</li>
-      <li>Delivery fee: <span class="ph">[R___ for one item]</span>, set for each shopping centre. Each extra item costs less: 40% off for two items, up to 60% off from six.</li>
-      <li>Our fee is <strong>30%</strong> of the delivery fee. The app writes it down as money the rider owes us. Riders pay it by EFT or in cash.</li>
-      <li>If a rider owes more than <strong>R500</strong>, new deliveries stop until they pay.</li>
-      <li>How the shop gets paid for its goods: <span class="ph">[to agree with each shop]</span></li>
-      <li>What it costs a shop to join: <span class="ph">[to decide]</span></li>
-    </ul>
+  <!-- Back cover: join -->
+  <div class="panel dark">
+    <div class="kicker">Join early</div>
+    <h2>Be part of it from the start.</h2>
+    <p class="lead mb2">Kasi Move is still being built, and nobody uses it yet. We want to meet shops and scooter riders now, before we start in your area.</p>
 
-    <p class="overline mt-2">Safety and trust</p>
-    <h3>Built into every delivery</h3>
-    <ul class="points mb-3">
-      <li>The 4-digit code proves the customer got the order. After five wrong tries, the delivery locks and our team checks it.</li>
-      <li>Riders only see the customer's address after taking a delivery, and their phone number only while it is on the way.</li>
-      <li>Customers only see where the rider is between the shop and their door. The app keeps the rider's last position, not a record of everywhere they went.</li>
-      <li>A rider carries one delivery at a time.</li>
-    </ul>
+    <ol class="route mb2">
+      <li><b>Shops</b><p>We visit your shop, put your products and prices into the app, and show you how to take orders.</p></li>
+      <li><b>Scooter riders</b><p>We meet you, look at your scooter and set up your account. You sign in with your cellphone number and a code.</p></li>
+    </ol>
 
-    <div class="box push">
-      <h3>What riders need</h3>
-      <ul class="ticks mb-0">
-        <li>A smartphone with data.</li>
-        <li>A scooter. Our team approves you and your scooter before your first delivery.</li>
-      </ul>
+    <div class="label">Who you will work with</div>
+    <div class="who">
+      <div class="av">V</div>
+      <div><b>Mr Vathi</b><span class="r">Kasi Move Parcel, shops and riders · your contact from the first visit to your first order</span></div>
     </div>
+    <div class="who">
+      <div class="av">DM</div>
+      <div><b>Machethe DM</b><span class="r">Technical Lead · building and securing your system</span>
+      <span class="q">MSc Data Science, University of East London<br>MSc Cyber Security (Cloud Security Architect), EC-Council University<br>Postgraduate Diplomas in Public Management and in Data Science<br>BSc</span></div>
+    </div>
+
+    <div class="faq dk push mb2">
+      <b>Can I start now?</b>
+      <p>Not yet. It is still being built. Leave your details and we will contact you first.</p>
+    </div>
+
+    <div class="talk">
+      <div>
+        <div class="label" style="margin-bottom:1mm">Talk to</div>
+        <div class="nm">Mr Vathi</div>
+        <div class="rl">Kasi Move Parcel and shops</div>
+        <div class="ln">Call or WhatsApp <b><span class="ph" data-fill="vathi_phone">[Mr Vathi's number]</span></b><br>community-market@<br>businessesblackbox.co.za</div>
+      </div>
+      <div class="qr"><div class="qr-ph" data-fill-qr="vathi_phone">[QR code: WhatsApp Mr Vathi]</div><span>Scan to WhatsApp</span></div>
+    </div>
+    <p class="small muted mt1">Other questions: <span style="color:#fff">hello@businessesblackbox.co.za</span> · Technical: Machethe DM, <span class="ph" data-fill="dm_phone">[number]</span></p>
+
+    <div class="endrow mt2">
+      <div class="brand">
+        <svg class="mark" style="width:8mm;height:8mm" viewBox="0 0 40 40" aria-hidden="true"><rect x=".5" y=".5" width="39" height="39" rx="10" fill="#1c2128" stroke="#3a4048"/><path d="M11 29 C 14 22, 21 27, 27 20.5" fill="none" stroke="#f5c400" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="2.4 2.6"/><circle cx="11" cy="29" r="3.2" fill="#3fd18f"/><path d="M27 5.5a6 6 0 0 1 6 6c0 4.6-6 10-6 10s-6-5.4-6-10a6 6 0 0 1 6-6z" fill="#fff"/><circle cx="27" cy="11.5" r="2.2" fill="#1c2128"/></svg>
+        <div><b style="font-size:9pt">Kasi Move</b><small>A Businesses BlackBox solution</small></div>
+      </div>
+      <img src="img/bbb-logo-on-dark.svg" alt="Businesses BlackBox">
+    </div>
+    <p class="fine mt1">Businesses BlackBox <span class="ph">[reg. no.]</span>. Screens in this leaflet come from the app while it is being built and show made-up names, shops and places.</p>
   </div>
 </section>
 </body>
