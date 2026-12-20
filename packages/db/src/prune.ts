@@ -12,6 +12,8 @@ import type { PrismaClient } from "./generated/prisma/index";
  * later lives in the audit log, which is never pruned here: every sign-in,
  * refresh, reuse and sign-out has its own row there (`auth.*`).
  *
+ * Rate counters (`@ride/db/rate-counter`) go once their window has ended.
+ *
  * Not pruned, on purpose:
  * - `AuditLog`: the record of who did what. Its retention is a separate decision.
  * - Trips, orders, ledger entries, reports and their GPS points (`RideLocation`,
@@ -54,6 +56,12 @@ export const PRUNE_RETENTION = {
    * Deleting a family deletes any of its tokens still left (ON DELETE CASCADE).
    */
   refreshFamilyMs: 30 * DAY_MS,
+  /**
+   * Rate counters (`@ride/db/rate-counter`): as soon as their window has ended.
+   * An ended window is never read again (the next hit starts a new one), and a
+   * counter's key can be a client address, so nothing is kept past its use.
+   */
+  rateCounterMs: 0,
 } as const;
 
 export interface PruneOptions {
@@ -66,13 +74,19 @@ export interface PruneCounts {
   otpCodes: number;
   refreshTokens: number;
   refreshFamilies: number;
+  rateCounters: number;
 }
 
 export interface PruneResult {
   deleted: PruneCounts;
   /** False when a table still had rows due at `maxBatches`; the next run continues. */
   complete: boolean;
-  cutoffs: { otpCodesBefore: string; refreshTokensBefore: string; refreshFamiliesEndedBefore: string };
+  cutoffs: {
+    otpCodesBefore: string;
+    refreshTokensBefore: string;
+    refreshFamiliesEndedBefore: string;
+    rateCountersEndedBefore: string;
+  };
 }
 
 type Db = Pick<PrismaClient, "$executeRaw"> & AuditWriter;
@@ -153,13 +167,21 @@ export async function pruneExpired(db: Db, options: PruneOptions = {}): Promise<
     maxBatches
   );
 
+  // One statement, not batched: the table holds one row per caller a limit has
+  // seen, reset in place, so it stays small, and the prune's role may read only
+  // "resetAt" (migration 9h_rate_counters), never the key a batch would select by.
+  const counterBefore = new Date(now.getTime() - PRUNE_RETENTION.rateCounterMs);
+  const counters = await db.$executeRaw`
+    DELETE FROM "ride"."RateCounter" WHERE "resetAt" < ${counterBefore}`;
+
   const result: PruneResult = {
-    deleted: { otpCodes: otps.deleted, refreshTokens: tokens.deleted, refreshFamilies: families.deleted },
+    deleted: { otpCodes: otps.deleted, refreshTokens: tokens.deleted, refreshFamilies: families.deleted, rateCounters: counters },
     complete: tokens.complete && families.complete && otps.complete,
     cutoffs: {
       otpCodesBefore: otpBefore.toISOString(),
       refreshTokensBefore: tokenBefore.toISOString(),
       refreshFamiliesEndedBefore: familyBefore.toISOString(),
+      rateCountersEndedBefore: counterBefore.toISOString(),
     },
   };
 
@@ -177,6 +199,7 @@ export async function pruneExpired(db: Db, options: PruneOptions = {}): Promise<
         otpCodes: PRUNE_RETENTION.otpCodeMs / DAY_MS,
         refreshTokens: PRUNE_RETENTION.refreshTokenMs / DAY_MS,
         refreshFamilies: PRUNE_RETENTION.refreshFamilyMs / DAY_MS,
+        rateCounters: PRUNE_RETENTION.rateCounterMs / DAY_MS,
       },
       batchSize,
       maxBatches,

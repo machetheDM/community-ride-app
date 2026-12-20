@@ -81,6 +81,7 @@ describe("what the portal's role may not do", () => {
     ["change what a person wrote to support", `UPDATE ride."SupportMessage" SET "bodyEnc" = 'x'`],
     ["open a ticket in someone's name", `INSERT INTO ride."SupportTicket" (id) VALUES ('x')`],
     ["read location traces", `SELECT 1 FROM ride."RideLocation" LIMIT 1`],
+    ["read the rate counters", `SELECT 1 FROM ride."RateCounter" LIMIT 1`],
     ["read earnings", `SELECT 1 FROM ride."DriverEarning" LIMIT 1`],
     ["make a user an admin", `UPDATE ride."User" SET role = 'ADMIN'`],
     ["change a user's phone", `UPDATE ride."User" SET phone = '+27000000000'`],
@@ -116,6 +117,7 @@ describe("what the API's role may not do", () => {
     ["write a help article", `INSERT INTO ride."HelpArticle" (id) VALUES ('x')`],
     ["change a support message", `UPDATE ride."SupportMessage" SET "bodyEnc" = 'x'`],
     ["delete a support ticket", `DELETE FROM ride."SupportTicket"`],
+    ["delete a rate counter", `DELETE FROM ride."RateCounter"`],
   ])("cannot %s", async (_what, sql) => {
     const result = await asRole("ride_api", sql);
     expect(result).toMatchObject({ ok: false, code: DENIED });
@@ -134,6 +136,8 @@ describe("what the prune's role may not do", () => {
     ["delete a ride or its GPS points", `DELETE FROM ride."RideLocation"`],
     ["change a sign-in code", `UPDATE ride."OtpCode" SET used = true`],
     ["read users", `SELECT 1 FROM ride."User" LIMIT 1`],
+    ["read whom a rate counter counts (an address)", `SELECT key FROM ride."RateCounter" LIMIT 1`],
+    ["change a rate counter", `UPDATE ride."RateCounter" SET count = 0`],
   ])("cannot %s", async (_what, sql) => {
     const result = await asRole("ride_prune", sql);
     expect(result).toMatchObject({ ok: false, code: DENIED });
@@ -141,13 +145,14 @@ describe("what the prune's role may not do", () => {
 });
 
 describe("the grants as a whole", () => {
-  it("give no role TRUNCATE, REFERENCES or TRIGGER, and DELETE only to the prune, on three tables", async () => {
+  it("give no role TRUNCATE, REFERENCES or TRIGGER, and DELETE only to the prune, on the three sign-in tables and the rate counters", async () => {
     const rows = await prisma.$queryRaw<{ grantee: string; table_name: string; privilege_type: string }[]>`
       SELECT grantee, table_name, privilege_type FROM information_schema.role_table_grants
       WHERE grantee IN ('ride_api', 'ride_portal', 'ride_prune', 'ride_remind') AND privilege_type NOT IN ('SELECT', 'INSERT', 'UPDATE')
       ORDER BY grantee, table_name, privilege_type`;
     expect(rows).toEqual([
       { grantee: "ride_prune", table_name: "OtpCode", privilege_type: "DELETE" },
+      { grantee: "ride_prune", table_name: "RateCounter", privilege_type: "DELETE" },
       { grantee: "ride_prune", table_name: "RefreshToken", privilege_type: "DELETE" },
       { grantee: "ride_prune", table_name: "RefreshTokenFamily", privilege_type: "DELETE" },
     ]);

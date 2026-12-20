@@ -4,7 +4,7 @@ import { parseBody, reverseGeocodeSchema } from "@/lib/validate";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { getMapsConfig, namePoint, withMaps } from "@/lib/maps";
-import { chargeMaps } from "@/lib/rate-limit";
+import { chargeMaps } from "@/lib/shared-limit";
 
 /**
  * The phone's position → the nearest named place, for "Use my current location"
@@ -22,7 +22,7 @@ import { chargeMaps } from "@/lib/rate-limit";
  */
 export const POST = withErrorHandler(async (req: NextRequest) => {
   const { userId } = await requireActiveUser(req);
-  chargeMaps(userId);
+  await chargeMaps(userId);
 
   const point = await parseBody(req, reverseGeocodeSchema);
   // Fails fast with 503 when Maps is not configured, before any lookup.
