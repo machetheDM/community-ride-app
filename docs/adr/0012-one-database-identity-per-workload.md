@@ -122,7 +122,8 @@ and changes only `tokenVersion` on a user.
   statements fail with `42501`, no role holds `DELETE`, `TRUNCATE`, `REFERENCES` or `TRIGGER`, no
   table is undecided, and the portal's own `signOutEverywhere` and `approveEventPost` work under
   `ride_portal`, and the prune's `pruneExpired` under `ride_prune`. Only `ride_prune` holds
-  `DELETE`, on exactly three tables. The membership step gives a fresh login user its group's
+  `DELETE`, on exactly four tables: the three sign-in tables and, since 19 December 2026, the
+  rate counters (addendum below). The membership step gives a fresh login user its group's
   privileges and nothing else.
 - The whole integration suite runs its route handlers as `ride_api`. Against a throwaway database
   (`ride_roles`): on 8 December 2026, with the prune merged in, 207 passed with migration 8, and 146
@@ -142,3 +143,20 @@ and changes only `tokenVersion` on a user.
 - Not yet measured: a real Cloud SQL instance. The first deploy must confirm three things. The job
   logs all three memberships. `/api/health/ready` answers `{"status":"ok"}`. And
   `SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()` is `true` (`docs/deploy.md` step 8).
+
+## Addendum, 19 December 2026: the rate counters
+
+`docs/architecture/gaps.md` items 6 and 7 moved the Maps daily cap and the sign-in limit per
+address into Postgres, so they hold across instances (`RateCounter`, migration
+`9h_rate_counters`, `@ride/db/rate-counter`). Two grants follow from it:
+
+- `ride_api` gets `SELECT, INSERT, UPDATE` on `RateCounter`: each hit is one
+  `INSERT ... ON CONFLICT DO UPDATE ... RETURNING`. Still no `DELETE`.
+- `ride_prune` gets `DELETE` on it, and `SELECT` on `"resetAt"` only, to find rows whose window has
+  ended. It cannot read `"key"`, which can be a client address. This is the one widening of the
+  prune's role since this decision: a counter's key is personal information under POPIA, and
+  nothing else may delete it, because no app role holds `DELETE`.
+
+`db-roles.int.test.ts` checks both: the prune cannot read a key or change a count, the portal
+cannot read the table, the API cannot delete from it, and the list of `DELETE` holders is exact.
+

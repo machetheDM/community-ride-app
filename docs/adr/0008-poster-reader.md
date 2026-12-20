@@ -239,9 +239,9 @@ off"); the two are kept in step.
 - The numbers are guesses made before any measurement, and say so. They are to be revisited
   after the first live run and the 4.2 baseline.
 - Nothing here has fired or been exercised: neither feature has answered a real request.
-- Terraform does not set `POST_DRAFT_ENABLED`, so a deployment made from `infra/gcp` has
-  drafting off, and a value set by hand is removed by the next apply
-  (`docs/architecture/gaps.md`).
+- Terraform sets `POST_DRAFT_ENABLED` from the variable `post_draft_enabled`, off by default and
+  refused without the reader's region and model (19 December 2026, `docs/architecture/gaps.md`
+  item 4). Before that, a value set by hand was removed by the next apply.
 
 ### How we know it holds
 

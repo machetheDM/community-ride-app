@@ -26,7 +26,7 @@ portal's database role was tested to be unable to create a user or approve a dri
 
 - `FeeSchedule` holds the normal plan as versions: a change inserts a row from a chosen time, never
   edits one, and never reaches into the past. `ride_portal` has SELECT and INSERT on it, no UPDATE.
-  Migration `9g_membership_fees` writes the first version: R300 and R150.
+  Migration `9i_membership_fees` writes the first version: R300 and R150.
 - `Promotion` holds an offer: its joining fee, free months, start and end. The launch offer's
   dates are the owner's to set in the portal; no migration invents them. An offer's changes are
   audited with the values before and after.
@@ -88,7 +88,7 @@ and deliveries. The night rate (R7) and venue deals (R8) are PLANNED and not bui
 
 ### Proposed, for the owner to confirm
 
-1. **Operators approved before R6 are grandfathered**: no joining fee. Migration 9g writes them a
+1. **Operators approved before R6 are grandfathered**: no joining fee. Migration 9i writes them a
    `Membership` with `grandfathered = true`; they owe the administration fee from the month after
    the migration. (No real operator exists today, so this costs nothing yet.)
 2. **An unpaid administration fee counts towards the R500 limit**, like a trip fee.

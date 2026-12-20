@@ -5,12 +5,15 @@ import { parseBody } from "@/lib/validate";
 import { otpRequestSchema } from "@/lib/auth-schemas";
 import { maskPhone } from "@/lib/phone";
 import { otpSendPhoneLimiter } from "@/lib/rate-limit";
+import { signInAddressLimit } from "@/lib/shared-limit";
+import { getClientIp } from "@/lib/client-ip";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { logger } from "@/lib/logger";
 
 /**
- * Sends a sign-in code. The address limit runs in `proxy.ts`; the phone limits run
+ * Sends a sign-in code. The address limit runs in `proxy.ts` per instance and here
+ * for the whole service (`signInAddressLimit`, in Postgres); the phone limits run
  * here, once the body says which phone, and the database send cap in `issueOtp`.
  */
 export const POST = withErrorHandler(async (req: NextRequest) => {
@@ -23,6 +26,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     return NextResponse.json({ success: false, error: "SMS is not configured" }, { status: 503 });
   }
 
+  await signInAddressLimit(getClientIp(req));
   const { phone } = await parseBody(req, otpRequestSchema);
   otpSendPhoneLimiter.hit(phone);
 

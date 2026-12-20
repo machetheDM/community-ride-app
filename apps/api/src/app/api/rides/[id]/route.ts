@@ -26,7 +26,7 @@ const RIDE_STATUS_MESSAGES: Record<string, { title: string; body: string }> = {
   ACCEPTED:       { title: "Driver found! 🚗", body: "A driver accepted your ride and is on the way." },
   DRIVER_ARRIVED: { title: "Your driver has arrived 📍", body: "Your driver is waiting at the pickup point." },
   IN_PROGRESS:    { title: "Trip started 🛣️", body: "Enjoy your ride!" },
-  COMPLETED:      { title: "Trip completed ✅", body: "Thanks for riding with Community Ride!" },
+  COMPLETED:      { title: "Trip completed ✅", body: "Thanks for riding with Kasi Move!" },
   CANCELLED:      { title: "Ride cancelled", body: "Your ride has been cancelled." },
 };
 

@@ -6,6 +6,7 @@ import { parseBody } from "@/lib/validate";
 import { otpVerifySchema } from "@/lib/auth-schemas";
 import { maskPhone } from "@/lib/phone";
 import { otpVerifyPhoneLimiter } from "@/lib/rate-limit";
+import { signInAddressLimit } from "@/lib/shared-limit";
 import { getClientIp } from "@/lib/client-ip";
 import { ok, unauthorized } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
@@ -21,9 +22,11 @@ import { logger } from "@/lib/logger";
 const GENERIC_FAILURE = "Invalid or expired code";
 
 export const POST = withErrorHandler(async (req: NextRequest) => {
+  const ip = getClientIp(req);
+  // Counted for the whole service, with request-otp (RD-13); the proxy's copy is per instance.
+  await signInAddressLimit(ip);
   const { phone, code } = await parseBody(req, otpVerifySchema);
   otpVerifyPhoneLimiter.hit(phone);
-  const ip = getClientIp(req);
 
   const result = await verifyOtp(prisma, phone, code);
   if (!result.ok) {

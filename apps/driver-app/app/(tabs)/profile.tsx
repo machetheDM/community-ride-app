@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "expo-router";
 import { color, radius, space, type } from "@/constants/theme";
+import { AREA, BRAND, DRIVER_APP_NAME } from "@/constants/brand";
 import { Alert, Badge, ListRow, PageTitle, ListGroup } from "@/components/ui";
 
 /** "+27820000002" as people write it: "082 000 0002". */
@@ -63,7 +64,7 @@ export default function DriverProfileScreen() {
           <ListRow
             icon="document-text-outline"
             title="Documents and fees"
-            subtitle="Your papers, and what you owe Community Ride"
+            subtitle={`Your papers, and what you owe ${BRAND}`}
             onPress={() => router.push("/operator" as never)}
             last
           />
@@ -86,7 +87,7 @@ export default function DriverProfileScreen() {
             last
           />
         </ListGroup>
-        <Text style={styles.version}>Community Ride for operators · in development</Text>
+        <Text style={styles.version}>{`${DRIVER_APP_NAME} · ${AREA}\nIn development`}</Text>
       </ScrollView>
     </SafeAreaView>
   );

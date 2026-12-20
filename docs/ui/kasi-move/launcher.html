@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<!--
+  A mock-up of the Kasi Move icons on an Android home screen, from the committed PNGs
+  (scripts/make-app-icons.mjs). It shows the adaptive icon under the masks launchers use
+  (circle, squircle, rounded square), the Android 13 themed icon, the iOS icon and the
+  splash. A mock-up, not a phone: no build has run. Screenshot: launcher.png.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kasi Move icons on a launcher (mock-up)</title>
+<style>
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #f4f2ef; color: #111417; }
+  .page { display: flex; gap: 40px; padding: 32px; align-items: flex-start; }
+  .phone { width: 360px; height: 740px; border-radius: 40px; padding: 14px; background: #111417; box-shadow: 0 18px 40px rgba(17,20,23,.25); flex: none; }
+  .screen { position: relative; height: 100%; border-radius: 28px; overflow: hidden; background: #2d4a3e; }
+  .screen.light { background: #e9e4da; }
+  .screen.splash { background: #111417; display: grid; place-items: center; }
+  .screen.splash img { width: 120px; }
+  .time { color: #fff; font-size: 13px; padding: 12px 22px; }
+  .light .time { color: #111417; }
+  .caption { font-size: 13px; text-align: center; margin-top: 10px; color: #4a4f55; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px 8px; padding: 24px 14px; }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .app span { color: #fff; font-size: 12px; max-width: 72px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+  .light .app span { color: #111417; text-shadow: none; }
+  /* An adaptive icon: background and foreground layers, 108 dp, shown through a 72 dp mask. */
+  .adaptive { position: relative; width: 58px; height: 58px; overflow: hidden; }
+  .adaptive img { position: absolute; width: 87px; height: 87px; left: -14.5px; top: -14.5px; }
+  .circle { border-radius: 50%; }
+  .squircle { border-radius: 32%; }
+  .rounded { border-radius: 18%; }
+  /* Themed icon: Android tints the monochrome layer on a pale tone of the wallpaper. */
+  .themed { background: #cfe6d8; }
+  .themed img.mono { filter: brightness(0) saturate(100%) invert(22%) sepia(40%) saturate(900%) hue-rotate(115deg); }
+  .other { width: 58px; height: 58px; border-radius: 50%; background: rgba(255,255,255,.22); }
+  .light .other { background: rgba(17,20,23,.12); }
+  .ios { width: 58px; height: 58px; border-radius: 13px; }
+  h2 { font-size: 15px; margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div>
+    <div class="phone"><div class="screen">
+      <div class="time">09:41</div>
+      <div class="grid">
+        <div class="app"><div class="adaptive circle"><img src="../../../apps/customer-app/assets/images/adaptive-background.png" alt=""><img src="../../../apps/customer-app/assets/images/adaptive-foreground.png" alt=""></div><span>Kasi Move</span></div>
+        <div class="app"><div class="adaptive circle"><img src="../../../apps/driver-app/assets/images/adaptive-background.png" alt=""><img src="../../../apps/driver-app/assets/images/adaptive-foreground.png" alt=""></div><span>Kasi Move Driver</span></div>
+        <div class="app"><div class="other"></div><span>&nbsp;</span></div>
+        <div class="app"><div class="other"></div><span>&nbsp;</span></div>
+        <div class="app"><div class="adaptive squircle"><img src="../../../apps/customer-app/assets/images/adaptive-background.png" alt=""><img src="../../../apps/customer-app/assets/images/adaptive-foreground.png" alt=""></div><span>Kasi Move</span></div>
+        <div class="app"><div class="adaptive squircle"><img src="../../../apps/driver-app/assets/images/adaptive-background.png" alt=""><img src="../../../apps/driver-app/assets/images/adaptive-foreground.png" alt=""></div><span>Kasi Move Driver</span></div>
+        <div class="app"><div class="other"></div><span>&nbsp;</span></div>
+        <div class="app"><div class="other"></div><span>&nbsp;</span></div>
+        <div class="app"><div class="adaptive rounded"><img src="../../../apps/customer-app/assets/images/adaptive-background.png" alt=""><img src="../../../apps/customer-app/assets/images/adaptive-foreground.png" alt=""></div><span>Kasi Move</span></div>
+        <div class="app"><div class="adaptive rounded"><img src="../../../apps/driver-app/assets/images/adaptive-background.png" alt=""><img src="../../../apps/driver-app/assets/images/adaptive-foreground.png" alt=""></div><span>Kasi Move Driver</span></div>
+        <div class="app"><div class="other"></div><span>&nbsp;</span></div>
+        <div class="app"><div class="other"></div><span>&nbsp;</span></div>
+      </div>
+    </div></div>
+    <p class="caption">Adaptive icon under a circle, squircle and rounded-square mask</p>
+  </div>
+  <div>
+    <div class="phone"><div class="screen light">
+      <div class="time">09:41</div>
+      <div class="grid">
+        <div class="app"><div class="adaptive circle themed"><img class="mono" src="../../../apps/customer-app/assets/images/adaptive-monochrome.png" alt=""></div><span>Kasi Move</span></div>
+        <div class="app"><div class="adaptive circle themed"><img class="mono" src="../../../apps/driver-app/assets/images/adaptive-monochrome.png" alt=""></div><span>Kasi Move Driver</span></div>
+        <div class="app"><div class="other"></div><span>&nbsp;</span></div>
+        <div class="app"><div class="other"></div><span>&nbsp;</span></div>
+        <div class="app"><img class="ios" src="../../../apps/customer-app/assets/images/icon.png" alt=""><span>Kasi Move</span></div>
+        <div class="app"><img class="ios" src="../../../apps/driver-app/assets/images/icon.png" alt=""><span>Kasi Move Driver</span></div>
+        <div class="app"><div class="other"></div><span>&nbsp;</span></div>
+        <div class="app"><div class="other"></div><span>&nbsp;</span></div>
+      </div>
+    </div></div>
+    <p class="caption">Android 13 themed icons (row 1) and the full icon (row 2)</p>
+  </div>
+  <div>
+    <div class="phone"><div class="screen splash"><img src="../../../apps/customer-app/assets/images/splash.png" alt="The Kasi Move mark"></div></div>
+    <p class="caption">Splash: the mark on charcoal (#111417)</p>
+  </div>
+  <div>
+    <div class="phone"><div class="screen splash"><img src="../../../apps/driver-app/assets/images/splash.png" alt="The Kasi Move Driver mark"></div></div>
+    <p class="caption">Driver splash: the yellow wheel badge</p>
+  </div>
+</div>
+</body>
+</html>

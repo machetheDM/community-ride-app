@@ -4,7 +4,7 @@ import { parseBody, geocodeSchema } from "@/lib/validate";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { geocodeCached, withMaps } from "@/lib/maps";
-import { chargeMaps } from "@/lib/rate-limit";
+import { chargeMaps } from "@/lib/shared-limit";
 
 /**
  * Address string → coordinates.
@@ -18,7 +18,7 @@ import { chargeMaps } from "@/lib/rate-limit";
  */
 export const POST = withErrorHandler(async (req: NextRequest) => {
   const { userId } = requireAuth(req);
-  chargeMaps(userId);
+  await chargeMaps(userId);
 
   const { address } = await parseBody(req, geocodeSchema);
   const result = await withMaps(() => geocodeCached(address));

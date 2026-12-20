@@ -68,7 +68,7 @@ const DUPLICATE_MESSAGES: [RegExp, string][] = [
  * Adds a member's account, profile, vehicle and documents, unapproved. The
  * account is created through `ride.register_member_user`, the only way the
  * portal's role can insert a user, and it refuses any role but DRIVER and
- * RIDER (migration 9g_membership_fees). Documents an admin records from the
+ * RIDER (migration 9i_membership_fees). Documents an admin records from the
  * original papers are recorded as checked by that admin.
  */
 export async function registerMember(

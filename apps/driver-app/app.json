@@ -1,30 +1,40 @@
 {
   "expo": {
-    "name": "Community Ride — Driver",
-    "slug": "community-ride-driver",
-    "version": "1.0.0",
+    "name": "Kasi Move Driver",
+    "slug": "kasi-move-driver",
+    "version": "0.1.0",
     "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "dark",
-    "scheme": "community-ride-driver",
-    "assetBundlePatterns": ["**/*"],
+    "scheme": "kasimove-driver",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.communityride.driver",
+      "bundleIdentifier": "za.co.businessesblackbox.kasimove.driver",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "We need your location to show you nearby ride requests.",
         "NSLocationAlwaysUsageDescription": "We track your location while you are on a trip."
-      }
+      },
+      "buildNumber": "1"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0f172a"
+        "foregroundImage": "./assets/images/adaptive-foreground.png",
+        "backgroundImage": "./assets/images/adaptive-background.png",
+        "monochromeImage": "./assets/images/adaptive-monochrome.png",
+        "backgroundColor": "#1c2128"
       },
-      "package": "com.communityride.driver",
+      "package": "za.co.businessesblackbox.kasimove.driver",
+      "versionCode": 1,
       "permissions": [
         "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_BACKGROUND_LOCATION"
+        "ACCESS_COARSE_LOCATION"
       ]
+    },
+    "web": {
+      "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
       "expo-router",
@@ -32,14 +42,23 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0f172a"
+          "image": "./assets/images/splash.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#111417"
         }
       ],
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Allow Community Ride Driver to use your location.",
-          "isAndroidBackgroundLocationEnabled": true
+          "locationAlwaysAndWhenInUsePermission": "Allow Kasi Move Driver to use your location."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#0B6B4B"
         }
       ]
     ],

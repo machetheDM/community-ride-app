@@ -14,7 +14,7 @@ import { throwawayDatabaseUrl } from "./guard";
 /**
  * The owner's console (backlog R6, ADR 0015), with the portal's steps run as
  * `ride_portal` and the API's go-online check run as `ride_api`, so the grants
- * of migration 9g_membership_fees are proved against Postgres.
+ * of migration 9i_membership_fees are proved against Postgres.
  */
 
 const ownerUrl = throwawayDatabaseUrl();
@@ -185,7 +185,7 @@ describe("the joining fee keeps a member offline until it is paid", () => {
   });
 });
 
-describe("the plan migration 9g writes", () => {
+describe("the plan migration 9i writes", () => {
   it("is R300 and R150, in force from the first day of this month, so this month can be billed", async () => {
     const start = monthRange(monthKey(new Date())).start;
     const plan = await feeScheduleAt(portal, start);

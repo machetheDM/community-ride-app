@@ -61,6 +61,13 @@ const otpExists = async (id: string) => (await prisma.otpCode.count({ where: { i
 const tokenExists = async (id: string) => (await prisma.refreshToken.count({ where: { id } })) === 1;
 const familyExists = async (id: string) => (await prisma.refreshTokenFamily.count({ where: { id } })) === 1;
 
+async function counter(resetAt: Date) {
+  const key = hash();
+  await prisma.rateCounter.create({ data: { scope: "prune.test", key, count: 3, resetAt } });
+  return key;
+}
+const counterExists = async (key: string) => (await prisma.rateCounter.count({ where: { scope: "prune.test", key } })) === 1;
+
 describe("prune: retention boundaries", () => {
   const ids: Record<string, string> = {};
   let auditBefore = 0;
@@ -106,6 +113,10 @@ describe("prune: retention boundaries", () => {
     ids.idlePast = await family(user.userId, { lastUsedAt: ago(60 * DAY + HOUR), expiresAt: ahead(20 * DAY) });
     ids.idleInside = await family(user.userId, { lastUsedAt: ago(60 * DAY - HOUR), expiresAt: ahead(20 * DAY) });
 
+    // Rate counters: as soon as their window has ended.
+    ids.counterEnded = await counter(ago(HOUR));
+    ids.counterLive = await counter(ahead(HOUR));
+
     auditBefore = await prisma.auditLog.count({ where: { action: PRUNE_AUDIT_ACTION } });
     result = await pruneExpired(prisma, { now: NOW });
   });
@@ -138,6 +149,11 @@ describe("prune: retention boundaries", () => {
     expect(await familyExists(ids.idleInside)).toBe(true);
   });
 
+  it("deletes rate counters whose window has ended, and keeps live ones", async () => {
+    expect(await counterExists(ids.counterEnded)).toBe(false);
+    expect(await counterExists(ids.counterLive)).toBe(true);
+  });
+
   it("writes one audit row for the run, with the counts", async () => {
     const rows = await prisma.auditLog.findMany({ where: { action: PRUNE_AUDIT_ACTION }, orderBy: { createdAt: "desc" } });
     expect(rows).toHaveLength(auditBefore + 1);
@@ -146,16 +162,17 @@ describe("prune: retention boundaries", () => {
     expect(rows[0].entityType).toBe("Maintenance");
     expect(detail.deleted).toEqual(result.deleted);
     expect(detail.complete).toBe(true);
-    expect(detail.retentionDays).toEqual({ otpCodes: 2, refreshTokens: 7, refreshFamilies: 30 });
+    expect(detail.retentionDays).toEqual({ otpCodes: 2, refreshTokens: 7, refreshFamilies: 30, rateCounters: 0 });
     // Ours at least; other files' rows may also have been due.
     expect(result.deleted.otpCodes).toBeGreaterThanOrEqual(2);
     expect(result.deleted.refreshTokens).toBeGreaterThanOrEqual(2);
     expect(result.deleted.refreshFamilies).toBeGreaterThanOrEqual(3);
+    expect(result.deleted.rateCounters).toBeGreaterThanOrEqual(1);
   });
 
   it("is idempotent: a second run deletes nothing and is still recorded", async () => {
     const again = await pruneExpired(prisma, { now: NOW });
-    expect(again.deleted).toEqual({ otpCodes: 0, refreshTokens: 0, refreshFamilies: 0 });
+    expect(again.deleted).toEqual({ otpCodes: 0, refreshTokens: 0, refreshFamilies: 0, rateCounters: 0 });
     expect(again.complete).toBe(true);
     expect(await prisma.auditLog.count({ where: { action: PRUNE_AUDIT_ACTION } })).toBe(auditBefore + 2);
   });

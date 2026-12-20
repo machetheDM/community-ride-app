@@ -26,6 +26,7 @@
     "./reports": "./src/reports.ts",
     "./event-posts": "./src/event-posts.ts",
     "./prune": "./src/prune.ts",
+    "./rate-counter": "./src/rate-counter.ts",
     "./photos": "./src/photos.ts",
     "./photo-store": "./src/photo-store.ts",
     "./habits": "./src/habits.ts",

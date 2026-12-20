@@ -6,6 +6,7 @@ import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { color, radius, space, type, shadow } from "@/constants/theme";
+import { BRAND } from "@/constants/brand";
 
 interface Ride {
   id: string;
@@ -124,7 +125,7 @@ export default function EarningsScreen() {
         {statement && (
           <TouchableOpacity style={styles.owedCard} activeOpacity={0.85} onPress={() => router.push("/operator" as never)}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.owedLabel}>Fees you owe Community Ride</Text>
+              <Text style={styles.owedLabel}>Fees you owe {BRAND}</Text>
               <Text style={[styles.owedAmount, statement.paused && { color: color.danger }]}>{rand(statement.owed)}</Text>
               <Text style={styles.rowSub}>
                 {statement.paused
