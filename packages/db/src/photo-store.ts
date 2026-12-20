@@ -26,8 +26,11 @@ export interface PhotoStore {
   remove(key: string): Promise<void>;
 }
 
-/** products/<product id>/<32 hex>.<ext>: nothing from the upload's name ever reaches a key. */
-const KEY_PATTERN = /^products\/[A-Za-z0-9_-]{1,64}\/[a-f0-9]{32}\.(jpg|png|webp)$/;
+/**
+ * products/<product id>/<32 hex>.<ext>, or errands/<errand id>/<32 hex>.<ext> for till slips
+ * and scripts (ADR 0017): nothing from the upload's name ever reaches a key.
+ */
+const KEY_PATTERN = /^(products|errands)\/[A-Za-z0-9_-]{1,64}\/[a-f0-9]{32}\.(jpg|png|webp)$/;
 
 export function isPhotoKey(key: string): boolean {
   return KEY_PATTERN.test(key);
@@ -36,6 +39,13 @@ export function isPhotoKey(key: string): boolean {
 export function newPhotoKey(productId: string, type: PhotoType): string {
   const key = `products/${productId}/${randomBytes(16).toString("hex")}.${photoExtension(type)}`;
   if (!isPhotoKey(key)) throw new Error("Product id cannot form a photo key");
+  return key;
+}
+
+/** A key for an errand's till slip or script photo. */
+export function newErrandPhotoKey(errandId: string, type: PhotoType): string {
+  const key = `errands/${errandId}/${randomBytes(16).toString("hex")}.${photoExtension(type)}`;
+  if (!isPhotoKey(key)) throw new Error("Errand id cannot form a photo key");
   return key;
 }
 

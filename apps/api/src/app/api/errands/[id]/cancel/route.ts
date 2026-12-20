@@ -1,0 +1,30 @@
+import { NextRequest } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { auditRefusals, requireViewer } from "@/lib/actor";
+import { ok } from "@/lib/response";
+import { withErrorHandler } from "@/lib/handler";
+import { ConcealedRecordError, ConflictError } from "@/lib/errors";
+import { errandView } from "@/lib/errands";
+import { recordAuditStrict } from "@ride/db";
+
+/**
+ * The customer cancels, before the payee has confirmed the deposit. After it, money has
+ * moved, and support settles it with both sides.
+ */
+export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
+  const viewer = await requireViewer(req);
+  const { id } = await ctx.params;
+  await auditRefusals(viewer, { action: "errand.cancel", entityType: "Errand", entityId: id }, async () => {
+    const errand = await prisma.errand.findFirst({ where: { id, customerId: viewer.userId }, select: { id: true } });
+    if (!errand) throw new ConcealedRecordError("Errand");
+    await prisma.$transaction(async (tx) => {
+      const moved = await tx.errand.updateMany({
+        where: { id, customerId: viewer.userId, status: { in: ["REQUESTED", "ACCEPTED"] } },
+        data: { status: "CANCELLED", cancelledAt: new Date() },
+      });
+      if (moved.count !== 1) throw new ConflictError("The deposit is confirmed; contact support to cancel");
+      await recordAuditStrict(tx, { actorUserId: viewer.userId, actorRole: viewer.role, action: "errand.cancel", entityType: "Errand", entityId: id });
+    });
+  });
+  return ok(await errandView(prisma, viewer, id));
+});

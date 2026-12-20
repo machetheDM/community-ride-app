@@ -145,6 +145,10 @@ model User {
   refreshFamilies   RefreshTokenFamily[]
   orderReminders    OrderReminder[]
   membership        Membership?
+  errands           Errand[]             @relation("CustomerErrands")
+  errandsPaid       Errand[]             @relation("PayeeErrands")
+  shopperProfile    ShopperProfile?
+  payeeAccount      PayeeAccount?
 
   @@schema("ride")
 }
@@ -355,6 +359,9 @@ model Store {
   deliveryFee  Decimal  @default(15) @db.Decimal(10, 2)
   minimumOrder Decimal  @default(0) @db.Decimal(10, 2)
   rating       Float    @default(0)
+  /// The partner pharmacy (backlog R10, ADR 0017). Its merchant reads pharmacy
+  /// errands in the portal; it is never listed with the complex's stores.
+  isPharmacy   Boolean  @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -429,6 +436,11 @@ model Order {
   cancelledBy     String? // CUSTOMER | MERCHANT | ADMIN
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
+
+  /// Set when the order is the delivery leg of a shopper or pharmacy errand
+  /// (ADR 0017). Such an order carries the delivery fee only: no items, no notes.
+  errandId        String?       @unique
+  errand          Errand?       @relation(fields: [errandId], references: [id])
 
   items    OrderItem[]
   delivery Delivery?
@@ -1475,5 +1487,215 @@ model Membership {
   createdAt         DateTime    @default(now())
 
   @@index([promotionId])
+  @@schema("ride")
+}
+
+// ─────────────────────────────────────────────
+// Shopper and pharmacy errands (backlog R9 and R10, ADR 0017)
+// ─────────────────────────────────────────────
+
+enum ErrandKind {
+  /// A list across several stores of a complex, bought by a shopper (R9).
+  SHOPPER
+  /// An order to the partner pharmacy, prepared and sealed by it (R10).
+  PHARMACY
+
+  @@schema("ride")
+}
+
+enum ErrandStatus {
+  /// Waiting for a shopper, or for the pharmacy's quote.
+  REQUESTED
+  /// A shopper took it, or the pharmacy quoted; the customer pays the deposit.
+  ACCEPTED
+  /// The payee confirmed the deposit; shopping or preparing may start.
+  DEPOSIT_CONFIRMED
+  /// Packed or sealed; its delivery order exists and waits for a rider.
+  PACKED
+  DELIVERED
+  CANCELLED
+  /// The pharmacy refused it (a cold-chain item, out of stock, a script).
+  DECLINED
+
+  @@schema("ride")
+}
+
+enum ErrandItemStatus {
+  PENDING
+  FOUND
+  NOT_FOUND
+  /// The shopper asked the customer about a substitute and waits for the answer.
+  ASKED
+
+  @@schema("ride")
+}
+
+enum ErrandAuthor {
+  CUSTOMER
+  /// The pharmacy's merchant account: the pharmacist. Never a model.
+  PHARMACY
+
+  @@schema("ride")
+}
+
+/// One shopper list or one pharmacy order. Money is never held: the deposit and
+/// the rest go straight to the payee's account, and the payee confirms each.
+model Errand {
+  id                 String       @id @default(cuid())
+  kind               ErrandKind
+  status             ErrandStatus @default(REQUESTED)
+  customerId         String
+  customer           User         @relation("CustomerErrands", fields: [customerId], references: [id])
+  /// The shopper (an approved rider) or the pharmacy's merchant user, once accepted.
+  payeeUserId        String?
+  payee              User?        @relation("PayeeErrands", fields: [payeeUserId], references: [id])
+  /// SHOPPER: the complex. PHARMACY: null.
+  complexId          String?
+  /// Where the rider collects: the list's first store, or the pharmacy.
+  pickupStoreId      String
+  deliveryAddress    String
+  deliveryLat        Float
+  deliveryLng        Float
+  addressNote        String?
+  /// PHARMACY: what the customer asked for, encrypted (POPIA s26).
+  requestEnc         String?
+  needsPrescription  Boolean      @default(false)
+  /// The script photo's key in the private photo store; behind PHARMACY_PRESCRIPTIONS_ENABLED.
+  scriptKey          String?
+  scriptCheckedAt    DateTime?
+  scriptCheckedById  String?
+  storeCount         Int          @default(0)
+  /// SHOPPER: the step-1 estimate at creation. PHARMACY: the pharmacist's quote.
+  goodsEstimate      Decimal?     @db.Decimal(10, 2)
+  depositDue         Decimal?     @db.Decimal(10, 2)
+  shopperFee         Decimal      @default(0) @db.Decimal(10, 2)
+  serviceFee         Decimal      @default(0) @db.Decimal(10, 2)
+  deliveryFee        Decimal      @db.Decimal(10, 2)
+  /// Copied from ErrandConfig when the errand is made.
+  orderLimit         Decimal      @db.Decimal(10, 2)
+  depositPercent     Int
+  acceptedAt         DateTime?
+  depositConfirmedAt DateTime?
+  packedAt           DateTime?
+  deliveredAt        DateTime?
+  balanceConfirmedAt DateTime?
+  cancelledAt        DateTime?
+  declineReason      String?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  items    ErrandItem[]
+  slips    ErrandSlip[]
+  messages ErrandMessage[]
+  order    Order?
+
+  @@index([status, kind])
+  @@index([customerId, createdAt])
+  @@index([payeeUserId, status])
+  @@schema("ride")
+}
+
+/// A line of a shopper's list, grouped by store.
+model ErrandItem {
+  id         String           @id @default(cuid())
+  errandId   String
+  errand     Errand           @relation(fields: [errandId], references: [id])
+  storeId    String
+  name       String
+  quantity   Int
+  position   Int
+  status     ErrandItemStatus @default(PENDING)
+  /// The step-1 estimate for the line, or null: "no price yet".
+  estimate   Decimal?         @db.Decimal(10, 2)
+  /// What the till charged for the line.
+  pricePaid  Decimal?         @db.Decimal(10, 2)
+  question   String?
+  answer     String?
+  decidedAt  DateTime?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  @@index([errandId])
+  @@schema("ride")
+}
+
+/// A photographed till slip, in the private photo store.
+model ErrandSlip {
+  id        String   @id @default(cuid())
+  errandId  String
+  errand    Errand   @relation(fields: [errandId], references: [id])
+  storeId   String
+  photoKey  String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([errandId])
+  @@schema("ride")
+}
+
+/// A unit price a shopper recorded. Read only to estimate a deposit; never listed.
+model ShopperPrice {
+  id           String   @id @default(cuid())
+  storeId      String
+  itemKey      String
+  unitPrice    Decimal  @db.Decimal(10, 2)
+  errandItemId String   @unique
+  recordedAt   DateTime @default(now())
+
+  @@index([storeId, itemKey, recordedAt])
+  @@schema("ride")
+}
+
+/// A rider an admin has marked as a shopper (who shoppers are is the owner's open decision).
+model ShopperProfile {
+  userId       String    @id
+  user         User      @relation(fields: [userId], references: [id])
+  isApproved   Boolean   @default(false)
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@schema("ride")
+}
+
+/// A payee's bank account, encrypted. Shown to an errand's customer while it is open.
+model PayeeAccount {
+  userId     String   @id
+  user       User     @relation(fields: [userId], references: [id])
+  detailsEnc String
+  last4      String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@schema("ride")
+}
+
+/// A pharmacy errand's conversation: the customer and the pharmacist, encrypted.
+model ErrandMessage {
+  id           String       @id @default(cuid())
+  errandId     String
+  errand       Errand       @relation(fields: [errandId], references: [id])
+  author       ErrandAuthor
+  authorUserId String
+  bodyEnc      String
+  createdAt    DateTime     @default(now())
+
+  @@index([errandId, createdAt])
+  @@schema("ride")
+}
+
+/// The errands' settings: one row, "default". `feesSetAt` null means the three fee
+/// amounts are still the PLACEHOLDERS of ADR 0017, not the owner's decision.
+model ErrandConfig {
+  id                 String    @id @default("default")
+  shopperFeeBase     Decimal   @default(25) @db.Decimal(10, 2)
+  shopperFeePerStore Decimal   @default(10) @db.Decimal(10, 2)
+  pharmacyServiceFee Decimal   @default(15) @db.Decimal(10, 2)
+  orderLimit         Decimal   @default(600) @db.Decimal(10, 2)
+  depositPercent     Int       @default(50)
+  feesSetAt          DateTime?
+  updatedById        String?
+  updatedAt          DateTime  @updatedAt
+
   @@schema("ride")
 }

@@ -1,0 +1,301 @@
+import { randomUUID } from "node:crypto";
+
+/**
+ * The rules of shopper and pharmacy errands (backlog R9 and R10, ADR 0017), free of the
+ * database except `dispatchErrand`, which takes the caller's client. Money is worked in
+ * whole cents.
+ *
+ * We never hold the goods money: the deposit and the rest go straight to the payee (the
+ * shopper, or the pharmacy), who confirms each. These rules decide what is shown and what
+ * may happen next; no function here moves money.
+ */
+
+export type ErrandKindName = "SHOPPER" | "PHARMACY";
+export type ErrandStatusName =
+  | "REQUESTED"
+  | "ACCEPTED"
+  | "DEPOSIT_CONFIRMED"
+  | "PACKED"
+  | "DELIVERED"
+  | "CANCELLED"
+  | "DECLINED";
+
+type Money = { toString(): string } | string | number;
+
+export function toCents(value: Money): number {
+  const cents = Math.round(Number(String(value)) * 100);
+  if (!Number.isFinite(cents)) throw new Error("Not a sum of money");
+  return cents;
+}
+
+export function rands(cents: number): string {
+  return (cents / 100).toFixed(2);
+}
+
+// ─── Settings ─────────────────────────────────────────────────
+
+export interface ErrandSettings {
+  shopperFeeBaseCents: number;
+  shopperFeePerStoreCents: number;
+  pharmacyServiceFeeCents: number;
+  orderLimitCents: number;
+  depositPercent: number;
+  /** False while the three fee amounts are ADR 0017's placeholders. */
+  feesSetByOwner: boolean;
+}
+
+/**
+ * The defaults when no settings row exists. The order limit (R600) and the 50% deposit are
+ * the owner's decisions of 20 December 2026; the three fees are PLACEHOLDERS.
+ */
+export const ERRAND_DEFAULTS: ErrandSettings = {
+  shopperFeeBaseCents: 2_500,
+  shopperFeePerStoreCents: 1_000,
+  pharmacyServiceFeeCents: 1_500,
+  orderLimitCents: 60_000,
+  depositPercent: 50,
+  feesSetByOwner: false,
+};
+
+export function settingsFrom(
+  row: {
+    shopperFeeBase: Money;
+    shopperFeePerStore: Money;
+    pharmacyServiceFee: Money;
+    orderLimit: Money;
+    depositPercent: number;
+    feesSetAt: Date | null;
+  } | null,
+): ErrandSettings {
+  if (!row) return ERRAND_DEFAULTS;
+  return {
+    shopperFeeBaseCents: toCents(row.shopperFeeBase),
+    shopperFeePerStoreCents: toCents(row.shopperFeePerStore),
+    pharmacyServiceFeeCents: toCents(row.pharmacyServiceFee),
+    orderLimitCents: toCents(row.orderLimit),
+    depositPercent: row.depositPercent,
+    feesSetByOwner: row.feesSetAt !== null,
+  };
+}
+
+// ─── The shopper fee and our share ────────────────────────────
+
+/** Fixed part plus a part for each store on the list. */
+export function shopperFeeCents(settings: ErrandSettings, storeCount: number): number {
+  return settings.shopperFeeBaseCents + settings.shopperFeePerStoreCents * Math.max(0, Math.floor(storeCount));
+}
+
+/**
+ * What the payee owes us when the errand is delivered: our percentage of the shopper fee
+ * (R9), or the whole service fee (R10), which is ours and which the pharmacy collects.
+ * Half-up to the cent, as `feeOn`.
+ */
+export function ourErrandShareCents(
+  kind: ErrandKindName,
+  fees: { shopperFeeCents: number; serviceFeeCents: number },
+  platformFeePercent: number,
+): number {
+  if (kind === "PHARMACY") return fees.serviceFeeCents;
+  return Math.round((fees.shopperFeeCents * platformFeePercent) / 100);
+}
+
+// ─── The deposit (step 1 of 3) ────────────────────────────────
+
+/** Shown wherever the estimate is: the owner's words of 20 December 2026. */
+export const ESTIMATE_NOTICE =
+  "An estimate from our last records. The final amount is what the till charges; you'll see each slip.";
+
+/** The label for a line with no recorded price. */
+export const NO_PRICE_YET = "no price yet";
+
+/** The share of the goods, rounded up to the next R10. Nothing is due on nothing. */
+export function depositCents(goodsCents: number, percent: number): number {
+  if (goodsCents <= 0) return 0;
+  const share = Math.ceil((goodsCents * percent) / 100);
+  return Math.ceil(share / 1_000) * 1_000;
+}
+
+/**
+ * How a name is matched to earlier records: lower case, letters and digits only, single
+ * spaces. "Sunlight  Soap 750g!" and "sunlight soap 750g" are one item.
+ */
+export function itemKey(name: string): string {
+  return name
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export interface ListLine {
+  storeId: string;
+  name: string;
+  quantity: number;
+}
+
+export interface EstimatedLine extends ListLine {
+  /** The line's estimate in cents, or null: "no price yet". */
+  estimateCents: number | null;
+}
+
+/**
+ * The step-1 estimate: the last unit price a shopper recorded for the item at that store,
+ * times the quantity. A line with no record adds nothing and is flagged.
+ */
+export function estimateList(
+  lines: readonly ListLine[],
+  lastUnitCents: (storeId: string, key: string) => number | undefined,
+): { lines: EstimatedLine[]; goodsCents: number; unpriced: number } {
+  let goodsCents = 0;
+  let unpriced = 0;
+  const out = lines.map((line) => {
+    const unit = lastUnitCents(line.storeId, itemKey(line.name));
+    if (unit === undefined) {
+      unpriced += 1;
+      return { ...line, estimateCents: null };
+    }
+    const estimate = unit * line.quantity;
+    goodsCents += estimate;
+    return { ...line, estimateCents: estimate };
+  });
+  return { lines: out, goodsCents, unpriced };
+}
+
+/** Why goods of this amount cannot go ahead, or null. */
+export function limitRefusal(goodsCents: number, settings: { orderLimitCents: number }): string | null {
+  if (goodsCents <= settings.orderLimitCents) return null;
+  return `Errands are limited to R${rands(settings.orderLimitCents)} of goods; this comes to R${rands(goodsCents)}`;
+}
+
+// ─── Lists ────────────────────────────────────────────────────
+
+export const MAX_LIST_LINES = 40;
+export const MAX_LIST_STORES = 5;
+
+export function distinctStores(lines: readonly { storeId: string }[]): string[] {
+  return [...new Set(lines.map((l) => l.storeId))];
+}
+
+/** Lines grouped by store, in the order the stores first appear. */
+export function groupByStore<T extends { storeId: string }>(lines: readonly T[]): { storeId: string; lines: T[] }[] {
+  const groups = new Map<string, T[]>();
+  for (const line of lines) {
+    const group = groups.get(line.storeId) ?? [];
+    group.push(line);
+    groups.set(line.storeId, group);
+  }
+  return [...groups].map(([storeId, ls]) => ({ storeId, lines: ls }));
+}
+
+// ─── Who sees what ────────────────────────────────────────────
+
+/** Statuses in which the customer sees the payee's account: accepted, not yet closed. */
+export const PAYEE_VISIBLE_STATUSES: readonly ErrandStatusName[] = ["ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED"];
+
+export function payeeVisible(status: ErrandStatusName): boolean {
+  return PAYEE_VISIBLE_STATUSES.includes(status);
+}
+
+export function isOpenErrand(status: ErrandStatusName): boolean {
+  return status !== "DELIVERED" && status !== "CANCELLED" && status !== "DECLINED";
+}
+
+// ─── The shopper's work ───────────────────────────────────────
+
+export interface ItemState {
+  storeId: string;
+  status: "PENDING" | "FOUND" | "NOT_FOUND" | "ASKED";
+  pricePaid: Money | null;
+}
+
+/** The goods bought so far, from the prices the shopper recorded. */
+export function goodsPaidCents(items: readonly ItemState[]): number {
+  return items.reduce((sum, i) => sum + (i.status === "FOUND" && i.pricePaid !== null ? toCents(i.pricePaid) : 0), 0);
+}
+
+/**
+ * Why the shopper cannot pack yet, or null: every line decided (found or not found), and a
+ * till slip from every store something was bought at.
+ */
+export function packRefusal(items: readonly ItemState[], slipStoreIds: readonly string[]): string | null {
+  if (items.some((i) => i.status === "PENDING" || i.status === "ASKED")) {
+    return "Tick off or mark every item as not found first";
+  }
+  const bought = distinctStores(items.filter((i) => i.status === "FOUND"));
+  if (bought.length === 0) return "Nothing was found; cancel the errand instead";
+  const missing = bought.filter((s) => !slipStoreIds.includes(s));
+  if (missing.length > 0) return `Photograph the till slip from every store (${missing.length} missing)`;
+  return null;
+}
+
+// ─── Payee accounts ───────────────────────────────────────────
+
+export interface PayeeDetails {
+  bank: string;
+  accountHolder: string;
+  accountNumber: string;
+  branchCode: string;
+}
+
+/** Why the details cannot be saved, or null. South African account numbers are 6 to 13 digits. */
+export function payeeDetailsRefusal(d: PayeeDetails): string | null {
+  if (d.bank.trim().length < 2 || d.bank.length > 60) return "Name the bank";
+  if (d.accountHolder.trim().length < 2 || d.accountHolder.length > 80) return "Name the account holder";
+  if (!/^\d{6,13}$/.test(d.accountNumber)) return "The account number is 6 to 13 digits";
+  if (!/^\d{6}$/.test(d.branchCode)) return "The branch code is 6 digits";
+  return null;
+}
+
+/** The deposit's EFT reference: short, and naming no person or item. */
+export function depositReference(errandId: string): string {
+  return `KM-${errandId.slice(-6).toUpperCase()}`;
+}
+
+// ─── Prescriptions ────────────────────────────────────────────
+
+/** Off unless PHARMACY_PRESCRIPTIONS_ENABLED is exactly "true" (the owner's open decision). */
+export function prescriptionsEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.PHARMACY_PRESCRIPTIONS_ENABLED === "true";
+}
+
+export const PHARMACY_DECLINE_REASONS = {
+  COLD_CHAIN: "This medicine must stay cold, and we do not deliver cold-chain items.",
+  OUT_OF_STOCK: "The pharmacy does not have this in stock.",
+  SCRIPT: "The pharmacist could not accept the prescription.",
+  OTHER: "The pharmacy could not take this order.",
+} as const;
+
+export type PharmacyDeclineReason = keyof typeof PHARMACY_DECLINE_REASONS;
+
+/** The app's own lines in the pharmacy chat: fixed text about status, never advice. */
+export const PHARMACY_STATUS_LINES: Record<ErrandStatusName, string> = {
+  REQUESTED: "Your order is with the pharmacist, who will reply here with the price.",
+  ACCEPTED: "The pharmacist has priced your order. Pay the deposit to the pharmacy's account below.",
+  DEPOSIT_CONFIRMED: "The pharmacy has your deposit and is preparing your order.",
+  PACKED: "Your order is sealed and waiting for a rider. Have your handover code ready.",
+  DELIVERED: "Delivered. Pay the rest to the pharmacy's account if you have not.",
+  CANCELLED: "This order was cancelled.",
+  DECLINED: "The pharmacy could not take this order.",
+};
+
+// ─── The delivery leg ─────────────────────────────────────────
+
+interface RawExecutor {
+  $executeRaw(query: TemplateStringsArray, ...values: unknown[]): Promise<number>;
+}
+
+/**
+ * Creates the errand's delivery order and delivery through `ride.dispatch_errand`
+ * (migration 9k_errands), which refuses an errand that is not PACKED or already has one.
+ * The caller encrypts the handover code (`newHandoverCode`), so no key reaches the database.
+ */
+export async function dispatchErrand(
+  db: RawExecutor,
+  errandId: string,
+  handoverCodeEnc: string,
+): Promise<{ orderId: string; deliveryId: string }> {
+  const orderId = `errord_${randomUUID().replace(/-/g, "")}`;
+  const deliveryId = `errdel_${randomUUID().replace(/-/g, "")}`;
+  await db.$executeRaw`SELECT ride.dispatch_errand(${errandId}, ${orderId}, ${deliveryId}, ${handoverCodeEnc})`;
+  return { orderId, deliveryId };
+}
