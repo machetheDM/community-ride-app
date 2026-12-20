@@ -20,8 +20,8 @@ in code.
 | R6 | Owner | The owner's own web app: register drivers and riders, a joining fee, a small administration fee, a dashboard with analytics | BUILT (19 December 2026): the portal's Members, Fees and offer, and Owner dashboard pages; R300 to join and R150 a month as settings with history, the launch offer (R150, 3 months free); ledger events and the go-online gate (migration `9i_membership_fees`, ADR 0015, three points Proposed). Administration fees are raised from the portal; their schedule is PLANNED. Not yet seen on a phone |
 | R7 | Rides | A night rate: rides from 19:30 cost more, "around R23" | PLANNED: the exact rule is the owner's to confirm (below) |
 | R8 | Events | Venue deals: we promote venues' events free, they give a group entrance discount, we sell transport and entrance together and take a service fee of about 15% per person | PLANNED: the money flow must keep non-negotiable 2 (below) |
-| R9 | Shopping complex | A shopper: one list across several stores, bought live with the customer watching, then delivered by a scooter rider (working name "Kasi Shopper") | PLANNED (20 December 2026): money rules decided, amounts and name open (below); needs a threat-model pass before any build |
-| R10 | Pharmacy | Delivery from the area's pharmacy, sealed, with medicine questions answered only by the pharmacist | PLANNED (20 December 2026): health data is POPIA special personal information (below); needs a threat-model pass before any build |
+| R9 | Shopping complex | A shopper: one list across several stores, bought live with the customer watching, then delivered by a scooter rider ("Errand Agent") | PLANNED (20 December 2026): name, fee (R10 an order) and money rules decided; question 22 open (below); needs a threat-model pass before any build |
+| R10 | Pharmacy | Delivery from the area's pharmacy, sealed, with medicine questions answered only by the pharmacist | PLANNED (20 December 2026): over-the-counter and prescriptions, R10 service fee; health data is POPIA special personal information (below); needs a threat-model pass before any build |
 
 The event flow was not finished in the demo. Walk through it on the phone again before building
 anything that touches it.
@@ -316,18 +316,19 @@ Questions for the owner:
 17. Who checks the code at the venue's door: the venue, or the trip's operator?
 18. What will the promoter be paid, and who approves Meta spend?
 
-## R9. A shopper in the shopping complex
+## R9. Errand Agent: a shopper in the shopping complex
 
-Recorded 20 December 2026 from the owner's side chat. Working name "Kasi Shopper", for the owner to
-confirm. A third service beside rides and store delivery.
+Recorded 20 December 2026 from the owner's side chat. Named **Errand Agent** (the owner, 20 December
+2026). A third service beside rides and store delivery. Errand Agents are a new team, not the
+scooter riders.
 
 How it works:
 
 - The customer sends **one list across several stores** in the complex. A shopper visits each store
   and ticks items off live with the price paid; the customer watches and is asked about substitutes.
 - The shopper **photographs each till slip**, the order is packed, and a scooter rider delivers it.
-- **Charges:** the shopper's fee (a fixed amount plus an amount per store, both set by the owner),
-  plus the existing delivery fee (R4). Goods are charged at the till price with nothing added. Our
+- **Charges:** the Errand Agent's fee, **R10 per order** (the owner, 20 December 2026; a setting,
+  not a constant), plus the existing delivery fee (R4). Goods are charged at the till price with nothing added. Our
   30% comes from the two fees only.
 
 **Money, as the owner decided on 20 December 2026** (non-negotiable 2: we never hold it):
@@ -359,9 +360,9 @@ express till.
 
 Questions for the owner:
 
-19. The service's name: "Kasi Shopper" or another?
-20. The shopper's fee: the fixed amount and the amount per store.
-21. Are the shoppers the scooter riders, or new people?
+Answered on 20 December 2026: the name is **Errand Agent** (19); the fee is **R10 per order**, of
+which our 30% is R3 (20); Errand Agents are **a new team**, not the scooter riders (21).
+
 22. Should the first orders be limited to known customers, and how is "known" decided?
 
 ## R10. Pharmacy delivery
@@ -372,7 +373,8 @@ on; the owner is confident the pharmacist will agree.
 How it works:
 
 - **Charges:** the medicine at the pharmacy's price, with the slip inside the sealed bag, plus our
-  service fee and the delivery fee. Payment works as in R9.
+  service fee, **R10** (the owner, 20 December 2026; our 30% is R3), and the delivery fee. Payment
+  works as in R9.
 - **Medical questions go to the pharmacist, always.** The chat takes the order and handles the
   address and status only; no model gives medical advice (non-negotiable 4, the same rule as ADR
   0013's support chat).
@@ -387,8 +389,9 @@ open question on trips and orders (AGENTS.md "Open").
 
 Questions for the owner:
 
-23. Over-the-counter medicines only at first, or prescriptions too?
-24. The service fee amount.
+Answered on 20 December 2026: **over-the-counter and prescription medicines from the start** (23);
+the service fee is **R10** (24).
+
 25. What does the pharmacist say the law requires of the pharmacy for deliveries?
 
 **Before building either:** a threat-model pass for each (`docs/threat-model.md`): R9 for the
