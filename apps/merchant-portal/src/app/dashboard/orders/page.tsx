@@ -58,7 +58,8 @@ function timeAgo(date: Date) {
 
 async function getOrders(merchantId: string) {
   return prisma.order.findMany({
-    where: { store: { merchantId } },
+    // An errand's delivery order is the errand's, not a sale of this store (ADR 0017).
+    where: { store: { merchantId }, errandId: null },
     orderBy: { createdAt: "desc" },
     take: 50,
     include: {

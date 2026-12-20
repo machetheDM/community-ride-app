@@ -183,7 +183,8 @@ export async function updateOrderStatus(orderId: unknown, status: unknown): Prom
   // Ownership: the order must belong to one of this merchant's stores, with the
   // merchant id taken from the database, never from the request.
   const order = await prisma.order.findFirst({
-    where: { id: orderId, store: { merchantId: session.merchantId } },
+    // An errand's delivery order moves only with its rider (ADR 0017).
+    where: { id: orderId, store: { merchantId: session.merchantId }, errandId: null },
     select: {
       id: true,
       status: true,

@@ -19,6 +19,8 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const stores = await prisma.store.findMany({
     where: {
       isApproved: true,
+      // The partner pharmacy is ordered from its own screen, never as a store (R10).
+      isPharmacy: false,
       ...(isOpen !== null ? { isOpen: isOpen === "true" } : {}),
       ...(search
         ? {

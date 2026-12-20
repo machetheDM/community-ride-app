@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Pill,
+  ShoppingBasket,
   LayoutDashboard,
   ShoppingBag,
   Store,
@@ -59,6 +61,8 @@ const icons: Record<NavIcon, React.ElementType> = {
   users: Users,
   payments: CreditCard,
   settings: Settings,
+  pharmacy: Pill,
+  errands: ShoppingBasket,
 };
 
 type NavLinkProps = { href: string; label: string; icon: NavIcon; active: boolean };

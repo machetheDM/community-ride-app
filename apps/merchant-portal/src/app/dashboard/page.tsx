@@ -138,7 +138,8 @@ const sastHour = (d: Date) =>
 async function MerchantOverview({ session, merchantId }: { session: PortalSession; merchantId: string }) {
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
-  const storeWhere = { store: { merchantId } };
+  // Errand delivery orders are not this store's sales (ADR 0017).
+  const storeWhere = { store: { merchantId }, errandId: null };
   const ACTIVE = ["PENDING", "CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY"] as const;
 
   const [todayList, byStatus, activeProducts, deliveredToday, stores, recentOrders, oldestWaiting] = await Promise.all([
