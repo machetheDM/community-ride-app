@@ -89,7 +89,7 @@ export default function PharmacyScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={type.bodyStrong}>Needs a prescription</Text>
                   <Text style={type.caption}>
-                    {config.prescriptionsAccepted ? "You will send a photo of the script for the pharmacist to check." : "Over-the-counter medicine only for now."}
+                    {config.prescriptionsAccepted ? "After sending, photograph the script for the pharmacist to check." : "Over-the-counter medicine only for now."}
                   </Text>
                 </View>
                 <Switch

@@ -1,7 +1,7 @@
 # 0017. Shopper and pharmacy errands are paid straight to the payee, and a pharmacy order's contents are sealed to the pharmacy and the customer
 
-- Status: Accepted for the money flow (the owner's decisions of 20 December 2026). **Proposed**:
-  the fee amounts, who the shoppers are, and prescriptions (below), until the owner decides.
+- Status: Accepted (the owner's decisions of 20 December 2026: the money flow, then the name, the
+  fees, the Errand Agents team and prescriptions, relayed by the main session the same day).
 - Decided: 20 December 2026, for backlog R9 (the shopping-complex shopper) and R10 (pharmacy
   delivery).
 
@@ -19,6 +19,9 @@ information under POPIA s26.
 
 ## Decision
 
+**The name.** The shopper and the service are "Errand Agent" (the owner's decision), kept in each
+app's `constants/brand.ts` as `SHOPPER_SERVICE`.
+
 **One errand, two kinds.** `Errand` (migration `9k_errands`) is a request with kind `SHOPPER` or
 `PHARMACY`. A shopper's list is `ErrandItem` rows grouped by store; a pharmacy order is one
 encrypted text (`requestEnc`) the pharmacist reads.
@@ -33,10 +36,12 @@ encrypted text (`requestEnc`) the pharmacist reads.
   starts. Nothing can be ticked, packed or sealed before.
 - The rest is paid to the payee at the door, and the payee confirms it. No route takes, holds or
   moves money; we record what was confirmed.
-- Goods are charged at the till price, nothing added. Ours is 30% of the shopper fee (R9) and the
-  whole service fee (R10), recorded as `FEE_DUE` against the payee when the delivery completes
-  (`sourceType` `ERRAND`), and the existing 30% of the delivery fee against the rider. Paid off as
-  `FEE_PAID`, as for every operator.
+- Goods are charged at the till price, nothing added. The customer pays the payee the goods and
+  the shopping fee (R9) or service fee (R10), less the deposit, at the door; the delivery fee goes
+  to the rider as for any delivery.
+- Ours is 30% of the shopping fee (R9) and the whole service fee (R10), recorded as `FEE_DUE`
+  against the payee when the delivery completes (`sourceType` `ERRAND`), and the existing 30% of the
+  delivery fee against the rider. Paid off as `FEE_PAID`, as for every operator.
 
 **The deposit estimate, step 1 of 3.** For a shopper's list, the deposit is 50% of the estimate,
 rounded up to the next R10. The estimate uses the last price a shopper recorded for an item of that
@@ -65,36 +70,46 @@ logged or sent to analytics.
 and is answered by its merchant account, the hand-over of ADR 0013. The app's own lines are fixed
 text about the order's status and address. No model is called anywhere in R9 or R10.
 
-**Prescriptions behind a switch.** `PHARMACY_PRESCRIPTIONS_ENABLED`, off unless `true`. Off, a
-request marked as needing a script is refused ("over-the-counter only for now"). On, the customer
-uploads a script photo (type from its bytes, metadata stripped, as product photos), the pharmacist
-records the check, and the order cannot be quoted before it. Cold-chain items are refused by the
-pharmacy with the `COLD_CHAIN` reason.
+**Prescriptions from the start.** The pharmacy takes over-the-counter and prescription medicines
+(the owner's decision). `PHARMACY_PRESCRIPTIONS_ENABLED` stays as a switch, on unless `false`, so a
+pharmacist's or regulator's objection can turn prescriptions off without a release. The customer
+photographs the script in the app (type from its bytes, metadata stripped, as product photos); it is
+kept in the private photo store under a key, never at a public or signed address, and only the
+pharmacy's merchant can open it (`/dashboard/pharmacy/script/[id]`). The pharmacist records the
+check, and the order cannot be priced before it. Cold-chain items are refused by the pharmacy with
+the `COLD_CHAIN` reason.
 
-**Shoppers.** Until the owner decides who they are, a shopper is an approved scooter rider whom an
-admin marks as a shopper (`ShopperProfile`). This needs no new role, so `ride_portal` still creates
-no user (OC-1).
+**Errand Agents, their own team.** Shoppers are not the scooter riders (the owner's decision). They
+are a separate operator role, `ERRAND_AGENT`, registered and approved through the R6 Members flow
+(`registerMember`, `approveMember`; `ride.register_member_user` now allows the role), with no vehicle.
+Their standing is `ShopperProfile`. They pay their own versioned plan: `FeeSchedule.plan`
+`ERRAND_AGENT`, R300 to join with the same launch offer and R100 a month (migration `9k_errands`
+writes the first version). Like every member, an agent cannot take a list until the joining fee is
+paid. A delivered errand counts as a month worked for the administration fee.
 
-## Placeholders the owner must set
+## The settings (the owner's decisions, 20 December 2026)
 
-`ErrandConfig` holds these, editable on the portal's Errands settings page, each marked
-PLACEHOLDER on the page until the owner sets it:
+`ErrandConfig`, editable on the portal's Errands page:
 
-| Setting | Placeholder | Owner's decision |
-|---|---|---|
-| `shopperFeeBase` | R25 | the fixed part of the shopper fee |
-| `shopperFeePerStore` | R10 | added for each store on the list |
-| `pharmacyServiceFee` | R15 | our service fee on a pharmacy order |
-| `orderLimit` | R600 | decided |
-| `depositPercent` | 50 | decided |
+| Setting | Value |
+|---|---|
+| `shopperFeeBase` | R10 an order, for one or two stores |
+| `shopperFeeBigListStores`, `shopperFeeBigListPercent` | from 3 stores, 40% more: R14 |
+| `pharmacyServiceFee` | R10 |
+| `orderLimit` | R600 |
+| `depositPercent` | 50 |
+
+"40% more for 3 or more stores" is built as **one step**: three, four or five stores all pay R14,
+not 40% more for each store past two. Both numbers are settings, so the other reading is a change
+of the formula, not of the data; the owner should confirm this reading.
 
 ## Alternatives considered
 
 - **A licensed payment provider splitting the payout.** The right end state (ADR 0002), not
   available yet; this flow keeps us out of the money until then.
 - **The deposit to us, passed on.** Refused: it is holding customers' money.
-- **A new `SHOPPER` role.** Would need `ride_portal` to create users of a new role or a new
-  register function; an approved rider marked as a shopper is enough until the owner decides.
+- **Riders marked as shoppers.** Built first, before the owner decided Errand Agents are their own
+  team; replaced by the `ERRAND_AGENT` role so their fees, approval and screens are their own.
 - **A separate delivery table for errands.** Would duplicate dispatch, handover codes and the rider's
   fee; one `Order` per errand reuses all of it.
 - **Answering simple medicine questions from approved articles.** Refused for now: a person
@@ -110,9 +125,10 @@ PLACEHOLDER on the page until the owner sets it:
 
 ## How we know it holds
 
-- `errands.test.ts` (the deposit rounding, the fees, the limit, who sees the account) and
-  `errands.int.test.ts` (the whole flow as `ride_api`, a rider seeing nothing of a pharmacy order,
-  the switch, the payee's confirmation before shopping).
+- `errands.test.ts` (the deposit rounding, the R10 and R14 fees, the limit, who sees the account,
+  the prescription default) and `errands.int.test.ts` (the whole flow as `ride_api`, a rider seeing
+  nothing of a pharmacy order, the script checked before pricing, an Errand Agent registered and
+  approved as `ride_portal` on their own plan and held back until the joining fee is paid).
 - `db-roles.int.test.ts`: the new tables' grants.
 - The rehearsal (`scripts/rehearse-phone-flows.mjs`) runs both errands through the API.
 - Threat model §6c, ER-1 to ER-8.

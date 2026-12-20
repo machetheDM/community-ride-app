@@ -56,13 +56,13 @@ describe("the deposit, step 1", () => {
 });
 
 describe("fees and limits", () => {
-  it("charges the fixed part plus a part per store", () => {
-    expect(shopperFeeCents(ERRAND_DEFAULTS, 3)).toBe(2_500 + 3 * 1_000);
+  it("charges R10 for one or two stores, and one step of 40% more (R14) from three", () => {
+    expect([1, 2, 3, 4, 5].map((n) => shopperFeeCents(ERRAND_DEFAULTS, n))).toEqual([1_000, 1_000, 1_400, 1_400, 1_400]);
   });
 
-  it("takes 30% of the shopper fee, and the whole pharmacy service fee", () => {
-    expect(ourErrandShareCents("SHOPPER", { shopperFeeCents: 4_500, serviceFeeCents: 0 }, 30)).toBe(1_350);
-    expect(ourErrandShareCents("PHARMACY", { shopperFeeCents: 0, serviceFeeCents: 1_500 }, 30)).toBe(1_500);
+  it("takes 30% of the shopping fee, and the whole R10 pharmacy service fee", () => {
+    expect(ourErrandShareCents("SHOPPER", { shopperFeeCents: 1_400, serviceFeeCents: 0 }, 30)).toBe(420);
+    expect(ourErrandShareCents("PHARMACY", { shopperFeeCents: 0, serviceFeeCents: ERRAND_DEFAULTS.pharmacyServiceFeeCents }, 30)).toBe(1_000);
   });
 
   it("refuses goods past the limit, and not at it", () => {
@@ -70,11 +70,12 @@ describe("fees and limits", () => {
     expect(limitRefusal(60_001, ERRAND_DEFAULTS)).toMatch(/R600.00/);
   });
 
-  it("marks the fees as placeholders until the owner sets them", () => {
-    expect(ERRAND_DEFAULTS.feesSetByOwner).toBe(false);
-    const row = { shopperFeeBase: "30", shopperFeePerStore: "5", pharmacyServiceFee: "20", orderLimit: "600", depositPercent: 50 };
+  it("reads the settings row, and marks fees not set by the owner", () => {
+    expect(ERRAND_DEFAULTS.feesSetByOwner).toBe(true);
+    const row = { shopperFeeBase: "12", shopperFeeBigListStores: 4, shopperFeeBigListPercent: 50, pharmacyServiceFee: "20", orderLimit: "600", depositPercent: 50 };
     expect(settingsFrom({ ...row, feesSetAt: null }).feesSetByOwner).toBe(false);
-    expect(settingsFrom({ ...row, feesSetAt: new Date() }).shopperFeeBaseCents).toBe(3_000);
+    const read = settingsFrom({ ...row, feesSetAt: new Date() });
+    expect([shopperFeeCents(read, 3), shopperFeeCents(read, 4)]).toEqual([1_200, 1_800]);
   });
 });
 
@@ -118,10 +119,10 @@ describe("payee accounts", () => {
 });
 
 describe("prescriptions", () => {
-  it("are off unless the switch is exactly true", () => {
-    expect(prescriptionsEnabled({})).toBe(false);
-    expect(prescriptionsEnabled({ PHARMACY_PRESCRIPTIONS_ENABLED: "1" })).toBe(false);
-    expect(prescriptionsEnabled({ PHARMACY_PRESCRIPTIONS_ENABLED: "true" })).toBe(true);
+  it("are on unless the switch is exactly false (the owner's decision)", () => {
+    expect(prescriptionsEnabled({})).toBe(true);
+    expect(prescriptionsEnabled({ PHARMACY_PRESCRIPTIONS_ENABLED: "0" })).toBe(true);
+    expect(prescriptionsEnabled({ PHARMACY_PRESCRIPTIONS_ENABLED: "false" })).toBe(false);
   });
 });
 
@@ -131,13 +132,13 @@ describe("who sees an errand", () => {
 
   it("lets an approved shopper see an open list, and nobody else", () => {
     expect(errandRelation(viewer("c"), shopperErrand, false)).toBe("CUSTOMER");
-    expect(errandRelation(viewer("s", "RIDER"), shopperErrand, true)).toBe("SHOPPER");
-    expect(errandRelation(viewer("s", "RIDER"), shopperErrand, false)).toBeNull();
-    expect(errandRelation(viewer("x", "RIDER"), { ...shopperErrand, payeeUserId: "s", status: "ACCEPTED" }, true)).toBeNull();
+    expect(errandRelation(viewer("s", "ERRAND_AGENT"), shopperErrand, true)).toBe("SHOPPER");
+    expect(errandRelation(viewer("s", "ERRAND_AGENT"), shopperErrand, false)).toBeNull();
+    expect(errandRelation(viewer("x", "ERRAND_AGENT"), { ...shopperErrand, payeeUserId: "s", status: "ACCEPTED" }, true)).toBeNull();
   });
 
   it("never shows a pharmacy order to a shopper", () => {
-    expect(errandRelation(viewer("s", "RIDER"), { ...shopperErrand, kind: "PHARMACY" }, true)).toBeNull();
+    expect(errandRelation(viewer("s", "ERRAND_AGENT"), { ...shopperErrand, kind: "PHARMACY" }, true)).toBeNull();
   });
 
   function record(status: string, kind = "SHOPPER"): ErrandRecord {

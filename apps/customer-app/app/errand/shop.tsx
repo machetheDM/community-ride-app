@@ -198,7 +198,7 @@ export default function ShopScreen() {
           <Card tone="raised">
             <Text style={type.heading}>The estimate</Text>
             <KeyValue label="Goods, from our last records" value={rands(quote.goodsEstimate)} />
-            <KeyValue label="Shopper fee" value={rands(quote.shopperFee)} />
+            <KeyValue label="Shopping fee" value={rands(quote.shopperFee)} />
             <KeyValue label="Delivery, paid to the rider" value={rands(quote.deliveryFee)} />
             <KeyValue label="Deposit to the shopper" value={rands(quote.depositDue)} strong />
             <Text style={[type.caption, styles.notice]}>{quote.notice}</Text>

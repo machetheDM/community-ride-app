@@ -36,7 +36,10 @@ export function rands(cents: number): string {
 
 export interface ErrandSettings {
   shopperFeeBaseCents: number;
-  shopperFeePerStoreCents: number;
+  /** From this many stores the shopping fee takes one step up... */
+  bigListStores: number;
+  /** ...by this percentage, once (the owner: 40% from three stores, R10 to R14). */
+  bigListPercent: number;
   pharmacyServiceFeeCents: number;
   orderLimitCents: number;
   depositPercent: number;
@@ -45,22 +48,25 @@ export interface ErrandSettings {
 }
 
 /**
- * The defaults when no settings row exists. The order limit (R600) and the 50% deposit are
- * the owner's decisions of 20 December 2026; the three fees are PLACEHOLDERS.
+ * The owner's decisions of 20 December 2026, used when no settings row exists: R10 an order
+ * for one or two stores, 40% more from three, a R10 pharmacy service fee, a R600 limit and a
+ * 50% deposit.
  */
 export const ERRAND_DEFAULTS: ErrandSettings = {
-  shopperFeeBaseCents: 2_500,
-  shopperFeePerStoreCents: 1_000,
-  pharmacyServiceFeeCents: 1_500,
+  shopperFeeBaseCents: 1_000,
+  bigListStores: 3,
+  bigListPercent: 40,
+  pharmacyServiceFeeCents: 1_000,
   orderLimitCents: 60_000,
   depositPercent: 50,
-  feesSetByOwner: false,
+  feesSetByOwner: true,
 };
 
 export function settingsFrom(
   row: {
     shopperFeeBase: Money;
-    shopperFeePerStore: Money;
+    shopperFeeBigListStores: number;
+    shopperFeeBigListPercent: number;
     pharmacyServiceFee: Money;
     orderLimit: Money;
     depositPercent: number;
@@ -70,7 +76,8 @@ export function settingsFrom(
   if (!row) return ERRAND_DEFAULTS;
   return {
     shopperFeeBaseCents: toCents(row.shopperFeeBase),
-    shopperFeePerStoreCents: toCents(row.shopperFeePerStore),
+    bigListStores: row.shopperFeeBigListStores,
+    bigListPercent: row.shopperFeeBigListPercent,
     pharmacyServiceFeeCents: toCents(row.pharmacyServiceFee),
     orderLimitCents: toCents(row.orderLimit),
     depositPercent: row.depositPercent,
@@ -80,9 +87,18 @@ export function settingsFrom(
 
 // ─── The shopper fee and our share ────────────────────────────
 
-/** Fixed part plus a part for each store on the list. */
-export function shopperFeeCents(settings: ErrandSettings, storeCount: number): number {
-  return settings.shopperFeeBaseCents + settings.shopperFeePerStoreCents * Math.max(0, Math.floor(storeCount));
+/**
+ * The shopping fee: the base for one or two stores, and one step of `bigListPercent` more
+ * from `bigListStores` stores. The owner's "40% more for 3 or more stores" is read as one
+ * step (R10 to R14), not 40% for each extra store; both numbers are settings. Half-up to the
+ * cent.
+ */
+export function shopperFeeCents(
+  settings: Pick<ErrandSettings, "shopperFeeBaseCents" | "bigListStores" | "bigListPercent">,
+  storeCount: number,
+): number {
+  if (storeCount < settings.bigListStores) return settings.shopperFeeBaseCents;
+  return Math.round((settings.shopperFeeBaseCents * (100 + settings.bigListPercent)) / 100);
 }
 
 /**
@@ -253,9 +269,13 @@ export function depositReference(errandId: string): string {
 
 // ─── Prescriptions ────────────────────────────────────────────
 
-/** Off unless PHARMACY_PRESCRIPTIONS_ENABLED is exactly "true" (the owner's open decision). */
+/**
+ * On unless PHARMACY_PRESCRIPTIONS_ENABLED is exactly "false": the pharmacy takes
+ * prescription medicines from the start (the owner's decision, 20 December 2026). The switch
+ * stays so a pharmacist's or regulator's objection can turn it off without a release.
+ */
 export function prescriptionsEnabled(env: Record<string, string | undefined> = process.env): boolean {
-  return env.PHARMACY_PRESCRIPTIONS_ENABLED === "true";
+  return env.PHARMACY_PRESCRIPTIONS_ENABLED !== "false";
 }
 
 export const PHARMACY_DECLINE_REASONS = {

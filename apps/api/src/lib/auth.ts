@@ -150,7 +150,7 @@ export interface ActiveUser {
   role: UserRoleName;
 }
 
-export type UserRoleName = "CUSTOMER" | "DRIVER" | "RIDER" | "MERCHANT" | "ADMIN";
+export type UserRoleName = "CUSTOMER" | "DRIVER" | "RIDER" | "MERCHANT" | "ADMIN" | "ERRAND_AGENT";
 
 /**
  * Verifies the token, then checks the account is still active and the token has

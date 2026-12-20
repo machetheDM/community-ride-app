@@ -9,7 +9,41 @@
 --    "Delivery") creates that leg, and only for a PACKED errand with none yet.
 -- 4. Grants (ADR 0012).
 --
--- Additive only: new types, tables, nullable or defaulted columns, a function and grants.
+-- 5. Errand Agents are their own operator role (the owner's decision, 20 December 2026), joined
+--    through the R6 Members flow: role and member kind ERRAND_AGENT, register_member_user
+--    allows it, and "FeeSchedule" gains a "plan" so agents have their own versioned plan
+--    (R300 to join, R100 a month).
+--
+-- Additive only: new enum values, types, tables, nullable or defaulted columns, a function
+-- replaced with a wider one, and grants.
+
+ALTER TYPE "ride"."UserRole" ADD VALUE 'ERRAND_AGENT';
+ALTER TYPE "ride"."MemberKind" ADD VALUE 'ERRAND_AGENT';
+
+ALTER TABLE "ride"."FeeSchedule" ADD COLUMN "plan" TEXT NOT NULL DEFAULT 'STANDARD';
+ALTER TABLE "ride"."FeeSchedule" ADD CONSTRAINT "FeeSchedule_plan_check" CHECK ("plan" IN ('STANDARD', 'ERRAND_AGENT'));
+DROP INDEX IF EXISTS "ride"."FeeSchedule_effectiveFrom_idx";
+CREATE INDEX "FeeSchedule_plan_effectiveFrom_idx" ON "ride"."FeeSchedule"("plan", "effectiveFrom");
+
+-- The Errand Agents' first plan: the owner's decision of 20 December 2026.
+INSERT INTO "ride"."FeeSchedule" ("id", "joiningFee", "adminFeeMonthly", "effectiveFrom", "note", "plan")
+VALUES ('fee-errand-agent-2026-12', 300, 100, CURRENT_TIMESTAMP, 'Errand Agents: the owner''s decision of 20 December 2026', 'ERRAND_AGENT');
+
+CREATE OR REPLACE FUNCTION "ride".register_member_user(p_id TEXT, p_phone TEXT, p_name TEXT, p_role TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = "ride", pg_temp
+AS $fn$
+BEGIN
+  IF p_role IS NULL OR p_role NOT IN ('DRIVER', 'RIDER', 'ERRAND_AGENT') THEN
+    RAISE EXCEPTION 'register_member_user adds drivers, scooter riders and errand agents only' USING ERRCODE = '42501';
+  END IF;
+  INSERT INTO "ride"."User" ("id", "phone", "name", "role", "isVerified", "updatedAt")
+  VALUES (p_id, p_phone, p_name, p_role::"ride"."UserRole", false, CURRENT_TIMESTAMP);
+END
+$fn$;
+REVOKE ALL ON FUNCTION "ride".register_member_user(TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
 
 CREATE TYPE "ride"."ErrandKind" AS ENUM ('SHOPPER', 'PHARMACY');
 CREATE TYPE "ride"."ErrandStatus" AS ENUM ('REQUESTED', 'ACCEPTED', 'DEPOSIT_CONFIRMED', 'PACKED', 'DELIVERED', 'CANCELLED', 'DECLINED');
@@ -124,9 +158,10 @@ CREATE TABLE "ride"."ErrandMessage" (
 
 CREATE TABLE "ride"."ErrandConfig" (
     "id" TEXT NOT NULL DEFAULT 'default',
-    "shopperFeeBase" DECIMAL(10,2) NOT NULL DEFAULT 25,
-    "shopperFeePerStore" DECIMAL(10,2) NOT NULL DEFAULT 10,
-    "pharmacyServiceFee" DECIMAL(10,2) NOT NULL DEFAULT 15,
+    "shopperFeeBase" DECIMAL(10,2) NOT NULL DEFAULT 10,
+    "shopperFeeBigListStores" INTEGER NOT NULL DEFAULT 3,
+    "shopperFeeBigListPercent" INTEGER NOT NULL DEFAULT 40,
+    "pharmacyServiceFee" DECIMAL(10,2) NOT NULL DEFAULT 10,
     "orderLimit" DECIMAL(10,2) NOT NULL DEFAULT 600,
     "depositPercent" INTEGER NOT NULL DEFAULT 50,
     "feesSetAt" TIMESTAMP(3),
@@ -159,10 +194,11 @@ ALTER TABLE "ride"."ErrandMessage" ADD CONSTRAINT "ErrandMessage_errandId_fkey" 
 ALTER TABLE "ride"."ErrandItem" ADD CONSTRAINT "ErrandItem_quantity_check" CHECK ("quantity" BETWEEN 1 AND 99);
 ALTER TABLE "ride"."ErrandItem" ADD CONSTRAINT "ErrandItem_pricePaid_check" CHECK ("pricePaid" IS NULL OR "pricePaid" >= 0);
 ALTER TABLE "ride"."ErrandConfig" ADD CONSTRAINT "ErrandConfig_depositPercent_check" CHECK ("depositPercent" BETWEEN 0 AND 100);
-ALTER TABLE "ride"."ErrandConfig" ADD CONSTRAINT "ErrandConfig_amounts_check" CHECK ("shopperFeeBase" >= 0 AND "shopperFeePerStore" >= 0 AND "pharmacyServiceFee" >= 0 AND "orderLimit" > 0);
+ALTER TABLE "ride"."ErrandConfig" ADD CONSTRAINT "ErrandConfig_amounts_check" CHECK ("shopperFeeBase" >= 0 AND "shopperFeeBigListStores" >= 1 AND "shopperFeeBigListPercent" BETWEEN 0 AND 500 AND "pharmacyServiceFee" >= 0 AND "orderLimit" > 0);
 
--- The settings row, with the PLACEHOLDER fees of ADR 0017 ("feesSetAt" stays null).
-INSERT INTO "ride"."ErrandConfig" ("id", "updatedAt") VALUES ('default', CURRENT_TIMESTAMP);
+-- The settings row: the owner's fees of 20 December 2026 (R10 an order, 40% more from three
+-- stores, R10 pharmacy service fee), so "feesSetAt" is set.
+INSERT INTO "ride"."ErrandConfig" ("id", "feesSetAt", "updatedAt") VALUES ('default', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 -- The delivery leg. SECURITY DEFINER so the portal can create it for a sealed pharmacy
 -- errand without INSERT on "Order" or "Delivery"; it refuses any errand that is not PACKED

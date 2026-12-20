@@ -98,8 +98,19 @@ describe("the normal fees and the offer", () => {
   it("saves new fees from now when no time is given", () => {
     expect(parseFeeScheduleForm({ joiningFee: "300", adminFeeMonthly: "150", effectiveFrom: "", note: "Owner's prices" }, now)).toEqual({
       ok: true,
-      value: { joiningFee: 300, adminFeeMonthly: 150, effectiveFrom: now, note: "Owner's prices" },
+      value: { joiningFee: 300, adminFeeMonthly: 150, effectiveFrom: now, note: "Owner's prices", plan: "STANDARD" },
     });
+  });
+
+  it("saves a version of the Errand Agents' own plan", () => {
+    const result = parseFeeScheduleForm({ joiningFee: "300", adminFeeMonthly: "100", note: "Agents", plan: "ERRAND_AGENT" }, now);
+    expect(result).toMatchObject({ ok: true, value: { plan: "ERRAND_AGENT", adminFeeMonthly: 100 } });
+    expect(parseFeeScheduleForm({ joiningFee: "300", adminFeeMonthly: "100", note: "Agents", plan: "ADMIN" }, now).ok).toBe(false);
+  });
+
+  it("registers an Errand Agent with no vehicle", () => {
+    const result = parseRegisterMemberForm({ kind: "ERRAND_AGENT", name: "Test Agent", phone: "0821234567" }, now);
+    expect(result).toMatchObject({ ok: true, value: { kind: "ERRAND_AGENT", vehicle: null, documents: [] } });
   });
 
   it("never lets a change reach back into the past", () => {

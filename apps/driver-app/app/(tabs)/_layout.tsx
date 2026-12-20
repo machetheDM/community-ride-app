@@ -1,4 +1,4 @@
-import { Tabs } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/context/AuthContext";
 
@@ -7,6 +7,8 @@ export default function TabLayout() {
   // Event trips are for drivers; a scooter rider never sees the tab.
   const { user } = useAuth();
   const isDriver = user?.role === "DRIVER";
+  // An Errand Agent shops; the trip and delivery tabs are not theirs (R9, ADR 0017).
+  if (user?.role === "ERRAND_AGENT") return <Redirect href={"/shopper" as never} />;
   return (
     <Tabs
       screenOptions={{

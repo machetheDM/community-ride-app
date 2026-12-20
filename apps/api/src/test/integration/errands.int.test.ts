@@ -25,7 +25,9 @@ import { GET as availableDeliveries } from "@/app/api/deliveries/available/route
 import { POST as acceptDelivery } from "@/app/api/deliveries/[id]/accept/route";
 import { PATCH as moveDelivery } from "@/app/api/deliveries/[id]/status/route";
 import { setPhotoStoreForTests } from "@/lib/photo-store";
-import { call, createRider, createStore, createUser, data, items, prisma, request, type TestRider, type TestUser } from "./helpers";
+import { call, createRider, createStore, createUser, data, items, prisma, request, type TestUser } from "./helpers";
+import { approveMember, registerMember } from "@ride/db/members";
+import { POST as acceptAsAgent } from "@/app/api/errands/[id]/accept/route";
 import { throwawayDatabaseUrl } from "./guard";
 
 /**
@@ -65,10 +67,11 @@ async function twoStoreComplex() {
   return { complexId, a: first.storeId, b: second.storeId };
 }
 
-async function shopper(): Promise<TestRider> {
-  const rider = await createRider();
-  await prisma.shopperProfile.create({ data: { userId: rider.userId, isApproved: true } });
-  return rider;
+/** An approved Errand Agent: their own role and team, not a rider (the owner's decision). */
+async function shopper(): Promise<TestUser> {
+  const agent = await createUser("ERRAND_AGENT");
+  await prisma.shopperProfile.create({ data: { userId: agent.userId, isApproved: true } });
+  return agent;
 }
 
 describe("a shopper errand", () => {
@@ -91,7 +94,7 @@ describe("a shopper errand", () => {
     ];
     const q = await post(quote, "/api/errands/quote", customer, {}, { complexId, items: list });
     expect(q.status).toBe(200);
-    expect(data(q)).toMatchObject({ goodsEstimate: "43.98", depositDue: "30.00", unpricedLines: [1], shopperFee: "45.00", overLimit: null });
+    expect(data(q)).toMatchObject({ goodsEstimate: "43.98", depositDue: "30.00", unpricedLines: [1], shopperFee: "10.00", overLimit: null });
     // ER-3: no price per line in a quote.
     expect(q.text).not.toContain("21.99");
 
@@ -150,7 +153,7 @@ describe("a shopper errand", () => {
     const errandView = data(await call(getErrand, request("GET", `/api/errands/${id}`, as(customer)), { id }));
     const code = (errandView.delivery as { handoverCode: string }).handoverCode;
     expect(code).toMatch(/^\d{4}$/);
-    expect(errandView.balanceDue).toBe("77.50"); // goods 62.50 + shopper fee 45 − deposit 30
+    expect(errandView.balanceDue).toBe("42.50"); // goods 62.50 + shopping fee 10 − deposit 30
     const waiting = await call(availableDeliveries, request("GET", "/api/deliveries/available", as(rider)));
     const deliveryId = (await prisma.delivery.findFirstOrThrow({ where: { order: { errandId: id } } })).id;
     expect(waiting.text).toContain(deliveryId);
@@ -163,7 +166,7 @@ describe("a shopper errand", () => {
     expect((await prisma.errand.findUniqueOrThrow({ where: { id } })).status).toBe("DELIVERED");
     const ours = await prisma.ledgerEntry.findFirstOrThrow({ where: { sourceType: "ERRAND", sourceId: id } });
     expect(ours).toMatchObject({ kind: "FEE_DUE", operatorUserId: shop.userId });
-    expect(ours.amount.toFixed(2)).toBe("13.50"); // 30% of R45
+    expect(ours.amount.toFixed(2)).toBe("3.00"); // 30% of the R10 shopping fee
     expect(await prisma.ledgerEntry.count({ where: { sourceType: "DELIVERY", sourceId: deliveryId, operatorUserId: rider.userId } })).toBe(1);
 
     expect((await post(balance, `/api/errands/${id}/balance`, shop, { id })).status).toBe(200);
@@ -259,31 +262,35 @@ describe("a pharmacy errand", () => {
 
     const ours = await prisma.ledgerEntry.findFirstOrThrow({ where: { sourceType: "ERRAND", sourceId: id } });
     expect(ours).toMatchObject({ kind: "FEE_DUE", operatorUserId: pharmacist.userId });
-    expect(ours.amount.toFixed(2)).toBe("15.00"); // the whole placeholder service fee
+    expect(ours.amount.toFixed(2)).toBe("10.00"); // the whole R10 service fee
   });
 
-  it("refuses a prescription while the switch is off, and the script route does not exist (ER-7)", async () => {
+  it("refuses a prescription only if the switch is turned off, when the script route does not exist (ER-7)", async () => {
     await pharmacy();
     const customer = await createUser();
+    process.env.PHARMACY_PRESCRIPTIONS_ENABLED = "false";
+    try {
     const refused = await post(createErrand, "/api/errands", customer, {}, { kind: "PHARMACY", request: "Test script medicine", needsPrescription: true, ...HERE });
     expect(refused.status).toBe(400);
     expect(refused.text).toMatch(/Over-the-counter/);
     expect((await post(script, "/x", customer, { id: "anything" }, { image: PNG })).status).toBe(404);
+    } finally {
+      delete process.env.PHARMACY_PRESCRIPTIONS_ENABLED;
+    }
   });
 
-  it("with the switch on, cannot be priced before the pharmacist checks the script", async () => {
+  it("takes prescriptions by default, and cannot be priced before the pharmacist checks the script", async () => {
     const { pharmacist } = await pharmacy();
     const customer = await createUser();
-    process.env.PHARMACY_PRESCRIPTIONS_ENABLED = "true";
-    try {
+    {
       const made = await post(createErrand, "/api/errands", customer, {}, { kind: "PHARMACY", request: "Test script medicine", needsPrescription: true, ...HERE });
       const id = data(made).id as string;
       expect((await quotePharmacyErrand(portalPrisma, pharmacist, id, 50)).ok).toBe(false);
       expect((await post(script, "/x", customer, { id }, { image: PNG })).status).toBe(200);
       expect((await checkScript(portalPrisma, pharmacist, id)).ok).toBe(true);
       expect((await quotePharmacyErrand(portalPrisma, pharmacist, id, 50)).ok).toBe(true);
-    } finally {
-      delete process.env.PHARMACY_PRESCRIPTIONS_ENABLED;
+      // Private: the script is stored under a key, never at a public address.
+      expect((await prisma.errand.findUniqueOrThrow({ where: { id } })).scriptKey).toMatch(/^errands\//);
     }
   });
 
@@ -293,6 +300,39 @@ describe("a pharmacy errand", () => {
     const id = data(await post(createErrand, "/api/errands", customer, {}, { kind: "PHARMACY", request: "Test insulin", ...HERE })).id as string;
     expect((await declinePharmacyErrand(portalPrisma, pharmacist, id, "COLD_CHAIN")).ok).toBe(true);
     expect(data(await call(getErrand, request("GET", "/x", as(customer)), { id }))).toMatchObject({ status: "DECLINED", declineReason: "COLD_CHAIN" });
+  });
+});
+
+describe("an Errand Agent joined through Members", () => {
+  it("is registered and approved as ride_portal, owes the agents' own R300 joining fee, and works once it is paid", async () => {
+    const admin = await createUser("ADMIN");
+    const actor = { userId: admin.userId, role: "ADMIN" };
+    const phone = `+2700${String(Date.now()).slice(-7)}`;
+    const made = await registerMember(portalPrisma, { kind: "ERRAND_AGENT", name: "Test Agent", phone, licenseNumber: null, idNumber: null, vehicle: null, documents: [] }, actor);
+    expect(made.ok).toBe(true);
+    const userId = made.ok ? made.value.userId : "";
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).role).toBe("ERRAND_AGENT");
+    const approved = await approveMember(portalPrisma, userId, actor);
+    expect(approved.ok).toBe(true);
+    const membership = await prisma.membership.findUniqueOrThrow({ where: { userId }, include: { feeSchedule: true } });
+    expect(membership.kind).toBe("ERRAND_AGENT");
+    expect(membership.feeSchedule?.plan).toBe("ERRAND_AGENT");
+    expect(Number(membership.feeSchedule?.adminFeeMonthly)).toBe(100);
+
+    // Approved, but the joining fee is unpaid: no list yet (OC-3).
+    const agent = { userId, phone, role: "ERRAND_AGENT" as const, name: "Test Agent" };
+    await prisma.payeeAccount.create({ data: { userId, detailsEnc: "x", last4: "0000" } });
+    const { complexId, a } = await twoStoreComplex();
+    const customer = await createUser();
+    const id = data(await post(createErrand, "/api/errands", customer, {}, { kind: "SHOPPER", complexId, items: [{ storeId: a, name: "Test tea", quantity: 1 }], ...HERE })).id as string;
+    const held = await post(acceptAsAgent, "/x", agent, { id });
+    expect(held.status).toBe(409);
+    expect(held.text).toMatch(/joining fee/i);
+  });
+
+  it("is not a scooter rider: a rider cannot take a list", async () => {
+    const rider = await createRider();
+    expect((await call(available, request("GET", "/x", { user: rider }))).status).toBe(403);
   });
 });
 

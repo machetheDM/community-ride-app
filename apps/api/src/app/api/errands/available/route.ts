@@ -8,7 +8,7 @@ import { errandSelect, isApprovedShopper, presentErrand, storeNamesFor } from "@
 
 /** Shopper lists waiting for a shopper, for approved shoppers only. No addresses. */
 export const GET = withErrorHandler(async (req: NextRequest) => {
-  const viewer = await requireViewer(req, "RIDER");
+  const viewer = await requireViewer(req, "ERRAND_AGENT");
   if (!(await isApprovedShopper(prisma, viewer))) throw new AuthorizationError("Only approved shoppers see shopping lists");
   const errands = await prisma.errand.findMany({
     where: { kind: "SHOPPER", status: "REQUESTED", payeeUserId: null },

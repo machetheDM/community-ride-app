@@ -17,9 +17,9 @@ export const AREA = "Leeuwfontein & surrounds";
 export const BRAND_WITH_AREA = `${BRAND} · ${AREA}`;
 
 /**
- * The shopping-complex shopper's working name (backlog R9, ADR 0017). The owner has not
- * confirmed it: change it here and in the other app's copy, nothing else.
+ * The shopping-complex shopper's name (backlog R9, ADR 0017): the owner's decision of
+ * 20 December 2026. Change it here and in the other app's copy, nothing else.
  */
-export const SHOPPER_SERVICE = "Kasi Shopper";
+export const SHOPPER_SERVICE = "Errand Agent";
 /** The partner-pharmacy delivery (backlog R10). */
 export const PHARMACY_SERVICE = "Pharmacy delivery";

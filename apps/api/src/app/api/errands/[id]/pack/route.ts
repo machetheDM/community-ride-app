@@ -15,7 +15,7 @@ import { errandView, isApprovedShopper } from "@/lib/errands";
  * same transaction (`ride.dispatch_errand`), and riders see it in the ordinary list.
  */
 export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
-  const viewer = await requireViewer(req, "RIDER");
+  const viewer = await requireViewer(req, "ERRAND_AGENT");
   const { id } = await ctx.params;
   await auditRefusals(viewer, { action: "errand.pack", entityType: "Errand", entityId: id }, () =>
     prisma.$transaction(async (tx) => {

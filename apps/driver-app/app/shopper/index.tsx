@@ -22,7 +22,9 @@ interface Standing {
 
 export default function ShopperHome() {
   const router = useRouter();
-  const { token } = useAuth();
+  const { token, user, signOut } = useAuth();
+  // An Errand Agent lands here instead of the tabs, so there is nowhere to go back to.
+  const agent = user?.role === "ERRAND_AGENT";
   const [standing, setStanding] = useState<Standing | null>(null);
   const [waiting, setWaiting] = useState<Errand[]>([]);
   const [mine, setMine] = useState<Errand[]>([]);
@@ -65,7 +67,7 @@ export default function ShopperHome() {
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
-      <ScreenHeader title={SHOPPER_SERVICE} onBack={() => router.back()} />
+      <ScreenHeader title={SHOPPER_SERVICE} onBack={agent ? undefined : () => router.back()} />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
@@ -76,7 +78,7 @@ export default function ShopperHome() {
         ) : standing === null ? (
           <SkeletonList rows={3} />
         ) : !standing.isShopper ? (
-          <EmptyState icon="basket-outline" title="Not a shopper yet" body="Our team marks riders as shoppers. Ask them if you would like to shop for customers." />
+          <EmptyState icon="basket-outline" title="Not a shopper yet" body="Our team approves Errand Agents in the portal. Ask them if you are waiting." />
         ) : (
           <>
             <SectionHeader title="Your bank account" />
@@ -109,7 +111,7 @@ export default function ShopperHome() {
                     last={i === mine.length - 1}
                     icon="basket-outline"
                     title={e.stores.map((s) => s.name).join(", ")}
-                    subtitle={`Shopper fee ${rands(e.fees.shopperFee)}`}
+                    subtitle={`Shopping fee ${rands(e.fees.shopperFee)}`}
                     right={<Badge label={ERRAND_STATUS[e.status].label} tone={ERRAND_STATUS[e.status].tone} />}
                     onPress={() => router.push({ pathname: "/shopper/[id]", params: { id: e.id } } as never)}
                   />
@@ -131,7 +133,7 @@ export default function ShopperHome() {
                     </Text>
                   ))}
                   <Text style={[type.caption, styles.muted]}>
-                    Shopper fee {rands(e.fees.shopperFee)} · goods about {rands(e.goods.estimate ?? "0")} · deposit {rands(e.deposit.due ?? "0")}
+                    Shopping fee {rands(e.fees.shopperFee)} · goods about {rands(e.goods.estimate ?? "0")} · deposit {rands(e.deposit.due ?? "0")}
                   </Text>
                   <Button title="Take this list" size="md" onPress={() => accept(e)} disabled={!standing.account} />
                 </Card>
@@ -139,6 +141,12 @@ export default function ShopperHome() {
             )}
           </>
         )}
+        {agent ? (
+          <>
+            <Button title="Help" variant="ghost" icon="chatbubble-ellipses-outline" onPress={() => router.push("/help" as never)} />
+            <Button title="Sign out" variant="ghost" icon="log-out-outline" onPress={() => signOut()} />
+          </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

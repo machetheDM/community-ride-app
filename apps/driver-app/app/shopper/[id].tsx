@@ -95,7 +95,7 @@ export default function ShopList() {
           <KeyValue label="Deposit the customer pays you" value={rands(errand.deposit.due ?? "0")} />
           <KeyValue label="Bought so far" value={rands(errand.goods.paidSoFar)} />
           <KeyValue label="Limit" value={rands(errand.goods.limit)} />
-          <KeyValue label="Your shopper fee" value={rands(errand.fees.shopperFee)} />
+          <KeyValue label="Your shopping fee" value={rands(errand.fees.shopperFee)} />
           <KeyValue label="Still to collect at the door" value={rands(errand.balanceDue)} strong />
         </Card>
 

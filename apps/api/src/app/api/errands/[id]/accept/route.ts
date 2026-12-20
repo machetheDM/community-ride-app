@@ -7,6 +7,7 @@ import { ConcealedRecordError, ConflictError } from "@/lib/errors";
 import { errandView } from "@/lib/errands";
 import { recordAuditStrict } from "@ride/db";
 import { isApprovedShopper } from "@/lib/errands";
+import { joiningFeeRefusal } from "@/lib/membership";
 
 /**
  * An approved shopper takes a list. They need their bank account saved first: the
@@ -14,12 +15,15 @@ import { isApprovedShopper } from "@/lib/errands";
  * with no payee, so two shoppers cannot both take one list.
  */
 export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
-  const viewer = await requireViewer(req, "RIDER");
+  const viewer = await requireViewer(req, "ERRAND_AGENT");
   const { id } = await ctx.params;
   await auditRefusals(viewer, { action: "errand.accept", entityType: "Errand", entityId: id }, async () => {
     if (!(await isApprovedShopper(prisma, viewer))) throw new ConcealedRecordError("Errand");
     const account = await prisma.payeeAccount.findUnique({ where: { userId: viewer.userId }, select: { userId: true } });
     if (!account) throw new ConflictError("Save your bank account first: customers pay the deposit straight to it");
+    // An Errand Agent works only once their joining fee is paid, as drivers and riders (OC-3).
+    const unpaid = await joiningFeeRefusal(viewer.userId);
+    if (unpaid) throw new ConflictError(unpaid);
     await prisma.$transaction(async (tx) => {
       const moved = await tx.errand.updateMany({
         where: { id, kind: "SHOPPER", status: "REQUESTED", payeeUserId: null, customerId: { not: viewer.userId } },

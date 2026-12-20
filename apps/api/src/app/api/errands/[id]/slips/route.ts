@@ -11,7 +11,7 @@ import { errandPhotoSchema, errandView, isApprovedShopper, storeErrandPhoto } fr
 
 /** The shopper photographs a store's till slip; the customer sees each one (ER-4). */
 export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
-  const viewer = await requireViewer(req, "RIDER");
+  const viewer = await requireViewer(req, "ERRAND_AGENT");
   const { id } = await ctx.params;
   const body = await parseBody(req, errandPhotoSchema);
   await auditRefusals(viewer, { action: "errand.slip", entityType: "Errand", entityId: id }, async () => {

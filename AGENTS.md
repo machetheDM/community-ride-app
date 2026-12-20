@@ -26,7 +26,8 @@ and delivery.
   offer. Events come from partner venues (resorts, clubs, halls), are published on our site
   and promoted on Facebook.
 - **Lane 2, local delivery:** orders from stores in the new shopping complexes, delivered by
-  scooter riders.
+  scooter riders; an Errand Agent shops a list across a complex's stores (R9), and the partner
+  pharmacy sends sealed orders (R10), both delivered by the same riders (ADR 0017).
 
 The full plan, phases and business risks: `docs/PLAN.md`. The threat model:
 `docs/threat-model.md`.
@@ -168,8 +169,23 @@ real personal data.
   outlives a removal, or an automatic approval.
 - Billed Maps calls are limited per account (`chargeMaps`), never per address, booking
   included; the arrival check makes one routes call per ride per minute (RD-13).
+- The pharmacy's text, messages and script photo are health data (POPIA s26): encrypted, read only
+  by the customer and the pharmacy's merchant, never logged, audited by content or sent to analytics,
+  and an errand's delivery `Order` carries no items or notes, so the rider has nothing to read (ADR
+  0017, ER-5). Every medicine question goes to the pharmacist; no model answers in R9 or R10.
+- No route takes, holds or moves an errand's goods money: the deposit and the rest go to the Errand
+  Agent's or pharmacy's own account, shown only to that errand's customer while it is open, and the
+  payee confirms each. Nothing is shopped or sealed before the deposit is confirmed. Store prices are
+  never published as a list: the quote answers totals only, and `ride_portal` cannot read
+  `ShopperPrice` or `ErrandItem`. Errand Agents are not riders: do not let `RIDER` into the shopper
+  routes.
+- A script photo has no public or signed URL; only the pharmacy's merchant opens it
+  (`/dashboard/pharmacy/script/[id]`), and an order needing one cannot be priced before the
+  pharmacist records the check.
 - `ride_portal` never gets INSERT on `User`: it adds a member only through
-  `ride.register_member_user`, which refuses any role but DRIVER and RIDER (ADR 0015, OC-1). No role
+  `ride.register_member_user`, which refuses any role but DRIVER, RIDER and ERRAND_AGENT (ADR 0015, OC-1;
+  ADR 0017). It never gets INSERT on `Order` or `Delivery`: a sealed pharmacy order's delivery is made by
+  `ride.dispatch_errand`, which refuses an errand that is not PACKED. No role
   gets UPDATE on `FeeSchedule` or `Membership`: a fee change is a new version, and a member keeps
   the terms written at approval. A free month raises nothing; do not add a R0 or "waived" ledger row.
   The joining fee never counts towards the R500 limit; it gates going online instead. The running-cost
@@ -208,6 +224,7 @@ real personal data.
 | Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED, never run; inert until the repository variables are set. Runbook: `docs/deploy.md` |
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last is the migration job (Prisma CLI and migrations only) |
 | ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
+| Errands (R9, R10) | `packages/db/src/{errands,errand-ops}.ts`, `apps/api/src/lib/{errands,errand-create}.ts`, `apps/api/src/app/api/errands`, `apps/api/src/app/api/shopper/account`, `apps/customer-app/app/errand`, `apps/driver-app/app/shopper`, portal `/dashboard/pharmacy` and `/dashboard/errands` | — | ADR 0017, migration `9k_errands`, threat model ER-1 to ER-9. "Errand Agent" (`SHOPPER_SERVICE` in `constants/brand.ts`): role `ERRAND_AGENT`, joined through Members on its own `FeeSchedule` plan (R300, R100 a month). One `Errand` per list or pharmacy order; its delivery is an ordinary `Order` and `Delivery` made by `ride.dispatch_errand`, so dispatch, the handover code and the rider's fee are reused. Goods money goes straight to the agent or pharmacy (`PayeeAccount`, encrypted). Step-1 estimate from `ShopperPrice`; steps 2 and 3 PLANNED. Settings `ErrandConfig` (R10, R14 from 3 stores, R10 pharmacy fee, R600 limit, 50% deposit) |
 | Owner's console (R6) | `packages/db/src/{membership,members,owner}.ts`, `apps/merchant-portal/src/app/dashboard/{owner,members,fees}`, `apps/merchant-portal/src/lib/{member-actions,member-forms,offer}.ts`, `apps/api/src/lib/membership.ts` | — | Joining and administration fees as ledger events (`JOINING_FEE_*`, `ADMIN_FEE_*`), the normal plan as `FeeSchedule` versions, offers as `Promotion`, terms copied to `Membership` at approval (migration `9i_membership_fees`, ADR 0015). Going online needs the joining fee paid. `raiseAdminFees` is idempotent per member and month, run from the Fees page; its schedule is PLANNED. Dashboard and three insights are counts and rules (`@ride/db/owner`). Capabilities in `lib/access.ts` (`can`), ADMIN holds all |
 | Customer intelligence (R5) | `packages/db/src/{habits,suggest,remind}.ts`, `apps/api/src/lib/intelligence.ts`, `apps/api/scripts/send-order-reminders.ts`, `apps/customer-app/components/Suggestions.tsx` | — | Rules and counts, never called AI: the reminder (`habit-rule-v1`), Popular now, You might like, the usual weekday ride. Marketing consent `User.marketingConsentAt`, off by default, every change audited. The job runs as role `ride_remind` (migration `9e_customer_intelligence`), off unless `REMINDERS_ENABLED=true`; its schedule is PLANNED. Plan: `docs/ai/customer-intelligence-plan.md` |
 | Look | `apps/*/constants/theme.ts`, `apps/*/components/ui`, `apps/driver-app/components/OperatorKit.tsx`, `apps/merchant-portal/src/app/globals.css`, `scripts/check-app-look.mjs` | — | One palette, type, size, depth and motion scale with measured contrast; shared components (Button, ListRow, Sheet, Skeleton, EmptyState, `Alert` and more). theme.ts and components/ui are identical copies in both apps, and `check-app-look.mjs` (CI lint job) fails on a difference or on any colour literal outside theme.ts. The portal's tokens are Tailwind `@theme` names by role (`text-muted`, `border-line`, `bg-brand`); its shell is a top bar and slide-over menu below `md`, a rail of labelled icons for tablets (`md` to `xl`) and a floating sidebar from `xl`. Motion: `components/ui/Motion.tsx` (apps) and the keyframes in `globals.css` (portal). Review and screenshots: `docs/ui/README.md`, round 2: `docs/ui/round-2-direction.md` |
@@ -313,8 +330,8 @@ real personal data.
   fee by items is `9c_delivery_fee_by_items`, product photos are `9d_product_photos`, customer
   intelligence is `9e_customer_intelligence`, the support chat is `9f_help_support`, the shared rate
   counters are `9h_rate_counters`, membership fees are `9i_membership_fees`, the SMS ceiling is
-  `9j_sms_daily_ceiling` (`9g_` is unused: it was held for the owner console's branch, which landed
-  after `9h` and so took `9i`); name the next `9k_…`, `9l_…`.
+  `9j_sms_daily_ceiling`, errands are `9k_errands` (`9g_` is unused: it was held for the owner
+  console's branch, which landed after `9h` and so took `9i`); name the next `9l_…`, `9m_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -538,8 +555,22 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   change, which adds these fees. Seen in a local portal
   (`docs/ui/r6/`); not on a phone. Converting a customer account into a member is not built.
 
+- Errands, R9 and R10 (20 December 2026, ADR 0017, the owner's decisions): an "Errand Agent" (their
+  own team, joined through Members on a R300 / R100 plan) shops one list across a complex's stores,
+  ticking items with the till price, asking about substitutes and photographing each till slip; the
+  partner pharmacy prices, checks scripts (on from the start), answers every question and seals the
+  order. Deposits (50%, rounded up to R10) and the rest go straight to the agent or pharmacy, never
+  us; ours is 30% of the R10 / R14 shopping fee and the whole R10 service fee, as `FEE_DUE`. Riders
+  deliver through the ordinary flow. Unit and integration tests on a throwaway Postgres, the rehearsal
+  extended. Seen in no browser preview or phone yet.
+
 ## Open
 
+- Errands (ADR 0017): the owner to confirm that "40% more for 3 or more stores" is one step (R14 for
+  any list of three stores or more), as built; what the pharmacist says the law requires of a
+  delivered prescription order (the Pharmacy Act, the script's retention, who may hand over); which
+  pharmacy and its real account; Vertex AI slip reading (step 2) and a price model (step 3) are
+  PLANNED. Not built: an Errand Agent's ID number is not stored (agents have no profile row for it).
 - The apps' package ids (`za.co.businessesblackbox.kasimove`, `….driver`) are proposed: the owner
   confirms them, and the Expo and Play accounts, before the first store upload. Play also needs a
   privacy policy page and account deletion, neither built (`docs/store-release.md`).

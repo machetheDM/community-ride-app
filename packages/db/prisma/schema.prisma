@@ -18,6 +18,8 @@ enum UserRole {
   RIDER
   MERCHANT
   ADMIN
+  /// Buys customers' shopping lists (backlog R9, ADR 0017); joins through Members.
+  ERRAND_AGENT
 
   @@schema("ride")
 }
@@ -1412,6 +1414,8 @@ enum MemberKind {
   DRIVER
   /// A scooter rider (lane 2).
   RIDER
+  /// A shopper or errand runner (backlog R9, ADR 0017): its own team and fee plan.
+  ERRAND_AGENT
 
   @@schema("ride")
 }
@@ -1426,13 +1430,15 @@ model FeeSchedule {
   /// Charged for each month a member works, from their first billable month.
   adminFeeMonthly Decimal  @db.Decimal(10, 2)
   effectiveFrom   DateTime
+  /// STANDARD (drivers and riders) or ERRAND_AGENT: each plan has its own versions.
+  plan            String   @default("STANDARD")
   note            String?
   createdById     String?
   createdAt       DateTime @default(now())
 
   memberships Membership[]
 
-  @@index([effectiveFrom])
+  @@index([plan, effectiveFrom])
   @@schema("ride")
 }
 
@@ -1645,7 +1651,7 @@ model ShopperPrice {
   @@schema("ride")
 }
 
-/// A rider an admin has marked as a shopper (who shoppers are is the owner's open decision).
+/// An Errand Agent's standing (ADR 0017): approved through the Members flow, like a driver or rider.
 model ShopperProfile {
   userId       String    @id
   user         User      @relation(fields: [userId], references: [id])
@@ -1684,13 +1690,17 @@ model ErrandMessage {
   @@schema("ride")
 }
 
-/// The errands' settings: one row, "default". `feesSetAt` null means the three fee
-/// amounts are still the PLACEHOLDERS of ADR 0017, not the owner's decision.
+/// The errands' settings: one row, "default". `feesSetAt` is when the fee amounts became
+/// the owner's decision; null would mark them as placeholders.
 model ErrandConfig {
   id                 String    @id @default("default")
-  shopperFeeBase     Decimal   @default(25) @db.Decimal(10, 2)
-  shopperFeePerStore Decimal   @default(10) @db.Decimal(10, 2)
-  pharmacyServiceFee Decimal   @default(15) @db.Decimal(10, 2)
+  /// The shopping fee for one or two stores (the owner: R10).
+  shopperFeeBase           Decimal @default(10) @db.Decimal(10, 2)
+  /// From this many stores the fee is one step higher (the owner: 3)...
+  shopperFeeBigListStores  Int     @default(3)
+  /// ...by this percentage, once, not per extra store (the owner: 40, so R14).
+  shopperFeeBigListPercent Int     @default(40)
+  pharmacyServiceFee       Decimal @default(10) @db.Decimal(10, 2)
   orderLimit         Decimal   @default(600) @db.Decimal(10, 2)
   depositPercent     Int       @default(50)
   feesSetAt          DateTime?

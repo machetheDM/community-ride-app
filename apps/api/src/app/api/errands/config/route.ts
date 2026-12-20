@@ -21,7 +21,8 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   });
   return ok({
     shopperFeeBase: rands(settings.shopperFeeBaseCents),
-    shopperFeePerStore: rands(settings.shopperFeePerStoreCents),
+    shopperFeeBigListStores: settings.bigListStores,
+    shopperFeeBigListPercent: settings.bigListPercent,
     pharmacyServiceFee: rands(settings.pharmacyServiceFeeCents),
     orderLimit: rands(settings.orderLimitCents),
     depositPercent: settings.depositPercent,

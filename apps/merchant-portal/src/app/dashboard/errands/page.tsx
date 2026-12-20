@@ -1,7 +1,7 @@
 import { ShoppingBasket, UserCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireCapability } from "@/lib/session";
-import { saveErrandSettingsAction, setShopperAction } from "@/lib/errand-actions";
+import { saveErrandSettingsAction } from "@/lib/errand-actions";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -22,7 +22,7 @@ export default async function ErrandsPage() {
     prisma.errandConfig.findUnique({ where: { id: "default" } }),
     prisma.errand.groupBy({ by: ["kind", "status"], _count: { _all: true } }),
     prisma.user.findMany({
-      where: { role: "RIDER", riderProfile: { isApproved: true } },
+      where: { role: "ERRAND_AGENT" },
       select: { id: true, name: true, shopperProfile: { select: { isApproved: true } }, payeeAccount: { select: { last4: true } } },
       orderBy: { name: "asc" },
       take: 100,
@@ -45,17 +45,18 @@ export default async function ErrandsPage() {
         </h2>
         <p className="text-sm text-muted mb-5">
           {placeholder
-            ? "The three fee amounts are placeholders until the owner decides them (ADR 0017). Tick the box once they are his."
-            : "The fee amounts are the owner's decision."}{" "}
-          The R600 limit and the 50% deposit are the owner&apos;s decisions of 20 December 2026.
+            ? "These fee amounts are marked as placeholders. Tick the box once they are the owner's."
+            : "The owner's decisions of 20 December 2026: R10 an order for one or two stores, 40% more (R14) from three stores, a R10 pharmacy service fee, a R600 limit and a 50% deposit."}{" "}
+          Our 30% comes from the shopping fee; the whole service fee is ours.
         </p>
         <ActionForm
           action={saveErrandSettingsAction}
           submitLabel="Save settings"
           fields={[
-            { name: "shopperFeeBase", label: "Shopper fee, fixed part (R)", type: "number", required: true, defaultValue: config?.shopperFeeBase.toFixed(2) ?? "25.00" },
-            { name: "shopperFeePerStore", label: "Shopper fee per store (R)", type: "number", required: true, defaultValue: config?.shopperFeePerStore.toFixed(2) ?? "10.00" },
-            { name: "pharmacyServiceFee", label: "Pharmacy service fee (R)", type: "number", required: true, defaultValue: config?.pharmacyServiceFee.toFixed(2) ?? "15.00" },
+            { name: "shopperFeeBase", label: "Shopping fee, 1 or 2 stores (R)", type: "number", required: true, defaultValue: config?.shopperFeeBase.toFixed(2) ?? "10.00" },
+            { name: "bigListStores", label: "A bigger list from this many stores", type: "number", required: true, defaultValue: String(config?.shopperFeeBigListStores ?? 3) },
+            { name: "bigListPercent", label: "A bigger list costs this % more (once)", type: "number", required: true, defaultValue: String(config?.shopperFeeBigListPercent ?? 40) },
+            { name: "pharmacyServiceFee", label: "Pharmacy service fee (R)", type: "number", required: true, defaultValue: config?.pharmacyServiceFee.toFixed(2) ?? "10.00" },
             { name: "orderLimit", label: "Goods limit per errand (R)", type: "number", required: true, defaultValue: config?.orderLimit.toFixed(2) ?? "600.00" },
             { name: "depositPercent", label: "Deposit (%)", type: "number", required: true, defaultValue: String(config?.depositPercent ?? 50) },
             { name: "ownerDecided", label: "These fee amounts are the owner's decision", type: "checkbox", defaultValue: placeholder ? "" : "on" },
@@ -87,36 +88,26 @@ export default async function ErrandsPage() {
         </Card>
       </section>
 
-      <section className="space-y-3" aria-labelledby="shoppers-heading">
-        <h2 id="shoppers-heading" className="text-sm font-semibold text-ink flex items-center gap-2">
-          <UserCheck size={16} aria-hidden /> Shoppers
+      <section className="space-y-3" aria-labelledby="agents-heading">
+        <h2 id="agents-heading" className="text-sm font-semibold text-ink flex items-center gap-2">
+          <UserCheck size={16} aria-hidden /> Errand Agents
         </h2>
         <p className="text-sm text-muted">
-          Until the owner decides who shoppers are, a shopper is an approved scooter rider you mark here. They need their own bank
-          account saved in the driver app before they can take a list.
+          Errand Agents are their own team, registered and approved in Members, with their own fee plan (Fees). Each saves their
+          own bank account in the driver app before taking a list.
         </p>
         {riders.length === 0 ? (
-          <EmptyState title="No approved riders" description="Approve a scooter rider in Members first." />
+          <EmptyState title="No Errand Agents yet" description="Register one in Members." />
         ) : (
-          riders.map((r) => {
-            const isShopper = r.shopperProfile?.isApproved === true;
-            return (
-              <Card key={r.id} padding="sm">
-                <div className="flex flex-wrap items-center gap-3 mb-3">
-                  <span className="font-semibold text-ink">{r.name}</span>
-                  {isShopper ? <Badge variant="success" dot>Shopper</Badge> : <Badge>Rider</Badge>}
-                  <span className="text-sm text-muted">{r.payeeAccount ? `Account ending ${r.payeeAccount.last4}` : "No account saved"}</span>
-                </div>
-                <ActionForm
-                  action={setShopperAction}
-                  hidden={{ userId: r.id, approve: isShopper ? "false" : "true" }}
-                  fields={[]}
-                  submitLabel={isShopper ? "Stop shopping" : "Make a shopper"}
-                  submitVariant={isShopper ? "quiet" : "primary"}
-                />
-              </Card>
-            );
-          })
+          riders.map((r) => (
+            <Card key={r.id} padding="sm">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-semibold text-ink">{r.name}</span>
+                {r.shopperProfile?.isApproved ? <Badge variant="success" dot>Approved</Badge> : <Badge variant="warning">Waiting for approval</Badge>}
+                <span className="text-sm text-muted">{r.payeeAccount ? `Account ending ${r.payeeAccount.last4}` : "No account saved"}</span>
+              </div>
+            </Card>
+          ))
         )}
       </section>
     </div>

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import * as ImagePicker from "expo-image-picker";
 import { useAuth } from "@/context/AuthContext";
 import { api, sastDateTime } from "@/lib/request";
 import { authFetch } from "@/lib/session";
@@ -92,6 +93,17 @@ export default function ErrandScreen() {
     load();
   }
 
+  /** The prescription, photographed for the pharmacist only: encrypted at rest, never a public address (ER-7). */
+  async function sendScript() {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) return Alert.alert("Camera needed", "Allow the camera to photograph your prescription.");
+    const shot = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.5, base64: true, exif: false });
+    if (shot.canceled || !shot.assets[0]?.base64) return;
+    const res = await api<Errand>(token, `/api/errands/${id}/script`, { method: "POST", body: { image: shot.assets[0].base64 } });
+    if (!res.ok) return Alert.alert("Not sent", res.error ?? "");
+    setErrand(res.data);
+  }
+
   function cancel() {
     Alert.alert("Cancel this errand?", "You can cancel until the deposit is confirmed.", [
       { text: "Keep it", style: "cancel" },
@@ -163,6 +175,17 @@ export default function ErrandScreen() {
               <KeyValue label="Service fee" value={rands(errand.fees.serviceFee)} />
               <KeyValue label="Delivery, paid to the rider" value={rands(errand.fees.deliveryFee)} />
             </Card>
+            {errand.needsPrescription ? (
+              errand.scriptSent ? (
+                <Banner tone="brand" title={errand.scriptCheckedAt ? "The pharmacist has checked your prescription." : "Prescription sent. The pharmacist will check it."} />
+              ) : errand.status === "REQUESTED" ? (
+                <Card tone="outline">
+                  <Text style={type.bodyStrong}>Send your prescription</Text>
+                  <Text style={type.caption}>A photo of the script, for the pharmacist only. They check it before pricing your order.</Text>
+                  <Button title="Photograph the prescription" size="md" icon="camera" onPress={sendScript} />
+                </Card>
+              ) : null
+            ) : null}
             <SectionHeader title="Ask the pharmacist" />
             <Card>
               {(chat?.messages ?? []).map((m) => (
@@ -184,7 +207,7 @@ export default function ErrandScreen() {
             <Card>
               <KeyValue label="Bought so far" value={rands(errand.goods.paidSoFar)} />
               <KeyValue label="Estimate when sent" value={rands(errand.goods.estimate ?? "0")} />
-              <KeyValue label="Shopper fee" value={rands(errand.fees.shopperFee)} />
+              <KeyValue label="Shopping fee" value={rands(errand.fees.shopperFee)} />
               <KeyValue label="Delivery, paid to the rider" value={rands(errand.fees.deliveryFee)} />
               {errand.goods.estimateNotice ? <Text style={[type.caption, styles.muted]}>{errand.goods.estimateNotice}</Text> : null}
             </Card>

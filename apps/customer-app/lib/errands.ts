@@ -27,6 +27,9 @@ export interface Errand {
   balanceDue: string;
   deliveryAddress?: string;
   request?: string | null;
+  needsPrescription?: boolean;
+  scriptSent?: boolean;
+  scriptCheckedAt?: string | null;
   statusLine?: string | null;
   declineReason?: string | null;
   payee?: { name: string; bank: string; accountHolder: string; accountNumber: string; branchCode: string; reference: string } | null;

@@ -112,15 +112,18 @@ export async function saveErrandSettingsAction(_prev: FormState, form: FormData)
   if (!session) return NOT_ALLOWED;
   const values = {
     shopperFeeBase: money(form, "shopperFeeBase"),
-    shopperFeePerStore: money(form, "shopperFeePerStore"),
     pharmacyServiceFee: money(form, "pharmacyServiceFee"),
     orderLimit: money(form, "orderLimit"),
   };
   const depositPercent = Number(field(form, "depositPercent"));
+  const bigListStores = Number(field(form, "bigListStores"));
+  const bigListPercent = Number(field(form, "bigListPercent"));
   const errors: Record<string, string> = {};
   for (const [k, v] of Object.entries(values)) if (v === null) errors[k] = "Enter an amount in rands";
   if (!(values.orderLimit && values.orderLimit > 0)) errors.orderLimit = "The limit must be more than R0";
   if (!Number.isInteger(depositPercent) || depositPercent < 0 || depositPercent > 100) errors.depositPercent = "A whole percentage, 0 to 100";
+  if (!Number.isInteger(bigListStores) || bigListStores < 1 || bigListStores > 20) errors.bigListStores = "A whole number of stores, 1 to 20";
+  if (!Number.isInteger(bigListPercent) || bigListPercent < 0 || bigListPercent > 500) errors.bigListPercent = "A whole percentage, 0 to 500";
   if (Object.keys(errors).length > 0) return { errors };
   const ownerDecided = form.get("ownerDecided") === "on";
 
@@ -130,7 +133,8 @@ export async function saveErrandSettingsAction(_prev: FormState, form: FormData)
       where: { id: "default" },
       data: {
         shopperFeeBase: values.shopperFeeBase as number,
-        shopperFeePerStore: values.shopperFeePerStore as number,
+        shopperFeeBigListStores: bigListStores,
+        shopperFeeBigListPercent: bigListPercent,
         pharmacyServiceFee: values.pharmacyServiceFee as number,
         orderLimit: values.orderLimit as number,
         depositPercent,
@@ -147,41 +151,15 @@ export async function saveErrandSettingsAction(_prev: FormState, form: FormData)
       detail: {
         before: {
           shopperFeeBase: before.shopperFeeBase.toFixed(2),
-          shopperFeePerStore: before.shopperFeePerStore.toFixed(2),
+          bigListStores: before.shopperFeeBigListStores,
+          bigListPercent: before.shopperFeeBigListPercent,
           pharmacyServiceFee: before.pharmacyServiceFee.toFixed(2),
           orderLimit: before.orderLimit.toFixed(2),
           depositPercent: before.depositPercent,
           ownerDecided: before.feesSetAt !== null,
         },
-        after: { ...values, depositPercent, ownerDecided },
+        after: { ...values, bigListStores, bigListPercent, depositPercent, ownerDecided },
       },
-    });
-  });
-  revalidatePath("/dashboard/errands");
-  return { ok: true };
-}
-
-/** Marks an approved scooter rider as a shopper, or takes it back. */
-export async function setShopperAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const session = await sessionWith("shoppers.approve");
-  if (!session) return NOT_ALLOWED;
-  const userId = field(form, "userId");
-  const approve = field(form, "approve") === "true";
-  const rider = await prisma.user.findFirst({ where: { id: userId, role: "RIDER", riderProfile: { isApproved: true } }, select: { id: true } });
-  if (!rider) return { error: "Only an approved scooter rider can be a shopper" };
-  await prisma.$transaction(async (tx) => {
-    const now = new Date();
-    await tx.shopperProfile.upsert({
-      where: { userId },
-      create: { userId, isApproved: approve, approvedById: approve ? session.userId : null, approvedAt: approve ? now : null },
-      update: { isApproved: approve, approvedById: approve ? session.userId : null, approvedAt: approve ? now : null },
-    });
-    await recordAuditStrict(tx, {
-      actorUserId: session.userId,
-      actorRole: session.role,
-      action: approve ? "shopper.approve" : "shopper.revoke",
-      entityType: "ShopperProfile",
-      entityId: userId,
     });
   });
   revalidatePath("/dashboard/errands");

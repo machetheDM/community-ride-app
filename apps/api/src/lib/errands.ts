@@ -298,6 +298,7 @@ export function presentErrand(errand: ErrandRecord, relation: ErrandRelation, st
     balanceDue: rands(Math.max(0, goodsForBalance + feeForPayee - depositCentsDue)),
     delivery: delivery
       ? {
+          id: delivery.id,
           status: delivery.status,
           rider: delivery.rider ? { name: firstName(delivery.rider.user.name) } : null,
           handoverCode:
@@ -311,9 +312,9 @@ export function presentErrand(errand: ErrandRecord, relation: ErrandRelation, st
 
 type ReadDb = Pick<Prisma.TransactionClient, "shopperProfile" | "store" | "errand">;
 
-/** A shopper is a RIDER an admin has approved as one (ADR 0017; who shoppers are is the owner's open decision). */
+/** An Errand Agent an admin has approved in Members (ADR 0017): their own team, not the riders. */
 export async function isApprovedShopper(db: ReadDb, viewer: { userId: string; role: string }): Promise<boolean> {
-  if (viewer.role !== "RIDER") return false;
+  if (viewer.role !== "ERRAND_AGENT") return false;
   const profile = await db.shopperProfile.findUnique({ where: { userId: viewer.userId }, select: { isApproved: true } });
   return profile?.isApproved === true;
 }

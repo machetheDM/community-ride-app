@@ -58,7 +58,9 @@ const LICENCE = /^[A-Z0-9]{6,20}$/;
 export function parseRegisterMemberForm(input: Record<string, unknown>, now = new Date()): FormResult<RegisterMemberInput> {
   const errors: Record<string, string> = {};
   const kind = text(input.kind);
-  if (kind !== "DRIVER" && kind !== "RIDER") errors.kind = "A driver or a scooter rider";
+  if (kind !== "DRIVER" && kind !== "RIDER" && kind !== "ERRAND_AGENT") errors.kind = "A driver, a scooter rider or an Errand Agent";
+  // An Errand Agent shops on foot (ADR 0017): no vehicle, licence or documents.
+  const agent = kind === "ERRAND_AGENT";
   const name = text(input.name).slice(0, 80);
   if (name.length < 2) errors.name = "Their name as it should show to customers";
   const phone = normaliseSaMobile(text(input.phone));
@@ -73,21 +75,21 @@ export function parseRegisterMemberForm(input: Record<string, unknown>, now = ne
   const idNumber = idRaw || null;
   if (idNumber && !/^\d{13}$/.test(idNumber)) errors.idNumber = "Thirteen digits, or leave empty";
 
-  const type = text(input.vehicleType);
+  const type = agent ? "SCOOTER" : text(input.vehicleType);
   const riderTypes = ["SCOOTER", "BICYCLE"];
   if (!(VEHICLE_TYPES as readonly string[]).includes(type)) errors.vehicleType = "Choose the vehicle";
   else if (kind === "RIDER" && !riderTypes.includes(type)) errors.vehicleType = "A scooter rider rides a scooter or a bicycle";
   else if (kind === "DRIVER" && riderTypes.includes(type)) errors.vehicleType = "A driver needs a car, bakkie, minivan or minibus";
   const make = text(input.make).slice(0, 40);
-  if (!make) errors.make = "Such as Toyota";
+  if (!make && !agent) errors.make = "Such as Toyota";
   const model = text(input.model).slice(0, 40);
-  if (!model) errors.model = "Such as Quantum";
+  if (!model && !agent) errors.model = "Such as Quantum";
   const year = Number(text(input.year));
-  if (!Number.isInteger(year) || year < 1980 || year > now.getUTCFullYear() + 1) errors.year = "The year it was made";
+  if (!agent && (!Number.isInteger(year) || year < 1980 || year > now.getUTCFullYear() + 1)) errors.year = "The year it was made";
   const color = text(input.color).slice(0, 30);
-  if (!color) errors.color = "So passengers can spot it";
+  if (!color && !agent) errors.color = "So passengers can spot it";
   const licensePlate = text(input.licensePlate).toUpperCase();
-  if (!PLATE.test(licensePlate)) errors.licensePlate = "The number plate, such as ND 123-456";
+  if (!agent && !PLATE.test(licensePlate)) errors.licensePlate = "The number plate, such as ND 123-456";
   const seatsRaw = text(input.seats);
   const seats = seatsRaw ? Number(seatsRaw) : null;
   if (seats !== null && (!Number.isInteger(seats) || seats < 1 || seats > 22)) errors.seats = "Passenger seats, 1 to 22, or leave empty";
@@ -118,7 +120,7 @@ export function parseRegisterMemberForm(input: Record<string, unknown>, now = ne
       phone: phone!,
       licenseNumber,
       idNumber,
-      vehicle: { type: type as RegisterMemberInput["vehicle"]["type"], make, model, year, color, licensePlate, seats },
+      vehicle: agent ? null : { type: type as NonNullable<RegisterMemberInput["vehicle"]>["type"], make, model, year, color, licensePlate, seats },
       documents,
     },
   };
@@ -173,6 +175,7 @@ export function parseMemberPaymentForm(input: Record<string, unknown>): FormResu
 // ─── The plan and the offer ───────────────────────────────────
 
 export interface FeeScheduleForm {
+  plan: "STANDARD" | "ERRAND_AGENT";
   joiningFee: number;
   adminFeeMonthly: number;
   effectiveFrom: Date;
@@ -195,8 +198,11 @@ export function parseFeeScheduleForm(input: Record<string, unknown>, now = new D
   else if (parsed.getTime() < now.getTime() - 60_000) errors.effectiveFrom = "Now or later: a change never reaches back";
   const note = text(input.note).slice(0, 200);
   if (note.length < 3) errors.note = "Why the fees change, for the record";
+  // Errand Agents have their own plan (the owner's decision, 20 December 2026).
+  const plan = text(input.plan) || "STANDARD";
+  if (plan !== "STANDARD" && plan !== "ERRAND_AGENT") errors.plan = "Choose the plan";
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, value: { joiningFee: joiningFee!, adminFeeMonthly: adminFeeMonthly!, effectiveFrom: parsed!, note } };
+  return { ok: true, value: { joiningFee: joiningFee!, adminFeeMonthly: adminFeeMonthly!, effectiveFrom: parsed!, note, plan: plan as "STANDARD" | "ERRAND_AGENT" } };
 }
 
 export interface PromotionForm {

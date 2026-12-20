@@ -66,10 +66,10 @@ export default function DriverProfileScreen() {
             title="Documents and fees"
             subtitle={`Your papers, and what you owe ${BRAND}`}
             onPress={() => router.push("/operator" as never)}
-            last={!isRider}
+            last={user?.role !== "ERRAND_AGENT"}
           />
-          {/* Riders an admin has marked as shoppers buy customers' lists (R9, ADR 0017). */}
-          {isRider ? (
+          {/* Errand Agents buy customers' lists (R9, ADR 0017). */}
+          {user?.role === "ERRAND_AGENT" ? (
             <ListRow icon="basket-outline" title={SHOPPER_SERVICE} subtitle="Shopping lists, your bank account" onPress={() => router.push("/shopper" as never)} last />
           ) : null}
         </ListGroup>

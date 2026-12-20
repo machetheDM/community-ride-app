@@ -25,7 +25,15 @@ export const JOINING_SOURCE = "JOINING";
 export const ADMIN_FEE_SOURCE = "ADMIN_FEE";
 export const ADMIN_FEE_AUDIT_ACTION = "membership.admin_fee.raise";
 
-export type MemberKindName = "DRIVER" | "RIDER";
+export type MemberKindName = "DRIVER" | "RIDER" | "ERRAND_AGENT";
+
+/** The fee plans: Errand Agents have their own (R300 and R100, the owner's decision of 20 December 2026). */
+export type FeePlanName = "STANDARD" | "ERRAND_AGENT";
+export const FEE_PLANS: readonly FeePlanName[] = ["STANDARD", "ERRAND_AGENT"];
+
+export function planFor(kind: MemberKindName | string): FeePlanName {
+  return kind === "ERRAND_AGENT" ? "ERRAND_AGENT" : "STANDARD";
+}
 export type PaymentMethodName = "EFT" | "CASH";
 
 // ─── Months ────────────────────────────────────────────────────
@@ -231,10 +239,14 @@ export function freeMonthsUsed(member: { joinMonth: string; adminFeeFromMonth: s
 
 type Db = Pick<PrismaClient, "membership" | "feeSchedule" | "ledgerEntry" | "$queryRaw"> & AuditWriter;
 
-/** The plan in force at `at`, read from the database. */
-export async function feeScheduleAt(db: Pick<PrismaClient, "feeSchedule">, at: Date): Promise<FeeScheduleTerms | null> {
+/** The version of `plan` in force at `at`, read from the database. */
+export async function feeScheduleAt(
+  db: Pick<PrismaClient, "feeSchedule">,
+  at: Date,
+  plan: FeePlanName = "STANDARD"
+): Promise<FeeScheduleTerms | null> {
   const row = await db.feeSchedule.findFirst({
-    where: { effectiveFrom: { lte: at } },
+    where: { effectiveFrom: { lte: at }, plan },
     orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
     select: { id: true, joiningFee: true, adminFeeMonthly: true, effectiveFrom: true },
   });
@@ -266,7 +278,10 @@ export async function activeMemberIds(db: Pick<PrismaClient, "$queryRaw">, start
       WHERE g.status = 'COMPLETED' AND g."completedAt" >= ${start} AND g."completedAt" < ${end}
     UNION
     SELECT rd."userId" FROM ride."Delivery" v JOIN ride."Rider" rd ON rd.id = v."riderId"
-      WHERE v.status = 'DELIVERED' AND v."deliveredAt" >= ${start} AND v."deliveredAt" < ${end}`;
+      WHERE v.status = 'DELIVERED' AND v."deliveredAt" >= ${start} AND v."deliveredAt" < ${end}
+    UNION
+    SELECT e."payeeUserId" FROM ride."Errand" e
+      WHERE e.kind = 'SHOPPER' AND e.status = 'DELIVERED' AND e."deliveredAt" >= ${start} AND e."deliveredAt" < ${end}`;
   return new Set(rows.map((r) => r.userId));
 }
 
@@ -299,11 +314,13 @@ export async function raiseAdminFees(
   const { start, end } = monthRange(month);
   if (end.getTime() > now.getTime()) throw new Error(`${month} has not ended yet`);
 
-  const schedule = await feeScheduleAt(db, start);
-  const adminFeeMonthly = schedule?.adminFeeMonthly ?? 0;
+  // Each plan's version in force on the month's first day: Errand Agents pay their own fee.
+  const feeByPlan = new Map<FeePlanName, number>();
+  for (const plan of FEE_PLANS) feeByPlan.set(plan, (await feeScheduleAt(db, start, plan))?.adminFeeMonthly ?? 0);
+  const adminFeeMonthly = feeByPlan.get("STANDARD") ?? 0;
   const members = await db.membership.findMany({
     where: { joinedAt: { lt: end } },
-    select: { userId: true, adminFeeFromMonth: true },
+    select: { userId: true, adminFeeFromMonth: true, kind: true },
   });
   const active = await activeMemberIds(db, start, end);
 
@@ -318,7 +335,7 @@ export async function raiseAdminFees(
       result.inactive += 1;
       continue;
     }
-    const fee = adminFeeFor(m, month, true, adminFeeMonthly);
+    const fee = adminFeeFor(m, month, true, feeByPlan.get(planFor(m.kind)) ?? 0);
     if (fee <= 0) continue;
     rows.push({
       operatorUserId: m.userId,
