@@ -6,6 +6,7 @@ import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { AuthorizationError, NotFoundError } from "@/lib/errors";
 import { goOnlineRefusal } from "@/lib/policy";
+import { joiningFeeRefusal } from "@/lib/membership";
 import { driverSelfSelect } from "@/lib/views";
 import { maybeNotifyArrival } from "@/lib/arrival";
 
@@ -29,7 +30,8 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
  *
  * - The body is validated: coordinates in range and sent as a pair, a heading
  *   in degrees, `isOnline` a boolean. Anything else is a 400.
- * - Going online needs an approved operator and an approved vehicle (403).
+ * - Going online needs an approved operator, an approved vehicle and a paid
+ *   joining fee (403; backlog R6).
  * - A position is stored only while the driver is approved and online. An
  *   offline or unapproved driver's position is not ours to keep, and going
  *   offline clears the last one, so the table never holds where an off-duty
@@ -51,7 +53,7 @@ export const PATCH = withErrorHandler(async (req: NextRequest) => {
     if (!current) throw new NotFoundError("Driver profile");
 
     if (body.isOnline === true) {
-      const refusal = goOnlineRefusal(current);
+      const refusal = goOnlineRefusal(current) ?? (await joiningFeeRefusal(viewer.userId));
       if (refusal) throw new AuthorizationError(refusal);
     }
 

@@ -10,7 +10,7 @@ import {
   type PortalRole,
 } from "@ride/db/session";
 import { prisma } from "./prisma";
-import { mayOpen, type PageAccess } from "./access";
+import { can, mayOpen, type Capability, type PageAccess } from "./access";
 
 /**
  * The signed-in portal user, as the database knows them on this request.
@@ -127,5 +127,22 @@ export async function requireMerchant(): Promise<PortalSession & { merchantId: s
 export async function sessionFor(access: PageAccess): Promise<PortalSession | null> {
   const session = await getSession();
   if (!session || !mayOpen(session, access)) return null;
+  return session;
+}
+
+/**
+ * A Server Action's check for one capability of the owner's console (R6). The
+ * session must still open admin pages, and hold the capability itself.
+ */
+export async function sessionWith(capability: Capability): Promise<PortalSession | null> {
+  const session = await sessionFor("admin");
+  if (!session || !can(session, capability)) return null;
+  return session;
+}
+
+/** A page's check for one capability: anyone without it gets a 404. */
+export async function requireCapability(capability: Capability): Promise<PortalSession> {
+  const session = await requireAdmin();
+  if (!can(session, capability)) notFound();
   return session;
 }

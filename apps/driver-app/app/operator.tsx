@@ -27,6 +27,28 @@ interface Statement {
   entries: { id: string; kind: string; amount: number; sourceType: string; note: string | null; createdAt: string }[];
 }
 
+const PAID_KINDS = new Set(["FEE_PAID", "JOINING_FEE_PAID", "ADMIN_FEE_PAID"]);
+
+/** How a statement row reads. Each ledger kind has its own words (backlog R6). */
+function entryLabel(e: { kind: string; sourceType: string }): string {
+  switch (e.kind) {
+    case "FEE_DUE":
+      return `fee, ${e.sourceType.toLowerCase().replace("_", " ")}`;
+    case "FEE_PAID":
+      return "paid";
+    case "JOINING_FEE_DUE":
+      return "joining fee";
+    case "JOINING_FEE_PAID":
+      return "joining fee paid";
+    case "ADMIN_FEE_DUE":
+      return "administration fee";
+    case "ADMIN_FEE_PAID":
+      return "administration fee paid";
+    default:
+      return "correction";
+  }
+}
+
 const STATUS_COLOR = { PENDING: color.warn, VERIFIED: color.brand, REJECTED: color.danger } as const;
 
 /**
@@ -111,10 +133,10 @@ export default function OperatorScreen() {
             <View key={e.id} style={styles.entry}>
               <Text style={styles.muted}>
                 {sastDateTime(e.createdAt)} ·{" "}
-                {e.kind === "FEE_DUE" ? `fee, ${e.sourceType.toLowerCase().replace("_", " ")}` : e.kind === "FEE_PAID" ? "paid" : "correction"}
+                {entryLabel(e)}
               </Text>
               <Text style={{ color: e.kind === "FEE_PAID" ? color.brand : color.ink }}>
-                {e.kind === "FEE_PAID" ? "−" : ""}R{e.amount.toFixed(2)}
+                {PAID_KINDS.has(e.kind) ? "−" : ""}R{e.amount.toFixed(2)}
               </Text>
             </View>
           ))}

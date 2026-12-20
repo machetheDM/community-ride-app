@@ -27,6 +27,9 @@ import {
   Images,
   Menu,
   X,
+  Gauge,
+  IdCard,
+  ReceiptText,
 } from "lucide-react";
 import { signOut, signOutEverywhere } from "@/lib/actions";
 import type { NavIcon, NavSections } from "@/lib/access";
@@ -40,6 +43,9 @@ const icons: Record<NavIcon, React.ElementType> = {
   products: Package,
   photos: Images,
   analytics: BarChart3,
+  owner: Gauge,
+  members: IdCard,
+  fees: ReceiptText,
   stores: Building2,
   complexes: Landmark,
   venues: MapPinned,

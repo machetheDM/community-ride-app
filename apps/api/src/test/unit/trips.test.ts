@@ -157,6 +157,21 @@ describe("PLAN.md 3.8: what an operator owes", () => {
     expect(owed).toBe(4.2);
   });
 
+  it("counts administration fees towards the limit, and never the joining fee (R6, ADR 0015)", () => {
+    const owed = owedBalance([
+      { kind: "FEE_DUE", amount: "100.00" },
+      { kind: "ADMIN_FEE_DUE", amount: "150.00" },
+      { kind: "ADMIN_FEE_PAID", amount: "50.00" },
+      { kind: "JOINING_FEE_DUE", amount: "300.00" },
+      { kind: "JOINING_FEE_PAID", amount: "150.00" },
+    ]);
+    expect(owed).toBe(200);
+  });
+
+  it("counts a kind it does not know as nothing, so a new kind of payment never raises a debt", () => {
+    expect(owedBalance([{ kind: "FEE_DUE", amount: "10.00" }, { kind: "SOMETHING_NEW", amount: "99.00" }])).toBe(10);
+  });
+
   it("pauses only above the limit, not at it", () => {
     expect(owedRefusal(500)).toBeNull();
     expect(owedRefusal(500.01)).toContain("R500.01");
