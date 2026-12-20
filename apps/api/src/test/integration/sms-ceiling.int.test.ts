@@ -1,5 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from "@jest/globals";
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
+import { NextRequest } from "next/server";
 import { saClock } from "@ride/db/habits";
 import { POST as requestOtp } from "@/app/api/auth/request-otp/route";
 import { call, prisma, request } from "./helpers";
@@ -33,7 +34,19 @@ function mobile(): string {
   return `+2782${String(randomInt(0, 10_000_000)).padStart(7, "0")}`;
 }
 
-const send = (phone: string) => call(requestOtp, request("POST", "/api/auth/request-otp", { body: { phone } }));
+/**
+ * Each request from its own documentation address (RFC 3849): the shared sign-in limit
+ * per address (`signInAddressLimit`, ten a minute) would otherwise refuse the burst
+ * before the ceiling is reached, and this file tests the ceiling.
+ */
+function fromFreshAddress(req: NextRequest): NextRequest {
+  const headers = new Headers(req.headers);
+  headers.set("x-forwarded-for", `2001:db8::${randomBytes(2).toString("hex")}:${randomBytes(2).toString("hex")}`);
+  return new NextRequest(req, { headers });
+}
+
+const send = (phone: string) =>
+  call(requestOtp, fromFreshAddress(request("POST", "/api/auth/request-otp", { body: { phone } })));
 
 async function sentToday(): Promise<number> {
   const row = await prisma.smsDailyCount.findUnique({ where: { day: saClock(new Date()).day } });
