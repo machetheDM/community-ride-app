@@ -20,6 +20,8 @@ in code.
 | R6 | Owner | The owner's own web app: register drivers and riders, a joining fee, a small administration fee, a dashboard with analytics | BUILT (19 December 2026): the portal's Members, Fees and offer, and Owner dashboard pages; R300 to join and R150 a month as settings with history, the launch offer (R150, 3 months free); ledger events and the go-online gate (migration `9i_membership_fees`, ADR 0015, three points Proposed). Administration fees are raised from the portal; their schedule is PLANNED. Not yet seen on a phone |
 | R7 | Rides | A night rate: rides from 19:30 cost more, "around R23" | PLANNED: the exact rule is the owner's to confirm (below) |
 | R8 | Events | Venue deals: we promote venues' events free, they give a group entrance discount, we sell transport and entrance together and take a service fee of about 15% per person | PLANNED: the money flow must keep non-negotiable 2 (below) |
+| R9 | Shopping complex | A shopper: one list across several stores, bought live with the customer watching, then delivered by a scooter rider (working name "Kasi Shopper") | PLANNED (20 December 2026): money rules decided, amounts and name open (below); needs a threat-model pass before any build |
+| R10 | Pharmacy | Delivery from the area's pharmacy, sealed, with medicine questions answered only by the pharmacist | PLANNED (20 December 2026): health data is POPIA special personal information (below); needs a threat-model pass before any build |
 
 The event flow was not finished in the demo. Walk through it on the phone again before building
 anything that touches it.
@@ -313,6 +315,85 @@ Questions for the owner:
 16. Does the 15% replace the 30% fee on event-trip seats, or come on top of it?
 17. Who checks the code at the venue's door: the venue, or the trip's operator?
 18. What will the promoter be paid, and who approves Meta spend?
+
+## R9. A shopper in the shopping complex
+
+Recorded 20 December 2026 from the owner's side chat. Working name "Kasi Shopper", for the owner to
+confirm. A third service beside rides and store delivery.
+
+How it works:
+
+- The customer sends **one list across several stores** in the complex. A shopper visits each store
+  and ticks items off live with the price paid; the customer watches and is asked about substitutes.
+- The shopper **photographs each till slip**, the order is packed, and a scooter rider delivers it.
+- **Charges:** the shopper's fee (a fixed amount plus an amount per store, both set by the owner),
+  plus the existing delivery fee (R4). Goods are charged at the till price with nothing added. Our
+  30% comes from the two fees only.
+
+**Money, as the owner decided on 20 December 2026** (non-negotiable 2: we never hold it):
+
+- Orders are limited to **R600**.
+- The customer pays a **50% deposit by instant EFT** (PayShap or similar) **straight to the
+  shopper's own bank account**, never ours. The shopper confirms it arrived before shopping starts.
+- The rest is paid to the shopper on delivery. Our fee is recorded as owed, as operators' fees are
+  today (`LedgerEntry`, FEE_DUE then FEE_PAID).
+- A shopper's bank details are shown only to that order's customer, and only while the order is
+  open. They are personal information under POPIA and are never shown anywhere else.
+
+**Estimating the deposit, in three steps** (the owner's decision):
+
+1. **Last known prices.** The last price recorded per item per store, from what shoppers enter. The
+   deposit is 50% of the estimate, rounded up to R10; an item with no record shows "no price yet".
+   The screen says the figures are estimates from our last records and may change.
+2. **Reading the till slips** with Gemini on Vertex AI, as the poster reader does (ADR 0008). Needs
+   a GCP project. The shopper confirms every reading before it is saved (non-negotiable 4). A slip
+   that disagrees with the prices entered flags the order. No card digits or loyalty numbers are
+   stored.
+3. **A price-estimation model**, switched on only once it is measured to beat step 1 on held-out
+   orders, the same rule as the other models.
+
+Store prices are used to estimate, never published as a price list.
+
+**Store managers:** no formal deal is needed to start. Ask first for small favours, such as an
+express till.
+
+Questions for the owner:
+
+19. The service's name: "Kasi Shopper" or another?
+20. The shopper's fee: the fixed amount and the amount per store.
+21. Are the shoppers the scooter riders, or new people?
+22. Should the first orders be limited to known customers, and how is "known" decided?
+
+## R10. Pharmacy delivery
+
+Recorded 20 December 2026 from the owner's side chat. Delivery from the one pharmacy the area relies
+on; the owner is confident the pharmacist will agree.
+
+How it works:
+
+- **Charges:** the medicine at the pharmacy's price, with the slip inside the sealed bag, plus our
+  service fee and the delivery fee. Payment works as in R9.
+- **Medical questions go to the pharmacist, always.** The chat takes the order and handles the
+  address and status only; no model gives medical advice (non-negotiable 4, the same rule as ADR
+  0013's support chat).
+- **Prescription medicines only on a valid script,** which the customer photographs to the pharmacy
+  and the pharmacist checks. We do not check scripts.
+- **Sealed delivery:** the rider never sees the contents. Handover is by code or ID at the door.
+  Cold-chain items are excluded at first, or need a cooler bag.
+
+**Health data is special personal information** (POPIA s26): encrypted, visible to the pharmacy and
+that customer only, and kept for the shortest time. Its retention is the owner's decision, with the
+open question on trips and orders (AGENTS.md "Open").
+
+Questions for the owner:
+
+23. Over-the-counter medicines only at first, or prescriptions too?
+24. The service fee amount.
+25. What does the pharmacist say the law requires of the pharmacy for deliveries?
+
+**Before building either:** a threat-model pass for each (`docs/threat-model.md`): R9 for the
+deposit, the shopper's bank details and the slip photos; R10 for health data, scripts and the sealed
+handover.
 
 ---
 
