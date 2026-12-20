@@ -456,6 +456,11 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   from `PricingConfig.platformFeePercent` (seed, schema default and the `fare.ts` fallback agree).
   The owed limit stays R500 (`OWED_LIMIT_RANDS`). The pamphlets in `marketing/pamphlets/` state
   both, and the R300 joining fee, R150 monthly admin fee and launch offer (R6): change them together. Of the 30%, 5 points are set aside for running costs and 25 are profit (the owner's decision, 19 December 2026; backlog "Revenue decisions"); R7 (night rate) and R8 (venue deals) are PLANNED.
+- Two more services, PLANNED (20 December 2026, backlog R9 and R10), each needing a threat-model pass
+  before any build: Errand Agent, a shopper across the complex's stores (R9; R10 an order, R14 for three or
+  more stores, agents pay R300 to join and R100 a month, orders up to R600, a 50% deposit by instant EFT straight to the agent, never to us), and sealed pharmacy
+  delivery (R10; a R10 service fee, prescriptions from the start; health data is POPIA special
+  personal information, and medicine questions go only to the pharmacist).
 - Demo-ready (15 December 2026): a light, deliberate look for both apps and the portal; the
   browser preview; `docs/demo-guide.md`. The ride and the store-delivery flows were clicked through
   end to end in the browser previews and the portal, and the rehearsal passed 31 of 31. Sending a
