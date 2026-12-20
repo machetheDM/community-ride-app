@@ -15,3 +15,5 @@ df2cde0c7d4e87ca09af2d58c3bda669fc6dfdb6:apps/api/src/test/unit/fixtures/db-tls/
 # Reviewed 19 December 2026: the same fixed UUID as above, a form's entryKey named KEY
 # in the owner's console form tests (backlog R6). Not a credential.
 fa4280c8c848ff88098bc8ba73af01309cf745d3:apps/api/src/test/unit/member-forms.test.ts:generic-api-key:12
+# The same reviewed test key, as squash-merged in #66.
+7ccfe972236a79bae99492be961bd30dd73891a7:apps/api/src/test/unit/member-forms.test.ts:generic-api-key:12
