@@ -7,6 +7,7 @@ import { seedCenter, seedNearCenter } from "./seed-near-center";
 // A relative path, not a dependency: the migration image installs @ride/db alone (packages/db/Dockerfile).
 import { SEED_ARTICLES } from "../../help-desk/src/seed-articles";
 import { seedProductPhotos } from "./seed-photos";
+import { seedMembership } from "./seed-membership";
 
 config({ path: path.resolve(__dirname, "../../../.env") });
 
@@ -529,6 +530,9 @@ async function main() {
 
   // Where the testers' phones are (DEV_CENTER), and the events lane (docs/phone-testing.md).
   for (const line of await seedNearCenter(prisma, seedCenter())) console.log(`   • ${line}`);
+
+  // Membership fees and the launch offer (backlog R6), once every operator exists.
+  for (const line of await seedMembership(prisma, adminUser.id)) console.log(`   • ${line}`);
 }
 
 main()

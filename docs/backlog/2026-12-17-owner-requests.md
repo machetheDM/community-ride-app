@@ -17,7 +17,7 @@ in code.
 | R3 | Shops | A photo gallery for each food item | BUILT (18 December 2026): upload, order and remove in the portal, an admin review queue, the gallery in the customer app. Local disk in development; the Cloud Storage bucket is CONFIGURED, never applied. Not yet seen on a phone |
 | R4 | Shops | The delivery fee grows with the number of items, with a discount that grows too | BUILT (18 December 2026): `itemDeliveryFee` in `apps/api/src/lib/delivery.ts`, steps on the "Delivery" `PricingConfig` row (migration `9c_delivery_fee_by_items`), the checkout quote. Not yet seen on a phone |
 | R5 | Customer app | Machine learning from each customer's history: a "did you forget to order?" reminder, recommendations, what is popular now | BUILT as rules, labelled so (`docs/ai/customer-intelligence-plan.md`): reminder, Popular now, You might like, usual weekday ride, marketing consent. Models wait for their thresholds; the reminder's schedule is PLANNED |
-| R6 | Owner | The owner's own web app: register drivers and riders, a joining fee, a small administration fee, a dashboard with analytics | PLANNED |
+| R6 | Owner | The owner's own web app: register drivers and riders, a joining fee, a small administration fee, a dashboard with analytics | BUILT (19 December 2026): the portal's Members, Fees and offer, and Owner dashboard pages; R300 to join and R150 a month as settings with history, the launch offer (R150, 3 months free); ledger events and the go-online gate (migration `9i_membership_fees`, ADR 0015, three points Proposed). Administration fees are raised from the portal; their schedule is PLANNED. Not yet seen on a phone |
 | R7 | Rides | A night rate: rides from 19:30 cost more, "around R23" | PLANNED: the exact rule is the owner's to confirm (below) |
 | R8 | Events | Venue deals: we promote venues' events free, they give a group entrance discount, we sell transport and entrance together and take a service fee of about 15% per person | PLANNED: the money flow must keep non-negotiable 2 (below) |
 
@@ -212,9 +212,37 @@ event, raised once a month.
 
 Questions for the owner:
 
-9. How much is the joining fee? Until it is set, it is R0, and the setting and ledger events exist.
-10. Is there an administration fee, and how much? **Proposed:** none for now.
-11. Who else signs in to the owner app: only you, or staff with smaller rights too?
+9. How much is the joining fee? **Answered (19 December 2026):** R300 for each driver, minibus
+   operator and scooter rider, once, when they are approved. They cannot go online until it is paid.
+10. Is there an administration fee, and how much? **Answered (19 December 2026):** R150 a month for
+    each active member. **Proposed** in ADR 0015, for the owner to confirm: only a month in which the
+    member completed a job is "active"; an unpaid administration fee counts towards the R500 limit;
+    operators approved before R6 pay no joining fee (grandfathered).
+11. Who else signs in to the owner app: only you, or staff with smaller rights too? **Answered
+    (19 December 2026):** only the owner, with the ADMIN role. The actions check capabilities, so a
+    smaller staff role can be added later; none is built.
+
+**Launch offer (the owner's decision, 19 December 2026):** members who join while it runs pay R150
+to join instead of R300, and owe no administration fee for their first three months. They keep
+these terms after it ends, and the record shows which offer applied to each member. Its start and
+end dates are set in the portal (Fees and offer); the screens show "R300, now R150" and "3 months
+free" from those settings. A free month raises nothing in the ledger (ADR 0015 says why).
+
+How it was built (19 December 2026):
+
+- **Members** (`/dashboard/members`): register a driver or rider with their vehicle and the
+  documents in hand, approve them (which writes their terms and raises the joining fee), and record
+  EFT or cash payments towards the joining and administration fees.
+- **Fees and offer** (`/dashboard/fees`): the normal fees as versions, the offers, and raising a
+  month's administration fees (idempotent; the monthly schedule is PLANNED).
+- **Owner dashboard** (`/dashboard/owner`): by day, week and month; per member; per section
+  (everyday rides by day and night, event trips, deliveries), each with what customers paid, our
+  share and members' earnings; our share split into the running-cost reserve (5 points) and profit
+  (25 points), the owner's decision of 19 December 2026; the
+  fees collected and outstanding, the offer's cost, who is near R500, and the owner's cut against
+  what went to members. Insights are rules, labelled so: busiest hours and areas, requests nobody
+  answered, members working less. The churn model is PLANNED until 100 members have 12 weeks of
+  history.
 
 ## Revenue decisions, 19 December 2026
 
@@ -224,6 +252,12 @@ maps, domain) and 25 are profit. Nothing changes for customers or operators. The
 (R6) shows the split and each section's figures: everyday rides (day and night), event trips and
 deliveries. The calculator: `https://claude.ai/artifact/SUoEkvrGZsErJaWHcjRtxw` (private to the
 owner).
+
+**Built in R6 (19 December 2026):** the Owner dashboard shows our share split into the running-cost
+reserve and profit, for the fees on the period's jobs and for trip fees paid in the period
+(`REVENUE_SPLIT`, `@ride/db/owner`), and each section's customers' payments, our share and members'
+earnings. Night there is 19:30 to 06:00 by when the ride started, a view only; question 13 decides
+the night rate's end.
 
 ## R7. A night rate
 
