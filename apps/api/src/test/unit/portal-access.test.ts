@@ -76,7 +76,7 @@ describe("navFor", () => {
   it("shows a merchant no administration links", () => {
     const nav = navFor(merchant);
     expect(nav.admin).toEqual([]);
-    expect(nav.main.map((p) => p.href)).toEqual(["/dashboard", "/dashboard/orders", "/dashboard/store", "/dashboard/products"]);
+    expect(nav.main.map((p) => p.href)).toEqual(["/dashboard", "/dashboard/orders", "/dashboard/store", "/dashboard/products", "/dashboard/pharmacy"]);
   });
 
   it("shows an admin without a store the overview and every administration link", () => {
