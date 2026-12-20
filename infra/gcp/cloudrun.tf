@@ -93,15 +93,20 @@ locals {
   # The poster reader stays off unless a location and a model are both chosen
   # (packages/poster-reader/src/config.ts refuses to guess either). The region
   # is an open decision: ADR 0009 and docs/deploy.md step 9.
-  poster_reader_env = local.poster_reader_on ? {
-    POSTER_READER_ENABLED     = "true"
+  poster_reader_on = var.poster_reader_location != "" && var.poster_reader_model != ""
+  vertex_env = local.poster_reader_on ? {
     POSTER_READER_GCP_PROJECT = var.project_id
     POSTER_READER_LOCATION    = var.poster_reader_location
     POSTER_READER_MODEL       = var.poster_reader_model
   } : {}
-  poster_reader_on = var.poster_reader_location != "" && var.poster_reader_model != ""
+  poster_reader_env = local.poster_reader_on ? merge(local.vertex_env, { POSTER_READER_ENABLED = "true" }) : {}
 
-  portal_env = merge(local.common_env, local.public_events_env, local.poster_reader_env, local.portal_db_env)
+  # The Facebook post drafter has its own switch (ADR 0008), off by default, and
+  # uses the reader's project, region and model; variables.tf refuses it without
+  # them. Set here so a value switched on by hand is not lost on the next apply.
+  post_draft_env = var.post_draft_enabled ? merge(local.vertex_env, { POST_DRAFT_ENABLED = "true" }) : {}
+
+  portal_env = merge(local.common_env, local.public_events_env, local.poster_reader_env, local.post_draft_env, local.portal_db_env)
 
   # Environment variable name to Secret Manager secret, per workload. Each list
   # matches the grants in secrets.tf, so a workload cannot mount what it may not read.
@@ -125,6 +130,9 @@ locals {
     OTP_HASH_KEY          = "otp-hash-key"
     BULKSMS_TOKEN_ID      = "bulksms-token-id"
     BULKSMS_TOKEN_SECRET  = "bulksms-token-secret"
+    # Report notes (/dashboard/reports) and support messages (/dashboard/support)
+    # are encrypted with it; without it the portal shows neither (gaps.md item 5).
+    FIELD_ENCRYPTION_KEY = "field-encryption-key"
   }
 }
 

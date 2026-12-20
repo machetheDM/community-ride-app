@@ -1,0 +1,106 @@
+{
+  "recorded": "2026-12-19",
+  "command": "gh api repos/machetheDM/community-ride-app/branches/main/protection",
+  "note": "The output of the command above on the date recorded, unedited. Refresh it with docs/security/branch-protection.md whenever the protection changes; scripts/check-required-checks.mjs reads response.required_status_checks.contexts.",
+  "response": {
+    "url": "https://api.github.com/repos/machetheDM/community-ride-app/branches/main/protection",
+    "required_status_checks": {
+      "url": "https://api.github.com/repos/machetheDM/community-ride-app/branches/main/protection/required_status_checks",
+      "strict": false,
+      "contexts": [
+        "Lint & Type Check",
+        "Unit Tests",
+        "Integration Tests (Postgres)",
+        "Build",
+        "Terraform",
+        "Images build (api, apps/api/Dockerfile)",
+        "Images build (migrate, packages/db/Dockerfile)",
+        "Images build (portal, apps/merchant-portal/Dockerfile)",
+        "Secrets: Gitleaks (full history)",
+        "Dependencies: npm audit gate",
+        "IaC: Checkov",
+        "SAST: CodeQL"
+      ],
+      "contexts_url": "https://api.github.com/repos/machetheDM/community-ride-app/branches/main/protection/required_status_checks/contexts",
+      "checks": [
+        {
+          "context": "Lint & Type Check",
+          "app_id": 15368
+        },
+        {
+          "context": "Unit Tests",
+          "app_id": 15368
+        },
+        {
+          "context": "Integration Tests (Postgres)",
+          "app_id": 15368
+        },
+        {
+          "context": "Build",
+          "app_id": 15368
+        },
+        {
+          "context": "Terraform",
+          "app_id": 15368
+        },
+        {
+          "context": "Images build (api, apps/api/Dockerfile)",
+          "app_id": 15368
+        },
+        {
+          "context": "Images build (migrate, packages/db/Dockerfile)",
+          "app_id": 15368
+        },
+        {
+          "context": "Images build (portal, apps/merchant-portal/Dockerfile)",
+          "app_id": 15368
+        },
+        {
+          "context": "Secrets: Gitleaks (full history)",
+          "app_id": 15368
+        },
+        {
+          "context": "Dependencies: npm audit gate",
+          "app_id": 15368
+        },
+        {
+          "context": "IaC: Checkov",
+          "app_id": 15368
+        },
+        {
+          "context": "SAST: CodeQL",
+          "app_id": 15368
+        }
+      ]
+    },
+    "required_signatures": {
+      "url": "https://api.github.com/repos/machetheDM/community-ride-app/branches/main/protection/required_signatures",
+      "enabled": false
+    },
+    "enforce_admins": {
+      "url": "https://api.github.com/repos/machetheDM/community-ride-app/branches/main/protection/enforce_admins",
+      "enabled": false
+    },
+    "required_linear_history": {
+      "enabled": false
+    },
+    "allow_force_pushes": {
+      "enabled": false
+    },
+    "allow_deletions": {
+      "enabled": false
+    },
+    "block_creations": {
+      "enabled": false
+    },
+    "required_conversation_resolution": {
+      "enabled": false
+    },
+    "lock_branch": {
+      "enabled": false
+    },
+    "allow_fork_syncing": {
+      "enabled": false
+    }
+  }
+}

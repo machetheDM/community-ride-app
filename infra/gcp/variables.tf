@@ -203,6 +203,17 @@ variable "poster_reader_model" {
   default     = ""
 }
 
+variable "post_draft_enabled" {
+  description = "Draft the Facebook post for an event with Gemini on the portal (ADR 0008, POST_DRAFT_ENABLED). Off by default; a person still approves and posts every one. Uses the poster reader's region and model, so both must be set."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.post_draft_enabled || (var.poster_reader_location != "" && var.poster_reader_model != "")
+    error_message = "post_draft_enabled needs poster_reader_location and poster_reader_model: drafting uses the poster reader's region and model, and neither has a default (ADR 0008)."
+  }
+}
+
 variable "alert_email" {
   description = "Email address the uptime alert goes to. Empty creates no uptime check or alert. Not a secret, but kept in terraform.tfvars, which is gitignored."
   type        = string

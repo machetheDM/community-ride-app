@@ -7,8 +7,10 @@ services:
       POSTGRES_USER: ride
       POSTGRES_PASSWORD: ride_secret
       POSTGRES_DB: community_ride
+    # This machine only: the password is in this file, so the database must not
+    # answer on the local network (docs/architecture/gaps.md item 14).
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

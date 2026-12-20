@@ -71,7 +71,16 @@ function post(path: string, body: unknown, headers: Record<string, string> = {})
 
 const ctx = { params: Promise.resolve({}) };
 const send = (body: unknown, headers?: Record<string, string>) => requestOtp(post("/api/auth/request-otp", body, headers), ctx);
-const verify = (body: unknown) => verifyOtpRoute(post("/api/auth/verify-otp", body), ctx);
+const verify = (body: unknown, headers?: Record<string, string>) =>
+  verifyOtpRoute(post("/api/auth/verify-otp", body, headers), ctx);
+
+/**
+ * A different address each call. Sign-in allows ten requests a minute per address
+ * (`signInAddressLimit`); tests of the per-phone lockout spread their guesses the way
+ * the attacker that lockout exists for would, so the address limit does not answer first.
+ */
+let addressCounter = 0;
+const elsewhere = () => ({ "x-forwarded-for": `198.51.100.${(addressCounter++ % 250) + 1}` });
 
 /** Issues a code straight through the module, capturing it as the SMS would. */
 async function codeFor(phone = PHONE): Promise<string> {
@@ -244,15 +253,26 @@ describe("POST /api/auth/verify-otp", () => {
   it("gives one message for a wrong code, a missing code and a locked phone", async () => {
     const messages = new Set<string>();
     const code = await codeFor();
-    messages.add((await (await verify({ phone: PHONE, code: wrong(code) })).json()).error);
-    messages.add((await (await verify({ phone: "+27831234567", code: "123456" })).json()).error);
-    for (let i = 0; i < 4; i++) await verify({ phone: PHONE, code: wrong(code) });
+    messages.add((await (await verify({ phone: PHONE, code: wrong(code) }, elsewhere())).json()).error);
+    messages.add((await (await verify({ phone: "+27831234567", code: "123456" }, elsewhere())).json()).error);
+    for (let i = 0; i < 4; i++) await verify({ phone: PHONE, code: wrong(code) }, elsewhere());
     const next = await codeFor();
-    for (let i = 0; i < 5; i++) await verify({ phone: PHONE, code: wrong(next) });
-    const locked = await verify({ phone: PHONE, code: await codeFor() });
+    for (let i = 0; i < 5; i++) await verify({ phone: PHONE, code: wrong(next) }, elsewhere());
+    const locked = await verify({ phone: PHONE, code: await codeFor() }, elsewhere());
     expect(locked.status).toBe(401);
     messages.add((await locked.json()).error);
     expect([...messages]).toEqual(["Invalid or expired code"]);
+  });
+
+  it("refuses the eleventh sign-in request in a minute from one address, whatever the phone (RD-13)", async () => {
+    for (let i = 0; i < 10; i++) {
+      expect((await verify({ phone: `+2782${String(1000000 + i)}`, code: "123456" })).status).toBe(401);
+    }
+    const eleventh = await verify({ phone: "+27829999999", code: "123456" });
+    expect(eleventh.status).toBe(429);
+    // Counted with request-otp, as the proxy's per-instance limit is.
+    expect((await send({ phone: "+27829999998" })).status).toBe(429);
+    expect((await send({ phone: "+27829999998" }, { "x-forwarded-for": "198.51.100.250" })).status).toBe(200);
   });
 
   it("refuses a suspended account and issues no token", async () => {

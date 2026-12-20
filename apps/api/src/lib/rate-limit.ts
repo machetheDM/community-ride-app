@@ -10,12 +10,12 @@ interface RateLimitEntry {
 /**
  * In-memory fixed-window rate limiter.
  *
- * Deliberately process-local: this is a portfolio/demo deployment with a single
- * instance. Behind more than one instance the limit becomes per-instance, so a
- * shared store (Redis, Upstash) would be required for a real rollout. The limits
- * that guard sign-in do not depend on it: the OTP send cap and lockout are counted
- * in the database (`packages/db/src/otp.ts`), so they hold across instances and
- * restarts. This limiter only sheds load before a request reaches them.
+ * Deliberately process-local: behind more than one instance each limit here is
+ * per instance, and a restart forgets it. That is enough for shedding bursts. The
+ * limits that must hold for the whole service are counted in Postgres: the OTP send
+ * cap and lockout (`packages/db/src/otp.ts`), and, in `shared-limit.ts`, the Maps
+ * daily cap per account and the sign-in limit per address (threat model RD-13).
+ * This module must not import the database: the proxy imports it.
  *
  * Each limiter has its own store. They used to share one map keyed by address, so
  * sixty ordinary requests used up the sign-in allowance too, and the limits were
@@ -144,38 +144,12 @@ export const refreshLimiter = rateLimit({ windowMs: 60_000, maxRequests: 30 });
  * Every Maps route is signed in, so these key on the account (`userId` from the
  * verified token), never on an address: one account cannot spread its calls over
  * many addresses, and many phones behind one carrier address do not share one
- * allowance (threat model RD-13). Use `chargeMaps` for billed calls, which also
- * counts the daily cap; `autocompleteLimiter.hit(userId)` for autocomplete.
+ * allowance (threat model RD-13). Use `chargeMaps` (`shared-limit.ts`) for billed
+ * calls, which also counts the daily cap in Postgres; `autocompleteLimiter.hit(userId)`
+ * for autocomplete.
  */
 export const mapsLimiter = rateLimit({ windowMs: 60_000, maxRequests: 20 });
 export const autocompleteLimiter = rateLimit({ windowMs: 60_000, maxRequests: 100 });
-
-/**
- * Billed Maps calls an account may cause in a day: geocodes, routes and ETAs,
- * whether through `/api/maps/*`, a quote or a booking.
- *
- * A customer who quotes and books a few trips uses a handful; a driver who opens
- * a route for each of twenty trips uses about forty. 200 covers both with room,
- * and caps one account at about $1 a day at Google's $5 per 1,000.
- *
- * Process-local like every limiter here: across N instances an account could
- * reach N times this, and a restart forgets it. The hard ceiling on the whole
- * bill is the API quota on the server key, which is Terraform's (RD-13).
- */
-export const MAPS_CALLS_PER_DAY = 200;
-export const mapsDailyLimiter = rateLimit({ windowMs: 24 * 60 * 60_000, maxRequests: MAPS_CALLS_PER_DAY });
-
-/**
- * Counts `calls` billed Maps calls against an account, per minute and per day,
- * before they are made. Throws RateLimitError (429) over either limit, so a
- * refused request spends nothing.
- */
-export function chargeMaps(userId: string, calls = 1): void {
-  for (let i = 0; i < calls; i++) {
-    mapsLimiter.hit(userId);
-    mapsDailyLimiter.hit(userId);
-  }
-}
 
 /**
  * Reports, per account: a burst limit in front of the daily cap that

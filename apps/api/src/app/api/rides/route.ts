@@ -7,7 +7,7 @@ import { ok, created } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { getPagination, paginatedResponse } from "@/lib/pagination";
 import { geocodeCached, getMapsConfig, maps, withMaps } from "@/lib/maps";
-import { chargeMaps } from "@/lib/rate-limit";
+import { chargeMaps } from "@/lib/shared-limit";
 import { calculateFare, fareForPassengers, loadPricingPolicy, maxPassengers, passengersRefusal } from "@/lib/fare";
 import { ValidationError } from "@/lib/errors";
 import { sendPushToMany } from "@/lib/notifications";
@@ -97,7 +97,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     [body.pickupLat, body.pickupLng],
     [body.dropoffLat, body.dropoffLng],
   ].filter(([lat, lng]) => typeof lat !== "number" || typeof lng !== "number").length;
-  chargeMaps(viewer.userId, 1 + missingPoints);
+  await chargeMaps(viewer.userId, 1 + missingPoints);
 
   // Both endpoints resolved before pricing — every ride now carries real
   // coordinates instead of the 0,0 default that used to land every trip in the

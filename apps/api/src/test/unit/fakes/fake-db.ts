@@ -109,6 +109,8 @@ export function createFakeDb() {
     smsDays: [] as Array<{ day: string; sent: number; ceilingReachedAt: Date | null }>,
     /** Every `where` passed to `otpCode.findFirst`, for asserting what a lookup was keyed on. */
     otpLookups: [] as Where[],
+    /** `@ride/db/rate-counter`'s table, keyed by scope and key. */
+    rateCounters: new Map<string, { count: number; resetAt: Date }>(),
   };
 
   const db = {
@@ -121,6 +123,29 @@ export function createFakeDb() {
       state.families.length = 0;
       state.smsDays.length = 0;
       state.otpLookups.length = 0;
+      state.rateCounters.clear();
+    },
+
+    /**
+     * Only the one raw statement the routes under test make: `countHits`'s upsert
+     * (`packages/db/src/rate-counter.ts`), whose values are scope, key, hits and
+     * window in that order. Anything else is refused, so a new raw query fails here
+     * rather than passing against a fake that ignored it.
+     */
+    async $queryRaw(strings: TemplateStringsArray, ...values: unknown[]) {
+      if (!strings.join("?").includes('INSERT INTO "ride"."RateCounter"')) {
+        throw new Error("fake db: unsupported raw query");
+      }
+      const [scope, key, hits, windowMs] = values as [string, string, number, number];
+      const id = `${scope}\u0000${key}`;
+      const now = Date.now();
+      const row = state.rateCounters.get(id);
+      const next =
+        !row || row.resetAt.getTime() <= now
+          ? { count: hits, resetAt: new Date(now + windowMs) }
+          : { count: row.count + hits, resetAt: row.resetAt };
+      state.rateCounters.set(id, next);
+      return [{ ...next }] as never;
     },
 
     addUser(user: Partial<FakeUser> & { phone: string }): FakeUser {

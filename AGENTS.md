@@ -97,7 +97,8 @@ real personal data.
   it decides where posters are processed (POPIA s72) and is the owner's to choose.
 - The database has no public IP (ADR 0009). Do not add one to reach it from a laptop or CI.
 - No app role gets `DELETE`, or `UPDATE` on `LedgerEntry` or `AuditLog` (ADR 0012); the prune's
-  role, `ride_prune`, may delete from the three sign-in tables and nothing else. The reminder
+  role, `ride_prune`, may delete from the three sign-in tables and from `RateCounter` (rows whose
+  window ended, reading only `resetAt`, never the key), and nothing else. The reminder
   job's role, `ride_remind`, reads named columns only (no name, phone, address, items or totals). No database
   connection on Cloud Run skips verifying the server: `connection.ts` throws instead. Do not add
   `sslmode=no-verify` or `sslaccept=accept_invalid_certs` back.
@@ -132,6 +133,12 @@ real personal data.
 - The browser stand-ins in `tools/web-preview` throw in a production bundle. The web preview is for
   trying the apps on a laptop; the apps ship to phones only, and tokens on web live in
   sessionStorage. Do not make web a shipped target through them.
+- A production app build fails unless `EXPO_PUBLIC_API_URL` is an https address that is not a
+  placeholder (`checkApiUrl` in `apps/*/app.config.js`). Do not loosen it to get a build through: put
+  the deployed API's address in `eas.json`. Signing keys and the Maps key never go in the repository.
+- The driver app asks Android for location only while it is open: no `ACCESS_BACKGROUND_LOCATION`,
+  which no code used and Google Play reviews separately. Add it back only with a feature that needs
+  it and Play's declaration (`docs/store-release.md` step 9).
 - The poster reader's schema has no status, price or action field, and a reading never
   publishes an event or sets its venue (ADR 0008). Do not add one. Its accuracy is never claimed
   without answers recorded from a live run; until then the evaluation says it is not measured.
@@ -171,8 +178,11 @@ real personal data.
 | API | `apps/api` | 3000 | Next.js 16 route handlers. Request hook is `src/proxy.ts` (Next 16 renamed middleware), `/api` only |
 | Public event pages | `apps/api/src/app/e` | 3000 | Server-rendered, headers in `apps/api/next.config.ts` (ADR 0005) |
 | Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions. Request hook `src/proxy.ts` sets the nonce CSP (`src/lib/csp.ts`); installable from the browser (`src/app/manifest.ts`, icons by `scripts/make-portal-icons.py`) |
-| Customer app | `apps/customer-app` | — | Expo SDK 58, React Native 0.88, React 19.3.0 (exact) |
-| Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK |
+| Customer app | `apps/customer-app` | — | Expo SDK 58, React Native 0.88, React 19.3.0 (exact). Named "Kasi Move", package `za.co.businessesblackbox.kasimove` (proposed, owner to confirm before the first Play upload) |
+| Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK. Named "Kasi Move Driver", package `za.co.businessesblackbox.kasimove.driver` (proposed) |
+| Brand on screens | `apps/*/constants/brand.ts` | — | `BRAND`, `DRIVER_APP_NAME`, `AREA` ("Leeuwfontein & surrounds"); identical in both apps, kept so by `check-app-look.mjs`. The next township is a change to `AREA` |
+| App artwork | `marketing/brand/kasi-move/*.svg`, `scripts/make-app-icons.mjs`, `apps/*/assets/images/` | — | Icon, adaptive and themed icon, splash, favicon, notification icon and the Play listing icon, drawn from the pamphlets' mark; the driver app has a yellow wheel badge. PNGs rendered with sharp (from Next.js) and committed. Mock-up: `docs/ui/kasi-move/` |
+| Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | CONFIGURED, never built: `development`, `preview` (APK) and `production` (AAB) profiles; no Expo project, keystore or Play account exists. A production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api`, `ride_portal` and `ride_prune` with per-table grants (`8_db_roles`, ADR 0012) |
 | Database connection | `packages/db/src/connection.ts`, `packages/db/scripts/migrate-job.ts` | — | `@ride/db/connection`: verifies Cloud SQL's server CA, IAM sign-in for the services; the migration job's entry point, with a verifying tunnel for Prisma's engine |
 | Shared crypto and audit | `packages/db/src/{crypto,audit}.ts` | — | `@ride/db/crypto`, `recordAudit` |
@@ -182,7 +192,8 @@ real personal data.
 | Sign-in SMS | `packages/db/src/{otp,sms-bulksms}.ts`, `packages/db/scripts/sms-smoke.ts`, `scripts/sms-smoke.ps1` | — | ADR 0016. BulkSMS.com transport (`SMS_PROVIDER=bulksms`, `BULKSMS_TOKEN_ID`, `BULKSMS_TOKEN_SECRET`; secrets `bulksms-token-id` and `bulksms-token-secret`), CONFIGURED: no message sent until the owner's live test (gaps item 24). The platform's daily ceiling (`SMS_DAILY_CEILING`, default 500, AU-9) in `SmsDailyCount` (migration `9j_sms_daily_ceiling`); the log alert "Sign-in codes are not being sent" (`infra/gcp/monitoring.tf`) |
 | Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
 | Product photos | `packages/db/src/{photos,photo-store}.ts`, `apps/api/src/app/api/product-photos`, `apps/merchant-portal/src/app/dashboard/{products,photos}`, `apps/merchant-portal/src/lib/photo-actions.ts`, `apps/customer-app/components/ProductPhotos.tsx`, `infra/gcp/photos.tf` | — | Backlog R3. `@ride/db/photos` checks type from bytes, 2 MB, strips EXIF/XMP; `@ride/db/photo-store` is the interface: local disk in development (`.photo-store/` at the root, `PHOTO_STORE_DIR`; refuses production), Cloud Storage with ADC when `PHOTO_STORE=gcs` and `PHOTO_BUCKET` (CONFIGURED, never written to a real bucket). Up to 5 per product, each waits for an admin. Demo photos: `packages/db/prisma/demo-photos/make_photos.py` |
-| Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention, one `maintenance.prune` audit row per run |
+| Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention and rate counters whose window ended, one `maintenance.prune` audit row per run |
+| Shared rate limits | `packages/db/src/rate-counter.ts`, `apps/api/src/lib/shared-limit.ts` | — | `@ride/db/rate-counter`: a fixed-window counter in Postgres (`RateCounter`, migration `9h_rate_counters`, ADR 0012 addendum), one upsert per hit, so a limit holds across Cloud Run instances. Counts the Maps daily cap per account (`chargeMaps`) and the sign-in requests per address (`signInAddressLimit`). The in-memory limiters in `rate-limit.ts` stay as burst filters; that module must not import the database, because the proxy imports it |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
 | Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
 | Support chat | `packages/help-desk`, `apps/api/src/lib/support.ts`, `apps/api/src/app/api/support`, `apps/*/app/help.tsx`, `apps/*/components/ui/HelpAvatar.tsx`, portal `/dashboard/help` and `/dashboard/support` | — | Shows an APPROVED `HelpArticle` word for word or hands over to a `SupportTicket` (ADR 0013, migration `9f_help_support`). BM25 WIRED; a Vertex AI embedding retriever CONFIGURED behind `Retriever`, off unless `HELP_RETRIEVER=vertex`. Evaluation `npm run eval -w @ride/help-desk` in CI, card `docs/ai/support-chat.md`. Seed articles `src/seed-articles.ts`, APPROVED in the demo seed only |
@@ -216,7 +227,7 @@ real personal data.
   with migrations run first as a Cloud Run job. Migrations must be safe for the code already
   running: a roll-back moves traffic, it never undoes a migration. Terraform ignores the image
   and traffic of the services after creation, because the workflow owns them.
-- **CI:** `ci.yml` (lint, the apps' look check, type-check, test, build, Terraform validate, the three image builds) and
+- **CI:** `ci.yml` (lint, the apps' look check, the required-checks check, type-check, test, build, Terraform validate, the three image builds) and
   `security.yml` (Gitleaks full history, the npm audit gate, Checkov, CodeQL). Every action
   is pinned to a commit and the API image to a digest. Accepted advisories live in
   `security/audit-exceptions.json` with an expiry; accepted Checkov findings are skipped
@@ -228,7 +239,9 @@ real personal data.
   three "Images build" jobs among them), not strict (a branch need not be up to date with
   `main`), no force pushes or deletion; admins can override and no review is required.
   Auto-merge is allowed. Evidence: the repository settings
-  (`gh api repos/machetheDM/community-ride-app/branches/main/protection`).
+  (`gh api repos/machetheDM/community-ride-app/branches/main/protection`), recorded on
+  19 December 2026 in `docs/security/branch-protection.json` (how to refresh it:
+  `docs/security/branch-protection.md`).
 - **Group-trip concurrency:** any change to which requests sit in an OPEN trip takes the pool's
   advisory lock (`lockPool`), then the operator's row lock; trip status changes are conditional
   writes. Keep that order, or two locks can deadlock.
@@ -291,8 +304,9 @@ real personal data.
 - Prisma applies migrations in the text order of their folder names: `10_…` ran between `1_…` and
   `2_…`. The fee migration is `9a_platform_fee_30`, group rides are `9b_ride_passengers`, the delivery
   fee by items is `9c_delivery_fee_by_items`, product photos are `9d_product_photos`, customer
-  intelligence is `9e_customer_intelligence`, the support chat is `9f_help_support`, the SMS ceiling is
-  `9j_sms_daily_ceiling`; name the next `9h_…`, `9i_…`.
+  intelligence is `9e_customer_intelligence`, the support chat is `9f_help_support`, the shared rate
+  counters are `9h_rate_counters`, the owner console's membership fees `9i_membership_fees`, the SMS
+  ceiling `9j_sms_daily_ceiling` (`9g_` stays unused); name the next `9k_…`, `9l_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -310,7 +324,9 @@ real personal data.
   token per export; the runtime role is `roles/telemetry.tracesWriter`, not `cloudtrace.agent`.
 - The required checks on `main` are matched by job name. Rename a job in `ci.yml` or
   `security.yml` (or a matrix entry of "Images build") and update the branch protection's list in
-  the same change, or every pull request waits for a check that never reports.
+  the same change, or every pull request waits for a check that never reports. Since 19 December
+  2026 CI's lint job fails on it (`scripts/check-required-checks.mjs`, against the recorded
+  protection); refresh `docs/security/branch-protection.json` in the same change.
 - PowerShell 5.1 appends a newline to text piped into a native command, so
   `"x" | gcloud secrets versions add` stores `x` plus a newline. `docs/deploy.md` writes the value
   to a temporary file without one.
@@ -359,10 +375,11 @@ real personal data.
 - React Native's `Alert.alert` does nothing in a browser, so in the web preview sign out, cancel and
   every error message silently vanished. Import `Alert` from `@/components/ui`, never from
   `react-native`: it is the native dialog on a phone and the browser's own `alert`/`confirm` on web.
-- Sign-in has in-memory limits besides the database's send cap: ten OTP requests a minute per IP
-  (`authLimiter` in `src/proxy.ts`) and five per number per 15 minutes (`otpSendPhoneLimiter`). A
-  script that signs in many times from one laptop gets 429 for about a minute; wait, or restart
-  the local API. `-ResetSignInCodes` clears only the database cap.
+- Sign-in has limits besides the database's send cap: ten OTP requests a minute per IP, in memory
+  (`authLimiter` in `src/proxy.ts`) and in Postgres (`signInAddressLimit`, since 19 December 2026),
+  and five per number per 15 minutes in memory (`otpSendPhoneLimiter`). A script that signs in many
+  times from one laptop gets 429 for about a minute. Restarting the local API clears only the
+  in-memory ones; `-ResetSignInCodes` clears the send cap and the address counter in `ride_phone`.
 
 - A `next dev` started from an agent worktree keeps running from it: on 18 December 2026 the
   owner's phone demo on port 3000 was found running from `.claude/worktrees/pamphlets-4205e6`,
@@ -481,6 +498,14 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   blur-and-focus step motion; the portal floats its page as a sheet with a title capsule, draws the
   merchant's figures (rings, hour bars) from server counts, shows orders as a board and makes the
   dark panel the overview's hero with an approved product photo. Seen in the browser previews only.
+- Kasi Move apps ready to build (19 December 2026): the apps are named "Kasi Move" and "Kasi Move
+  Driver" on screen and under the icon, with the area from `constants/brand.ts`; proposed package ids
+  `za.co.businessesblackbox.kasimove(.driver)`, permanent once on Play and the owner's to confirm;
+  icons, splash and favicon from the pamphlets' mark; `eas.json` profiles; version 0.1.0, versionCode 1;
+  the owner's runbook with the data-safety mapping, `docs/store-release.md`. All CONFIGURED: no Expo
+  or Play account, no build. Before Play: a deployed https API, the SMS transport (ADR 0016), a privacy policy page
+  and account deletion (that file, "What still blocks"). Screens and the launcher mock-up:
+  `docs/ui/kasi-move/`.
 - Sign-in SMS (19 December 2026, gaps item 23): codes go out through BulkSMS.com when
   `SMS_PROVIDER=bulksms` and both token secrets are set, behind a platform-wide daily ceiling counted in
   Postgres (AU-9). Unit tests with an injected fetch, an integration test (ceiling plus one answers 503;
@@ -488,6 +513,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 
 ## Open
 
+- The apps' package ids (`za.co.businessesblackbox.kasimove`, `….driver`) are proposed: the owner
+  confirms them, and the Expo and Play accounts, before the first store upload. Play also needs a
+  privacy policy page and account deletion, neither built (`docs/store-release.md`).
 - The owner's requests after the first phone demo (17 December 2026): group rides with a discount,
   pickup at the current location, food photos, an item-based delivery fee, customer reminders and
   recommendations, and an owner console with a joining fee. All PLANNED, with eleven questions for
@@ -507,13 +535,17 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   `docs/phone-testing.md` "Real SMS"), after which it is WIRED; the two production secrets
   (`docs/deploy.md` step 6); a low-balance alert and daily quota at BulkSMS; BulkSMS's operator terms
   (POPIA s21) and where it keeps messages (s72). SMSPortal stays the alternative behind the same
-  `SmsTransport`. Not built: the day's verified-to-sent ratio. The audit gate's three exceptions expire on
-  19 January 2027 (item 1), renewed once on 16 December 2026 because no Prisma 7 release fixes them.
+  `SmsTransport`. Not built: the day's verified-to-sent ratio.
+- The audit gate's three exceptions expire on 19 January 2027 (gaps item 1), renewed once on
+  16 December 2026. Checked 19 December 2026: Prisma 7.10.1 is still the newest stable release and
+  still pins `effect` 3.20.0; npm's `latest` tag is now `prisma@8.0.0-rc.45`, which drops
+  `@prisma/config`. Moving to Prisma 8 or renewing again is the owner's decision.
+- Phase 1 of `docs/architecture/gaps.md` (19 December 2026): 15 of 16 done; item 1 above is open.
+  Items 4, 5, 8, 9 and 13 are done in code only: confirm them on the first deploy.
 - The support chat's 19 seed articles are APPROVED in the demo seed only: the owner reads and approves
   each in `/dashboard/help` before launch. How long tickets are kept is the owner's decision (POPIA
   s14), like trips. Its questions were written by the articles' author; a set from other people is
   the next evaluation step (`docs/ai/support-chat.md`).
-- GitHub's private vulnerability reporting was off on 6 December 2026; `SECURITY.md` relies on it.
 - Repository move (the owner's decision, 19 December 2026): all work stays in this public
   `community-ride-app` until the product is about 99% complete, then moves in one step to the private
   `machetheDM/community-ride-platform` (created that day; its `main` is a copy of this one, and its

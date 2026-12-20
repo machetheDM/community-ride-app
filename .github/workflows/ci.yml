@@ -39,6 +39,13 @@ jobs:
         run: npx turbo lint
       - name: The apps' look (one theme, no stray colours)
         run: node scripts/check-app-look.mjs
+      # main's branch protection requires checks by job name (docs/security/
+      # branch-protection.json). A renamed job would leave every pull request
+      # waiting for a check that never reports: fail here instead (gaps.md item 16).
+      - name: Required checks still match a job
+        run: |
+          node scripts/check-required-checks.mjs
+          node --test "scripts/tests/*.test.mjs"
       - name: Type check
         run: npx turbo typecheck
 

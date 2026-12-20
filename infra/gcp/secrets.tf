@@ -64,12 +64,15 @@ locals {
     "bulksms-token-secret",
   ]
   # The portal signs merchants in (the shared OTP table, so the shared OTP key)
-  # and keeps its own session. It verifies no mobile token, so it no longer reads
-  # jwt-secret, and it shows only the last four digits of an ID number, so it
-  # reads neither ID-number key.
+  # and keeps its own session. It verifies no mobile token, so it does not read
+  # jwt-secret. It reads the field key to decrypt trip-report notes and support
+  # messages and to encrypt its replies (gaps.md item 5). That key also decrypts ID
+  # numbers; the portal still shows only their last four, and one key per purpose
+  # is not built. It does not read the blind-index key: it looks nobody up by ID.
   portal_secret_ids = [
     "portal-session-secret",
     "otp-hash-key",
+    "field-encryption-key",
     # It sends merchants' and admins' sign-in codes itself (@ride/db/otp).
     "bulksms-token-id",
     "bulksms-token-secret",
