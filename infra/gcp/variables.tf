@@ -220,6 +220,17 @@ variable "alert_email" {
   default     = ""
 }
 
+variable "sms_daily_ceiling" {
+  description = "Sign-in codes the whole platform may send in a South African day (threat model AU-9, ADR 0016). Past it, the API's sign-in answers 503 until midnight. About three times the expected daily sign-ins; 0 stops every send."
+  type        = number
+  default     = 500
+
+  validation {
+    condition     = var.sms_daily_ceiling >= 0 && var.sms_daily_ceiling == floor(var.sms_daily_ceiling)
+    error_message = "sms_daily_ceiling must be a whole number, 0 or more."
+  }
+}
+
 variable "fcm_enabled" {
   description = "Send FCM pushes directly, as the API's runtime account (threat model PU-2). Turn on only after Firebase is added to this project (docs/deploy.md step 6); off, Expo carries every push."
   type        = bool

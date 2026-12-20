@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { recordAuditStrict } from "@ride/db";
 import { canTransitionOrder, type OrderStatus } from "@ride/db/lifecycle";
 import { deliveryJobPush, pushTokensOfRidersNear } from "@ride/db/dispatch";
-import { issueOtp, maskPhone, normaliseSaMobile, smsTransportFromEnv, verifyOtp } from "@ride/db/otp";
+import { issueOtp, maskPhone, normaliseSaMobile, smsTransportFromEnv, SmsSendError, verifyOtp } from "@ride/db/otp";
 import { signOutEverywhere as signOutEverywhereInDb } from "@ride/db/refresh";
 import { prisma } from "./prisma";
 import { endSession, sessionFor, startSession } from "./session";
@@ -69,11 +69,21 @@ async function sendCode(phone: string): Promise<SignInState> {
   // access. Everyone else sees the same notice and the same next step.
   const { eligible } = await findPortalUser(phone);
   if (eligible) {
-    const result = await issueOtp(prisma, phone, { sms });
-    if (!result.ok) {
-      // Not surfaced as its own message: it would differ between numbers with
-      // access and numbers without (which are never capped), and so reveal them.
-      console.warn(`[portal] OTP send cap reached for ${maskPhone(phone)}`);
+    // Exempt from the platform's daily ceiling (AU-9), though counted: only numbers
+    // with portal access get a code, so the portal cannot pump messages, and an
+    // admin must still be able to sign in while the API's sign-in is paused.
+    try {
+      const result = await issueOtp(prisma, phone, { sms, exemptFromCeiling: true });
+      if (!result.ok) {
+        // Not surfaced as its own message: it would differ between numbers with
+        // access and numbers without (which are never capped), and so reveal them.
+        console.warn(`[portal] OTP send cap reached for ${maskPhone(phone)}`);
+      }
+    } catch (error) {
+      // The same reason: a send failure shown here would mark the number as one
+      // with access. The code was burned; the person asks again.
+      if (!(error instanceof SmsSendError)) throw error;
+      console.error(`[portal] OTP not sent to ${maskPhone(phone)}: ${error.message}`);
     }
   }
   return { step: "code", phone, notice: CODE_NOTICE };

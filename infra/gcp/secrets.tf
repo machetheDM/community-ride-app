@@ -14,6 +14,9 @@
  *   printf '%s' "$KEY" | gcloud secrets versions add google-maps-server-key --data-file=-
  *   printf '%s' "$SALT" | gcloud secrets versions add analytics-hash-salt --data-file=-
  *
+ * The BulkSMS token (ADR 0016) is added the same way, from the owner's own
+ * PowerShell, with the steps in docs/deploy.md step 6: never through a variable here.
+ *
  * There is no Firebase key: FCM is sent as the API's own runtime account
  * (iam.tf, threat model PU-2).
  *
@@ -39,6 +42,10 @@ locals {
     # API and the portal sign in as their own service accounts and hold no
     # database password at all (ADR 0012, threat model IN-4).
     "database-migrate-url",
+    # ADR 0016: the SMS gateway's API token, which sends sign-in codes. The
+    # gateway receives a phone number and the code's text, nothing else.
+    "bulksms-token-id",
+    "bulksms-token-secret",
     # No database-prune-url: the pruning job signs in as its own service account,
     # like the API and the portal, as a member of ride_prune (ADR 0012).
   ]
@@ -53,6 +60,8 @@ locals {
     "field-encryption-key",
     "blind-index-key",
     "refresh-token-hash-key",
+    "bulksms-token-id",
+    "bulksms-token-secret",
   ]
   # The portal signs merchants in (the shared OTP table, so the shared OTP key)
   # and keeps its own session. It verifies no mobile token, so it does not read
@@ -64,6 +73,9 @@ locals {
     "portal-session-secret",
     "otp-hash-key",
     "field-encryption-key",
+    # It sends merchants' and admins' sign-in codes itself (@ride/db/otp).
+    "bulksms-token-id",
+    "bulksms-token-secret",
   ]
   # The migration job reads its own connection string and nothing else.
   migrator_secret_ids = [

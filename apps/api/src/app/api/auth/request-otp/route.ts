@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { issueOtp, smsTransportFromEnv } from "@ride/db/otp";
+import { issueOtp, smsTransportFromEnv, SmsSendError } from "@ride/db/otp";
 import { prisma } from "@/lib/prisma";
 import { parseBody } from "@/lib/validate";
 import { otpRequestSchema } from "@/lib/auth-schemas";
@@ -14,7 +14,8 @@ import { logger } from "@/lib/logger";
 /**
  * Sends a sign-in code. The address limit runs in `proxy.ts` per instance and here
  * for the whole service (`signInAddressLimit`, in Postgres); the phone limits run
- * here, once the body says which phone, and the database send cap in `issueOtp`.
+ * here, once the body says which phone, and the database send cap and the
+ * platform's daily ceiling (AU-9) in `issueOtp`.
  */
 export const POST = withErrorHandler(async (req: NextRequest) => {
   // Before anything else, and whatever the body says: when nothing can deliver a
@@ -30,7 +31,28 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   const { phone } = await parseBody(req, otpRequestSchema);
   otpSendPhoneLimiter.hit(phone);
 
-  const result = await issueOtp(prisma, phone, { sms });
+  let result;
+  try {
+    result = await issueOtp(prisma, phone, { sms });
+  } catch (error) {
+    // The provider refused or did not answer. Never "sent": the code was burned and
+    // the person tries again. The error names the failure, never the code.
+    if (!(error instanceof SmsSendError)) throw error;
+    logger.error(`OTP not sent to ${maskPhone(phone)}: ${error.message}`);
+    return NextResponse.json(
+      { success: false, error: "We could not send the code just now. Please try again in a minute." },
+      { status: 503, headers: { "Retry-After": "60" } }
+    );
+  }
+
+  if (!result.ok && result.reason === "platform_ceiling") {
+    // AU-9: the platform's daily ceiling. Not this person's doing, so not a 429.
+    logger.error("OTP refused: the platform's daily SMS ceiling is reached (SMS_DAILY_CEILING)");
+    return NextResponse.json(
+      { success: false, error: "Sign-in codes are paused for today. Please try again later." },
+      { status: 503, headers: { "Retry-After": String(result.retryAfterSeconds) } }
+    );
+  }
   if (!result.ok) {
     logger.warn(`OTP send cap reached for ${maskPhone(phone)}`);
     return NextResponse.json(

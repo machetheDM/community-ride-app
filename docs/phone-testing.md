@@ -130,6 +130,55 @@ demo event is a week away. Finishing the trip is only possible after its departu
 - Profile, "Sign out on all devices", then sign in again.
 - Turn Wi-Fi off and on in the middle of a step: the app should say it has no connection, not crash.
 
+## Real SMS: the owner only, to the owner's own phone (gaps item 24)
+
+Everything above uses development codes, shown in the app. This section sends **real** messages
+through BulkSMS (ADR 0016): each costs a credit and reaches a real phone. Use your own number only.
+Run it from the main checkout once the BulkSMS change is on `main`.
+
+1. **Type the keys in.** At bulksms.com, **Settings → Developers → API Tokens**, make a token for this
+   laptop. Then run this; the first time it creates `apps\api\.env.local` (git ignores it) and opens it
+   in Notepad. Type the token id and secret after the `=` signs, save and close. Never paste them into a
+   chat, an issue or a commit.
+
+   ```powershell
+   .\scripts\sms-smoke.ps1
+   ```
+
+2. **Check the token, free.** Run the same command again. It prints "The token works", the credits left
+   and BulkSMS's daily quota, and sends nothing.
+
+3. **One message to your phone.** It asks you to type `yes` first:
+
+   ```powershell
+   .\scripts\sms-smoke.ps1 -To "+27XXXXXXXXX"
+   ```
+
+   Write down the time it was accepted and the time it arrived.
+
+4. **The send cap, through the real API.** Start the API with BulkSMS switched on in that window only.
+   The keys come from `apps\api\.env.local`, which `next dev` reads; without `SMS_PROVIDER`, the API
+   keeps using the development console, so a normal demo never spends credits. Use the API command
+   `scripts\phone-test.ps1` prints, with one more setting at the front:
+
+   ```powershell
+   $env:SMS_PROVIDER = "bulksms"; <the API command phone-test.ps1 printed>
+   ```
+
+   If your number signed in during a demo today, its codes already count: clear them in `ride_phone`
+   first with `.\scripts\phone-test.ps1 -Center "lat,lng" -ResetSignInCodes`. Then, in another window,
+   ask for four codes for your number within fifteen minutes:
+
+   ```powershell
+   1..4 | ForEach-Object { try { (Invoke-WebRequest -UseBasicParsing -Method Post -Uri http://localhost:3000/api/auth/request-otp -ContentType "application/json" -Body '{"phone":"+27XXXXXXXXX"}').StatusCode } catch { $_.Exception.Response.StatusCode.value__ } }
+   ```
+
+   Expected: `200`, `200`, `200`, then `429`, and three messages on the phone. Write the date, the
+   times and the four answers in a note for gaps item 24. Only then is the transport WIRED.
+
+The ceiling (`SMS_DAILY_CEILING`, default 500 a day) is not part of this test: it is proven by
+`sms-ceiling.int.test.ts` against Postgres, which sends nothing.
+
 ## What is expected in this setup (not bugs)
 
 - Only `TEST …` places come up in address search.

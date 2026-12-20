@@ -90,3 +90,42 @@ resource "google_monitoring_alert_policy" "api_down" {
     mime_type = "text/markdown"
   }
 }
+
+/**
+ * Sign-in has stopped for a reason a person must fix (ADR 0016, threat model AU-9):
+ * the platform's daily SMS ceiling is reached, or BulkSMS refused our token or has
+ * no credits left. Matched on the text of the line the API or the portal logs
+ * (`request-otp/route.ts`, packages/db/src/sms-bulksms.ts), which carries no code,
+ * no full number and no token. At most one
+ * email every half hour: during an attack the line repeats on every request.
+ */
+resource "google_monitoring_alert_policy" "sign_in_sms_stopped" {
+  count = local.uptime_on ? 1 : 0
+
+  display_name = "Sign-in codes are not being sent"
+  combiner     = "OR"
+
+  conditions {
+    display_name = "SMS ceiling reached, or BulkSMS refused the token or has no credits"
+    condition_matched_log {
+      filter = join(" AND ", [
+        "resource.type=\"cloud_run_revision\"",
+        "(textPayload:\"daily SMS ceiling is reached\" OR textPayload:\"[sms:bulksms] needs a person\")",
+      ])
+    }
+  }
+
+  alert_strategy {
+    notification_rate_limit {
+      period = "1800s"
+    }
+    auto_close = "86400s"
+  }
+
+  notification_channels = [google_monitoring_notification_channel.owner_email[0].id]
+
+  documentation {
+    content   = "Sign-in codes stopped. If the log says the daily ceiling is reached, look for SMS pumping (threat model AU-9) before raising `sms_daily_ceiling`. If BulkSMS refused the token or has no credits, check the balance and the token at bulksms.com (docs/deploy.md step 6)."
+    mime_type = "text/markdown"
+  }
+}

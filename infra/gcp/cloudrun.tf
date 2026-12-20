@@ -67,6 +67,9 @@ locals {
     # to run in production (packages/db/src/photo-store.ts).
     PHOTO_STORE  = "gcs"
     PHOTO_BUCKET = google_storage_bucket.product_photos.name
+    # Sign-in codes go out through BulkSMS (ADR 0016), with the token mounted below.
+    # Either secret missing, and sign-in answers 503 rather than claim a code was sent.
+    SMS_PROVIDER = "bulksms"
   }
 
   # Optional settings, left out entirely when empty so the app's own default
@@ -82,6 +85,9 @@ locals {
     # FCM signs with the service's own account (threat model PU-2): no key, only
     # the switch. The Firebase project is this project (GOOGLE_CLOUD_PROJECT).
     { FCM_ENABLED = var.fcm_enabled ? "true" : "false" },
+    # Threat model AU-9: codes the whole platform may send in a South African day.
+    # The portal is counted but never refused, so it does not read this.
+    { SMS_DAILY_CEILING = tostring(var.sms_daily_ceiling) },
   )
 
   # The poster reader stays off unless a location and a model are both chosen
@@ -116,10 +122,14 @@ locals {
     # ADR 0010: keys the stored hash of each mobile refresh token. The portal's
     # sign-out-everywhere revokes by user and family id, so it does not read it.
     REFRESH_TOKEN_HASH_KEY = "refresh-token-hash-key"
+    BULKSMS_TOKEN_ID       = "bulksms-token-id"
+    BULKSMS_TOKEN_SECRET   = "bulksms-token-secret"
   }
   portal_secret_env = {
     PORTAL_SESSION_SECRET = "portal-session-secret"
     OTP_HASH_KEY          = "otp-hash-key"
+    BULKSMS_TOKEN_ID      = "bulksms-token-id"
+    BULKSMS_TOKEN_SECRET  = "bulksms-token-secret"
     # Report notes (/dashboard/reports) and support messages (/dashboard/support)
     # are encrypted with it; without it the portal shows neither (gaps.md item 5).
     FIELD_ENCRYPTION_KEY = "field-encryption-key"

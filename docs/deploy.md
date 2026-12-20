@@ -218,6 +218,40 @@ Set-SecretValue google-maps-server-key (Read-Host "Maps server key")
 
 `Read-Host` keeps the key out of your PowerShell history.
 
+**The BulkSMS token for sign-in codes** (ADR 0016, gaps item 23). Make a token for production at
+bulksms.com, **Settings → Developers → API Tokens**, separate from the one on your laptop, so either
+can be revoked alone. Type each value at the prompt; `-AsSecureString` keeps it off the screen as
+well as out of the history, and `Set-SecretValue` writes it without the newline PowerShell 5.1
+would add:
+
+```powershell
+function Read-Secret([string]$Prompt) {
+  $secure = Read-Host $Prompt -AsSecureString
+  $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+  try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+Set-SecretValue bulksms-token-id (Read-Secret "BulkSMS token id")
+Set-SecretValue bulksms-token-secret (Read-Secret "BulkSMS token secret")
+```
+
+Both services read them (`infra/gcp/secrets.tf`), with `SMS_PROVIDER=bulksms` set by Terraform. If
+either secret is missing, sign-in answers 503 "SMS is not configured" rather than pretend a code was
+sent. Check the two versions exist without printing them:
+
+```powershell
+gcloud secrets versions list bulksms-token-id --format="table(name,state)"
+gcloud secrets versions list bulksms-token-secret --format="table(name,state)"
+```
+
+Then, at BulkSMS: set a **low-balance alert** (an empty balance looks like an outage: every sign-in
+answers 503 and the "Sign-in codes are not being sent" alert fires), and consider BulkSMS's own
+**daily quota** on the account as a second ceiling behind `sms_daily_ceiling` (threat model AU-9).
+`scripts/sms-smoke.ps1` shows both the balance and the quota.
+
+To change the platform's ceiling, set `sms_daily_ceiling` in `terraform.tfvars` (default 500 codes a
+South African day) and apply. To change the token, add a new version the same way; the services read
+`latest` when a new revision starts.
+
 **Push through FCM: no key to download** (threat model PU-2). The API signs FCM calls as its own
 runtime account, so there is no Firebase secret. Leave `fcm_enabled` off until a development or
 EAS build of the apps issues native FCM tokens; Expo carries every push until then. To turn it on:
