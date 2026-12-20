@@ -171,7 +171,7 @@ What was built differs from the design below in three places, each on purpose:
   `SMS_API_SECRET`. BulkSMS calls them a token id and secret, and a provider's key can then never
   be sent to another provider's endpoint after a switch. A change of gateway changes two names in
   Terraform; that is the price.
-- **The ceiling is a counter**, `SmsDailyCount` (migration `9g_sms_daily_ceiling`), one row per South
+- **The ceiling is a counter**, `SmsDailyCount` (migration `9j_sms_daily_ceiling`), one row per South
   African day, taken by one conditional `UPDATE … WHERE sent < ceiling`. Counting `OtpCode` rows
   would let parallel requests overshoot, and the nightly prune deletes those rows. The day is a
   calendar day in South Africa, not a rolling 24 hours.

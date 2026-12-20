@@ -179,7 +179,7 @@ real personal data.
 | Mobile sessions | `packages/db/src/refresh.ts`, `apps/*/lib/session.ts` | — | 15-minute access token, rotating refresh token kept as a keyed hash (ADR 0010) |
 | Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only. Reverse geocoding names the phone's position for the pickup (`namePoint` in `apps/api/src/lib/maps.ts`, R2) |
-| Sign-in SMS | `packages/db/src/{otp,sms-bulksms}.ts`, `packages/db/scripts/sms-smoke.ts`, `scripts/sms-smoke.ps1` | — | ADR 0016. BulkSMS.com transport (`SMS_PROVIDER=bulksms`, `BULKSMS_TOKEN_ID`, `BULKSMS_TOKEN_SECRET`; secrets `bulksms-token-id` and `bulksms-token-secret`), CONFIGURED: no message sent until the owner's live test (gaps item 24). The platform's daily ceiling (`SMS_DAILY_CEILING`, default 500, AU-9) in `SmsDailyCount` (migration `9g_sms_daily_ceiling`); the log alert "Sign-in codes are not being sent" (`infra/gcp/monitoring.tf`) |
+| Sign-in SMS | `packages/db/src/{otp,sms-bulksms}.ts`, `packages/db/scripts/sms-smoke.ts`, `scripts/sms-smoke.ps1` | — | ADR 0016. BulkSMS.com transport (`SMS_PROVIDER=bulksms`, `BULKSMS_TOKEN_ID`, `BULKSMS_TOKEN_SECRET`; secrets `bulksms-token-id` and `bulksms-token-secret`), CONFIGURED: no message sent until the owner's live test (gaps item 24). The platform's daily ceiling (`SMS_DAILY_CEILING`, default 500, AU-9) in `SmsDailyCount` (migration `9j_sms_daily_ceiling`); the log alert "Sign-in codes are not being sent" (`infra/gcp/monitoring.tf`) |
 | Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
 | Product photos | `packages/db/src/{photos,photo-store}.ts`, `apps/api/src/app/api/product-photos`, `apps/merchant-portal/src/app/dashboard/{products,photos}`, `apps/merchant-portal/src/lib/photo-actions.ts`, `apps/customer-app/components/ProductPhotos.tsx`, `infra/gcp/photos.tf` | — | Backlog R3. `@ride/db/photos` checks type from bytes, 2 MB, strips EXIF/XMP; `@ride/db/photo-store` is the interface: local disk in development (`.photo-store/` at the root, `PHOTO_STORE_DIR`; refuses production), Cloud Storage with ADC when `PHOTO_STORE=gcs` and `PHOTO_BUCKET` (CONFIGURED, never written to a real bucket). Up to 5 per product, each waits for an admin. Demo photos: `packages/db/prisma/demo-photos/make_photos.py` |
 | Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention, one `maintenance.prune` audit row per run |
@@ -292,7 +292,7 @@ real personal data.
   `2_…`. The fee migration is `9a_platform_fee_30`, group rides are `9b_ride_passengers`, the delivery
   fee by items is `9c_delivery_fee_by_items`, product photos are `9d_product_photos`, customer
   intelligence is `9e_customer_intelligence`, the support chat is `9f_help_support`, the SMS ceiling is
-  `9g_sms_daily_ceiling`; name the next `9h_…`, `9i_…`.
+  `9j_sms_daily_ceiling`; name the next `9h_…`, `9i_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
