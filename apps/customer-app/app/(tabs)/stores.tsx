@@ -7,7 +7,8 @@ import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 
 import { color, radius, size, space, type, shadow } from "@/constants/theme";
-import { Badge, EmptyState, PageTitle, Rise, SkeletonList } from "@/components/ui";
+import { Badge, EmptyState, ListGroup, ListRow, PageTitle, Rise, SkeletonList } from "@/components/ui";
+import { PHARMACY_SERVICE, SHOPPER_SERVICE } from "@/constants/brand";
 const CATEGORIES = ["All", "Food", "Grocery", "Pharmacy", "Fashion", "Hardware"];
 
 interface Store {
@@ -107,6 +108,14 @@ export default function StoresScreen() {
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <PageTitle title="Stores" subtitle="Food, groceries and more, delivered by local riders." />
+      {/* The errands (R9, R10, ADR 0017): a shopper across a complex, and the partner pharmacy. */}
+      <View style={styles.errands}>
+        <ListGroup>
+          <ListRow icon="basket-outline" title={SHOPPER_SERVICE} subtitle="One list, several shops, bought for you" onPress={() => router.push("/errand/shop")} />
+          <ListRow icon="medkit-outline" title={PHARMACY_SERVICE} subtitle="Sealed, with the pharmacist's answers" onPress={() => router.push("/errand/pharmacy")} />
+          <ListRow icon="receipt-outline" title="Your errands" last onPress={() => router.push("/errand")} />
+        </ListGroup>
+      </View>
       <View style={styles.header}>
         <View style={styles.searchBar}>
           <Ionicons name="search" size={16} color={color.muted} />
@@ -172,6 +181,7 @@ export default function StoresScreen() {
 }
 
 const styles = StyleSheet.create({
+  errands: { paddingHorizontal: space.lg, paddingBottom: space.md },
   container: { flex: 1, backgroundColor: color.surface },
   header: { paddingHorizontal: space.xl, paddingBottom: space.sm },
   searchBar: {

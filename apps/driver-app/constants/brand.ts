@@ -15,3 +15,11 @@ export const AREA = "Leeuwfontein & surrounds";
 
 /** "Kasi Move · Leeuwfontein & surrounds": the line a screen shows where it names a place. */
 export const BRAND_WITH_AREA = `${BRAND} · ${AREA}`;
+
+/**
+ * The shopping-complex shopper's working name (backlog R9, ADR 0017). The owner has not
+ * confirmed it: change it here and in the other app's copy, nothing else.
+ */
+export const SHOPPER_SERVICE = "Kasi Shopper";
+/** The partner-pharmacy delivery (backlog R10). */
+export const PHARMACY_SERVICE = "Pharmacy delivery";

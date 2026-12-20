@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "expo-router";
 import { color, radius, space, type } from "@/constants/theme";
-import { AREA, BRAND, DRIVER_APP_NAME } from "@/constants/brand";
+import { AREA, BRAND, DRIVER_APP_NAME, SHOPPER_SERVICE } from "@/constants/brand";
 import { Alert, Badge, ListRow, PageTitle, ListGroup } from "@/components/ui";
 
 /** "+27820000002" as people write it: "082 000 0002". */
@@ -66,8 +66,12 @@ export default function DriverProfileScreen() {
             title="Documents and fees"
             subtitle={`Your papers, and what you owe ${BRAND}`}
             onPress={() => router.push("/operator" as never)}
-            last
+            last={!isRider}
           />
+          {/* Riders an admin has marked as shoppers buy customers' lists (R9, ADR 0017). */}
+          {isRider ? (
+            <ListRow icon="basket-outline" title={SHOPPER_SERVICE} subtitle="Shopping lists, your bank account" onPress={() => router.push("/shopper" as never)} last />
+          ) : null}
         </ListGroup>
 
         <Text style={styles.group}>Help</Text>
