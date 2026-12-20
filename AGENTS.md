@@ -122,6 +122,12 @@ real personal data.
 - The browser stand-ins in `tools/web-preview` throw in a production bundle. The web preview is for
   trying the apps on a laptop; the apps ship to phones only, and tokens on web live in
   sessionStorage. Do not make web a shipped target through them.
+- A production app build fails unless `EXPO_PUBLIC_API_URL` is an https address that is not a
+  placeholder (`checkApiUrl` in `apps/*/app.config.js`). Do not loosen it to get a build through: put
+  the deployed API's address in `eas.json`. Signing keys and the Maps key never go in the repository.
+- The driver app asks Android for location only while it is open: no `ACCESS_BACKGROUND_LOCATION`,
+  which no code used and Google Play reviews separately. Add it back only with a feature that needs
+  it and Play's declaration (`docs/store-release.md` step 9).
 - The poster reader's schema has no status, price or action field, and a reading never
   publishes an event or sets its venue (ADR 0008). Do not add one. Its accuracy is never claimed
   without answers recorded from a live run; until then the evaluation says it is not measured.
@@ -161,8 +167,11 @@ real personal data.
 | API | `apps/api` | 3000 | Next.js 16 route handlers. Request hook is `src/proxy.ts` (Next 16 renamed middleware), `/api` only |
 | Public event pages | `apps/api/src/app/e` | 3000 | Server-rendered, headers in `apps/api/next.config.ts` (ADR 0005) |
 | Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions. Request hook `src/proxy.ts` sets the nonce CSP (`src/lib/csp.ts`); installable from the browser (`src/app/manifest.ts`, icons by `scripts/make-portal-icons.py`) |
-| Customer app | `apps/customer-app` | — | Expo SDK 58, React Native 0.88, React 19.3.0 (exact) |
-| Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK |
+| Customer app | `apps/customer-app` | — | Expo SDK 58, React Native 0.88, React 19.3.0 (exact). Named "Kasi Move", package `za.co.businessesblackbox.kasimove` (proposed, owner to confirm before the first Play upload) |
+| Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK. Named "Kasi Move Driver", package `za.co.businessesblackbox.kasimove.driver` (proposed) |
+| Brand on screens | `apps/*/constants/brand.ts` | — | `BRAND`, `DRIVER_APP_NAME`, `AREA` ("Leeuwfontein & surrounds"); identical in both apps, kept so by `check-app-look.mjs`. The next township is a change to `AREA` |
+| App artwork | `marketing/brand/kasi-move/*.svg`, `scripts/make-app-icons.mjs`, `apps/*/assets/images/` | — | Icon, adaptive and themed icon, splash, favicon, notification icon and the Play listing icon, drawn from the pamphlets' mark; the driver app has a yellow wheel badge. PNGs rendered with sharp (from Next.js) and committed. Mock-up: `docs/ui/kasi-move/` |
+| Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | CONFIGURED, never built: `development`, `preview` (APK) and `production` (AAB) profiles; no Expo project, keystore or Play account exists. A production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api`, `ride_portal` and `ride_prune` with per-table grants (`8_db_roles`, ADR 0012) |
 | Database connection | `packages/db/src/connection.ts`, `packages/db/scripts/migrate-job.ts` | — | `@ride/db/connection`: verifies Cloud SQL's server CA, IAM sign-in for the services; the migration job's entry point, with a verifying tunnel for Prisma's engine |
 | Shared crypto and audit | `packages/db/src/{crypto,audit}.ts` | — | `@ride/db/crypto`, `recordAudit` |
@@ -470,9 +479,20 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   blur-and-focus step motion; the portal floats its page as a sheet with a title capsule, draws the
   merchant's figures (rings, hour bars) from server counts, shows orders as a board and makes the
   dark panel the overview's hero with an approved product photo. Seen in the browser previews only.
+- Kasi Move apps ready to build (19 December 2026): the apps are named "Kasi Move" and "Kasi Move
+  Driver" on screen and under the icon, with the area from `constants/brand.ts`; proposed package ids
+  `za.co.businessesblackbox.kasimove(.driver)`, permanent once on Play and the owner's to confirm;
+  icons, splash and favicon from the pamphlets' mark; `eas.json` profiles; version 0.1.0, versionCode 1;
+  the owner's runbook with the data-safety mapping, `docs/store-release.md`. All CONFIGURED: no Expo
+  or Play account, no build. Before Play: a deployed https API, the SMS transport (ADR 0016), a privacy policy page
+  and account deletion (that file, "What still blocks"). Screens and the launcher mock-up:
+  `docs/ui/kasi-move/`.
 
 ## Open
 
+- The apps' package ids (`za.co.businessesblackbox.kasimove`, `….driver`) are proposed: the owner
+  confirms them, and the Expo and Play accounts, before the first store upload. Play also needs a
+  privacy policy page and account deletion, neither built (`docs/store-release.md`).
 - The owner's requests after the first phone demo (17 December 2026): group rides with a discount,
   pickup at the current location, food photos, an item-based delivery fee, customer reminders and
   recommendations, and an owner console with a joining fee. All PLANNED, with eleven questions for

@@ -5,6 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { TextInputInstance } from "react-native";
 import { useRouter } from "expo-router";
 import { color, radius, space, type, shadow } from "@/constants/theme";
+import { AREA, DRIVER_APP_NAME } from "@/constants/brand";
 import { API_URL } from "@/constants/api";
 import { toSaMobile } from "@/lib/phone";
 
@@ -55,7 +56,7 @@ export default function LoginScreen() {
               </View>
             </SlideIn>
           </View>
-          <Text style={styles.overline}>Community Ride for operators</Text>
+          <Text style={styles.overline}>{`${DRIVER_APP_NAME} · ${AREA}`}</Text>
           <Text style={styles.title}>Drive, deliver, get paid</Text>
           <Text style={styles.subtitle}>Sign in with the number you registered with.</Text>
 
