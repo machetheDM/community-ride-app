@@ -6,6 +6,7 @@ import { withErrorHandler } from "@/lib/handler";
 import { ConcealedRecordError, ConflictError } from "@/lib/errors";
 import { errandView } from "@/lib/errands";
 import { recordAuditStrict } from "@ride/db";
+import { photoStore } from "@/lib/photo-store";
 
 /**
  * The customer cancels, before the payee has confirmed the deposit. After it, money has
@@ -25,6 +26,12 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
       if (moved.count !== 1) throw new ConflictError("The deposit is confirmed; contact support to cancel");
       await recordAuditStrict(tx, { actorUserId: viewer.userId, actorRole: viewer.role, action: "errand.cancel", entityType: "Errand", entityId: id });
     });
+    // A cancelled order's script photo is not kept (the pharmacy keeps prescription records).
+    const sent = await prisma.errand.findUnique({ where: { id }, select: { scriptKey: true } });
+    if (sent?.scriptKey) {
+      await photoStore()?.remove(sent.scriptKey);
+      await prisma.errand.updateMany({ where: { id, scriptKey: sent.scriptKey }, data: { scriptKey: null } });
+    }
   });
   return ok(await errandView(prisma, viewer, id));
 });

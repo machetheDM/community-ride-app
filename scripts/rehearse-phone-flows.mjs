@@ -438,6 +438,10 @@ await step("minibus: go offline", async () => {
 // the ordinary delivery flow. Then a pharmacy order: its text and the question go to the
 // pharmacist only; the pharmacist's own steps are in the portal, so the order is cancelled
 // here, before any deposit.
+// The section makes about 35 calls; it starts on a fresh minute so the API's per-address limit
+// (60 a minute) does not refuse a step because the sections before it ran fast.
+console.log("  (errands: waiting a minute so the rate limit starts afresh)");
+await sleep(61_000);
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 let errand;
 await step("customer: send a shopping list across two shops", async () => {

@@ -137,7 +137,10 @@ export default function ShopScreen() {
     <SafeAreaView style={styles.page} edges={["top"]}>
       <ScreenHeader title={SHOPPER_SERVICE} onBack={() => router.back()} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={type.body}>Make one list across a complex&apos;s shops. A shopper buys it at the till price, and a rider brings it.</Text>
+        <Text style={type.body}>
+          Make one list across a complex&apos;s shops. An Errand Agent buys it at the till price, and a rider brings it. For customers who have
+          finished a ride, event trip or delivery with us.
+        </Text>
 
         {stores === null ? (
           <SkeletonList rows={3} />

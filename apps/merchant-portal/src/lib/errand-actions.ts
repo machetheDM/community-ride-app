@@ -14,6 +14,7 @@ import {
   type StepResult,
 } from "@ride/db/errand-ops";
 import { prisma } from "./prisma";
+import { photoStore } from "./photo-store";
 import { sessionFor, sessionWith } from "./session";
 import type { FormState } from "./event-actions";
 
@@ -34,6 +35,18 @@ async function pharmacySession() {
   if (!session || !session.merchantId) return null;
   const pharmacy = await prisma.store.findFirst({ where: { merchantId: session.merchantId, isPharmacy: true }, select: { id: true } });
   return pharmacy ? { userId: session.userId, role: session.role } : null;
+}
+
+/**
+ * The pharmacy, not Kasi Move, keeps prescription records (the owner's cautious default,
+ * question 25): once an order is sealed or declined, the script photo leaves our store. The
+ * check itself stays recorded (`scriptCheckedAt`, the audit row).
+ */
+async function forgetScript(errandId: string): Promise<void> {
+  const errand = await prisma.errand.findUnique({ where: { id: errandId }, select: { scriptKey: true } });
+  if (!errand?.scriptKey) return;
+  await photoStore()?.remove(errand.scriptKey);
+  await prisma.errand.updateMany({ where: { id: errandId, scriptKey: errand.scriptKey }, data: { scriptKey: null } });
 }
 
 function answer(result: StepResult<unknown>): FormState {
@@ -62,7 +75,11 @@ const checkScriptActionStep = pharmacyStep((a, id) => checkScript(prisma, a, id)
 export async function checkScriptAction(prev: FormState, form: FormData): Promise<FormState> {
   return checkScriptActionStep(prev, form);
 }
-const declineActionStep = pharmacyStep((a, id, f) => declinePharmacyErrand(prisma, a, id, field(f, "reason")));
+const declineActionStep = pharmacyStep(async (a, id, f) => {
+  const result = await declinePharmacyErrand(prisma, a, id, field(f, "reason"));
+  if (result.ok) await forgetScript(id);
+  return result;
+});
 export async function declineAction(prev: FormState, form: FormData): Promise<FormState> {
   return declineActionStep(prev, form);
 }
@@ -70,7 +87,11 @@ const confirmDepositActionStep = pharmacyStep((a, id) => confirmDeposit(prisma, 
 export async function confirmDepositAction(prev: FormState, form: FormData): Promise<FormState> {
   return confirmDepositActionStep(prev, form);
 }
-const sealActionStep = pharmacyStep((a, id) => sealPharmacyErrand(prisma, a, id));
+const sealActionStep = pharmacyStep(async (a, id) => {
+  const result = await sealPharmacyErrand(prisma, a, id);
+  if (result.ok) await forgetScript(id);
+  return result;
+});
 export async function sealAction(prev: FormState, form: FormData): Promise<FormState> {
   return sealActionStep(prev, form);
 }

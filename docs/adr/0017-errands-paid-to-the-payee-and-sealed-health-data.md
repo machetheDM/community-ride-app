@@ -39,7 +39,7 @@ encrypted text (`requestEnc`) the pharmacist reads.
 - Goods are charged at the till price, nothing added. The customer pays the payee the goods and
   the shopping fee (R9) or service fee (R10), less the deposit, at the door; the delivery fee goes
   to the rider as for any delivery.
-- Ours is 30% of the shopping fee (R9) and the whole service fee (R10), recorded as `FEE_DUE`
+- Ours is 30% of the shopping fee (R9: R3 or R4.20) and of the service fee (R10: R3), recorded as `FEE_DUE`
   against the payee when the delivery completes (`sourceType` `ERRAND`), and the existing 30% of the
   delivery fee against the rider. Paid off as `FEE_PAID`, as for every operator.
 
@@ -70,6 +70,17 @@ logged or sent to analytics.
 and is answered by its merchant account, the hand-over of ADR 0013. The app's own lines are fixed
 text about the order's status and address. No model is called anywhere in R9 or R10.
 
+**Known customers first.** An Errand Agent list needs at least one completed ride, event trip or
+delivery on the customer's account (the owner's answer to question 22): a stranger cannot send a
+first order straight to an agent who will spend their own time on it.
+
+**The pharmacist's cautious defaults** (question 25), until the pharmacist confirms what the law
+requires: the pharmacist approves every order before it is dispatched (they price it, and only they
+seal it); no Schedule 5 or higher medicines and no cold-chain items (decline reasons `CONTROLLED`
+and `COLD_CHAIN`); the pharmacist may ask to speak to the customer first (`CALL_FIRST`); and the
+pharmacy, not Kasi Move, keeps prescription records, so the script photo is deleted from our store
+once the order is sealed, declined or cancelled, keeping only the record that it was checked.
+
 **Prescriptions from the start.** The pharmacy takes over-the-counter and prescription medicines
 (the owner's decision). `PHARMACY_PRESCRIPTIONS_ENABLED` stays as a switch, on unless `false`, so a
 pharmacist's or regulator's objection can turn prescriptions off without a release. The customer
@@ -95,7 +106,7 @@ paid. A delivered errand counts as a month worked for the administration fee.
 |---|---|
 | `shopperFeeBase` | R10 an order, for one or two stores |
 | `shopperFeeBigListStores`, `shopperFeeBigListPercent` | from 3 stores, 40% more: R14 |
-| `pharmacyServiceFee` | R10 |
+| `pharmacyServiceFee` | R10, of which our 30% is R3 |
 | `orderLimit` | R600 |
 | `depositPercent` | 50 |
 

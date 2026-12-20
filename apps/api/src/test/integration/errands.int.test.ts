@@ -25,7 +25,7 @@ import { GET as availableDeliveries } from "@/app/api/deliveries/available/route
 import { POST as acceptDelivery } from "@/app/api/deliveries/[id]/accept/route";
 import { PATCH as moveDelivery } from "@/app/api/deliveries/[id]/status/route";
 import { setPhotoStoreForTests } from "@/lib/photo-store";
-import { call, createRider, createStore, createUser, data, items, prisma, request, type TestUser } from "./helpers";
+import { call, createRide, createRider, createStore, createUser, data, items, prisma, request, type TestUser } from "./helpers";
 import { approveMember, registerMember } from "@ride/db/members";
 import { POST as acceptAsAgent } from "@/app/api/errands/[id]/accept/route";
 import { throwawayDatabaseUrl } from "./guard";
@@ -59,6 +59,13 @@ const as = (user: TestUser) => ({ user });
 const post = (handler: Parameters<typeof call>[0], p: string, user: TestUser, params: Record<string, string>, body?: unknown) =>
   call(handler, request("POST", p, { user, body }), params);
 
+/** A customer with one completed ride: Errand Agent lists need a completed job (question 22). */
+async function knownCustomer(): Promise<TestUser> {
+  const customer = await createUser();
+  await createRide(customer.userId, { status: "COMPLETED" });
+  return customer;
+}
+
 async function twoStoreComplex() {
   const first = await createStore({ complex: { fee: "18.00" } });
   const second = await createStore();
@@ -77,7 +84,7 @@ async function shopper(): Promise<TestUser> {
 describe("a shopper errand", () => {
   it("runs from list to door: deposit to the shopper, live ticks, slips, delivery and our fee", async () => {
     const { complexId, a, b } = await twoStoreComplex();
-    const customer = await createUser();
+    const customer = await knownCustomer();
     const shop = await shopper();
     const rider = await createRider();
 
@@ -177,7 +184,7 @@ describe("a shopper errand", () => {
   it("refuses a list whose estimate passes the limit, and a store outside the complex", async () => {
     const { complexId, a } = await twoStoreComplex();
     const elsewhere = await createStore();
-    const customer = await createUser();
+    const customer = await knownCustomer();
     const pricey = await prisma.errand.create({
       data: { kind: "SHOPPER", customerId: (await createUser()).userId, pickupStoreId: a, deliveryAddress: "x", deliveryLat: 0, deliveryLng: 0, deliveryFee: "0", orderLimit: "600", depositPercent: 50, status: "DELIVERED" },
     });
@@ -192,11 +199,18 @@ describe("a shopper errand", () => {
 
   it("lets the customer cancel before the deposit is confirmed, not after", async () => {
     const { complexId, a } = await twoStoreComplex();
-    const customer = await createUser();
+    const customer = await knownCustomer();
     const made = await post(createErrand, "/api/errands", customer, {}, { kind: "SHOPPER", complexId, items: [{ storeId: a, name: "Test milk", quantity: 1 }], ...HERE });
     const id = data(made).id as string;
     expect((await post(cancel, "/x", customer, { id })).status).toBe(200);
     expect((await post(cancel, "/x", customer, { id })).status).toBe(409);
+  });
+
+  it("is refused to a customer with no completed job yet (question 22)", async () => {
+    const { complexId, a } = await twoStoreComplex();
+    const res = await post(createErrand, "/api/errands", await createUser(), {}, { kind: "SHOPPER", complexId, items: [{ storeId: a, name: "Test milk", quantity: 1 }], ...HERE });
+    expect(res.status).toBe(409);
+    expect(res.text).toMatch(/finished a ride/);
   });
 
   it("is listed only to approved shoppers", async () => {
@@ -262,7 +276,7 @@ describe("a pharmacy errand", () => {
 
     const ours = await prisma.ledgerEntry.findFirstOrThrow({ where: { sourceType: "ERRAND", sourceId: id } });
     expect(ours).toMatchObject({ kind: "FEE_DUE", operatorUserId: pharmacist.userId });
-    expect(ours.amount.toFixed(2)).toBe("10.00"); // the whole R10 service fee
+    expect(ours.amount.toFixed(2)).toBe("3.00"); // 30% of the R10 service fee
   });
 
   it("refuses a prescription only if the switch is turned off, when the script route does not exist (ER-7)", async () => {
@@ -323,7 +337,7 @@ describe("an Errand Agent joined through Members", () => {
     const agent = { userId, phone, role: "ERRAND_AGENT" as const, name: "Test Agent" };
     await prisma.payeeAccount.create({ data: { userId, detailsEnc: "x", last4: "0000" } });
     const { complexId, a } = await twoStoreComplex();
-    const customer = await createUser();
+    const customer = await knownCustomer();
     const id = data(await post(createErrand, "/api/errands", customer, {}, { kind: "SHOPPER", complexId, items: [{ storeId: a, name: "Test tea", quantity: 1 }], ...HERE })).id as string;
     const held = await post(acceptAsAgent, "/x", agent, { id });
     expect(held.status).toBe(409);

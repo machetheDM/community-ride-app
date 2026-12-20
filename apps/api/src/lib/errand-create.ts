@@ -2,6 +2,7 @@ import type { Prisma } from "@ride/db";
 import { encryptField } from "@ride/db/crypto";
 import {
   MAX_LIST_STORES,
+  knownCustomerRefusal,
   depositCents,
   distinctStores,
   limitRefusal,
@@ -72,6 +73,14 @@ export async function createErrand(tx: Tx, customerId: string, body: ErrandCreat
   };
 
   if (body.kind === "SHOPPER") {
+    // Known customers only (question 22): one completed ride, event trip or delivery.
+    const completed =
+      (await tx.ride.count({ where: { customerId, status: "COMPLETED" } })) +
+      (await tx.tripRequest.count({ where: { customerId, status: { in: ["BOARDED", "COMPLETED"] } } })) +
+      (await tx.order.count({ where: { customerId, status: "DELIVERED", errandId: null } }));
+    const unknown = knownCustomerRefusal(completed);
+    if (unknown) throw new ConflictError(unknown);
+
     const complex = await checkListStores(tx, body.complexId, body.items);
     const zone = outsideZoneRefusal({ deliveryFee: complex.deliveryFee, lat: complex.lat, lng: complex.lng, complex }, point);
     if (zone) throw new ValidationError(zone, { deliveryAddress: [zone] });

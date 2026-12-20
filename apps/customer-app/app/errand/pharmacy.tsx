@@ -73,7 +73,7 @@ export default function PharmacyScreen() {
               {config.pharmacy.name} prices your order and seals it with the slip inside. A rider brings it; you give them your code at the door.
             </Text>
             {!config.pharmacy.isOpen ? <Banner tone="warn" title="The pharmacy is closed right now." /> : null}
-            <Banner tone="info" title="Medicine questions go to the pharmacist" body="Ask them in the order's chat. Nothing in this app gives medical advice." />
+            <Banner tone="info" title="Medicine questions go to the pharmacist" body="Ask them in the order's chat. They may ask to speak to you first. Nothing in this app gives medical advice." />
             <Card>
               <TextField
                 label="What do you need?"
@@ -82,7 +82,7 @@ export default function PharmacyScreen() {
                 multiline
                 maxLength={1000}
                 placeholder="Name, strength and how many"
-                hint="Only the pharmacy reads this. Items that must stay cold cannot be delivered."
+                hint="Only the pharmacy reads this. Items that must stay cold, and Schedule 5 and higher medicines, cannot be delivered for now."
                 style={{ minHeight: 96, textAlignVertical: "top" }}
               />
               <View style={styles.switchRow}>

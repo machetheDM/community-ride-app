@@ -102,17 +102,17 @@ export function shopperFeeCents(
 }
 
 /**
- * What the payee owes us when the errand is delivered: our percentage of the shopper fee
- * (R9), or the whole service fee (R10), which is ours and which the pharmacy collects.
- * Half-up to the cent, as `feeOn`.
+ * What the payee owes us when the errand is delivered: our percentage of the shopping fee (R9)
+ * or of the service fee (R10), which the payee collects: R3 of a R10 fee at 30% (the owner,
+ * 20 December 2026). Half-up to the cent, as `feeOn`.
  */
 export function ourErrandShareCents(
   kind: ErrandKindName,
   fees: { shopperFeeCents: number; serviceFeeCents: number },
   platformFeePercent: number,
 ): number {
-  if (kind === "PHARMACY") return fees.serviceFeeCents;
-  return Math.round((fees.shopperFeeCents * platformFeePercent) / 100);
+  const fee = kind === "PHARMACY" ? fees.serviceFeeCents : fees.shopperFeeCents;
+  return Math.round((fee * platformFeePercent) / 100);
 }
 
 // ─── The deposit (step 1 of 3) ────────────────────────────────
@@ -278,8 +278,14 @@ export function prescriptionsEnabled(env: Record<string, string | undefined> = p
   return env.PHARMACY_PRESCRIPTIONS_ENABLED !== "false";
 }
 
+/**
+ * Why a pharmacy refuses an order. CONTROLLED and CALL_FIRST are the owner's cautious defaults
+ * until the pharmacist confirms what the law requires (question 25, 20 December 2026).
+ */
 export const PHARMACY_DECLINE_REASONS = {
   COLD_CHAIN: "This medicine must stay cold, and we do not deliver cold-chain items.",
+  CONTROLLED: "Schedule 5 and higher medicines are not delivered for now; collect them at the pharmacy.",
+  CALL_FIRST: "The pharmacist needs to speak to you first. Call or visit the pharmacy.",
   OUT_OF_STOCK: "The pharmacy does not have this in stock.",
   SCRIPT: "The pharmacist could not accept the prescription.",
   OTHER: "The pharmacy could not take this order.",
@@ -297,6 +303,18 @@ export const PHARMACY_STATUS_LINES: Record<ErrandStatusName, string> = {
   CANCELLED: "This order was cancelled.",
   DECLINED: "The pharmacy could not take this order.",
 };
+
+// ─── Who may send a shopping list ─────────────────────────────
+
+/**
+ * Errand Agent lists are for customers with at least one completed job: a ride, an event trip
+ * or a delivery (the owner's answer to question 22, 20 December 2026).
+ */
+export function knownCustomerRefusal(completedJobs: number): string | null {
+  return completedJobs > 0
+    ? null
+    : "Errand Agent lists are for customers who have finished a ride, event trip or delivery with us first.";
+}
 
 // ─── The delivery leg ─────────────────────────────────────────
 

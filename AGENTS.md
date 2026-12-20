@@ -180,8 +180,11 @@ real personal data.
   `ShopperPrice` or `ErrandItem`. Errand Agents are not riders: do not let `RIDER` into the shopper
   routes.
 - A script photo has no public or signed URL; only the pharmacy's merchant opens it
-  (`/dashboard/pharmacy/script/[id]`), and an order needing one cannot be priced before the
-  pharmacist records the check.
+  (`/dashboard/pharmacy/script/[id]`), an order needing one cannot be priced before the pharmacist
+  records the check, and it is deleted once the order is sealed, declined or cancelled: the pharmacy
+  keeps prescription records, not us (question 25). Until the pharmacist confirms the law, no
+  Schedule 5+ or cold-chain medicines. Errand Agent lists only for customers with a completed job
+  (question 22).
 - `ride_portal` never gets INSERT on `User`: it adds a member only through
   `ride.register_member_user`, which refuses any role but DRIVER, RIDER and ERRAND_AGENT (ADR 0015, OC-1;
   ADR 0017). It never gets INSERT on `Order` or `Delivery`: a sealed pharmacy order's delivery is made by
@@ -224,7 +227,7 @@ real personal data.
 | Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED, never run; inert until the repository variables are set. Runbook: `docs/deploy.md` |
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last is the migration job (Prisma CLI and migrations only) |
 | ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
-| Errands (R9, R10) | `packages/db/src/{errands,errand-ops}.ts`, `apps/api/src/lib/{errands,errand-create}.ts`, `apps/api/src/app/api/errands`, `apps/api/src/app/api/shopper/account`, `apps/customer-app/app/errand`, `apps/driver-app/app/shopper`, portal `/dashboard/pharmacy` and `/dashboard/errands` | — | ADR 0017, migration `9k_errands`, threat model ER-1 to ER-9. "Errand Agent" (`SHOPPER_SERVICE` in `constants/brand.ts`): role `ERRAND_AGENT`, joined through Members on its own `FeeSchedule` plan (R300, R100 a month). One `Errand` per list or pharmacy order; its delivery is an ordinary `Order` and `Delivery` made by `ride.dispatch_errand`, so dispatch, the handover code and the rider's fee are reused. Goods money goes straight to the agent or pharmacy (`PayeeAccount`, encrypted). Step-1 estimate from `ShopperPrice`; steps 2 and 3 PLANNED. Settings `ErrandConfig` (R10, R14 from 3 stores, R10 pharmacy fee, R600 limit, 50% deposit) |
+| Errands (R9, R10) | `packages/db/src/{errands,errand-ops}.ts`, `apps/api/src/lib/{errands,errand-create}.ts`, `apps/api/src/app/api/errands`, `apps/api/src/app/api/shopper/account`, `apps/customer-app/app/errand`, `apps/driver-app/app/shopper`, portal `/dashboard/pharmacy` and `/dashboard/errands` | — | ADR 0017, migration `9k_errands`, threat model ER-1 to ER-10. "Errand Agent" (`SHOPPER_SERVICE` in `constants/brand.ts`): role `ERRAND_AGENT`, joined through Members on its own `FeeSchedule` plan (R300, R100 a month). One `Errand` per list or pharmacy order; its delivery is an ordinary `Order` and `Delivery` made by `ride.dispatch_errand`, so dispatch, the handover code and the rider's fee are reused. Goods money goes straight to the agent or pharmacy (`PayeeAccount`, encrypted). Step-1 estimate from `ShopperPrice`; steps 2 and 3 PLANNED. Settings `ErrandConfig` (R10, R14 from 3 stores, R10 pharmacy fee, R600 limit, 50% deposit) |
 | Owner's console (R6) | `packages/db/src/{membership,members,owner}.ts`, `apps/merchant-portal/src/app/dashboard/{owner,members,fees}`, `apps/merchant-portal/src/lib/{member-actions,member-forms,offer}.ts`, `apps/api/src/lib/membership.ts` | — | Joining and administration fees as ledger events (`JOINING_FEE_*`, `ADMIN_FEE_*`), the normal plan as `FeeSchedule` versions, offers as `Promotion`, terms copied to `Membership` at approval (migration `9i_membership_fees`, ADR 0015). Going online needs the joining fee paid. `raiseAdminFees` is idempotent per member and month, run from the Fees page; its schedule is PLANNED. Dashboard and three insights are counts and rules (`@ride/db/owner`). Capabilities in `lib/access.ts` (`can`), ADMIN holds all |
 | Customer intelligence (R5) | `packages/db/src/{habits,suggest,remind}.ts`, `apps/api/src/lib/intelligence.ts`, `apps/api/scripts/send-order-reminders.ts`, `apps/customer-app/components/Suggestions.tsx` | — | Rules and counts, never called AI: the reminder (`habit-rule-v1`), Popular now, You might like, the usual weekday ride. Marketing consent `User.marketingConsentAt`, off by default, every change audited. The job runs as role `ride_remind` (migration `9e_customer_intelligence`), off unless `REMINDERS_ENABLED=true`; its schedule is PLANNED. Plan: `docs/ai/customer-intelligence-plan.md` |
 | Look | `apps/*/constants/theme.ts`, `apps/*/components/ui`, `apps/driver-app/components/OperatorKit.tsx`, `apps/merchant-portal/src/app/globals.css`, `scripts/check-app-look.mjs` | — | One palette, type, size, depth and motion scale with measured contrast; shared components (Button, ListRow, Sheet, Skeleton, EmptyState, `Alert` and more). theme.ts and components/ui are identical copies in both apps, and `check-app-look.mjs` (CI lint job) fails on a difference or on any colour literal outside theme.ts. The portal's tokens are Tailwind `@theme` names by role (`text-muted`, `border-line`, `bg-brand`); its shell is a top bar and slide-over menu below `md`, a rail of labelled icons for tablets (`md` to `xl`) and a floating sidebar from `xl`. Motion: `components/ui/Motion.tsx` (apps) and the keyframes in `globals.css` (portal). Review and screenshots: `docs/ui/README.md`, round 2: `docs/ui/round-2-direction.md` |
@@ -283,7 +286,7 @@ real personal data.
   local database (`ride_phone` in the `community-ride-db` container), seeds the demo around the
   testers (`packages/db/prisma/seed-near-center.ts`) and prints each window's command; the apps run
   in Expo Go on the laptop's Wi-Fi. `node scripts/rehearse-phone-flows.mjs <api>` runs all three
-  lanes through the API first and must end 38 of 38 (31 before the ride for two, R1 and R2).
+  lanes through the API first and must end 48 of 48 (38 before the errands, R9 and R10).
 - Next.js 16 differs from older versions: read `node_modules/next/dist/docs/` before using
   an unfamiliar API.
 - **The look:** colours come from `constants/theme.ts` (apps) or the `@theme` tokens in the
@@ -565,15 +568,15 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   ticking items with the till price, asking about substitutes and photographing each till slip; the
   partner pharmacy prices, checks scripts (on from the start), answers every question and seals the
   order. Deposits (50%, rounded up to R10) and the rest go straight to the agent or pharmacy, never
-  us; ours is 30% of the R10 / R14 shopping fee and the whole R10 service fee, as `FEE_DUE`. Riders
+  us; ours is 30% of the R10 / R14 shopping fee and of the R10 service fee (R3), as `FEE_DUE`. Riders
   deliver through the ordinary flow. Unit and integration tests on a throwaway Postgres, the rehearsal
   extended. Seen in no browser preview or phone yet.
 
 ## Open
 
 - Errands (ADR 0017): the owner to confirm that "40% more for 3 or more stores" is one step (R14 for
-  any list of three stores or more), as built; what the pharmacist says the law requires of a
-  delivered prescription order (the Pharmacy Act, the script's retention, who may hand over); which
+  any list of three stores or more), as built; what the pharmacist says the law requires (question
+  25), which replaces the cautious defaults where it differs; which
   pharmacy and its real account; Vertex AI slip reading (step 2) and a price model (step 3) are
   PLANNED. Not built: an Errand Agent's ID number is not stored (agents have no profile row for it).
 - The apps' package ids (`za.co.businessesblackbox.kasimove`, `….driver`) are proposed: the owner

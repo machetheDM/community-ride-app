@@ -7,6 +7,7 @@ import {
   estimateList,
   groupByStore,
   itemKey,
+  knownCustomerRefusal,
   limitRefusal,
   ourErrandShareCents,
   packRefusal,
@@ -60,9 +61,14 @@ describe("fees and limits", () => {
     expect([1, 2, 3, 4, 5].map((n) => shopperFeeCents(ERRAND_DEFAULTS, n))).toEqual([1_000, 1_000, 1_400, 1_400, 1_400]);
   });
 
-  it("takes 30% of the shopping fee, and the whole R10 pharmacy service fee", () => {
+  it("takes 30% of the shopping fee and of the R10 pharmacy service fee (R4.20, R3)", () => {
     expect(ourErrandShareCents("SHOPPER", { shopperFeeCents: 1_400, serviceFeeCents: 0 }, 30)).toBe(420);
-    expect(ourErrandShareCents("PHARMACY", { shopperFeeCents: 0, serviceFeeCents: ERRAND_DEFAULTS.pharmacyServiceFeeCents }, 30)).toBe(1_000);
+    expect(ourErrandShareCents("PHARMACY", { shopperFeeCents: 0, serviceFeeCents: ERRAND_DEFAULTS.pharmacyServiceFeeCents }, 30)).toBe(300);
+  });
+
+  it("keeps Errand Agent lists for customers with a completed job (question 22)", () => {
+    expect(knownCustomerRefusal(0)).toMatch(/finished a ride/);
+    expect(knownCustomerRefusal(1)).toBeNull();
   });
 
   it("refuses goods past the limit, and not at it", () => {
