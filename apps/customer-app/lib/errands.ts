@@ -30,6 +30,7 @@ export interface Errand {
   needsPrescription?: boolean;
   scriptSent?: boolean;
   scriptCheckedAt?: string | null;
+  callWaiting?: boolean;
   statusLine?: string | null;
   declineReason?: string | null;
   payee?: { name: string; bank: string; accountHolder: string; accountNumber: string; branchCode: string; reference: string } | null;

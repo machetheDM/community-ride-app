@@ -70,16 +70,29 @@ logged or sent to analytics.
 and is answered by its merchant account, the hand-over of ADR 0013. The app's own lines are fixed
 text about the order's status and address. No model is called anywhere in R9 or R10.
 
-**Known customers first.** An Errand Agent list needs at least one completed ride, event trip or
-delivery on the customer's account (the owner's answer to question 22): a stranger cannot send a
-first order straight to an agent who will spend their own time on it.
+**Known customers first.** An Errand Agent list needs at least one completed ride or delivery on
+the customer's account (the owner's answer to question 22). The number is a setting
+(`ErrandConfig.minCompletedJobs`, default 1, on the portal's Errands page), so a stranger cannot send
+a first order straight to an agent who will spend their own time on it.
 
-**The pharmacist's cautious defaults** (question 25), until the pharmacist confirms what the law
-requires: the pharmacist approves every order before it is dispatched (they price it, and only they
-seal it); no Schedule 5 or higher medicines and no cold-chain items (decline reasons `CONTROLLED`
-and `COLD_CHAIN`); the pharmacist may ask to speak to the customer first (`CALL_FIRST`); and the
-pharmacy, not Kasi Move, keeps prescription records, so the script photo is deleted from our store
-once the order is sealed, declined or cancelled, keeping only the record that it was checked.
+**The pharmacist's cautious defaults (question 25). Status: PENDING the pharmacist's confirmation.**
+The owner accepted these on 20 December 2026 until the pharmacist says what the law requires; each
+point below is replaced where the pharmacist's answer differs.
+
+- *Pending:* the pharmacist approves every order in the portal before dispatch, and the approval is
+  audited (`errand.pharmacy.approve`, with who approved, whether the script was checked and whether
+  a call took place). Nothing reaches a rider unapproved: only the pharmacy can seal an order.
+- *Pending:* no Schedule 5, 6 or other controlled medicines and no cold-chain items. This is an
+  exclusion the pharmacist applies at approval: they tick that the order has none, or decline it
+  (`CONTROLLED`, `COLD_CHAIN`). We keep no list of medicines.
+- *Pending:* the pharmacist can require a call with the customer before approving. Approval is
+  refused until they record that the call took place; what was said is not stored. While a call is
+  waiting, the customer's phone number shows on that order in the portal, and the customer's app
+  says to expect the call.
+- *Pending:* we keep only what delivery and fees need. The pharmacy's own system keeps the
+  prescription records. Once an order is sealed, declined or cancelled, we delete the order's text
+  and the script photo, and keep only the state, the amounts and the audit rows. The conversation's
+  messages stay until the owner sets their retention (POPIA s14); no app role can delete them yet.
 
 **Prescriptions from the start.** The pharmacy takes over-the-counter and prescription medicines
 (the owner's decision). `PHARMACY_PRESCRIPTIONS_ENABLED` stays as a switch, on unless `false`, so a

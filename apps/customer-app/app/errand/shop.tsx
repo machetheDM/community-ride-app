@@ -139,7 +139,7 @@ export default function ShopScreen() {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={type.body}>
           Make one list across a complex&apos;s shops. An Errand Agent buys it at the till price, and a rider brings it. For customers who have
-          finished a ride, event trip or delivery with us.
+          finished a ride or delivery with us.
         </Text>
 
         {stores === null ? (

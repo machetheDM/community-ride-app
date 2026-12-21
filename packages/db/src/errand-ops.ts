@@ -68,18 +68,30 @@ export async function confirmBalance(db: Db, actor: Actor, errandId: string): Pr
 // ─── The pharmacy's steps (portal) ────────────────────────────
 
 /**
- * The pharmacist prices an order. A prescription order needs the script checked first
- * (ER-7); the price must be within the limit; the deposit is 50% rounded up to R10.
+ * The pharmacist approves and prices an order (question 25: every order is approved before
+ * dispatch, and the approval is audited). Approving states that the pharmacist applied the
+ * exclusions (no Schedule 5, 6 or other controlled medicine, no cold-chain item): their
+ * judgement, recorded, not a list we keep. A prescription order needs its script checked, and an
+ * order whose pharmacist asked for a call needs the call recorded. The price must be within the
+ * limit; the deposit is 50% rounded up to R10.
  */
-export async function quotePharmacyErrand(db: Db, actor: Actor, errandId: string, goodsRands: number): Promise<StepResult> {
+export async function quotePharmacyErrand(
+  db: Db,
+  actor: Actor,
+  errandId: string,
+  goodsRands: number,
+  approval: { exclusionsApplied: boolean } = { exclusionsApplied: false }
+): Promise<StepResult> {
+  if (!approval.exclusionsApplied) return fail("Confirm the order has no controlled or cold-chain medicine before approving");
   if (!Number.isFinite(goodsRands) || goodsRands <= 0) return fail("Enter the medicine's price");
   return db.$transaction(async (tx) => {
     const errand = await tx.errand.findFirst({
       where: { id: errandId, kind: "PHARMACY", payeeUserId: actor.userId },
-      select: { status: true, needsPrescription: true, scriptCheckedAt: true, orderLimit: true, depositPercent: true },
+      select: { status: true, needsPrescription: true, scriptCheckedAt: true, orderLimit: true, depositPercent: true, callRequiredAt: true, callDoneAt: true },
     });
     if (!errand) return fail("No such order");
     if (errand.needsPrescription && !errand.scriptCheckedAt) return fail("Check the prescription before pricing");
+    if (errand.callRequiredAt && !errand.callDoneAt) return fail("Record the call with the customer before approving");
     const goods = Math.round(goodsRands * 100);
     const over = limitRefusal(goods, { orderLimitCents: toCents(errand.orderLimit) });
     if (over) return fail(over);
@@ -93,7 +105,45 @@ export async function quotePharmacyErrand(db: Db, actor: Actor, errandId: string
       },
     });
     if (moved.count !== 1) return fail("This order has already been priced");
-    await recordAuditStrict(tx, { actorUserId: actor.userId, actorRole: actor.role, action: "errand.pharmacy.quote", entityType: "Errand", entityId: errandId, detail: { goods: rands(goods) } });
+    await recordAuditStrict(tx, {
+      actorUserId: actor.userId,
+      actorRole: actor.role,
+      action: "errand.pharmacy.approve",
+      entityType: "Errand",
+      entityId: errandId,
+      detail: {
+        goods: rands(goods),
+        exclusionsApplied: true,
+        scriptChecked: errand.needsPrescription,
+        callDone: errand.callRequiredAt !== null,
+      },
+    });
+    return { ok: true, value: null };
+  });
+}
+
+/** The pharmacist asks to speak to the customer before approving (question 25). */
+export async function requireCall(db: Db, actor: Actor, errandId: string): Promise<StepResult> {
+  return db.$transaction(async (tx) => {
+    const moved = await tx.errand.updateMany({
+      where: { id: errandId, kind: "PHARMACY", payeeUserId: actor.userId, status: "REQUESTED", callRequiredAt: null },
+      data: { callRequiredAt: new Date() },
+    });
+    if (moved.count !== 1) return fail("A call can be asked for once, before approval");
+    await recordAuditStrict(tx, { actorUserId: actor.userId, actorRole: actor.role, action: "errand.pharmacy.call_required", entityType: "Errand", entityId: errandId });
+    return { ok: true, value: null };
+  });
+}
+
+/** The pharmacist records that the call took place. What was said is not stored. */
+export async function recordCall(db: Db, actor: Actor, errandId: string): Promise<StepResult> {
+  return db.$transaction(async (tx) => {
+    const moved = await tx.errand.updateMany({
+      where: { id: errandId, kind: "PHARMACY", payeeUserId: actor.userId, status: "REQUESTED", callRequiredAt: { not: null }, callDoneAt: null },
+      data: { callDoneAt: new Date() },
+    });
+    if (moved.count !== 1) return fail("No call is waiting on this order");
+    await recordAuditStrict(tx, { actorUserId: actor.userId, actorRole: actor.role, action: "errand.pharmacy.call_done", entityType: "Errand", entityId: errandId });
     return { ok: true, value: null };
   });
 }
@@ -117,7 +167,7 @@ export async function declinePharmacyErrand(db: Db, actor: Actor, errandId: stri
     const moved = await tx.errand.updateMany({
       // Before the deposit only: once money has moved, a refund is between the pharmacy and the customer.
       where: { id: errandId, kind: "PHARMACY", payeeUserId: actor.userId, status: { in: ["REQUESTED", "ACCEPTED"] } },
-      data: { status: "DECLINED", declineReason: reason as PharmacyDeclineReason, cancelledAt: new Date() },
+      data: { status: "DECLINED", declineReason: reason as PharmacyDeclineReason, cancelledAt: new Date(), requestEnc: null },
     });
     if (moved.count !== 1) return fail("This order can no longer be declined here");
     await recordAuditStrict(tx, { actorUserId: actor.userId, actorRole: actor.role, action: "errand.pharmacy.decline", entityType: "Errand", entityId: errandId, detail: { reason } });
@@ -130,7 +180,9 @@ export async function sealPharmacyErrand(db: Db, actor: Actor, errandId: string)
   return db.$transaction(async (tx) => {
     const moved = await tx.errand.updateMany({
       where: { id: errandId, kind: "PHARMACY", payeeUserId: actor.userId, status: "DEPOSIT_CONFIRMED" },
-      data: { status: "PACKED", packedAt: new Date() },
+      // Once sealed, delivery and fees need nothing of what was ordered: the pharmacy's own
+      // system keeps the record (question 25), so the order's text is not kept here.
+      data: { status: "PACKED", packedAt: new Date(), requestEnc: null },
     });
     if (moved.count !== 1) return fail("Seal an order only after confirming its deposit");
     const { orderId } = await dispatchErrand(tx, errandId, newErrandHandoverCode());

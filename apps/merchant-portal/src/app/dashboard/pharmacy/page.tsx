@@ -9,6 +9,8 @@ import {
   confirmDepositAction,
   declineAction,
   quoteAction,
+  recordCallAction,
+  requireCallAction,
   replyAction,
   savePharmacyAccountAction,
   sealAction,
@@ -62,6 +64,8 @@ export default async function PharmacyPage() {
         needsPrescription: true,
         scriptKey: true,
         scriptCheckedAt: true,
+        callRequiredAt: true,
+        callDoneAt: true,
         goodsEstimate: true,
         depositDue: true,
         serviceFee: true,
@@ -70,7 +74,7 @@ export default async function PharmacyPage() {
         balanceConfirmedAt: true,
         declineReason: true,
         createdAt: true,
-        customer: { select: { name: true } },
+        customer: { select: { name: true, phone: true } },
         messages: { orderBy: { createdAt: "asc" }, select: { id: true, author: true, bodyEnc: true, createdAt: true } },
       },
     }),
@@ -117,7 +121,14 @@ export default async function PharmacyPage() {
                 {e.needsPrescription && <Badge variant="warning">Prescription</Badge>}
                 <span className="text-sm text-muted">Ref {depositReference(e.id)}</span>
               </div>
-              <p className="text-sm text-ink whitespace-pre-wrap mb-2">{e.requestEnc ? readSealed(e.requestEnc) : ""}</p>
+              <p className="text-sm text-ink whitespace-pre-wrap mb-2">
+                {e.requestEnc ? readSealed(e.requestEnc) : "Not kept after sealing or closing: your own system holds the record."}
+              </p>
+              {e.callRequiredAt && !e.callDoneAt && (
+                <p className="text-sm text-ink mb-2">
+                  Call the customer before approving: <span className="font-semibold tabular-nums">{e.customer.phone}</span>
+                </p>
+              )}
               <p className="text-sm text-muted mb-4">
                 To {e.deliveryAddress}. Service fee R{e.serviceFee.toFixed(2)}, delivery R{e.deliveryFee.toFixed(2)} (paid to the rider).
                 {e.goodsEstimate && ` Medicine R${e.goodsEstimate.toFixed(2)}, deposit R${e.depositDue?.toFixed(2)}.`}
@@ -148,13 +159,28 @@ export default async function PharmacyPage() {
                 {e.status === "REQUESTED" && e.scriptKey && !e.scriptCheckedAt && (
                   <ActionForm action={checkScriptAction} hidden={hidden} fields={[]} submitLabel="I have checked the prescription" />
                 )}
-                {e.status === "REQUESTED" && (
+                {e.status === "REQUESTED" && !e.callRequiredAt && (
+                  <ActionForm action={requireCallAction} hidden={hidden} fields={[]} submitLabel="I need to speak to the customer first" submitVariant="quiet" />
+                )}
+                {e.status === "REQUESTED" && e.callRequiredAt && !e.callDoneAt && (
+                  <ActionForm action={recordCallAction} hidden={hidden} fields={[]} submitLabel="I have spoken to the customer" />
+                )}
+                {e.status === "REQUESTED" && (!e.callRequiredAt || e.callDoneAt) && (
                   <ActionForm
                     action={quoteAction}
                     hidden={hidden}
-                    submitLabel="Send the price"
-                    successMessage="Priced. The customer now sees your account and the deposit."
-                    fields={[{ name: "goods", label: "Medicine total at your price (R)", type: "number", required: true, hint: "The slip goes in the sealed bag." }]}
+                    submitLabel="Approve and send the price"
+                    successMessage="Approved and priced. The customer now sees your account and the deposit."
+                    fields={[
+                      { name: "goods", label: "Medicine total at your price (R)", type: "number", required: true, hint: "The slip goes in the sealed bag." },
+                      {
+                        name: "exclusionsApplied",
+                        label: "No Schedule 5, 6 or other controlled medicine, and nothing that must stay cold",
+                        type: "checkbox",
+                        required: true,
+                        wide: true,
+                      },
+                    ]}
                   />
                 )}
                 {(e.status === "REQUESTED" || e.status === "ACCEPTED") && (

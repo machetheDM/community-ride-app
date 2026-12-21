@@ -58,6 +58,14 @@ export default async function ErrandsPage() {
             { name: "bigListPercent", label: "A bigger list costs this % more (once)", type: "number", required: true, defaultValue: String(config?.shopperFeeBigListPercent ?? 40) },
             { name: "pharmacyServiceFee", label: "Pharmacy service fee (R)", type: "number", required: true, defaultValue: config?.pharmacyServiceFee.toFixed(2) ?? "10.00" },
             { name: "orderLimit", label: "Goods limit per errand (R)", type: "number", required: true, defaultValue: config?.orderLimit.toFixed(2) ?? "600.00" },
+            {
+              name: "minCompletedJobs",
+              label: "Completed rides or deliveries before a first list",
+              type: "number",
+              required: true,
+              defaultValue: String(config?.minCompletedJobs ?? 1),
+              hint: "The owner's answer to question 22: 1.",
+            },
             { name: "depositPercent", label: "Deposit (%)", type: "number", required: true, defaultValue: String(config?.depositPercent ?? 50) },
             { name: "ownerDecided", label: "These fee amounts are the owner's decision", type: "checkbox", defaultValue: placeholder ? "" : "on" },
           ]}

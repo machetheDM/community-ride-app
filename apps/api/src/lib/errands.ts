@@ -126,6 +126,8 @@ export const errandSelect = {
   needsPrescription: true,
   scriptKey: true,
   scriptCheckedAt: true,
+  callRequiredAt: true,
+  callDoneAt: true,
   storeCount: true,
   goodsEstimate: true,
   depositDue: true,
@@ -284,6 +286,8 @@ export function presentErrand(errand: ErrandRecord, relation: ErrandRelation, st
     needsPrescription: errand.needsPrescription,
     scriptSent: errand.scriptKey !== null,
     scriptCheckedAt: errand.scriptCheckedAt,
+    // The pharmacist will phone before approving (question 25).
+    callWaiting: errand.callRequiredAt !== null && errand.callDoneAt === null,
     statusLine: errand.kind === "PHARMACY" ? PHARMACY_STATUS_LINES[status] : null,
     payee: payee
       ? {

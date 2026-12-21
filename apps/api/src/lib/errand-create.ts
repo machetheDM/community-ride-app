@@ -73,12 +73,11 @@ export async function createErrand(tx: Tx, customerId: string, body: ErrandCreat
   };
 
   if (body.kind === "SHOPPER") {
-    // Known customers only (question 22): one completed ride, event trip or delivery.
+    // Known customers only (question 22): completed rides or deliveries, the number a setting.
     const completed =
       (await tx.ride.count({ where: { customerId, status: "COMPLETED" } })) +
-      (await tx.tripRequest.count({ where: { customerId, status: { in: ["BOARDED", "COMPLETED"] } } })) +
       (await tx.order.count({ where: { customerId, status: "DELIVERED", errandId: null } }));
-    const unknown = knownCustomerRefusal(completed);
+    const unknown = knownCustomerRefusal(completed, settings.minCompletedJobs);
     if (unknown) throw new ConflictError(unknown);
 
     const complex = await checkListStores(tx, body.complexId, body.items);

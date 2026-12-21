@@ -70,6 +70,8 @@ CREATE TABLE "ride"."Errand" (
     "scriptKey" TEXT,
     "scriptCheckedAt" TIMESTAMP(3),
     "scriptCheckedById" TEXT,
+    "callRequiredAt" TIMESTAMP(3),
+    "callDoneAt" TIMESTAMP(3),
     "storeCount" INTEGER NOT NULL DEFAULT 0,
     "goodsEstimate" DECIMAL(10,2),
     "depositDue" DECIMAL(10,2),
@@ -164,6 +166,7 @@ CREATE TABLE "ride"."ErrandConfig" (
     "pharmacyServiceFee" DECIMAL(10,2) NOT NULL DEFAULT 10,
     "orderLimit" DECIMAL(10,2) NOT NULL DEFAULT 600,
     "depositPercent" INTEGER NOT NULL DEFAULT 50,
+    "minCompletedJobs" INTEGER NOT NULL DEFAULT 1,
     "feesSetAt" TIMESTAMP(3),
     "updatedById" TEXT,
     "updatedAt" TIMESTAMP(3) NOT NULL,
@@ -194,6 +197,7 @@ ALTER TABLE "ride"."ErrandMessage" ADD CONSTRAINT "ErrandMessage_errandId_fkey" 
 ALTER TABLE "ride"."ErrandItem" ADD CONSTRAINT "ErrandItem_quantity_check" CHECK ("quantity" BETWEEN 1 AND 99);
 ALTER TABLE "ride"."ErrandItem" ADD CONSTRAINT "ErrandItem_pricePaid_check" CHECK ("pricePaid" IS NULL OR "pricePaid" >= 0);
 ALTER TABLE "ride"."ErrandConfig" ADD CONSTRAINT "ErrandConfig_depositPercent_check" CHECK ("depositPercent" BETWEEN 0 AND 100);
+ALTER TABLE "ride"."ErrandConfig" ADD CONSTRAINT "ErrandConfig_minCompletedJobs_check" CHECK ("minCompletedJobs" BETWEEN 0 AND 50);
 ALTER TABLE "ride"."ErrandConfig" ADD CONSTRAINT "ErrandConfig_amounts_check" CHECK ("shopperFeeBase" >= 0 AND "shopperFeeBigListStores" >= 1 AND "shopperFeeBigListPercent" BETWEEN 0 AND 500 AND "pharmacyServiceFee" >= 0 AND "orderLimit" > 0);
 
 -- The settings row: the owner's fees of 20 December 2026 (R10 an order, 40% more from three

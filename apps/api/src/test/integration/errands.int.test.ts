@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createPrismaClient } from "@ride/db";
 import { LocalDiskPhotoStore } from "@ride/db/photo-store";
-import { checkScript, confirmDeposit, declinePharmacyErrand, pharmacistReply, quotePharmacyErrand, savePayeeAccount, sealPharmacyErrand } from "@ride/db/errand-ops";
+import { recordCall, requireCall, checkScript, confirmDeposit, declinePharmacyErrand, pharmacistReply, quotePharmacyErrand, savePayeeAccount, sealPharmacyErrand } from "@ride/db/errand-ops";
 import { POST as createErrand, GET as listErrands } from "@/app/api/errands/route";
 import { POST as quote } from "@/app/api/errands/quote/route";
 import { GET as available } from "@/app/api/errands/available/route";
@@ -45,6 +45,8 @@ const portalPrisma = createPrismaClient({ connectionString: portalUrl.toString()
 /** A 1×1 PNG: enough for the type check from bytes. */
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 const ACCOUNT = { bank: "Test Bank", accountHolder: "Test Payee", accountNumber: "0000123456", branchCode: "000000" };
+/** The pharmacist's approval: they applied the exclusions (question 25). */
+const APPROVED = { exclusionsApplied: true };
 const HERE = { deliveryAddress: "1 Test Street, Fakecity", deliveryLat: -26.201, deliveryLng: 28.041 };
 
 beforeAll(() => setPhotoStoreForTests(new LocalDiskPhotoStore(root, { NODE_ENV: "test" })));
@@ -213,6 +215,19 @@ describe("a shopper errand", () => {
     expect(res.text).toMatch(/finished a ride/);
   });
 
+  it("needs as many completed jobs as the setting says", async () => {
+    const { complexId, a } = await twoStoreComplex();
+    const customer = await knownCustomer(); // one completed ride
+    await prisma.errandConfig.update({ where: { id: "default" }, data: { minCompletedJobs: 2 } });
+    try {
+      const res = await post(createErrand, "/api/errands", customer, {}, { kind: "SHOPPER", complexId, items: [{ storeId: a, name: "Test milk", quantity: 1 }], ...HERE });
+      expect(res.status).toBe(409);
+      expect(res.text).toMatch(/2 rides or deliveries/);
+    } finally {
+      await prisma.errandConfig.update({ where: { id: "default" }, data: { minCompletedJobs: 1 } });
+    }
+  });
+
   it("is listed only to approved shoppers", async () => {
     const rider = await createRider();
     expect((await call(available, request("GET", "/x", as(rider)))).status).toBe(403);
@@ -253,7 +268,7 @@ describe("a pharmacy errand", () => {
 
     // The pharmacy prices, the payee confirms the deposit, then seals.
     expect((await sealPharmacyErrand(portalPrisma, pharmacist, id)).ok).toBe(false);
-    expect((await quotePharmacyErrand(portalPrisma, pharmacist, id, 89.9)).ok).toBe(true);
+    expect((await quotePharmacyErrand(portalPrisma, pharmacist, id, 89.9, APPROVED)).ok).toBe(true);
     const priced = data(await call(getErrand, request("GET", "/x", as(customer)), { id }));
     expect(priced.deposit).toMatchObject({ due: "50.00" });
     expect(priced.payee).toMatchObject({ accountHolder: "Test Payee" });
@@ -299,13 +314,35 @@ describe("a pharmacy errand", () => {
     {
       const made = await post(createErrand, "/api/errands", customer, {}, { kind: "PHARMACY", request: "Test script medicine", needsPrescription: true, ...HERE });
       const id = data(made).id as string;
-      expect((await quotePharmacyErrand(portalPrisma, pharmacist, id, 50)).ok).toBe(false);
+      expect((await quotePharmacyErrand(portalPrisma, pharmacist, id, 50, APPROVED)).ok).toBe(false);
       expect((await post(script, "/x", customer, { id }, { image: PNG })).status).toBe(200);
       expect((await checkScript(portalPrisma, pharmacist, id)).ok).toBe(true);
-      expect((await quotePharmacyErrand(portalPrisma, pharmacist, id, 50)).ok).toBe(true);
+      expect((await quotePharmacyErrand(portalPrisma, pharmacist, id, 50, APPROVED)).ok).toBe(true);
       // Private: the script is stored under a key, never at a public address.
       expect((await prisma.errand.findUniqueOrThrow({ where: { id } })).scriptKey).toMatch(/^errands\//);
     }
+  });
+
+  it("is approved only by the pharmacist applying the exclusions, after any call they asked for, audited (question 25)", async () => {
+    const { pharmacist } = await pharmacy();
+    const customer = await createUser();
+    const id = data(await post(createErrand, "/api/errands", customer, {}, { kind: "PHARMACY", request: "Test antacid", ...HERE })).id as string;
+
+    expect((await quotePharmacyErrand(portalPrisma, pharmacist, id, 40)).ok).toBe(false);
+    expect((await requireCall(portalPrisma, pharmacist, id)).ok).toBe(true);
+    expect(data(await call(getErrand, request("GET", "/x", as(customer)), { id })).callWaiting).toBe(true);
+    expect((await quotePharmacyErrand(portalPrisma, pharmacist, id, 40, APPROVED)).ok).toBe(false);
+    expect((await recordCall(portalPrisma, pharmacist, id)).ok).toBe(true);
+    expect((await quotePharmacyErrand(portalPrisma, pharmacist, id, 40, APPROVED)).ok).toBe(true);
+
+    const approval = await prisma.auditLog.findFirstOrThrow({ where: { entityId: id, action: "errand.pharmacy.approve" } });
+    expect(approval.detail).toMatchObject({ exclusionsApplied: true, callDone: true });
+    expect(approval.actorUserId).toBe(pharmacist.userId);
+
+    // Sealed: the order's text is no longer kept (the pharmacy's system holds the record).
+    expect((await confirmDeposit(portalPrisma, pharmacist, id)).ok).toBe(true);
+    expect((await sealPharmacyErrand(portalPrisma, pharmacist, id)).ok).toBe(true);
+    expect((await prisma.errand.findUniqueOrThrow({ where: { id } })).requestEnc).toBeNull();
   });
 
   it("can be declined for a cold-chain item", async () => {

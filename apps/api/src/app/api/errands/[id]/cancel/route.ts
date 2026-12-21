@@ -21,7 +21,8 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
     await prisma.$transaction(async (tx) => {
       const moved = await tx.errand.updateMany({
         where: { id, customerId: viewer.userId, status: { in: ["REQUESTED", "ACCEPTED"] } },
-        data: { status: "CANCELLED", cancelledAt: new Date() },
+        // A cancelled pharmacy order's text is not kept (question 25: we keep only what delivery and fees need).
+        data: { status: "CANCELLED", cancelledAt: new Date(), requestEnc: null },
       });
       if (moved.count !== 1) throw new ConflictError("The deposit is confirmed; contact support to cancel");
       await recordAuditStrict(tx, { actorUserId: viewer.userId, actorRole: viewer.role, action: "errand.cancel", entityType: "Errand", entityId: id });

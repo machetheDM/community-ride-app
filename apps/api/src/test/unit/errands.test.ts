@@ -66,9 +66,11 @@ describe("fees and limits", () => {
     expect(ourErrandShareCents("PHARMACY", { shopperFeeCents: 0, serviceFeeCents: ERRAND_DEFAULTS.pharmacyServiceFeeCents }, 30)).toBe(300);
   });
 
-  it("keeps Errand Agent lists for customers with a completed job (question 22)", () => {
-    expect(knownCustomerRefusal(0)).toMatch(/finished a ride/);
+  it("keeps Errand Agent lists for customers with enough completed rides or deliveries, a setting (question 22)", () => {
+    expect(knownCustomerRefusal(0)).toMatch(/finished a ride or delivery/);
     expect(knownCustomerRefusal(1)).toBeNull();
+    expect(knownCustomerRefusal(2, 3)).toMatch(/finished 3 rides or deliveries/);
+    expect(knownCustomerRefusal(0, 0)).toBeNull();
   });
 
   it("refuses goods past the limit, and not at it", () => {
@@ -78,10 +80,11 @@ describe("fees and limits", () => {
 
   it("reads the settings row, and marks fees not set by the owner", () => {
     expect(ERRAND_DEFAULTS.feesSetByOwner).toBe(true);
-    const row = { shopperFeeBase: "12", shopperFeeBigListStores: 4, shopperFeeBigListPercent: 50, pharmacyServiceFee: "20", orderLimit: "600", depositPercent: 50 };
+    const row = { shopperFeeBase: "12", shopperFeeBigListStores: 4, shopperFeeBigListPercent: 50, pharmacyServiceFee: "20", orderLimit: "600", depositPercent: 50, minCompletedJobs: 2 };
     expect(settingsFrom({ ...row, feesSetAt: null }).feesSetByOwner).toBe(false);
     const read = settingsFrom({ ...row, feesSetAt: new Date() });
     expect([shopperFeeCents(read, 3), shopperFeeCents(read, 4)]).toEqual([1_200, 1_800]);
+    expect(read.minCompletedJobs).toBe(2);
   });
 });
 

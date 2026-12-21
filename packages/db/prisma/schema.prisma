@@ -1570,6 +1570,9 @@ model Errand {
   scriptKey          String?
   scriptCheckedAt    DateTime?
   scriptCheckedById  String?
+  /// The pharmacist wants to speak to the customer before approving (question 25).
+  callRequiredAt     DateTime?
+  callDoneAt         DateTime?
   storeCount         Int          @default(0)
   /// SHOPPER: the step-1 estimate at creation. PHARMACY: the pharmacist's quote.
   goodsEstimate      Decimal?     @db.Decimal(10, 2)
@@ -1703,6 +1706,8 @@ model ErrandConfig {
   pharmacyServiceFee       Decimal @default(10) @db.Decimal(10, 2)
   orderLimit         Decimal   @default(600) @db.Decimal(10, 2)
   depositPercent     Int       @default(50)
+  /// Completed rides or deliveries a customer needs before sending an Errand Agent list (Q22).
+  minCompletedJobs   Int       @default(1)
   feesSetAt          DateTime?
   updatedById        String?
   updatedAt          DateTime  @updatedAt

@@ -135,6 +135,9 @@ export default function ErrandScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {errand.statusLine ? <Banner tone="info" title={errand.statusLine} /> : null}
+        {errand.callWaiting ? (
+          <Banner tone="warn" title="The pharmacist will phone you" body="They want to speak to you before approving your order. Keep your phone near." />
+        ) : null}
         {errand.kind === "SHOPPER" && errand.status === "REQUESTED" ? <Banner tone="info" title="Waiting for a shopper to take your list." /> : null}
 
         {errand.delivery?.handoverCode ? (

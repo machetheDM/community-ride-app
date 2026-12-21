@@ -43,7 +43,9 @@ export interface ErrandSettings {
   pharmacyServiceFeeCents: number;
   orderLimitCents: number;
   depositPercent: number;
-  /** False while the three fee amounts are ADR 0017's placeholders. */
+  /** Completed rides or deliveries needed before an Errand Agent list (question 22). */
+  minCompletedJobs: number;
+  /** False while the fee amounts are marked as placeholders. */
   feesSetByOwner: boolean;
 }
 
@@ -59,6 +61,7 @@ export const ERRAND_DEFAULTS: ErrandSettings = {
   pharmacyServiceFeeCents: 1_000,
   orderLimitCents: 60_000,
   depositPercent: 50,
+  minCompletedJobs: 1,
   feesSetByOwner: true,
 };
 
@@ -70,6 +73,7 @@ export function settingsFrom(
     pharmacyServiceFee: Money;
     orderLimit: Money;
     depositPercent: number;
+    minCompletedJobs: number;
     feesSetAt: Date | null;
   } | null,
 ): ErrandSettings {
@@ -81,6 +85,7 @@ export function settingsFrom(
     pharmacyServiceFeeCents: toCents(row.pharmacyServiceFee),
     orderLimitCents: toCents(row.orderLimit),
     depositPercent: row.depositPercent,
+    minCompletedJobs: row.minCompletedJobs,
     feesSetByOwner: row.feesSetAt !== null,
   };
 }
@@ -279,13 +284,13 @@ export function prescriptionsEnabled(env: Record<string, string | undefined> = p
 }
 
 /**
- * Why a pharmacy refuses an order. CONTROLLED and CALL_FIRST are the owner's cautious defaults
- * until the pharmacist confirms what the law requires (question 25, 20 December 2026).
+ * Why a pharmacy refuses an order. The excluded kinds are the pharmacist's judgement at approval,
+ * not a list of medicines we keep (the owner's cautious defaults, question 25, pending the
+ * pharmacist's confirmation).
  */
 export const PHARMACY_DECLINE_REASONS = {
   COLD_CHAIN: "This medicine must stay cold, and we do not deliver cold-chain items.",
-  CONTROLLED: "Schedule 5 and higher medicines are not delivered for now; collect them at the pharmacy.",
-  CALL_FIRST: "The pharmacist needs to speak to you first. Call or visit the pharmacy.",
+  CONTROLLED: "Schedule 5, 6 and other controlled medicines are not delivered for now; collect them at the pharmacy.",
   OUT_OF_STOCK: "The pharmacy does not have this in stock.",
   SCRIPT: "The pharmacist could not accept the prescription.",
   OTHER: "The pharmacy could not take this order.",
@@ -295,7 +300,7 @@ export type PharmacyDeclineReason = keyof typeof PHARMACY_DECLINE_REASONS;
 
 /** The app's own lines in the pharmacy chat: fixed text about status, never advice. */
 export const PHARMACY_STATUS_LINES: Record<ErrandStatusName, string> = {
-  REQUESTED: "Your order is with the pharmacist, who will reply here with the price.",
+  REQUESTED: "Your order is with the pharmacist, who approves it and replies here with the price.",
   ACCEPTED: "The pharmacist has priced your order. Pay the deposit to the pharmacy's account below.",
   DEPOSIT_CONFIRMED: "The pharmacy has your deposit and is preparing your order.",
   PACKED: "Your order is sealed and waiting for a rider. Have your handover code ready.",
@@ -307,13 +312,14 @@ export const PHARMACY_STATUS_LINES: Record<ErrandStatusName, string> = {
 // ─── Who may send a shopping list ─────────────────────────────
 
 /**
- * Errand Agent lists are for customers with at least one completed job: a ride, an event trip
- * or a delivery (the owner's answer to question 22, 20 December 2026).
+ * Errand Agent lists are for customers with at least `minimum` completed rides or deliveries
+ * (the owner's answer to question 22, 20 December 2026; the threshold is a setting).
  */
-export function knownCustomerRefusal(completedJobs: number): string | null {
-  return completedJobs > 0
-    ? null
-    : "Errand Agent lists are for customers who have finished a ride, event trip or delivery with us first.";
+export function knownCustomerRefusal(completedJobs: number, minimum = 1): string | null {
+  if (completedJobs >= minimum) return null;
+  return minimum === 1
+    ? "Errand Agent lists are for customers who have finished a ride or delivery with us first."
+    : `Errand Agent lists are for customers who have finished ${minimum} rides or deliveries with us first.`;
 }
 
 // ─── The delivery leg ─────────────────────────────────────────

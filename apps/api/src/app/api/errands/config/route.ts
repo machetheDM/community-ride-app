@@ -26,6 +26,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     pharmacyServiceFee: rands(settings.pharmacyServiceFeeCents),
     orderLimit: rands(settings.orderLimitCents),
     depositPercent: settings.depositPercent,
+    minCompletedJobs: settings.minCompletedJobs,
     feesPlaceholder: !settings.feesSetByOwner,
     pharmacy,
     prescriptionsAccepted: prescriptionsEnabled(),
