@@ -231,6 +231,7 @@ real personal data.
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only. Reverse geocoding names the phone's position for the pickup (`namePoint` in `apps/api/src/lib/maps.ts`, R2) |
 | Sign-in SMS | `packages/db/src/{otp,sms-bulksms}.ts`, `packages/db/scripts/sms-smoke.ts`, `scripts/sms-smoke.ps1` | — | ADR 0016. BulkSMS.com transport (`SMS_PROVIDER=bulksms`, `BULKSMS_TOKEN_ID`, `BULKSMS_TOKEN_SECRET`; secrets `bulksms-token-id` and `bulksms-token-secret`), CONFIGURED: no message sent until the owner's live test (gaps item 24). The platform's daily ceiling (`SMS_DAILY_CEILING`, default 500, AU-9) in `SmsDailyCount` (migration `9j_sms_daily_ceiling`); the log alert "Sign-in codes are not being sent" (`infra/gcp/monitoring.tf`) |
 | Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
+| Alerts at every step | `packages/db/src/{step-alerts,order-moves}.ts`, `apps/api/src/lib/{arrival,rider-near}.ts` | — | `@ride/db/step-alerts` holds the words of every ride, order, delivery and event-trip push, for the API and the portal: no person, address or number, sentence case, no emoji (`step-alerts.test.ts` fails the build). `@ride/db/order-moves` sends an order step's alerts and cancels an order through `ride.cancel_order` (migration `9l_cancel_order`). The rider at the store and near the door come from their position, by straight-line distance, never a Maps call. CONFIGURED: no push has reached a phone yet. A departure reminder is PLANNED (it needs a schedule) |
 | Product photos | `packages/db/src/{photos,photo-store}.ts`, `apps/api/src/app/api/product-photos`, `apps/merchant-portal/src/app/dashboard/{products,photos}`, `apps/merchant-portal/src/lib/photo-actions.ts`, `apps/customer-app/components/ProductPhotos.tsx`, `infra/gcp/photos.tf` | — | Backlog R3. `@ride/db/photos` checks type from bytes, 2 MB, strips EXIF/XMP; `@ride/db/photo-store` is the interface: local disk in development (`.photo-store/` at the root, `PHOTO_STORE_DIR`; refuses production), Cloud Storage with ADC when `PHOTO_STORE=gcs` and `PHOTO_BUCKET` (CONFIGURED, never written to a real bucket). Up to 5 per product, each waits for an admin. Demo photos: `packages/db/prisma/demo-photos/make_photos.py` |
 | Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention and rate counters whose window ended, one `maintenance.prune` audit row per run |
 | Shared rate limits | `packages/db/src/rate-counter.ts`, `apps/api/src/lib/shared-limit.ts` | — | `@ride/db/rate-counter`: a fixed-window counter in Postgres (`RateCounter`, migration `9h_rate_counters`, ADR 0012 addendum), one upsert per hit, so a limit holds across Cloud Run instances. Counts the Maps daily cap per account (`chargeMaps`) and the sign-in requests per address (`signInAddressLimit`). The in-memory limiters in `rate-limit.ts` stay as burst filters; that module must not import the database, because the proxy imports it |
@@ -330,6 +331,9 @@ real personal data.
 
 ## Footguns found the hard way
 
+- A store's order is cancelled only through `cancelOrder` (`@ride/db/order-moves`), never by setting
+  the status. Until 22 December 2026 a cancel left a rider's delivery ASSIGNED for good, so that rider
+  was refused every other job, and a cancel from the portal never gave the stock back.
 - `packages/push-service/src/index.ts` once held raw NUL bytes, so git called it binary and
   no pull request showed its changes. Use the `\u0000` escape.
 - The seed referenced fields that did not exist and had never run against the schema. Run it
@@ -348,8 +352,8 @@ real personal data.
   fee by items is `9c_delivery_fee_by_items`, product photos are `9d_product_photos`, customer
   intelligence is `9e_customer_intelligence`, the support chat is `9f_help_support`, the shared rate
   counters are `9h_rate_counters`, membership fees are `9i_membership_fees`, the SMS ceiling is
-  `9j_sms_daily_ceiling`, errands are `9k_errands` (`9g_` is unused: it was held for the owner
-  console's branch, which landed after `9h` and so took `9i`); name the next `9l_…`, `9m_…`.
+  `9j_sms_daily_ceiling`, errands are `9k_errands`, cancelling an order is `9l_cancel_order` (`9g_` is unused: it was held for the owner
+  console's branch, which landed after `9h` and so took `9i`); name the next `9m_…`, `9n_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -498,7 +502,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0018). Threat model: 115
+- Decisions are in `docs/adr/` (0001 to 0018). Threat model: 116
   rows DONE, 5 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).

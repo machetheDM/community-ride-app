@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { recordAuditStrict } from "@ride/db";
 import { canTransitionOrder, type OrderStatus } from "@ride/db/lifecycle";
-import { deliveryJobPush, pushTokensOfRidersNear } from "@ride/db/dispatch";
+import { alertOrderStep, cancelOrder } from "@ride/db/order-moves";
 import { issueOtp, maskPhone, normaliseSaMobile, smsTransportFromEnv, SmsSendError, verifyOtp } from "@ride/db/otp";
 import { signOutEverywhere as signOutEverywhereInDb } from "@ride/db/refresh";
 import { prisma } from "./prisma";
@@ -21,13 +21,6 @@ import { sendPushToMany, sendPushToUser } from "./notifications";
  * re-checks the session, the role and ownership itself, and treats its arguments
  * as untrusted input.
  */
-
-const STATUS_MESSAGES: Record<string, { title: string; body: string }> = {
-  CONFIRMED:        { title: "Order Confirmed ✅", body: "Your order has been confirmed by the store." },
-  PREPARING:        { title: "Being Prepared 👨‍🍳", body: "The store is preparing your order." },
-  READY_FOR_PICKUP: { title: "Ready for Pickup 📦", body: "Your order is ready and waiting for a rider." },
-  CANCELLED:        { title: "Order Cancelled", body: "Sorry, the store was unable to accept your order." },
-};
 
 // ── Sign-in ─────────────────────────────────────────────────────────────────
 
@@ -186,15 +179,7 @@ export async function updateOrderStatus(orderId: unknown, status: unknown): Prom
   // errand's delivery order, which moves only with its rider (ADR 0017).
   const order = await prisma.order.findFirst({
     where: { ...ownOrders(session.merchantId), id: orderId },
-    select: {
-      id: true,
-      status: true,
-      customerId: true,
-      deliveryFee: true,
-      customer: { select: { pushToken: true } },
-      store: { select: { name: true, lat: true, lng: true } },
-      delivery: { select: { id: true, status: true } },
-    },
+    select: { id: true, status: true },
   });
   if (!order) return { error: "Order not found" };
 
@@ -212,17 +197,22 @@ export async function updateOrderStatus(orderId: unknown, status: unknown): Prom
     // Conditional on the status just read (AGENTS.md rule 7): if a rider or a
     // second tab moved the order in between, this changes nothing rather than
     // overwriting their change with a decision made on stale data.
-    const { count } = await tx.order.updateMany({
-      where: { id: order.id, status: order.status },
-      data: {
-        status,
-        ...(status === "CONFIRMED" ? { confirmedAt: now } : {}),
-        ...(status === "PREPARING" ? { preparedAt: now } : {}),
-        ...(status === "READY_FOR_PICKUP" ? { readyAt: now } : {}),
-        ...(status === "CANCELLED" ? { cancelledAt: now, cancelledBy: "MERCHANT" } : {}),
-      },
-    });
-    if (count === 0) return false;
+    // A cancel also returns the stock and frees a rider who had taken the job.
+    const moved =
+      status === "CANCELLED"
+        ? await cancelOrder(tx, { id: order.id, from: order.status as OrderStatus, by: "MERCHANT" })
+        : (
+            await tx.order.updateMany({
+              where: { id: order.id, status: order.status },
+              data: {
+                status,
+                ...(status === "CONFIRMED" ? { confirmedAt: now } : {}),
+                ...(status === "PREPARING" ? { preparedAt: now } : {}),
+                ...(status === "READY_FOR_PICKUP" ? { readyAt: now } : {}),
+              },
+            })
+          ).count === 1;
+    if (!moved) return false;
     // In the same transaction: a status change with no record of who made it
     // does not commit.
     await recordAuditStrict(tx, {
@@ -238,25 +228,11 @@ export async function updateOrderStatus(orderId: unknown, status: unknown): Prom
   });
   if (!changed) return { error: "This order changed while you were looking at it. Refresh and try again." };
 
-  const msg = STATUS_MESSAGES[status];
-  if (msg && order.customer.pushToken) {
-    await sendPushToUser(order.customer.pushToken, msg.title, msg.body, { orderId: order.id, screen: "orders" });
-  }
-
-  // The store has said yes: tell the nearby riders who could take the job, the
-  // same push the API sends (packages/db/src/dispatch.ts). Store and fee only.
-  if (status === "CONFIRMED" && order.delivery?.status === "PENDING") {
-    try {
-      const tokens = await pushTokensOfRidersNear(prisma, order.store, { excludeUserId: order.customerId });
-      if (tokens.length > 0) {
-        const job = deliveryJobPush({ storeName: order.store.name, deliveryFee: order.deliveryFee });
-        await sendPushToMany(tokens, job.title, job.body, { deliveryId: order.delivery.id, screen: "deliveries" });
-      }
-    } catch (error) {
-      // The order is confirmed; a failed push must not tell the merchant otherwise.
-      console.warn("[portal] rider push failed", { orderId: order.id, error: error instanceof Error ? error.message : String(error) });
-    }
-  }
+  // The customer, nearby riders for a new job, and the rider who holds it: the API's own rules.
+  await alertOrderStep(prisma, { toUser: sendPushToUser, toMany: sendPushToMany }, order.id, status, "MERCHANT", (error) =>
+    // The order has moved; a failed push must not tell the merchant otherwise.
+    console.warn("[portal] order alert failed", { orderId: order.id, error })
+  );
 
   revalidatePath("/dashboard/orders");
   revalidatePath("/dashboard");

@@ -10,6 +10,7 @@ import { counterSchema, parseBody } from "@/lib/validate";
 import { haversineKm } from "@/lib/geo";
 import { logger } from "@/lib/logger";
 import { sendPushToUser } from "@/lib/notifications";
+import { tripAlert } from "@ride/db/step-alerts";
 import {
   counterExpiry,
   lapseCounterIfExpired,
@@ -131,10 +132,11 @@ async function askPassengers(requestIds: string[], pricePerSeat: number): Promis
       select: { customer: { select: { pushToken: true } }, event: { select: { title: true } } },
     });
     for (const r of asked) {
+      const said = tripAlert.countered(r.event.title, pricePerSeat);
       await sendPushToUser(
         r.customer.pushToken,
-        "An operator made a counter-offer",
-        `R${pricePerSeat} a seat to ${r.event.title}. Answer within 30 minutes in My trips.`,
+        said.title,
+        said.body,
         { screen: "my-trips" }
       );
     }

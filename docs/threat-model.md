@@ -3,7 +3,7 @@
 **Date:** 4 November 2026 · **Commit audited:** `4fe55a7` (`main`) · **Owner:** the repository owner (`machetheDM`)
 
 **Status, updated 22 December 2026 for the shopper and pharmacy errands (ER-1 to ER-14, backlog R9 and R10, ADR 0017: done in code) and, 21 December 2026, for calls and phone numbers on screen (CA-1 to CA-7, backlog R11, ADR 0018); before that, 19 December 2026 for the SMS gateway (AU-9, gaps item 23: done in code) and the owner's console (OC-1 to OC-5, backlog R6, ADR 0015); before that, 18 December 2026 for product photos (UP-1 to UP-6, backlog R3); before that, 9 December 2026 for the portal's CSP nonces (IN-11), one database identity per workload (IN-4), keyless FCM (PU-2), trip reports (PL-4), mobile token refresh (AU-4), the Facebook post draft (4.7) and Phase 5 (written, not applied):**
-115 rows DONE, 5 OPEN (RD-13 reduced but not closed; AI-5, AI-6,
+116 rows DONE, 5 OPEN (RD-13 reduced but not closed; AI-5, AI-6,
 AI-8 and SC-5), 7 PLANNED (PL-10, and CA-2 to CA-7 for calls that are not built). Row AU-9, SMS pumping across many numbers, was added on 19 December 2026
 with ADR 0016. Rows MK-1 to MK-4 were added on 18 December 2026 for reminders and
 suggestions (backlog R5), and SC-1 to SC-5 the same day for the support chat (ADR 0013). Rows IN-14 and IN-15 were added for Phase 5; GT-1, GT-2 and
@@ -206,6 +206,7 @@ consumption). "Hole n" is the row in PLAN.md §2. Paths under `app/api/` are in 
 | DL-5 | Tracking | I | A customer follows the rider before pickup or after the job, or learns where an off-duty rider lives | API3 | `presentOrder`; `app/api/riders/me/route.ts` | Position shown only between pickup and handover; stored only while online and approved; going offline clears it; no position history kept | DONE (`132f6d2`) |
 | DL-6 | Complexes | T, R | An admin quietly changes what a complex's customers pay, or moves a store between complexes | API5 | `apps/merchant-portal/src/lib/actions.ts` (`createComplex`, `setStoreComplex`) | ADMIN only; validated on the server; audited in the same transaction with the before and after | DONE (`a31e3c7`) |
 | DL-7 | Dispatch | D | Riders are not told about new jobs and orders go cold, because the list is polled | API6 | `packages/db/src/dispatch.ts`; the order status route and the portal action | A push to nearby riders who could take the job when a store confirms an order: store and fee only, riders who are offline, far or busy left out | DONE (`417401c`) |
+| DL-8 | Dispatch | D | A store cancels orders riders have already taken, and each rider is left holding a delivery that can never end, refused every other job | API6 | `ride.cancel_order` (migration `9l_cancel_order`); `packages/db/src/order-moves.ts` | One database function cancels the order, returns its stock and ends the delivery, from the API and the portal alike; the rider is told; the portal's role still cannot write a delivery; tested with a cancel and an accept at once | DONE (22 December 2026) |
 
 ### 5.4 Portal and admin
 

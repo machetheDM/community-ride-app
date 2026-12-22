@@ -17,6 +17,7 @@ import { AuthorizationError, NotFoundError } from "@/lib/errors";
 import { haversineKm } from "@/lib/geo";
 import { logger } from "@/lib/logger";
 import { sendPushToUser } from "@/lib/notifications";
+import { tripAlert } from "@ride/db/step-alerts";
 import { prisma } from "@/lib/prisma";
 import { firstName } from "@/lib/policy";
 
@@ -531,24 +532,56 @@ export async function loadSharedTrip(token: string, now: Date = new Date()) {
 
 // ─── Notifications ────────────────────────────────────────────
 
-/** Tells each booked passenger their trip has an operator. */
-export async function notifyPassengers(groupTripId: string): Promise<void> {
+/** Tells each passenger their trip has an operator, or that it is over. */
+export async function notifyPassengers(groupTripId: string, step: "BOOKED" | "COMPLETED" = "BOOKED"): Promise<void> {
   try {
     const riders = await prisma.tripRequest.findMany({
-      where: { groupTripId, status: "BOOKED" },
+      where: { groupTripId, status: step },
       select: { customer: { select: { pushToken: true } }, event: { select: { title: true } } },
     });
     for (const r of riders) {
-      await sendPushToUser(
-        r.customer.pushToken,
-        "Your event trip is booked 🚐",
-        `An operator has taken your trip to ${r.event.title}. Open My trips for the vehicle and your boarding code.`,
-        { screen: "my-trips" }
-      );
+      const said = step === "BOOKED" ? tripAlert.booked(r.event.title) : tripAlert.completed(r.event.title);
+      await sendPushToUser(r.customer.pushToken, said.title, said.body, { screen: "my-trips" });
     }
   } catch (error) {
-    logger.warn("[group-trips] booking notification failed", {
+    logger.warn("[group-trips] passenger notification failed", {
       groupTripId,
+      step,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/**
+ * Tells the operator what passengers did: took their counter-offer, all refused it, or left a
+ * trip already booked. Seats only, never who (they see first names in the app).
+ */
+export async function notifyOperator(groupTripId: string, step: "COUNTER_TAKEN" | "COUNTER_REFUSED" | "SEATS_CHANGED"): Promise<void> {
+  try {
+    const trip = await prisma.groupTrip.findUnique({
+      where: { id: groupTripId },
+      select: { driverId: true, counterDriverId: true, event: { select: { title: true } } },
+    });
+    const driverId = step === "SEATS_CHANGED" ? trip?.driverId : trip?.counterDriverId;
+    if (!trip || !driverId) return;
+    const driver = await prisma.driver.findUnique({ where: { id: driverId }, select: { user: { select: { pushToken: true } } } });
+    const riding = await prisma.tripRequest.aggregate({
+      where: { groupTripId, status: { in: ["BOOKED", "BOARDED"] } },
+      _sum: { seats: true },
+    });
+    const seats = riding._sum.seats ?? 0;
+    const event = trip.event.title;
+    const said =
+      step === "COUNTER_TAKEN"
+        ? tripAlert.counterTaken(event, seats)
+        : step === "COUNTER_REFUSED"
+          ? tripAlert.counterRefused(event)
+          : tripAlert.seatsChanged(event, seats);
+    await sendPushToUser(driver?.user.pushToken, said.title, said.body, { groupTripId, screen: "events" });
+  } catch (error) {
+    logger.warn("[group-trips] operator notification failed", {
+      groupTripId,
+      step,
       error: error instanceof Error ? error.message : String(error),
     });
   }

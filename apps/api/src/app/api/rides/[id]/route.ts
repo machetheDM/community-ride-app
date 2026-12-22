@@ -20,15 +20,8 @@ import { emitTripEvent } from "@/lib/analytics";
 import { logger } from "@/lib/logger";
 import { amountDue, loadPricingPolicy, passengersRefusal } from "@/lib/fare";
 import { pauseRefusal } from "@/lib/group-trips";
+import { RIDE_LOST, rideAlert } from "@ride/db/step-alerts";
 import { feeOn, seatsOf } from "@ride/db/trips";
-
-const RIDE_STATUS_MESSAGES: Record<string, { title: string; body: string }> = {
-  ACCEPTED:       { title: "Driver found! 🚗", body: "A driver accepted your ride and is on the way." },
-  DRIVER_ARRIVED: { title: "Your driver has arrived 📍", body: "Your driver is waiting at the pickup point." },
-  IN_PROGRESS:    { title: "Trip started 🛣️", body: "Enjoy your ride!" },
-  COMPLETED:      { title: "Trip completed ✅", body: "Thanks for riding with Kasi Move!" },
-  CANCELLED:      { title: "Ride cancelled", body: "Your ride has been cancelled." },
-};
 
 /** Audit verb for each target status, used before the move is known to be valid. */
 const VERB: Record<RideStatus, string> = {
@@ -271,8 +264,8 @@ async function afterTransition(
   try {
     if (ride.status === "COMPLETED" || ride.status === "CANCELLED") emitTripEvent(ride);
 
-    const msg = RIDE_STATUS_MESSAGES[ride.status];
-    if (msg && actor !== "CUSTOMER") {
+    if (ride.status !== "REQUESTED" && actor !== "CUSTOMER") {
+      const msg = rideAlert(ride.status, actor);
       const customer = await prisma.user.findUnique({ where: { id: ride.customerId }, select: { pushToken: true } });
       // A ride for two or more says what they will pay as soon as it is accepted,
       // discount included (R1): the owner asked that the requester see it then.
@@ -289,7 +282,7 @@ async function afterTransition(
         where: { id: driverId },
         select: { user: { select: { pushToken: true } } },
       });
-      await sendPushToUser(driver?.user.pushToken, "Ride cancelled", "The trip you accepted has been cancelled.", {
+      await sendPushToUser(driver?.user.pushToken, RIDE_LOST.title, RIDE_LOST.body, {
         rideId: ride.id,
         screen: "ride",
       });

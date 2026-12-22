@@ -11,6 +11,9 @@ import { POST as checkIn } from "@/app/api/group-trips/[id]/check-in/route";
 import { POST as complete } from "@/app/api/group-trips/[id]/complete/route";
 import { GET as share } from "@/app/api/trips/share/[token]/route";
 import { GET as statement } from "@/app/api/operators/me/statement/route";
+import { alertEventCancelled, eventGoers } from "@ride/db/event-alerts";
+import { sendPushToMany, sendPushToUser } from "@/lib/notifications";
+import { sentPushes } from "./fakes/notifications";
 import {
   auditRows,
   call,
@@ -245,6 +248,57 @@ describe("PLAN.md 3.6: accepting and countering", () => {
     expect((await prisma.tripRequest.findUniqueOrThrow({ where: { id: requestIds[0] } })).status).toBe("DECLINED");
     expect((await prisma.tripRequest.findUniqueOrThrow({ where: { id: requestIds[1] } })).status).toBe("BOOKED");
     expect((await prisma.groupTrip.findUniqueOrThrow({ where: { id: tripIds[0] as string } })).status).toBe("BOOKED");
+  });
+
+  it("tells the operator when passengers take their counter, refuse it, or leave a booked trip", async () => {
+    const operator = await createOperator();
+    const token = `ExponentPushToken[operator-${Date.now()}]`;
+    await prisma.user.update({ where: { id: operator.userId }, data: { pushToken: token } });
+    const heard = () => sentPushes.filter((p) => p.tokens.includes(token)).map((p) => p.title);
+    const until = async (count: number) => {
+      for (let i = 0; i < 40 && heard().length < count; i++) await new Promise((r) => setTimeout(r, 25));
+    };
+
+    const refused = await eventWithRequests([{ seats: 2, price: 30 }]);
+    await operatorCall(counter, refused.tripIds[0] as string, operator, { pricePerSeat: 50 });
+    await call(respond, request("POST", "/x", { user: refused.passengers[0], body: { accept: false } }), { id: refused.requestIds[0] });
+    await until(1);
+    expect(heard()).toEqual(["Your offer was not taken"]);
+
+    const taken = await eventWithRequests([
+      { seats: 2, price: 30 },
+      { seats: 1, price: 60 },
+    ]);
+    await operatorCall(counter, taken.tripIds[0] as string, operator, { pricePerSeat: 50 });
+    await call(respond, request("POST", "/x", { user: taken.passengers[0], body: { accept: true } }), { id: taken.requestIds[0] });
+    await until(2);
+    expect(heard()[1]).toBe("Your offer was accepted");
+    expect(sentPushes.filter((p) => p.tokens.includes(token))[1].body).toContain("3 seats");
+
+    await call(cancelRequest, request("POST", "/x", { user: taken.passengers[1] }), { id: taken.requestIds[1] });
+    await until(3);
+    expect(heard()[2]).toBe("A passenger cancelled");
+    expect(sentPushes.filter((p) => p.tokens.includes(token))[2].body).toContain("2 seats booked");
+  });
+
+  it("finds everyone who must hear that an event is off, as the portal's role", async () => {
+    const trip = await eventWithRequests([{ seats: 2, price: 40 }]);
+    const operator = await createOperator();
+    const [passengerToken, operatorToken] = [`ExponentPushToken[goer-${Date.now()}]`, `ExponentPushToken[op-${Date.now()}]`];
+    await prisma.user.update({ where: { id: trip.passengers[0].userId }, data: { pushToken: passengerToken } });
+    await prisma.user.update({ where: { id: operator.userId }, data: { pushToken: operatorToken } });
+    expect((await operatorCall(accept, trip.tripIds[0] as string, operator)).status).toBe(200);
+    const { eventId } = await prisma.groupTrip.findUniqueOrThrow({ where: { id: trip.tripIds[0] as string } });
+
+    const goers = await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe("SET LOCAL ROLE ride_portal");
+      return eventGoers(tx, eventId);
+    });
+    expect(goers).toMatchObject({ passengers: [passengerToken], operators: [operatorToken] });
+
+    await alertEventCancelled({ toUser: sendPushToUser, toMany: sendPushToMany }, goers);
+    const told = sentPushes.filter((p) => p.title === "Event cancelled").flatMap((p) => p.tokens);
+    expect(told).toEqual([passengerToken, operatorToken]);
   });
 
   it("refuses a counter at or under what passengers offered, and a second counter while one is held", async () => {

@@ -1,3 +1,4 @@
+import { driverNearAlert } from "@ride/db/step-alerts";
 import { prisma } from "@/lib/prisma";
 import { getMapsConfig, isMapsConfigured, maps } from "@/lib/maps";
 import { sendPushToUser } from "@/lib/notifications";
@@ -142,10 +143,11 @@ export async function maybeNotifyArrival(
     if (arrivalNotifiedRides.size >= MAX_NOTIFIED) sweep(now);
     arrivalNotifiedRides.set(ride.id, now);
 
+    const said = driverNearAlert(eta.durationMinutes);
     await sendPushToUser(
       ride.customer.pushToken,
-      "Your driver is arriving 📍",
-      `About ${eta.durationMinutes} minute${eta.durationMinutes === 1 ? "" : "s"} away. Please head to the pickup point.`,
+      said.title,
+      said.body,
       { rideId: ride.id, screen: "ride" }
     );
   } catch (error) {
