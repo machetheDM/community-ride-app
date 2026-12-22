@@ -13,7 +13,7 @@ export const GET = withErrorHandler(async (_req: NextRequest, ctx) => {
   const { id } = await ctx.params;
 
   const store = await prisma.store.findFirst({
-    where: { id, isApproved: true },
+    where: { id, isApproved: true, isPharmacy: false },
     select: storeDetailSelect,
   });
   if (!store) throw new NotFoundError("Store");

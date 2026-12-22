@@ -47,7 +47,8 @@ export function useNotifications(token: string | null) {
 
     responseListener.current = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data as Record<string, string>;
-      if (data?.screen === "orders") router.push("/(tabs)/orders" as never);
+      if (data?.screen === "errand" && data.errandId) router.push({ pathname: "/errand/[id]", params: { id: data.errandId } });
+      else if (data?.screen === "orders") router.push("/(tabs)/orders" as never);
       else if (data?.orderId) router.push("/(tabs)/orders" as never);
       else if (data?.rideId) router.push({ pathname: "/ride/[id]", params: { id: data.rideId } });
     });

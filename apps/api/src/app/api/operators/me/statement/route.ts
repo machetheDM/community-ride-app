@@ -8,13 +8,13 @@ import { withErrorHandler } from "@/lib/handler";
 
 /**
  * An operator's fee statement (PLAN.md 3.8): every ledger row, newest first, and
- * what they owe, derived from all of them. Drivers and scooter riders both owe
- * fees, so both may read their own. Since R6 it also says what is left of the
+ * what they owe, derived from all of them. Drivers, scooter riders and Errand
+ * Agents all owe fees, so each may read their own. Since R6 it also says what is left of the
  * joining fee (which keeps a member offline until paid) and of administration
  * fees (which count towards the limit, like trip fees).
  */
 export const GET = withErrorHandler(async (req: NextRequest) => {
-  const user = await requireActiveUser(req, "DRIVER", "RIDER");
+  const user = await requireActiveUser(req, "DRIVER", "RIDER", "ERRAND_AGENT");
   const rows = await prisma.ledgerEntry.findMany({
     where: { operatorUserId: user.userId },
     select: { id: true, kind: true, amount: true, sourceType: true, sourceId: true, note: true, createdAt: true },

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { feeOn } from "@ride/db/trips";
+import { ourErrandShareCents, rands, toCents } from "@ride/db/errands";
 import { loadPricingPolicy } from "@/lib/fare";
 import { recordAudit, recordAuditStrict } from "@ride/db";
 import {
@@ -19,6 +20,7 @@ import { checkHandoverCode, HANDOVER_MAX_ATTEMPTS } from "@/lib/delivery";
 import { deliverySelect } from "@/lib/views";
 import { sendPushToUser } from "@/lib/notifications";
 import { emitOrderEvent } from "@/lib/analytics";
+import { alertErrand } from "@/lib/errand-alerts";
 import { logger } from "@/lib/logger";
 
 /**
@@ -121,15 +123,40 @@ async function transition(
   const orderStep = ORDER_STATUS_FOR_DELIVERY[to];
   const now = new Date();
   // Our share of the delivery fee the rider collects, owed by the rider (PLAN.md 3.8).
-  const fee =
+  const delivered =
     to === "DELIVERED"
-      ? feeOn(
-          Number((await prisma.order.findUniqueOrThrow({ where: { id: current.orderId }, select: { deliveryFee: true } })).deliveryFee),
-          (await loadPricingPolicy()).platformFeePercent
-        )
-      : 0;
+      ? await prisma.order.findUniqueOrThrow({
+          where: { id: current.orderId },
+          select: {
+            deliveryFee: true,
+            errand: { select: { id: true, kind: true, payeeUserId: true, shopperFee: true, serviceFee: true } },
+          },
+        })
+      : null;
+  const platformFeePercent = delivered ? (await loadPricingPolicy()).platformFeePercent : 0;
+  const fee = delivered ? feeOn(Number(delivered.deliveryFee), platformFeePercent) : 0;
+  // An errand's delivery (ADR 0017): our share of the shopping fee, or of the pharmacy's
+  // service fee, is owed by the payee once the goods reach the door.
+  const errand = delivered?.errand ?? null;
+  const errandShare = errand
+    ? ourErrandShareCents(
+        errand.kind,
+        { shopperFeeCents: toCents(errand.shopperFee), serviceFeeCents: toCents(errand.serviceFee) },
+        platformFeePercent
+      )
+    : 0;
 
   const delivery = await prisma.$transaction(async (tx) => {
+    // The errand first, then the delivery, then the order: the order an admin's close takes them
+    // in (`closeErrand`), so the two cannot deadlock.
+    if (errand) {
+      const done = await tx.errand.updateMany({
+        where: { id: errand.id, status: "PACKED" },
+        data: { status: "DELIVERED", deliveredAt: now },
+      });
+      if (done.count !== 1) throw new ConflictError("This errand is no longer waiting for delivery");
+    }
+
     const written = await tx.delivery.updateMany({
       where: { id, status: current.status, riderId },
       data: {
@@ -145,6 +172,12 @@ async function transition(
     if (fee > 0) {
       await tx.ledgerEntry.create({
         data: { operatorUserId: viewer.userId, kind: "FEE_DUE", amount: fee.toFixed(2), sourceType: "DELIVERY", sourceId: id },
+      });
+    }
+
+    if (errand?.payeeUserId && errandShare > 0) {
+      await tx.ledgerEntry.create({
+        data: { operatorUserId: errand.payeeUserId, kind: "FEE_DUE", amount: rands(errandShare), sourceType: "ERRAND", sourceId: errand.id },
       });
     }
 
@@ -262,6 +295,7 @@ async function afterTransition(orderId: string, status: DeliveryStatus, riderId:
         createdAt: true,
         deliveredAt: true,
         cancelledAt: true,
+        errandId: true,
         store: { select: { name: true } },
         customer: { select: { pushToken: true } },
         _count: { select: { items: true } },
@@ -269,13 +303,18 @@ async function afterTransition(orderId: string, status: DeliveryStatus, riderId:
     });
     if (!order) return;
 
-    if (status === "DELIVERED") {
+    // An errand's delivery is not a store's sale, and an order collected at the pharmacy says
+    // something about a person's health: no order event goes to analytics (ER-5).
+    if (order.errandId) {
+      if (status === "DELIVERED") return await alertErrand(order.errandId, "DELIVERED");
+      if (status === "FAILED") return await alertErrand(order.errandId, "DELIVERY_FAILED");
+    } else if (status === "DELIVERED") {
       emitOrderEvent({ ...order, storeName: order.store.name, itemCount: order._count.items, riderId });
     }
 
     const msg = DELIVERY_MESSAGES[status];
     if (msg) {
-      await sendPushToUser(order.customer.pushToken, msg.title, msg.body, { orderId, screen: "orders" });
+      await sendPushToUser(order.customer.pushToken, msg.title, msg.body, order.errandId ? { errandId: order.errandId, screen: "errand" } : { orderId, screen: "orders" });
     }
   } catch (error) {
     logger.warn("[deliveries] post-transition notification failed", {

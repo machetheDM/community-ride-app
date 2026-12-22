@@ -38,6 +38,7 @@ const REGISTER_FIELDS: FieldSpec[] = [
     options: [
       { value: "DRIVER", label: "Driver or minibus operator" },
       { value: "RIDER", label: "Scooter rider" },
+      { value: "ERRAND_AGENT", label: "Errand Agent (no vehicle)" },
     ],
   },
   { name: "name", label: "Name", required: true, placeholder: "As customers will see it" },
@@ -48,14 +49,13 @@ const REGISTER_FIELDS: FieldSpec[] = [
     name: "vehicleType",
     label: "Vehicle",
     type: "select",
-    required: true,
     options: VEHICLE_TYPES.map((t) => ({ value: t, label: VEHICLE_LABELS[t] })),
   },
-  { name: "make", label: "Make", required: true, placeholder: "Toyota" },
-  { name: "model", label: "Model", required: true, placeholder: "Quantum" },
-  { name: "year", label: "Year", type: "number", required: true, placeholder: "2019" },
-  { name: "color", label: "Colour", required: true, placeholder: "White" },
-  { name: "licensePlate", label: "Number plate", required: true, placeholder: "ND 123-456" },
+  { name: "make", label: "Make (not for an Errand Agent)", placeholder: "Toyota" },
+  { name: "model", label: "Model", placeholder: "Quantum" },
+  { name: "year", label: "Year", type: "number", placeholder: "2019" },
+  { name: "color", label: "Colour", placeholder: "White" },
+  { name: "licensePlate", label: "Number plate", placeholder: "ND 123-456" },
   { name: "seats", label: "Passenger seats", type: "number", hint: "Leave empty for the vehicle type's usual count." },
   ...DOCUMENT_KINDS.flatMap((kind): FieldSpec[] => [
     { name: `doc_${kind}`, label: `${DOCUMENT_LABELS[kind]} number`, hint: "Drivers. Only from the original document in your hand." },
@@ -75,7 +75,7 @@ export default async function MembersPage() {
   const offer = await currentOffer(now);
 
   const users = await prisma.user.findMany({
-    where: { role: { in: ["DRIVER", "RIDER"] } },
+    where: { role: { in: ["DRIVER", "RIDER", "ERRAND_AGENT"] } },
     orderBy: { createdAt: "desc" },
     take: 300,
     select: {
@@ -157,7 +157,7 @@ export default async function MembersPage() {
                 <div>
                   <p className="text-ink font-semibold">{m.name}</p>
                   <p className="text-muted text-xs">
-                    {m.role === "DRIVER" ? "Driver" : "Scooter rider"} · registered {saDate(m.createdAt)}
+                    {m.role === "DRIVER" ? "Driver" : m.role === "ERRAND_AGENT" ? "Errand Agent" : "Scooter rider"} · registered {saDate(m.createdAt)}
                     {m.profile?.idNumberLast4 ? ` · ID ••• ${m.profile.idNumberLast4}` : ""}
                   </p>
                   <p className="text-sm text-ink-2 mt-2">
@@ -201,7 +201,7 @@ export default async function MembersPage() {
               <div>
                 <p className="text-ink font-semibold">{m.name}</p>
                 <p className="text-muted text-xs">
-                  {m.role === "DRIVER" ? "Driver" : "Scooter rider"}
+                  {m.role === "DRIVER" ? "Driver" : m.role === "ERRAND_AGENT" ? "Errand Agent" : "Scooter rider"}
                   {m.membership
                     ? m.membership.grandfathered
                       ? " · grandfathered, no joining fee"

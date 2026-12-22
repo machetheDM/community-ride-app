@@ -624,7 +624,7 @@ const storePublicFields = {
   rating: true,
   // Read to work out what the customer will pay; presentStore returns the fee
   // that applies and the complex's name and radius, not the raw row.
-  complex: { select: { name: true, deliveryFee: true, deliveryRadiusKm: true, isActive: true } },
+  complex: { select: { id: true, name: true, deliveryFee: true, deliveryRadiusKm: true, isActive: true } },
   _count: { select: { products: true, orders: true } },
 } satisfies Prisma.StoreSelect;
 
@@ -638,7 +638,7 @@ type StoreFee = Prisma.Decimal | string | number;
 export function presentStore<
   T extends {
     deliveryFee: StoreFee;
-    complex: { name: string; deliveryFee: StoreFee; deliveryRadiusKm: number; isActive: boolean } | null;
+    complex: { id?: string; name: string; deliveryFee: StoreFee; deliveryRadiusKm: number; isActive: boolean } | null;
   },
 >(store: T) {
   const { complex, ...rest } = store;
@@ -646,7 +646,8 @@ export function presentStore<
   return {
     ...rest,
     deliveryFee: active ? active.deliveryFee : store.deliveryFee,
-    complex: active ? { name: active.name, deliveryRadiusKm: active.deliveryRadiusKm } : null,
+    // The id lets the app build one shopping list across a complex's stores (R9).
+    complex: active ? { id: active.id ?? null, name: active.name, deliveryRadiusKm: active.deliveryRadiusKm } : null,
   };
 }
 
