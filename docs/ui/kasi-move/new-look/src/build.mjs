@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { LOGOS, A, icon, markOnly, wordmark, layers, unique } from "./logos.mjs";
-import { welcome, home, store, details, field, road, word } from "./screens.mjs";
+import { welcome, home, store, details, live, field, road, word } from "./screens.mjs";
 import { IMAGES, STYLE, full } from "./images.mjs";
 const at = (p) => new URL(p, import.meta.url), b64 = (p) => readFileSync(at(p)).toString("base64");
 const root = "../../../../../";
@@ -35,7 +35,7 @@ const RULES = [
   ["No yellow in the app’s colours.", "Add the pamphlets’ yellow <b>#F5C400</b> and a pale version <b>#FFF3C4</b> to theme.ts, in both apps’ copies.", "The pamphlets already use it; the app does not."],
   ["No gradients.", "Allow one: soft light on the yellow field, on the splash, welcome and home only. The logo artwork may shade too. Everywhere else the check still fails a gradient.", "A cut-out photo looks pasted on without some light behind it."],
   ["Vehicle pictures are our own drawings, never photographs.", "Allow the pictures you approve from the list, on the welcome screen, banners, tiles and the booking screen’s vehicle types.", "These are the drawn images you asked to replace."],
-  ["Motion is 120 to 320 ms.", "Allow the splash alone to run for up to 1.3 s while the app loads.", "Only at start-up, and it speeds up the moment the app is ready."],
+  ["Motion is 120 to 320 ms, on one curve.", "Allow three longer ones: the splash (up to 1.3 s, while the app loads), a card opening into its page (400 ms) and an item flying to the basket (480 ms). Things you drag settle on the spring the app already has.", "They travel further than the rest, so 320 ms looks like a jump. None of them delays a tap."],
 ];
 
 const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kasi Move: new look samples</title><style>
@@ -43,7 +43,7 @@ const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta n
 @font-face{font-family:Ion;src:url(data:font/woff2;base64,${b64("ionicons-subset.woff2")}) format("woff2")}
 ${readFileSync(at("style.css"), "utf8")}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="sunfield" gradientUnits="userSpaceOnUse" cx="225" cy="300" r="420"><stop offset="0" stop-color="#ffdc4d"/><stop offset=".6" stop-color="#f5c400"/><stop offset="1" stop-color="#eab700"/></radialGradient></defs></svg>
-<header class="top"><div class="wrap"><h1>A new first impression for Kasi Move</h1><p>Samples for the customer app: three logos, a moving splash, four screens and the pictures they need. Nothing in the app has changed yet. It waits for your three answers at the bottom.</p><ol><li><a href="#logo">Logo</a></li><li><a href="#splash">Splash</a></li><li><a href="#screens">Screens</a></li><li><a href="#pictures">Pictures</a></li><li><a href="#answers">Your answers</a></li></ol></div></header>
+<header class="top"><div class="wrap"><h1>A new first impression for Kasi Move</h1><p>Samples for the customer app: three logos, a moving splash, a phone you can use, four screens and the pictures they need. Nothing in the app has changed yet. It waits for your three answers at the bottom.</p><ol><li><a href="#logo">Logo</a></li><li><a href="#splash">Splash</a></li><li><a href="#motion">Motion</a></li><li><a href="#screens">Screens</a></li><li><a href="#pictures">Pictures</a></li><li><a href="#answers">Your answers</a></li></ol></div></header>
 
 <section class="part pale" id="logo"><div class="wrap"><h2>Three logo directions</h2><p class="lead">Each is shown large, at real launcher sizes, beside the name on light and dark, and in one colour for printing, stamps and Android’s themed icons.</p><div class="logos">${LOGOS.map(card).join("")}</div>
 <div class="launch"><div class="d">${launch("d", 512)}</div><div class="l">${launch("l", 235)}</div></div><p class="lead">On a phone’s home screen, with round and squared launchers.</p></div></section>
@@ -55,7 +55,13 @@ ${readFileSync(at("style.css"), "utf8")}</style></head><body>
 <h3>What only a real build can show</h3><ul><li>The still splash the phone draws before our code runs, and whether the hand-over has a flash.</li><li>Android 12 and later put their own circle around that still logo.</li><li>The launcher icon itself. Expo Go shows its own icon and loading screen first, so there you will see only our moving part.</li></ul></div></div></div></section>
 <template id="splash-tpl">${splash}</template>
 
-<section class="part grey" id="screens" style="padding-top:0"><div class="wrap"><h2>Four screens at phone size</h2><p class="lead">You can scroll and press these. A numbered dashed box is a picture still to be made. A green box is the store’s own photo. Press any box to try a picture from your computer in it; it stays on this page.</p>
+<section class="part yellow" id="motion"><div class="wrap"><h2>How it feels in use</h2><p class="lead">This is one working phone. Use it with your mouse or finger: change tabs, open Mama’s Kitchen, open a meal, add it, swipe its photos, pull the page down. Or press a button and watch.</p>
+<div class="row">${phone(live(), "live")}<div class="ctl"><div class="demos">${[["tabs", "Moving between tabs"], ["open", "A card opens into its page"], ["add", "Adding to the basket"], ["step", "More and less"], ["press", "Pressing cards and buttons"], ["list", "A list arriving"], ["pull", "Pull to refresh"], ["swipe", "Swiping photos"]].map(([k, t]) => `<button class="b" data-demo="${k}">${t}</button>`).join("")}</div>
+<div class="read" id="live-read" role="status">Press something.</div><div class="btns"><button class="b alt" id="t-slow" aria-pressed="false">Slow it down</button><button class="b alt" id="t-still" aria-pressed="false">Reduce motion</button></div>
+<h3>The rules it follows</h3><ul><li>A tap answers at once. The basket has counted the item before its photo starts to fly.</li><li>Things you drag stay under your finger.</li><li>Only position, size and fading move, which is what cheap phones do well.</li><li>With “reduce motion” on, everything still changes, but nothing travels.</li></ul>
+<h3>What this cannot prove</h3><p>A computer browser is far faster than a phone. Whether it feels smooth on your Redmi can only be judged on the Redmi, after it is built. Ride booking and order tracking get the same motion in that build.</p></div></div></div></section>
+
+<section class="part grey" id="screens"><div class="wrap"><h2>Four screens at phone size</h2><p class="lead">You can scroll and press these. A numbered dashed box is a picture still to be made. A green box is the store’s own photo. Press any box to try a picture from your computer in it; it stays on this page.</p>
 <div class="phones"><div>${phone(welcome())}${cap("Welcome and sign-in", "Your number goes straight in here, so signing in is one screen shorter. There is one button because the app has one way in: the same code signs up and signs in. Press the number field to see it make room for the keyboard.")}</div>
 <div>${phone(home())}${cap("Home", "Rides stay first: “Where to?” and your current location. Swipe the banners; the kota breaks out of its card. The tab bar is a road and your tab is the stop on it: press one. “Popular now” needs a small server change to send each product’s photo.")}</div>
 <div>${phone(store())}${cap("A store", "Every store gets a spaza-shop awning and its name as the sign, so none looks empty before it has photos. Add and remove items: the basket follows the real delivery rule.")}</div>
@@ -75,7 +81,7 @@ ${today.length ? `<div class="before">${today.join("")}<p>Today’s sign-in and 
 <fieldset data-k="Logo"><legend>Which logo?</legend>${["A, the K road", "B, home in the pin", "C, the rider", "None yet, I will say what to change"].map((v) => `<label><input type="radio" name="q1" value="${v}">${v}</label>`).join("")}</fieldset>
 <fieldset data-k="Direction and rules"><legend>Is the direction right?</legend>${["Yes, build it, and change all five rules", "Yes, but keep some rules as they are (I will say which)", "Not yet, I will say what to change"].map((v) => `<label><input type="radio" name="q2" value="${v}">${v}</label>`).join("")}</fieldset>
 <fieldset data-k="Pictures"><legend>How will you supply the pictures?</legend>${["I will generate them with the prompts", "I will have real photos taken", "Use a paid image service (tell me the cost first)", "Build now with simple placeholders, pictures later"].map((v) => `<label><input type="radio" name="q3" value="${v}">${v}</label>`).join("")}</fieldset></div><button class="b" id="copy-answer">Copy my answer</button><output id="answer"></output></div></section>
-<script>${readFileSync(at("page.js"), "utf8")}</script></body></html>`;
+<script>${readFileSync(at("page.js"), "utf8")}\n${readFileSync(at("live.js"), "utf8")}</script></body></html>`;
 writeFileSync(at("../samples.html"), html);
 for (const L of LOGOS) { writeFileSync(at(`../logo-${L.key}.svg`), icon(L, {}) + "\n"); writeFileSync(at(`../logo-${L.key}-one-colour.svg`), markOnly(L, { mono: "#141414" }) + "\n"); }
 writeFileSync(at("../image-prompts.md"), `# Pictures for the customer app's new look\n\nWritten by \`src/build.mjs\` from \`src/images.mjs\`. Generated pictures are for the welcome screen, banners, tiles and vehicle types only; a product shows the store's own approved photo or "No photo yet". The weights are limits, not measurements.\n\n${IMAGES.map((i) => `## ${i.n}. ${i.name}\n\n- Where: ${i.where}${i.set === 2 ? " (second set)" : ""}\n- Shown at ${i.pt.join(" × ")} pt; file ${i.px.join(" × ")} px, under ${i.kb} KB\n- Transparent background: yes\n- Save as \`${i.file}.png\`\n\n> ${full(i)}\n`).join("\n")}`);
