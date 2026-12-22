@@ -48,7 +48,9 @@ export type NavIcon =
   | "help"
   | "support"
   | "payments"
-  | "settings";
+  | "settings"
+  | "pharmacy"
+  | "errands";
 
 export interface PortalPage {
   href: string;
@@ -62,9 +64,12 @@ export const PORTAL_PAGES: readonly PortalPage[] = [
   { href: "/dashboard/orders", label: "Orders", icon: "orders", access: "merchant" },
   { href: "/dashboard/store", label: "My Store", icon: "store", access: "merchant" },
   { href: "/dashboard/products", label: "Products", icon: "products", access: "merchant" },
+  // The partner pharmacy's orders (R10, ADR 0017); the page refuses a store that is not one.
+  { href: "/dashboard/pharmacy", label: "Pharmacy orders", icon: "pharmacy", access: "merchant" },
   { href: "/dashboard/owner", label: "Owner dashboard", icon: "owner", access: "admin" },
   { href: "/dashboard/members", label: "Members", icon: "members", access: "admin" },
   { href: "/dashboard/fees", label: "Fees and offer", icon: "fees", access: "admin" },
+  { href: "/dashboard/errands", label: "Errands", icon: "errands", access: "admin" },
   { href: "/dashboard/analytics", label: "Analytics", icon: "analytics", access: "admin" },
   { href: "/dashboard/stores", label: "Stores", icon: "stores", access: "admin" },
   { href: "/dashboard/complexes", label: "Complexes", icon: "complexes", access: "admin" },
@@ -96,6 +101,8 @@ export const CAPABILITIES = [
   "fees.configure",
   "fees.raise",
   "owner.dashboard",
+  "errands.configure",
+  "errands.close",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 

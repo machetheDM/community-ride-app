@@ -5,6 +5,7 @@ import {
   JOINING_SOURCE,
   adminFeeOutstanding,
   feeScheduleAt,
+  planFor,
   joiningFeeOutstanding,
   promotionAt,
   termsForNewMember,
@@ -12,7 +13,7 @@ import {
   type NewMemberTerms,
   type PaymentMethodName,
 } from "./membership";
-import type { PrismaClient } from "./generated/prisma/index";
+import type { Prisma, PrismaClient } from "./generated/prisma/index";
 
 /**
  * The owner's steps on members (backlog R6, ADR 0015): registering a driver or
@@ -46,7 +47,8 @@ export interface RegisterMemberInput {
   /** Drivers only. */
   licenseNumber: string | null;
   idNumber: string | null;
-  vehicle: { type: VehicleTypeName; make: string; model: string; year: number; color: string; licensePlate: string; seats: number | null };
+  /** Null for an Errand Agent, who has no vehicle. */
+  vehicle: { type: VehicleTypeName; make: string; model: string; year: number; color: string; licensePlate: string; seats: number | null } | null;
   documents: { kind: DocumentKindName; reference: string; expiresOn: Date | null }[];
 }
 
@@ -78,6 +80,7 @@ export async function registerMember(
   ip: string | null = null
 ): Promise<StepResult<{ userId: string }>> {
   if (input.kind === "DRIVER" && !input.licenseNumber) return { ok: false, error: "A driver needs a driving licence number." };
+  if (input.kind !== "ERRAND_AGENT" && !input.vehicle) return { ok: false, error: "A driver or rider needs a vehicle." };
   const userId = randomUUID();
   try {
     await db.$transaction(async (tx) => {
@@ -86,19 +89,23 @@ export async function registerMember(
 
       await tx.$executeRaw`SELECT ride.register_member_user(${userId}, ${input.phone}, ${input.name}, ${input.kind})`;
       const id = input.idNumber ? protectIdNumber(input.idNumber) : {};
-      const vehicle = {
-        type: input.vehicle.type,
-        make: input.vehicle.make,
-        model: input.vehicle.model,
-        year: input.vehicle.year,
-        color: input.vehicle.color,
-        licensePlate: input.vehicle.licensePlate,
-        seats: input.vehicle.seats,
+      const v = input.vehicle;
+      const vehicle = v && {
+        type: v.type,
+        make: v.make,
+        model: v.model,
+        year: v.year,
+        color: v.color,
+        licensePlate: v.licensePlate,
+        seats: v.seats,
       };
-      if (input.kind === "DRIVER") {
+      if (input.kind === "ERRAND_AGENT") {
+        // An Errand Agent shops on foot; a scooter rider delivers the bags (ADR 0017).
+        await tx.shopperProfile.create({ data: { userId }, select: { userId: true } });
+      } else if (input.kind === "DRIVER" && vehicle) {
         const driver = await tx.driver.create({ data: { userId, licenseNumber: input.licenseNumber!, ...id }, select: { id: true } });
         await tx.vehicle.create({ data: { ...vehicle, driverId: driver.id }, select: { id: true } });
-      } else {
+      } else if (vehicle) {
         const rider = await tx.rider.create({ data: { userId, ...id }, select: { id: true } });
         await tx.vehicle.create({ data: { ...vehicle, riderId: rider.id }, select: { id: true } });
       }
@@ -127,7 +134,7 @@ export async function registerMember(
         entityType: "User",
         entityId: userId,
         ip,
-        detail: { channel: "portal", kind: input.kind, documents: input.documents.map((d) => d.kind), vehicleType: input.vehicle.type },
+        detail: { channel: "portal", kind: input.kind, documents: input.documents.map((d) => d.kind), vehicleType: input.vehicle?.type ?? null },
       });
     });
   } catch (error) {
@@ -171,25 +178,35 @@ export async function approveMember(
         isActive: true,
         driverProfile: { select: { id: true, isApproved: true, vehicle: { select: { id: true } } } },
         riderProfile: { select: { id: true, isApproved: true, vehicle: { select: { id: true } } } },
+        shopperProfile: { select: { userId: true, isApproved: true } },
         membership: { select: { id: true, grandfathered: true } },
       },
     });
     if (!user || !user.isActive) return { ok: false, error: "That member no longer exists." };
-    const kind: MemberKindName | null = user.role === "DRIVER" ? "DRIVER" : user.role === "RIDER" ? "RIDER" : null;
-    const profile = kind === "DRIVER" ? user.driverProfile : kind === "RIDER" ? user.riderProfile : null;
-    if (!kind || !profile) return { ok: false, error: "Only drivers and scooter riders can be approved here." };
-    if (!profile.vehicle) return { ok: false, error: "Add their vehicle before approving them." };
-
-    const written =
-      kind === "DRIVER"
-        ? await tx.driver.updateMany({ where: { id: profile.id, isApproved: false }, data: { isApproved: true } })
-        : await tx.rider.updateMany({ where: { id: profile.id, isApproved: false }, data: { isApproved: true } });
-    if (written.count !== 1) return { ok: false, error: "Someone has already approved this member." };
-    await tx.vehicle.updateMany({ where: { id: profile.vehicle.id }, data: { isApproved: true } });
+    const kind: MemberKindName | null =
+      user.role === "DRIVER" ? "DRIVER" : user.role === "RIDER" ? "RIDER" : user.role === "ERRAND_AGENT" ? "ERRAND_AGENT" : null;
+    if (kind === "ERRAND_AGENT") {
+      if (!user.shopperProfile) return { ok: false, error: "This Errand Agent has no profile." };
+      const written = await tx.shopperProfile.updateMany({
+        where: { userId, isApproved: false },
+        data: { isApproved: true, approvedById: actor.userId, approvedAt: now },
+      });
+      if (written.count !== 1) return { ok: false, error: "Someone has already approved this member." };
+    } else {
+      const profile = kind === "DRIVER" ? user.driverProfile : kind === "RIDER" ? user.riderProfile : null;
+      if (!kind || !profile) return { ok: false, error: "Only drivers, scooter riders and Errand Agents can be approved here." };
+      if (!profile.vehicle) return { ok: false, error: "Add their vehicle before approving them." };
+      const written =
+        kind === "DRIVER"
+          ? await tx.driver.updateMany({ where: { id: profile.id, isApproved: false }, data: { isApproved: true } })
+          : await tx.rider.updateMany({ where: { id: profile.id, isApproved: false }, data: { isApproved: true } });
+      if (written.count !== 1) return { ok: false, error: "Someone has already approved this member." };
+      await tx.vehicle.updateMany({ where: { id: profile.vehicle.id }, data: { isApproved: true } });
+    }
 
     let terms: NewMemberTerms | null = null;
     if (!user.membership) {
-      const schedule = await feeScheduleAt(tx, now);
+      const schedule = await feeScheduleAt(tx, now, planFor(kind));
       if (!schedule) throw new Error("No fee plan is in force: set one in Fees before approving members.");
       const promotion = await promotionAt(tx, now);
       terms = termsForNewMember(schedule, promotion, now);
@@ -239,6 +256,70 @@ export async function approveMember(
   });
 }
 
+/**
+ * Who owes us fees, and so whose payments an admin records: drivers, scooter riders, Errand
+ * Agents, and the partner pharmacy, which owes our share of its service fee (ADR 0017). The
+ * Operators page and the owner's dashboard list these same people.
+ */
+export const OWES_FEES = {
+  OR: [
+    { role: { in: ["DRIVER", "RIDER", "ERRAND_AGENT"] } },
+    { role: "MERCHANT", merchantProfile: { stores: { some: { isPharmacy: true } } } },
+  ],
+} satisfies Prisma.UserWhereInput;
+
+export interface OperatorEntryInput {
+  kind: "FEE_PAID" | "ADJUSTMENT";
+  operatorUserId: string;
+  /** Rands with two decimals, as a string; an adjustment may be negative. */
+  amount: string;
+  note: string;
+  /** The form's one-time key: the same submission twice is recorded once. */
+  entryKey: string;
+}
+
+/** Records a payment or correction on an operator's fees. Events only: no balance is stored. */
+export async function recordOperatorEntry(
+  db: Db,
+  input: OperatorEntryInput,
+  actor: Actor,
+  ip: string | null = null
+): Promise<StepResult<{ id: string | null }>> {
+  if (input.operatorUserId === actor.userId) return { ok: false, error: "You cannot record money against your own account" };
+  try {
+    return await db.$transaction(async (tx): Promise<StepResult<{ id: string | null }>> => {
+      const operator = await tx.user.findFirst({ where: { id: input.operatorUserId, ...OWES_FEES }, select: { id: true } });
+      if (!operator) return { ok: false, error: "Not an operator" };
+      const row = await tx.ledgerEntry.create({
+        data: {
+          operatorUserId: input.operatorUserId,
+          kind: input.kind,
+          amount: input.amount,
+          sourceType: input.kind === "FEE_PAID" ? "PAYMENT" : "MANUAL",
+          sourceId: input.entryKey,
+          note: input.note,
+          recordedById: actor.userId,
+        },
+        select: { id: true },
+      });
+      await recordAuditStrict(tx, {
+        actorUserId: actor.userId,
+        actorRole: actor.role,
+        action: input.kind === "FEE_PAID" ? "ledger.payment" : "ledger.adjustment",
+        entityType: "LedgerEntry",
+        entityId: row.id,
+        ip,
+        detail: { channel: "portal", operatorUserId: input.operatorUserId, amount: input.amount },
+      });
+      return { ok: true, value: { id: row.id } };
+    });
+  } catch (error) {
+    // The same form submitted twice carries the same key: recorded once.
+    if ((error as { code?: string }).code === "P2002") return { ok: true, value: { id: null } };
+    throw error;
+  }
+}
+
 export interface MemberPaymentInput {
   userId: string;
   towards: "JOINING" | "ADMIN";
@@ -267,7 +348,7 @@ export async function recordMemberPayment(
   try {
     return await db.$transaction(async (tx): Promise<StepResult<{ id: string | null }>> => {
       const user = await tx.user.findUnique({ where: { id: input.userId }, select: { role: true } });
-      if (!user || (user.role !== "DRIVER" && user.role !== "RIDER")) return { ok: false, error: "Not a member." };
+      if (!user || (user.role !== "DRIVER" && user.role !== "RIDER" && user.role !== "ERRAND_AGENT")) return { ok: false, error: "Not a member." };
       const kinds = input.towards === "JOINING" ? (["JOINING_FEE_DUE", "JOINING_FEE_PAID"] as const) : (["ADMIN_FEE_DUE", "ADMIN_FEE_PAID"] as const);
       const entries = await tx.ledgerEntry.findMany({ where: { operatorUserId: input.userId, kind: { in: [...kinds] } }, select: { kind: true, amount: true } });
       const outstanding = input.towards === "JOINING" ? joiningFeeOutstanding(entries) : adminFeeOutstanding(entries);

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "./generated/prisma/index";
+import { OWES_FEES } from "./members";
 import { OWED_LIMIT_RANDS, owedBalance } from "./trips";
 import {
   SA_OFFSET_MS,
@@ -8,6 +9,7 @@ import {
   joiningFeeOutstanding,
   monthKey,
   monthRange,
+  planFor,
   scheduleInForce,
 } from "./membership";
 
@@ -22,10 +24,11 @@ import {
 
 export type Period = "day" | "week" | "month";
 /** The dashboard's sections (the owner's decision, 19 December 2026): everyday rides by day and night, event trips, deliveries. */
-export type Section = "RIDE_DAY" | "RIDE_NIGHT" | "RIDE_UNTIMED" | "GROUP_TRIP" | "DELIVERY";
-export const SECTIONS: readonly Section[] = ["RIDE_DAY", "RIDE_NIGHT", "RIDE_UNTIMED", "GROUP_TRIP", "DELIVERY"];
+export type Section = "RIDE_DAY" | "RIDE_NIGHT" | "RIDE_UNTIMED" | "GROUP_TRIP" | "DELIVERY" | "ERRAND_SHOPPING" | "ERRAND_PHARMACY";
+export const SECTIONS: readonly Section[] = ["RIDE_DAY", "RIDE_NIGHT", "RIDE_UNTIMED", "GROUP_TRIP", "DELIVERY", "ERRAND_SHOPPING", "ERRAND_PHARMACY"];
 export const PERIODS: readonly Period[] = ["day", "week", "month"];
-export type Lane = "RIDE" | "GROUP_TRIP" | "DELIVERY";
+/** Each is also the `sourceType` of the FEE_DUE row its jobs write. An errand's delivery is a DELIVERY of its own. */
+export type Lane = "RIDE" | "GROUP_TRIP" | "DELIVERY" | "ERRAND";
 
 /** A dashboard row: below this many, an area or an hour is not shown (the "Popular now" floor). */
 export const MIN_SHOWN_COUNT = 3;
@@ -85,6 +88,8 @@ export interface Job {
   completedAt: Date;
   /** When a ride started (IN_PROGRESS); null when it was never recorded. Rides only. */
   startedAt?: Date | null;
+  /** Errands only: an Errand Agent's list or a pharmacy order. */
+  errandKind?: "SHOPPER" | "PHARMACY";
 }
 
 /** Our fee split into the running-cost reserve and profit, to the cent; the two always add up to it. */
@@ -94,7 +99,8 @@ export function revenueSplit(ourFees: number): { reserve: number; profit: number
 }
 
 /** The dashboard section a job belongs to. A ride with no start time is shown apart, not guessed. */
-export function sectionOf(job: Pick<Job, "lane" | "startedAt">): Section {
+export function sectionOf(job: Pick<Job, "lane" | "startedAt" | "errandKind">): Section {
+  if (job.lane === "ERRAND") return job.errandKind === "PHARMACY" ? "ERRAND_PHARMACY" : "ERRAND_SHOPPING";
   if (job.lane !== "RIDE") return job.lane;
   if (!job.startedAt) return "RIDE_UNTIMED";
   const sa = new Date(job.startedAt.getTime() + SA_OFFSET_MS);
@@ -129,7 +135,7 @@ export function summariseJobs(
   feeBySource: Map<string, number>
 ): { lanes: Record<Lane, LaneTotals>; sections: Record<Section, LaneTotals>; members: Map<string, MemberTotals>; total: LaneTotals } {
   const blank = (): LaneTotals => ({ jobs: 0, gross: 0, ourFees: 0, toMembers: 0 });
-  const lanes: Record<Lane, LaneTotals> = { RIDE: blank(), GROUP_TRIP: blank(), DELIVERY: blank() };
+  const lanes: Record<Lane, LaneTotals> = { RIDE: blank(), GROUP_TRIP: blank(), DELIVERY: blank(), ERRAND: blank() };
   const sections = Object.fromEntries(SECTIONS.map((s) => [s, blank()])) as Record<Section, LaneTotals>;
   const members = new Map<string, MemberTotals>();
   const total = blank();
@@ -212,10 +218,14 @@ export function activityDrops(jobs: { memberUserId: string; completedAt: Date }[
 
 type Db = Pick<
   PrismaClient,
-  "ride" | "groupTrip" | "delivery" | "ledgerEntry" | "user" | "membership" | "feeSchedule" | "promotion" | "order" | "$queryRaw"
+  "ride" | "groupTrip" | "delivery" | "ledgerEntry" | "user" | "membership" | "feeSchedule" | "promotion" | "order" | "errand" | "$queryRaw"
 >;
 
-/** Completed rides, event trips and deliveries in [from, to). */
+/**
+ * Completed rides, event trips, deliveries and errands in [from, to). An errand's gross is the
+ * shopping or service fee, the base our share is taken from; the goods are the customer's and
+ * the payee's, and never counted as earnings (ADR 0017).
+ */
 export async function jobsBetween(db: Db, from: Date, to: Date): Promise<Job[]> {
   const rides = await db.ride.findMany({
     where: { status: "COMPLETED", completedAt: { gte: from, lt: to }, driverId: { not: null } },
@@ -234,7 +244,22 @@ export async function jobsBetween(db: Db, from: Date, to: Date): Promise<Job[]> 
     where: { status: "DELIVERED", deliveredAt: { gte: from, lt: to }, riderId: { not: null } },
     select: { id: true, deliveredAt: true, rider: { select: { userId: true } }, order: { select: { deliveryFee: true } } },
   });
+  const errands = await db.errand.findMany({
+    where: { status: "DELIVERED", deliveredAt: { gte: from, lt: to }, payeeUserId: { not: null } },
+    select: { id: true, kind: true, deliveredAt: true, payeeUserId: true, shopperFee: true, serviceFee: true },
+  });
   const jobs: Job[] = [];
+  for (const e of errands) {
+    if (!e.payeeUserId || !e.deliveredAt) continue;
+    jobs.push({
+      id: e.id,
+      lane: "ERRAND",
+      errandKind: e.kind,
+      memberUserId: e.payeeUserId,
+      gross: Number(e.kind === "PHARMACY" ? e.serviceFee : e.shopperFee),
+      completedAt: e.deliveredAt,
+    });
+  }
   for (const r of rides) {
     if (!r.driver || !r.completedAt) continue;
     jobs.push({
@@ -273,7 +298,7 @@ async function feesFor(db: Db, jobs: Job[]): Promise<Map<string, number>> {
 export interface MemberRow extends LaneTotals {
   userId: string;
   name: string;
-  kind: "DRIVER" | "RIDER";
+  kind: "DRIVER" | "RIDER" | "ERRAND_AGENT" | "PHARMACY";
   approved: boolean;
   online: boolean;
   /** Counts towards the R500 limit: trip fees, administration fees, adjustments, less payments. */
@@ -332,6 +357,9 @@ export async function activeMonthsByMember(db: Pick<PrismaClient, "$queryRaw">, 
       UNION ALL
       SELECT rd."userId", v."deliveredAt" FROM ride."Delivery" v JOIN ride."Rider" rd ON rd.id = v."riderId"
         WHERE v.status = 'DELIVERED' AND v."deliveredAt" >= ${since}
+      UNION ALL
+      SELECT e."payeeUserId", e."deliveredAt" FROM ride."Errand" e
+        WHERE e.kind = 'SHOPPER' AND e.status = 'DELIVERED' AND e."deliveredAt" >= ${since}
     ) x WHERE x."userId" = ANY(${userIds})`;
   for (const r of rows) {
     const set = map.get(r.userId) ?? new Set<string>();
@@ -348,7 +376,7 @@ export async function ownerDashboard(db: Db, period: Period, now: Date = new Dat
   const summary = summariseJobs(jobs, fees);
 
   const users = await db.user.findMany({
-    where: { role: { in: ["DRIVER", "RIDER"] } },
+    where: OWES_FEES,
     orderBy: { name: "asc" },
     take: 500,
     select: {
@@ -357,6 +385,8 @@ export async function ownerDashboard(db: Db, period: Period, now: Date = new Dat
       role: true,
       driverProfile: { select: { isApproved: true, isOnline: true } },
       riderProfile: { select: { isApproved: true, isOnline: true } },
+      shopperProfile: { select: { isApproved: true } },
+      merchantProfile: { select: { isApproved: true } },
       ledgerEntries: { select: { kind: true, amount: true, createdAt: true } },
       membership: {
         select: {
@@ -379,7 +409,10 @@ export async function ownerDashboard(db: Db, period: Period, now: Date = new Dat
   let tripFeesCollectedInPeriod = 0;
 
   const members: MemberRow[] = users.map((u) => {
-    const profile = u.role === "DRIVER" ? u.driverProfile : u.riderProfile;
+    const kind = u.role === "DRIVER" || u.role === "ERRAND_AGENT" ? u.role : u.role === "MERCHANT" ? "PHARMACY" : "RIDER";
+    const approved = { DRIVER: u.driverProfile, RIDER: u.riderProfile, ERRAND_AGENT: u.shopperProfile, PHARMACY: u.merchantProfile }[kind];
+    // Only drivers and riders go online.
+    const online = { DRIVER: u.driverProfile, RIDER: u.riderProfile, ERRAND_AGENT: null, PHARMACY: null }[kind];
     const totals = summary.members.get(u.id) ?? { userId: u.id, ...blank };
     const paid = (kind: string) => u.ledgerEntries.filter((e) => e.kind === kind);
     const joiningPaidRows = paid("JOINING_FEE_PAID");
@@ -389,9 +422,9 @@ export async function ownerDashboard(db: Db, period: Period, now: Date = new Dat
       ...totals,
       userId: u.id,
       name: u.name,
-      kind: u.role === "DRIVER" ? "DRIVER" : "RIDER",
-      approved: profile?.isApproved ?? false,
-      online: profile?.isOnline ?? false,
+      kind,
+      approved: approved?.isApproved ?? false,
+      online: online?.isOnline ?? false,
       owed: owedBalance(u.ledgerEntries),
       joiningOutstanding: joiningFeeOutstanding(u.ledgerEntries),
       adminOutstanding: adminFeeOutstanding(u.ledgerEntries),
@@ -446,10 +479,11 @@ export async function ownerDashboard(db: Db, period: Period, now: Date = new Dat
 export async function promotionCost(db: Db, now: Date): Promise<OwnerDashboard["promotion"]> {
   const rows = await db.membership.findMany({
     where: { promotionId: { not: null } },
-    select: { userId: true, joinedAt: true, joiningFee: true, normalJoiningFee: true, adminFeeFromMonth: true },
+    select: { userId: true, kind: true, joinedAt: true, joiningFee: true, normalJoiningFee: true, adminFeeFromMonth: true },
   });
   if (rows.length === 0) return { members: 0, joiningDiscount: 0, freeMonthsUsed: 0, adminFeesWaived: 0, total: 0 };
-  const schedules = (await db.feeSchedule.findMany({ select: { effectiveFrom: true, adminFeeMonthly: true } })).map((s) => ({
+  const schedules = (await db.feeSchedule.findMany({ select: { plan: true, effectiveFrom: true, adminFeeMonthly: true } })).map((s) => ({
+    plan: s.plan,
     effectiveFrom: s.effectiveFrom,
     adminFeeMonthly: Number(s.adminFeeMonthly),
   }));
@@ -463,7 +497,9 @@ export async function promotionCost(db: Db, now: Date): Promise<OwnerDashboard["
     joiningDiscount = round2(joiningDiscount + Math.max(0, Number(r.normalJoiningFee) - Number(r.joiningFee)));
     const used = freeMonthsUsed({ joinMonth: monthKey(r.joinedAt), adminFeeFromMonth: r.adminFeeFromMonth }, active.get(r.userId) ?? new Set(), through);
     months += used.length;
-    for (const m of used) waived = round2(waived + (scheduleInForce(schedules, monthRange(m).start)?.adminFeeMonthly ?? 0));
+    // Valued at the member's own plan: an Errand Agent's month is R100, not R150.
+    const plan = schedules.filter((s) => s.plan === planFor(r.kind));
+    for (const m of used) waived = round2(waived + (scheduleInForce(plan, monthRange(m).start)?.adminFeeMonthly ?? 0));
   }
   return { members: rows.length, joiningDiscount, freeMonthsUsed: months, adminFeesWaived: waived, total: round2(joiningDiscount + waived) };
 }
@@ -490,6 +526,7 @@ export async function ownerInsights(db: Db, now: Date = new Date()): Promise<Own
     where: { createdAt: { gte: since, lt: now } },
     select: {
       createdAt: true,
+      errandId: true,
       store: { select: { name: true } },
       delivery: { select: { assignedAt: true, createdAt: true } },
       deliveryLat: true,
@@ -505,7 +542,8 @@ export async function ownerInsights(db: Db, now: Date = new Date()): Promise<Own
   const unansweredOrders = orders.filter((o) => o.delivery !== null && o.delivery.assignedAt === null && o.delivery.createdAt.getTime() < deliveryLate);
 
   const storeCounts = new Map<string, number>();
-  for (const o of orders) storeCounts.set(o.store.name, (storeCounts.get(o.store.name) ?? 0) + 1);
+  // An errand's delivery order only names where the rider collects; it is not the store's sale.
+  for (const o of orders) if (o.errandId === null) storeCounts.set(o.store.name, (storeCounts.get(o.store.name) ?? 0) + 1);
 
   const jobs = await jobsBetween(db, new Date(now.getTime() - 2 * ACTIVITY_DROP.windowDays * DAY_MS), now);
   const drops = activityDrops(jobs, now);

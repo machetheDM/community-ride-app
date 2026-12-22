@@ -34,7 +34,10 @@
     "./remind": "./src/remind.ts",
     "./membership": "./src/membership.ts",
     "./members": "./src/members.ts",
-    "./owner": "./src/owner.ts"
+    "./owner": "./src/owner.ts",
+    "./errands": "./src/errands.ts",
+    "./errand-ops": "./src/errand-ops.ts",
+    "./errand-alerts": "./src/errand-alerts.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

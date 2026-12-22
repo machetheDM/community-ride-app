@@ -49,6 +49,14 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow Kasi Move to photograph a prescription for the pharmacist.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-location",
         {
           "locationAlwaysAndWhenInUsePermission": "Allow Kasi Move to use your location."

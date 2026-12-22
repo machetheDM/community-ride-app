@@ -49,7 +49,9 @@ export function useNotifications(token: string | null) {
     received.current = Notifications.addNotificationReceivedListener(() => {});
     tapped.current = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data as Record<string, string>;
-      if (data?.deliveryId) router.push({ pathname: "/delivery/[id]", params: { id: data.deliveryId } } as never);
+      if (data?.screen === "errand" && data.errandId) router.push({ pathname: "/shopper/[id]", params: { id: data.errandId } } as never);
+      else if (data?.screen === "errands") router.push("/shopper" as never);
+      else if (data?.deliveryId) router.push({ pathname: "/delivery/[id]", params: { id: data.deliveryId } } as never);
       else if (data?.rideId && data.screen === "ride") router.push({ pathname: "/ride/[id]", params: { id: data.rideId } });
       else router.push("/(tabs)" as never);
     });

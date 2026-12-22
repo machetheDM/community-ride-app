@@ -10,7 +10,8 @@ import { shortRands } from "@/lib/stores";
 import { API_URL } from "@/constants/api";
 
 import { color, radius, size, space, type, shadow } from "@/constants/theme";
-import { EmptyState, PageTitle, Rise, Skeleton } from "@/components/ui";
+import { EmptyState, ListGroup, ListRow, PageTitle, Rise, Skeleton } from "@/components/ui";
+import { PHARMACY_SERVICE, SHOPPER_SERVICE } from "@/constants/brand";
 const CATEGORIES = ["All", "Food", "Grocery", "Pharmacy", "Fashion", "Hardware"];
 
 interface Store {
@@ -72,6 +73,18 @@ export default function StoresScreen() {
     </Rise>
   );
 
+  // The errands (R9, R10, ADR 0017): a shopper across a complex, and the partner pharmacy. They
+  // scroll with the stores, and step aside while someone is looking for a store.
+  const errands = search ? undefined : (
+    <View style={styles.errands}>
+      <ListGroup>
+        <ListRow icon="basket-outline" title={SHOPPER_SERVICE} subtitle="One list, several shops, bought for you" onPress={() => router.push("/errand/shop")} />
+        <ListRow icon="medkit-outline" title={PHARMACY_SERVICE} subtitle="Sealed, with the pharmacist's answers" onPress={() => router.push("/errand/pharmacy")} />
+        <ListRow icon="receipt-outline" title="Your errands" last onPress={() => router.push("/errand" as never)} />
+      </ListGroup>
+    </View>
+  );
+
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <PageTitle title="Stores" subtitle="Food, groceries and more, delivered by local riders." titleStyle={headline} />
@@ -125,6 +138,7 @@ export default function StoresScreen() {
               tintColor={color.ink}
             />
           }
+          ListHeaderComponent={errands}
           ListEmptyComponent={
             <EmptyState
               icon={search ? "search-outline" : "storefront-outline"}
@@ -159,6 +173,7 @@ const styles = StyleSheet.create({
   catChipActive: { backgroundColor: color.deep },
   catText: { fontSize: 14, color: color.ink2, fontWeight: "600" },
   catTextActive: { color: color.canvas, fontWeight: "700" },
+  errands: { paddingTop: space.md },
   store: { marginHorizontal: space.xl, marginTop: space.lg },
   loading: { alignSelf: "stretch", marginHorizontal: space.xl, marginTop: space.lg, width: "auto" },
 });

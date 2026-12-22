@@ -19,7 +19,8 @@ export default async function StoresPage() {
     orderBy: { createdAt: "desc" },
     include: {
       merchant: { include: { user: { select: { name: true, phone: true } } } },
-      _count: { select: { products: true, orders: true } },
+      // A store's own sales: an errand only collects there (ADR 0017).
+      _count: { select: { products: true, orders: { where: { errandId: null } } } },
     },
   });
   await auditAdminRead(session, "Store", stores.length);

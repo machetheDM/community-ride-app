@@ -70,6 +70,17 @@ export default async function FeesPage() {
             submitLabel="Save new fees"
             successMessage="Saved as a new version."
             fields={[
+              {
+                name: "plan",
+                label: "Plan",
+                type: "select",
+                required: true,
+                defaultValue: "STANDARD",
+                options: [
+                  { value: "STANDARD", label: "Drivers and scooter riders" },
+                  { value: "ERRAND_AGENT", label: "Errand Agents" },
+                ],
+              },
               { name: "joiningFee", label: "Joining fee (R)", type: "number", required: true, defaultValue: offer.schedule ? String(offer.schedule.joiningFee) : "" },
               { name: "adminFeeMonthly", label: "Administration fee a month (R)", type: "number", required: true, defaultValue: offer.schedule ? String(offer.schedule.adminFeeMonthly) : "" },
               { name: "effectiveFrom", label: "From", type: "datetime-local", hint: "Leave empty for now." },
@@ -90,6 +101,7 @@ export default async function FeesPage() {
                 <li key={s.id} className="py-3 flex items-start justify-between gap-4">
                   <div>
                     <p className="text-ink font-medium tabular-nums">
+                      {s.plan === "ERRAND_AGENT" ? "Errand Agents: " : "Drivers and riders: "}
                       {rands(Number(s.joiningFee))} to join · {rands(Number(s.adminFeeMonthly))} a month
                     </p>
                     <p className="text-muted text-xs">

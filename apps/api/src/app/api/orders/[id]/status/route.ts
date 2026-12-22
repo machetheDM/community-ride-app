@@ -84,12 +84,16 @@ async function transition(
       storeId: true,
       store: { select: { merchantId: true } },
       delivery: { select: { riderId: true } },
+      errandId: true,
     },
   });
   if (!current) throw new NotFoundError("Order");
 
   const relation = orderRelation(viewer, current);
   if (!relation) throw new ConcealedRecordError("Order");
+  // An errand's delivery order moves only through its delivery (ADR 0017): the store whose
+  // address is the pickup point did not sell it, and must not cancel or re-mark it.
+  if (current.errandId) throw new ConflictError("This delivery belongs to an errand; it moves with the rider");
   const actor = ACTOR_FOR[relation];
   if (!actor) throw new AuthorizationError("Riders update the delivery, not the order");
 

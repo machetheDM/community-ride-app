@@ -87,7 +87,7 @@ export default async function StorePage() {
                 <ul className="mt-5 grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-ink-2">
                   <li className="flex items-center gap-2 min-w-0"><MapPin size={15} className="text-muted shrink-0" aria-hidden /><span className="truncate" title={store.address}>{store.address}</span></li>
                   <li className="flex items-center gap-2"><Clock size={15} className="text-muted shrink-0" aria-hidden />{store.openTime ? `${store.openTime} to ${store.closeTime}` : "No hours set"}</li>
-                  <li className="flex items-center gap-2"><Phone size={15} className="text-muted shrink-0" aria-hidden />{store.phone}</li>
+                  <li className="flex items-center gap-2"><Phone size={15} className="text-muted shrink-0" aria-hidden />Number ending {store.phone.slice(-4)}</li>
                   <li className="text-muted">Delivery from {rand(Number(store.deliveryFee))}, orders from {rand(Number(store.minimumOrder))}</li>
                 </ul>
               </div>

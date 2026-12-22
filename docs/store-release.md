@@ -209,7 +209,10 @@ changes. Data is encrypted in transit: the production build refuses an address t
 | App activity, app interactions | Not collected today | Not collected today | BigQuery analytics are CONFIGURED and off (`packages/analytics`). Declare it, for analytics, before turning it on |
 | App activity, in-app search history | Not stored | Not stored | Support chat questions are not stored (ADR 0013) |
 | Device or other IDs | Collected: the push token | Collected: the push token | `api/users/push-token`, for trip and order notifications |
-| Photos, files, contacts, calendar, health, audio | Not collected | Not collected | The apps have no camera, file or contacts permission. Product photos are uploaded in the portal, not the apps |
+| Photos | Collected: a prescription photo, only if the order needs one | Collected: till slips | `expo-image-picker`, camera only (ADR 0017). Private store, no public address; a prescription is deleted once the order is sealed, declined or cancelled |
+| Health info | Collected: a pharmacy order's text and messages | Not collected | `Errand.requestEnc`, `ErrandMessage.bodyEnc`, encrypted, read by the customer and the pharmacy only (POPIA s26) |
+| Financial info, payment info | Shown, not collected: the payee's account | Collected: an Errand Agent's bank account | `PayeeAccount`, encrypted (ADR 0017) |
+| Files, contacts, calendar, audio | Not collected | Not collected | No such permission |
 
 Purposes to tick: **App functionality** for all of the above, **Account management** for name and
 phone, **Fraud prevention, security and compliance** for trip reports and document numbers, and

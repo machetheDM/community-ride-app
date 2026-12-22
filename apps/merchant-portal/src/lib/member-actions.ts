@@ -70,11 +70,11 @@ export async function saveFeeScheduleAction(_prev: FormState, formData: FormData
   if (!session) return NOT_ALLOWED;
   const parsed = parseFeeScheduleForm(Object.fromEntries(formData));
   if (!parsed.ok) return { errors: parsed.errors };
-  const { joiningFee, adminFeeMonthly, effectiveFrom, note } = parsed.value;
+  const { joiningFee, adminFeeMonthly, effectiveFrom, note, plan } = parsed.value;
   const ip = await requestIp();
   const id = await prisma.$transaction(async (tx) => {
     const row = await tx.feeSchedule.create({
-      data: { joiningFee: joiningFee.toFixed(2), adminFeeMonthly: adminFeeMonthly.toFixed(2), effectiveFrom, note, createdById: session.userId },
+      data: { joiningFee: joiningFee.toFixed(2), adminFeeMonthly: adminFeeMonthly.toFixed(2), effectiveFrom, note, plan, createdById: session.userId },
       select: { id: true },
     });
     await recordAuditStrict(tx, {
@@ -84,7 +84,7 @@ export async function saveFeeScheduleAction(_prev: FormState, formData: FormData
       entityType: "FeeSchedule",
       entityId: row.id,
       ip,
-      detail: { channel: "portal", joiningFee, adminFeeMonthly, effectiveFrom: effectiveFrom.toISOString(), note },
+      detail: { channel: "portal", plan, joiningFee, adminFeeMonthly, effectiveFrom: effectiveFrom.toISOString(), note },
     });
     return row.id;
   });

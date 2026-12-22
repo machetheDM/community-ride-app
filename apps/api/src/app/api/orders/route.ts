@@ -43,7 +43,8 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const scope = orderListScope(viewer);
   if (!scope) return ok(paginatedResponse({ items: [], total: 0, page, pageSize }));
 
-  const where = { ...scope, ...(status ? { status } : {}) };
+  // An errand's delivery order is shown on the errand, not as a store order (ADR 0017).
+  const where = { ...scope, errandId: null, ...(status ? { status } : {}) };
 
   const [orders, total] = await Promise.all([
     prisma.order.findMany({ where, select: orderSelect, orderBy: { createdAt: "desc" }, skip, take: pageSize }),

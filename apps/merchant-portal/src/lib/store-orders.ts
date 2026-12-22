@@ -20,7 +20,10 @@ export const WAITING_STATUSES = ["PENDING", "CONFIRMED", "PREPARING"] as const;
  * Which orders are this merchant's own sales. Every figure and list on the store pages reads
  * through here, so a rule about what counts is changed once. The merchant id is the
  * session's, from the database; `storeId` only narrows it and can never widen it.
+ *
+ * An errand's delivery order is never one of them (ADR 0017). It names the store or pharmacy
+ * only as the place the rider collects from: the store did not sell it and must not move it.
  */
 export function ownOrders(merchantId: string, storeId?: string): Prisma.OrderWhereInput {
-  return { store: { merchantId, ...(storeId ? { id: storeId } : {}) } };
+  return { errandId: null, store: { merchantId, ...(storeId ? { id: storeId } : {}) } };
 }

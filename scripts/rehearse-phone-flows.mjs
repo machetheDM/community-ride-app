@@ -23,6 +23,9 @@
  *     the discounted amount as soon as the ride is accepted.
  *  3. Event: a customer asks for seats on the demo event's trip; the minibus
  *     operator takes it; the operator boards the passenger with their code.
+ *  4. Errands (R9, R10): a shopping list bought by the demo rider as a shopper and
+ *     delivered with the customer's code, and a pharmacy order with a question for the
+ *     pharmacist (the pharmacist's own steps are in the portal).
  *
  * Each run creates new orders, rides and trip requests. Re-seed for a clean slate.
  */
@@ -40,6 +43,7 @@ const PHONES = {
   rider: "+27820000003",
   driver: "+27820000002",
   minibus: "+27820000005",
+  agent: "+27820000007",
 };
 
 const results = [];
@@ -426,6 +430,130 @@ await step("minibus: board the passenger with the code", async () => {
 });
 await step("minibus: go offline", async () => {
   expectOk(await call("PATCH", "/api/drivers/me", tokens.minibus, { isOnline: false }), "offline");
+});
+
+// ── 4. Errands (R9, R10, ADR 0017) ──────────────────────────────
+// A shopping list across two Demo Junction shops, bought by the demo Errand Agent, the
+// deposit and the rest confirmed by the shopper (we never hold the money), delivered through
+// the ordinary delivery flow. Then a pharmacy order: its text and the question go to the
+// pharmacist only; the pharmacist's own steps are in the portal, so the order is cancelled
+// here, before any deposit.
+// The section makes about 35 calls; it starts on a fresh minute so the API's per-address limit
+// (60 a minute) does not refuse a step because the sections before it ran fast.
+console.log("  (errands: waiting a minute so the rate limit starts afresh)");
+await sleep(61_000);
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+let errand;
+await step("customer: send a shopping list across two shops", async () => {
+  for (const old of expectOk(await call("GET", "/api/errands", tokens.customer), "errands")) {
+    if (old.status === "REQUESTED" || old.status === "ACCEPTED") await call("POST", `/api/errands/${old.id}/cancel`, tokens.customer);
+  }
+  const stores = expectOk(await call("GET", "/api/stores", tokens.customer), "stores");
+  const shops = stores.filter((s) => s.complex?.id && s.complex.id === stores.find((x) => x.id === "store-mamas-kitchen")?.complex?.id);
+  if (shops.length < 2) throw new Error("the demo complex has fewer than two shops");
+  const complexId = shops[0].complex.id;
+  const items = [
+    { storeId: shops[0].id, name: "TEST bread (rehearsal)", quantity: 2 },
+    { storeId: shops[1].id, name: "TEST socks (rehearsal)", quantity: 1 },
+  ];
+  const quote = expectOk(await call("POST", "/api/errands/quote", tokens.customer, { complexId, items }), "quote");
+  if (!quote.notice?.startsWith("An estimate from our last records")) throw new Error("the estimate's notice is missing");
+  const at = { lat: shops[0].lat + 0.004, lng: shops[0].lng + 0.004 };
+  errand = expectOk(
+    await call("POST", "/api/errands", tokens.customer, { kind: "SHOPPER", complexId, items, deliveryAddress: "TEST Home A (rehearsal)", deliveryLat: at.lat, deliveryLng: at.lng }),
+    "send the list"
+  );
+  return `errand ${errand.id}, estimate R${quote.goodsEstimate}, ${quote.unpricedLines.length} without a price, shopper fee R${quote.shopperFee}`;
+});
+await step("agent: save the bank account and take the list", async () => {
+  expectOk(
+    await call("PUT", "/api/shopper/account", tokens.agent, { bank: "TEST Bank", accountHolder: "TEST Shopper", accountNumber: "000000000002", branchCode: "000000" }),
+    "save account"
+  );
+  const waiting = expectOk(await call("GET", "/api/errands/available", tokens.agent), "lists waiting");
+  if (!waiting.some((e) => e.id === errand.id)) throw new Error("the shopper does not see the list");
+  if (JSON.stringify(waiting).includes("TEST Home A")) throw new Error("the shopper sees the customer's address before taking the list");
+  errand = expectOk(await call("POST", `/api/errands/${errand.id}/accept`, tokens.agent), "take the list");
+});
+await step("agent: price what we have no record for, so the deposit is never R0", async () => {
+  const lines = errand.stores.flatMap((s) => s.items);
+  const unpriced = lines.filter((i) => i.estimate === null);
+  if (unpriced.length > 0) {
+    if (errand.deposit.due !== null) throw new Error("a deposit was worked out before every item had a price");
+    const early = await call("POST", `/api/errands/${errand.id}/deposit`, tokens.agent);
+    if (early.status !== 409) throw new Error(`confirming a deposit nobody has worked out got ${early.status}, not 409`);
+  }
+  for (const line of unpriced) {
+    errand = expectOk(await call("PATCH", `/api/errands/${errand.id}/items/${line.id}`, tokens.agent, { action: "PRICE", price: 40 }), "price an item");
+  }
+  if (!(Number(errand.deposit.due) > 0)) throw new Error(`the deposit is R${errand.deposit.due}`);
+  return `${unpriced.length} priced by the agent, deposit R${errand.deposit.due}`;
+});
+await step("customer: sees the shopper's account for the deposit", async () => {
+  const seen = expectOk(await call("GET", `/api/errands/${errand.id}`, tokens.customer), "errand");
+  if (seen.payee?.accountNumber !== "000000000002") throw new Error("the customer cannot see where to pay the deposit");
+  return `deposit R${seen.deposit.due} to ${seen.payee.reference}`;
+});
+await step("agent: confirm the deposit, tick one item, ask about the other", async () => {
+  expectOk(await call("POST", `/api/errands/${errand.id}/deposit`, tokens.agent), "confirm deposit");
+  const [first, second] = errand.stores.flatMap((s) => s.items);
+  expectOk(await call("PATCH", `/api/errands/${errand.id}/items/${first.id}`, tokens.agent, { action: "FOUND", pricePaid: 37.98 }), "found");
+  expectOk(await call("PATCH", `/api/errands/${errand.id}/items/${second.id}`, tokens.agent, { action: "ASK", question: "No grey; take black?" }), "ask");
+});
+await step("customer: answers the substitution question", async () => {
+  const second = errand.stores.flatMap((s) => s.items)[1];
+  expectOk(await call("PATCH", `/api/errands/${errand.id}/items/${second.id}`, tokens.customer, { action: "ANSWER", answer: "Yes, black" }), "answer");
+});
+await step("agent: tick the rest, photograph both slips, pack", async () => {
+  const second = errand.stores.flatMap((s) => s.items)[1];
+  expectOk(await call("PATCH", `/api/errands/${errand.id}/items/${second.id}`, tokens.agent, { action: "FOUND", pricePaid: 49.99 }), "found");
+  for (const store of errand.stores) {
+    expectOk(await call("POST", `/api/errands/${errand.id}/slips`, tokens.agent, { storeId: store.storeId, image: PNG }), "slip");
+  }
+  errand = expectOk(await call("POST", `/api/errands/${errand.id}/pack`, tokens.agent), "pack");
+  return errand.status;
+});
+await step("rider: deliver the bags with the customer's code", async () => {
+  const shop = errand.stores[0];
+  const store0 = (expectOk(await call("GET", "/api/stores", tokens.customer), "stores")).find((s) => s.id === shop.storeId);
+  expectOk(await call("PATCH", "/api/riders/me", tokens.rider, { isOnline: true, currentLat: store0.lat, currentLng: store0.lng }), "online");
+  const list = expectOk(await call("GET", "/api/deliveries/available", tokens.rider), "available deliveries");
+  const items = Array.isArray(list) ? list : (list?.items ?? []);
+  const seen = expectOk(await call("GET", `/api/errands/${errand.id}`, tokens.customer), "errand");
+  const job = items.find((d) => d.id === seen.delivery?.id);
+  if (!job) throw new Error("the rider sees no delivery for the errand");
+  expectOk(await call("POST", `/api/deliveries/${job.id}/accept`, tokens.rider), "accept");
+  for (const status of ["PICKED_UP", "EN_ROUTE"]) expectOk(await call("PATCH", `/api/deliveries/${job.id}/status`, tokens.rider, { status }), status);
+  const code = seen.delivery?.handoverCode;
+  if (!code) throw new Error("the customer cannot see a handover code");
+  expectOk(await call("PATCH", `/api/deliveries/${job.id}/status`, tokens.rider, { status: "DELIVERED", handoverCode: code }), "delivered");
+  const after = expectOk(await call("GET", `/api/errands/${errand.id}`, tokens.customer), "errand after");
+  if (after.status !== "DELIVERED") throw new Error(`the errand is ${after.status}, not DELIVERED`);
+  if (after.payee === null) throw new Error("the customer cannot see where to pay the rest");
+  return `errand DELIVERED; balance R${after.balanceDue} at the door`;
+});
+await step("agent: confirm the rest; rider: go offline", async () => {
+  expectOk(await call("POST", `/api/errands/${errand.id}/balance`, tokens.agent), "confirm the rest");
+  const settled = expectOk(await call("GET", `/api/errands/${errand.id}`, tokens.customer), "errand once paid");
+  if (settled.payee !== null) throw new Error("the customer still sees the agent's account once everything is paid");
+  expectOk(await call("PATCH", "/api/riders/me", tokens.rider, { isOnline: false }), "offline");
+  const asRider = await call("GET", "/api/errands/available", tokens.rider);
+  if (asRider.status !== 403) throw new Error(`a scooter rider listing errands got ${asRider.status}, not 403`);
+});
+await step("customer: pharmacy order, a question to the pharmacist, then cancel", async () => {
+  const config = expectOk(await call("GET", "/api/errands/config", tokens.customer), "config");
+  if (!config.pharmacy) throw new Error("no partner pharmacy: was the database seeded?");
+  if (!config.prescriptionsAccepted) throw new Error("prescriptions are off; the owner decided the pharmacy takes them from the start");
+  const order = expectOk(
+    await call("POST", "/api/errands", tokens.customer, { kind: "PHARMACY", request: "TEST cough syrup (rehearsal)", deliveryAddress: "TEST Home A (rehearsal)", deliveryLat: -26.2, deliveryLng: 28.04 }),
+    "send the order"
+  );
+  expectOk(await call("POST", `/api/errands/${order.id}/messages`, tokens.customer, { message: "TEST question for the pharmacist" }), "ask");
+  const chat = expectOk(await call("GET", `/api/errands/${order.id}/messages`, tokens.customer), "chat");
+  const riderView = await call("GET", `/api/errands/${order.id}`, tokens.rider);
+  if (riderView.status !== 404) throw new Error(`a rider reading the pharmacy order got ${riderView.status}, not 404`);
+  expectOk(await call("POST", `/api/errands/${order.id}/cancel`, tokens.customer), "cancel");
+  return `${chat.messages.length} message to the pharmacist; "${chat.statusLine}"`;
 });
 
 // ── Report ───────────────────────────────────────────────────────

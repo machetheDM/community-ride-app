@@ -156,7 +156,9 @@ async function main() {
   // ── Store 3: Pharm24 ───────────────────────────────────────────
   const pharmacy = await prisma.store.upsert({
     where: { id: "store-pharm24" },
-    update: { isApproved: true, isOpen: false },
+    // The partner pharmacy (R10, ADR 0017): ordered from its own screen, never as a store,
+    // so its products are no longer listed. Open, so the demo can send it an order.
+    update: { isApproved: true, isOpen: true, isPharmacy: true },
     create: {
       id: "store-pharm24",
       merchantId: merchant.id,
@@ -166,7 +168,8 @@ async function main() {
       address: "8 Demo Drive, Demo Township North",
       lat: -26.003,
       lng: 28.224,
-      isOpen: false,
+      isOpen: true,
+      isPharmacy: true,
       isApproved: true,
       openTime: "00:00",
       closeTime: "23:59",
@@ -331,6 +334,25 @@ async function main() {
       },
     });
   }
+
+  // ── Errands (R9, R10, ADR 0017) ────────────────────────────────
+  // A demo Errand Agent, their own team (the owner's decision, 20 December 2026), approved as
+  // if through Members; the pharmacy's merchant has an obviously fake account for deposits.
+  // No real bank detail.
+  const agentUser =
+    (await prisma.user.findUnique({ where: { phone: "+27820000007" } })) ??
+    (await prisma.user.create({ data: { phone: "+27820000007", name: "Lerato Agent", isVerified: true, role: "ERRAND_AGENT" } }));
+  await prisma.shopperProfile.upsert({
+    where: { userId: agentUser.id },
+    update: { isApproved: true },
+    create: { userId: agentUser.id, isApproved: true, approvedAt: new Date() },
+  });
+  const demoAccount = { bank: "DEMO Bank", accountHolder: "Pharm24 (demo)", accountNumber: "000000000001", branchCode: "000000" };
+  await prisma.payeeAccount.upsert({
+    where: { userId: merchantUser.id },
+    update: {},
+    create: { userId: merchantUser.id, detailsEnc: encryptField(JSON.stringify(demoAccount)), last4: "0001" },
+  });
 
   // ── Demo Customer ──────────────────────────────────────────────
   const customerUser =
