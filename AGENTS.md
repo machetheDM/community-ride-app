@@ -342,6 +342,9 @@ real personal data.
   the same change, or every pull request waits for a check that never reports. Since 19 December
   2026 CI's lint job fails on it (`scripts/check-required-checks.mjs`, against the recorded
   protection); refresh `docs/security/branch-protection.json` in the same change.
+- Green checks go stale: `main` does not require a branch to be up to date, so two pull requests that
+  each pass can break `main` together (22 December 2026: #72's phone-number test and #75's store page).
+  When `main` has moved since a pull request's checks ran, `gh pr update-branch` it and wait for them again.
 - PowerShell 5.1 appends a newline to text piped into a native command, so
   `"x" | gcloud secrets versions add` stores `x` plus a newline. `docs/deploy.md` writes the value
   to a temporary file without one.
