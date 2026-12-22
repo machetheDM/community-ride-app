@@ -24,7 +24,7 @@
         "foregroundImage": "./assets/images/adaptive-foreground.png",
         "backgroundImage": "./assets/images/adaptive-background.png",
         "monochromeImage": "./assets/images/adaptive-monochrome.png",
-        "backgroundColor": "#1c2128"
+        "backgroundColor": "#06281D"
       },
       "package": "za.co.businessesblackbox.kasimove",
       "versionCode": 1,
@@ -43,9 +43,9 @@
         "expo-splash-screen",
         {
           "image": "./assets/images/splash.png",
-          "imageWidth": 200,
+          "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#111417"
+          "backgroundColor": "#06281D"
         }
       ],
       [

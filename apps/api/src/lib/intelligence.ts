@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { recordAuditStrict } from "@ride/db";
+import { recordAuditStrict, type Prisma } from "@ride/db";
 import { RIDE_HABIT_RULE, clockText, findRideHabit } from "@ride/db/habits";
 import { SUGGEST_RULE, popularNow, youMightLike } from "@ride/db/suggest";
 import { prisma } from "@/lib/prisma";
@@ -71,6 +71,18 @@ export async function setMarketingConsent(userId: string, wanted: boolean, ip: s
   });
 }
 
+/**
+ * The product's first photo an admin approved, for the card (backlog R3, threat model UP-4). A
+ * pending, rejected or removed photo is never listed, and /api/product-photos/[id] checks the
+ * state again when the app asks for the picture itself.
+ */
+const firstApprovedPhoto = {
+  where: { status: "APPROVED" },
+  select: { id: true },
+  orderBy: { position: "asc" },
+  take: 1,
+} satisfies Prisma.Product$photosArgs;
+
 // ─── Popular now ─────────────────────────────────────────────
 
 /**
@@ -114,7 +126,7 @@ export async function popularNear(userId: string, lat?: number, lng?: number, no
 
   const products = await prisma.product.findMany({
     where: { id: { in: popular.items.map((i) => i.id) }, isAvailable: true },
-    select: { id: true, name: true, price: true, storeId: true },
+    select: { id: true, name: true, price: true, storeId: true, photos: firstApprovedPhoto },
   });
   const productById = new Map(products.map((p) => [p.id, p]));
 
@@ -131,7 +143,7 @@ export async function popularNear(userId: string, lat?: number, lng?: number, no
       const p = productById.get(c.id);
       const s = p ? storeById.get(p.storeId) : undefined;
       return p && s
-        ? [{ productId: p.id, name: p.name, price: Number(p.price), storeId: s.id, storeName: s.name, lastHour: c.lastHour, lastDay: c.lastDay }]
+        ? [{ productId: p.id, name: p.name, price: Number(p.price), storeId: s.id, storeName: s.name, photoId: p.photos[0]?.id ?? null, lastHour: c.lastHour, lastDay: c.lastDay }]
         : [];
     }),
     stores: popular.stores.flatMap((c) => {
@@ -174,12 +186,12 @@ async function mightLike(userId: string, now: Date) {
   const ids = [...result.favourites, ...result.alsoBought.map((a) => a.productId)];
   const products = await prisma.product.findMany({
     where: { id: { in: ids }, isAvailable: true, store: { isApproved: true } },
-    select: { id: true, name: true, price: true, store: { select: { id: true, name: true, isOpen: true } } },
+    select: { id: true, name: true, price: true, photos: firstApprovedPhoto, store: { select: { id: true, name: true, isOpen: true } } },
   });
   const byId = new Map(products.map((p) => [p.id, p]));
   const view = (id: string) => {
     const p = byId.get(id);
-    return p ? [{ productId: p.id, name: p.name, price: Number(p.price), storeId: p.store.id, storeName: p.store.name, storeOpen: p.store.isOpen }] : [];
+    return p ? [{ productId: p.id, name: p.name, price: Number(p.price), storeId: p.store.id, storeName: p.store.name, photoId: p.photos[0]?.id ?? null, storeOpen: p.store.isOpen }] : [];
   };
   return {
     favourites: result.favourites.flatMap(view),

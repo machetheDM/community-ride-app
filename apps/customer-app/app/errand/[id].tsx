@@ -10,9 +10,11 @@ import { API_URL } from "@/constants/api";
 import { PHARMACY_SERVICE, SHOPPER_SERVICE } from "@/constants/brand";
 import { color, radius, rands, space, type } from "@/constants/theme";
 import {
-  Alert, Badge, Banner, Button, Card, ErrorState, KeyValue, ListGroup, ListRow, ScreenHeader, SectionHeader, SkeletonList, TextField,
+  Alert, Banner, Button, Card, ErrorState, KeyValue, ListGroup, ListRow, Rise, ScreenHeader, SectionHeader, Skeleton, SlideUp, TextField,
 } from "@/components/ui";
-import { ERRAND_STATUS, ITEM_STATUS, type Errand, type ErrandItem } from "@/lib/errands";
+import { CodeCard, StatusPanel, StepRail } from "@/components/Tracking";
+import { headline } from "@/constants/fonts";
+import { ERRAND_ORDER, ERRAND_STATUS, ERRAND_STEPS, isOver, ITEM_STATUS, type Errand, type ErrandItem } from "@/lib/errands";
 
 /**
  * One errand, live (backlog R9 and R10, ADR 0017): the shopper's ticks and prices as they
@@ -59,9 +61,12 @@ export default function ErrandScreen() {
   const [chat, setChat] = useState<Chat | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
+  /** What is being sent now: an item's answer, by its id, or the question to the pharmacist. */
+  const [sending, setSending] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
+    if (!token) return; // the saved sign-in is still being read; this runs again once it is
     const res = await api<Errand>(token, `/api/errands/${id}`);
     if (!res.ok || !res.data) return setFailed(res.error);
     setErrand(res.data);
@@ -81,13 +86,17 @@ export default function ErrandScreen() {
   async function answer(item: ErrandItem) {
     const text = (answers[item.id] ?? "").trim();
     if (!text) return;
+    setSending(item.id);
     const res = await api<Errand>(token, `/api/errands/${id}/items/${item.id}`, { method: "PATCH", body: { action: "ANSWER", answer: text } });
+    setSending(null);
     if (!res.ok) return Alert.alert("Not sent", res.error ?? "");
     setErrand(res.data);
   }
 
   async function send() {
+    setSending("question");
     const res = await api(token, `/api/errands/${id}/messages`, { method: "POST", body: { message } });
+    setSending(null);
     if (!res.ok) return Alert.alert("Not sent", res.error ?? "");
     setMessage("");
     load();
@@ -121,20 +130,44 @@ export default function ErrandScreen() {
 
   const title = errand?.kind === "PHARMACY" ? PHARMACY_SERVICE : SHOPPER_SERVICE;
   if (failed) return <SafeAreaView style={styles.page}><ScreenHeader title={title} onBack={() => router.back()} /><ErrorState message={failed} onRetry={load} /></SafeAreaView>;
-  if (!errand) return <SafeAreaView style={styles.page}><ScreenHeader title={title} onBack={() => router.back()} /><View style={styles.content}><SkeletonList rows={4} /></View></SafeAreaView>;
+  if (!errand) return <SafeAreaView style={styles.page}><ScreenHeader title={title} onBack={() => router.back()} /><View style={styles.content} accessibilityLabel="Loading your errand" accessibilityRole="progressbar"><Skeleton height={84} rounded={radius.xl} /><Skeleton height={210} rounded={radius.xl} /><Skeleton height={170} rounded={radius.xl} /></View></SafeAreaView>;
 
   const status = ERRAND_STATUS[errand.status];
-  const open = !["DELIVERED", "CANCELLED", "DECLINED"].includes(errand.status);
+  const open = !isOver(errand);
+  const stopped = errand.status === "CANCELLED" || errand.status === "DECLINED";
+  const failedDelivery = errand.delivery?.status === "FAILED" && errand.status === "PACKED";
+  // Someone else has the next move: a route runs under the words. Not while it is the customer's.
+  const moving = !failedDelivery && ["REQUESTED", "DEPOSIT_CONFIRMED", "PACKED"].includes(errand.status);
+  const waitingForAgent = errand.kind === "SHOPPER" && errand.status === "REQUESTED";
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
-      <ScreenHeader title={title} onBack={() => router.back()} right={<Badge label={status.label} tone={status.tone} dot />} />
+      <ScreenHeader title={title} onBack={() => router.back()}/>
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={color.ink} />}
         keyboardShouldPersistTaps="handled"
       >
-        {errand.statusLine ? <Banner tone="info" title={errand.statusLine} /> : null}
+        <Rise index={0}>
+          <StatusPanel title={status.label} off={stopped} moving={moving}>
+            {errand.statusLine ? <Text style={styles.line}>{errand.statusLine}</Text> : null}
+            {waitingForAgent ? <Text style={styles.line}>Waiting for an Errand Agent to take your list.</Text> : null}
+          </StatusPanel>
+        </Rise>
+        {/* The agent is standing in the shop waiting: their question comes before everything else. */}
+        {errand.stores.flatMap((store) => store.items.filter((item) => item.status === "ASKED").map((item) => (
+          <SlideUp key={item.id} distance={24}>
+            <Card tone="raised" style={{ gap: space.md }}>
+              <View style={{ gap: space.xs }}>
+                <Text style={type.caps}>Your Errand Agent asks · {store.name}</Text>
+                <Text style={type.heading}>{item.quantity} × {item.name}</Text>
+                <Text style={[type.body, { color: color.ink }]}>{item.question}</Text>
+              </View>
+              <TextField label="Your answer" value={answers[item.id] ?? ""} onChangeText={(t) => setAnswers((a) => ({ ...a, [item.id]: t }))} maxLength={300} />
+              <Button title="Send answer" size="md" onPress={() => answer(item)} loading={sending === item.id} disabled={!(answers[item.id] ?? "").trim()} />
+            </Card>
+          </SlideUp>
+        )))}
         {errand.callWaiting ? (
           <Banner tone="warn" title="The pharmacist will phone you" body="They want to speak to you before approving your order. Keep your phone near." />
         ) : null}
@@ -152,25 +185,22 @@ export default function ErrandScreen() {
         {errand.kind === "SHOPPER" && errand.status === "ACCEPTED" && !errand.deposit.due ? (
           <Banner tone="info" title="Your Errand Agent is pricing some items" body="We had no price for them. You pay the deposit once they are priced." />
         ) : null}
-        {errand.delivery?.status === "FAILED" && errand.status === "PACKED" ? (
+        {failedDelivery ? (
           <Banner tone="warn" title="The rider could not deliver" body={`Our team will settle it with you. Your reference is ${errand.reference}.`} />
         ) : null}
-        {errand.kind === "SHOPPER" && errand.status === "REQUESTED" ? <Banner tone="info" title="Waiting for a shopper to take your list." /> : null}
 
         {errand.delivery?.handoverCode ? (
-          <Card tone="raised">
-            <Text style={type.caps}>Your handover code</Text>
-            <Text style={type.amountLarge}>{errand.delivery.handoverCode}</Text>
-            <Text style={type.caption}>Give it to {errand.delivery.rider?.name ?? "the rider"} at the door, once you have the bags.</Text>
-          </Card>
+          <CodeCard label="Your handover code" code={errand.delivery.handoverCode}>
+            Give it to {errand.delivery.rider?.name ?? "the rider"} at the door, once you have the bags.
+          </CodeCard>
         ) : null}
 
         {errand.payee ? (
-          <Card>
+          <SlideUp distance={24}><Card tone="raised">
             <Text style={type.heading}>
               {errand.status === "DELIVERED" ? "Pay the rest" : errand.deposit.confirmedAt ? "Pay the rest at your door" : `Pay the ${errand.deposit.percent}% deposit`}
             </Text>
-            <Text style={[type.caption, styles.muted]}>
+            <Text style={[type.caption, styles.muted, { marginTop: space.xs, marginBottom: space.sm }]}>
               Straight to {errand.payee.name}&apos;s own account by instant EFT, never to us. Use the reference so they can see it is yours.
             </Text>
             <KeyValue label="Bank" value={errand.payee.bank} />
@@ -183,13 +213,22 @@ export default function ErrandScreen() {
             ) : (
               <KeyValue label="Deposit" value={rands(errand.deposit.due ?? "0")} strong />
             )}
-          </Card>
+          </Card></SlideUp>
+        ) : null}
+
+        {!stopped ? (
+          <Rise index={1}>
+            <Card tone="raised" style={styles.steps}>
+              <Text style={type.overline}>Progress</Text>
+              <StepRail steps={ERRAND_STEPS[errand.kind]} at={ERRAND_ORDER.indexOf(errand.status)} finished={errand.status === "DELIVERED"} />
+            </Card>
+          </Rise>
         ) : null}
 
         {errand.kind === "PHARMACY" ? (
           <>
-            <SectionHeader title="Your order" />
-            <Card>
+            <SectionHeader title="Your order" style={styles.section} titleStyle={styles.sectionTitle} />
+            <Card tone="raised">
               <Text style={type.body}>{errand.request}</Text>
               {errand.goods.estimate ? <KeyValue label="Medicine, at the pharmacy's price" value={rands(errand.goods.estimate)} /> : null}
               <KeyValue label="Service fee" value={rands(errand.fees.serviceFee)} />
@@ -199,42 +238,42 @@ export default function ErrandScreen() {
               errand.scriptSent ? (
                 <Banner tone="brand" title={errand.scriptCheckedAt ? "The pharmacist has checked your prescription." : "Prescription sent. The pharmacist will check it."} />
               ) : errand.status === "REQUESTED" ? (
-                <Card tone="outline">
+                <Card tone="raised" style={{ gap: space.sm }}>
                   <Text style={type.bodyStrong}>Send your prescription</Text>
                   <Text style={type.caption}>A photo of the script, for the pharmacist only. They check it before pricing your order.</Text>
                   <Button title="Photograph the prescription" size="md" icon="camera" onPress={sendScript} />
                 </Card>
               ) : null
             ) : null}
-            <SectionHeader title="Ask the pharmacist" />
-            <Card>
+            <SectionHeader title="Ask the pharmacist" style={styles.section} titleStyle={styles.sectionTitle} />
+            <Card tone="raised" style={{ gap: space.md }}>
               {(chat?.messages ?? []).map((m) => (
-                <View key={m.id} style={[styles.bubble, m.author === "PHARMACY" ? styles.bubbleThem : styles.bubbleYou]}>
+                <SlideUp key={m.id} distance={16} style={[styles.bubble, m.author === "PHARMACY" ? styles.bubbleThem : styles.bubbleYou]}>
                   <Text style={type.caps}>{m.author === "PHARMACY" ? "Pharmacist" : "You"} · {sastDateTime(m.createdAt)}</Text>
-                  <Text style={type.body}>{m.body}</Text>
-                </View>
+                  <Text style={[type.body, { color: color.ink }]}>{m.body}</Text>
+                </SlideUp>
               ))}
               {open ? (
                 <>
                   <TextField label="Your question" value={message} onChangeText={setMessage} multiline maxLength={1000} hint="Only the pharmacist reads and answers it." />
-                  <Button title="Send to the pharmacist" variant="secondary" size="md" onPress={send} disabled={!message.trim()} />
+                  <Button title="Send to the pharmacist" variant="secondary" size="md" onPress={send} loading={sending === "question"} disabled={!message.trim()} />
                 </>
               ) : null}
             </Card>
           </>
         ) : (
           <>
-            <Card>
-              <KeyValue label="Bought so far" value={rands(errand.goods.paidSoFar)} />
-              <KeyValue label="Estimate when sent" value={rands(errand.goods.estimate ?? "0")} />
+            <Rise index={2}><Card tone="raised">
+              <KeyValue label="Bought so far" value={rands(errand.goods.paidSoFar)} rolls={Number(errand.goods.paidSoFar)} strong />
+              <KeyValue label="Estimate when sent" value={Number(errand.goods.estimate) > 0 ? rands(errand.goods.estimate ?? "0") : "No price yet"} />
               <KeyValue label="Shopping fee" value={rands(errand.fees.shopperFee)} />
               <KeyValue label="Delivery, paid to the rider" value={rands(errand.fees.deliveryFee)} />
               {errand.goods.estimateNotice ? <Text style={[type.caption, styles.muted]}>{errand.goods.estimateNotice}</Text> : null}
-            </Card>
-            {errand.stores.map((store) => (
-              <View key={store.storeId} style={{ gap: space.sm }}>
-                <SectionHeader title={store.name} />
-                <ListGroup>
+            </Card></Rise>
+            {errand.stores.map((store, n) => (
+              <Rise key={store.storeId} index={3 + n} style={{ gap: space.md }}>
+                <SectionHeader title={store.name} style={styles.section} titleStyle={styles.sectionTitle} />
+                <ListGroup style={{ marginHorizontal: 0 }}>
                   {store.items.map((item, i) => (
                     <ListRow
                       key={item.id}
@@ -246,22 +285,12 @@ export default function ErrandScreen() {
                     />
                   ))}
                 </ListGroup>
-                {store.items
-                  .filter((item) => item.status === "ASKED")
-                  .map((item) => (
-                    <Card key={item.id} tone="outline">
-                      <Text style={type.bodyStrong}>The shopper asks about {item.name}</Text>
-                      <Text style={type.body}>{item.question}</Text>
-                      <TextField label="Your answer" value={answers[item.id] ?? ""} onChangeText={(t) => setAnswers((a) => ({ ...a, [item.id]: t }))} maxLength={300} />
-                      <Button title="Send answer" size="md" variant="secondary" onPress={() => answer(item)} />
-                    </Card>
-                  ))}
                 {errand.slips
                   .filter((s) => s.storeId === store.storeId)
                   .map((s) => (
                     <Slip key={s.id} errandId={errand.id} slipId={s.id} />
                   ))}
-              </View>
+              </Rise>
             ))}
           </>
         )}
@@ -285,11 +314,16 @@ export default function ErrandScreen() {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.surface },
-  content: { padding: space.lg, gap: space.lg, paddingBottom: space.xxxl },
+  content: { paddingHorizontal: space.xl, paddingTop: space.sm, gap: space.md, paddingBottom: space.xxxl },
+  line: { ...type.body, fontSize: 14, color: color.ink2 },
   muted: { color: color.muted },
-  slip: { width: "100%", height: 280, borderRadius: radius.md, backgroundColor: color.sunken },
+  steps: { gap: space.sm },
+  section: { paddingHorizontal: 0, marginTop: space.lg, marginBottom: 0 },
+  sectionTitle: { ...headline, fontSize: 20, letterSpacing: -0.6 },
+  slip: { width: "100%", height: 280, borderRadius: radius.xl, backgroundColor: color.sunken },
   slipWait: { opacity: 0.6 },
-  bubble: { padding: space.md, borderRadius: radius.md, gap: space.xs },
-  bubbleYou: { backgroundColor: color.sunken },
-  bubbleThem: { backgroundColor: color.brandSoft },
+  // Yours on the right, the pharmacist's on the left, as in any chat on the phone.
+  bubble: { padding: space.md, borderRadius: radius.lg, gap: space.xs, maxWidth: "88%" },
+  bubbleYou: { backgroundColor: color.sunken, alignSelf: "flex-end", borderBottomRightRadius: radius.sm },
+  bubbleThem: { backgroundColor: color.brandSoft, alignSelf: "flex-start", borderBottomLeftRadius: radius.sm },
 });

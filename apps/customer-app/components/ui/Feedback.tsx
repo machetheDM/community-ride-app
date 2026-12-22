@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
     marginBottom: space.sm,
   },
   emptyBody: { color: color.muted, maxWidth: 300 },
-  emptyAction: { marginTop: space.md },
+  emptyAction: { alignSelf: "center", marginTop: space.md },
   center: { textAlign: "center" },
   skeletonList: { paddingHorizontal: space.xl, gap: space.lg, paddingTop: space.md },
   skeletonRow: { flexDirection: "row", alignItems: "center", gap: space.md },

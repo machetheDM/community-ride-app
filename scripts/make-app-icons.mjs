@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * Renders the Kasi Move apps' launcher icons, splash and favicon from their SVG sources
- * (marketing/brand/kasi-move, drawn from the mark in marketing/pamphlets). The SVGs are
+ * (marketing/brand/kasi-move). The customer app wears the K route (the owner's choice, 22
+ * December 2026; its SVGs are written by docs/ui/kasi-move/new-look/src/app-icons.mjs); the
+ * driver app and the store dashboard keep the pamphlets' mark (driver/, portal/). The SVGs are
  * the source; the PNGs are committed so a build needs no rendering step. Run from the
  * repository root after changing a source:
  *
@@ -30,6 +32,8 @@ try {
 const root = join(import.meta.dirname, "..");
 const source = join(root, "marketing", "brand", "kasi-move");
 const CHARCOAL = "#1c2128";
+/** Under an opaque icon, where the drawing leaves nothing: each app's own ground (theme.ts `deep`). */
+const GROUND = { customer: "#06281d", driver: CHARCOAL };
 
 /** [source file, output file, size in px, opaque] */
 const outputs = (app) => [
@@ -37,8 +41,9 @@ const outputs = (app) => [
   [`${app}/adaptive-foreground.svg`, "adaptive-foreground.png", 1024, false],
   [`${app}/adaptive-background.svg`, "adaptive-background.png", 1024, true],
   [`${app}/adaptive-monochrome.svg`, "adaptive-monochrome.png", 1024, false],
-  [`${app}/mark.svg`, "splash.png", 1024, false],
-  [`${app}/mark.svg`, "favicon.png", 48, false],
+  // The customer app's splash is the street alone: the app draws the route on from it.
+  [app === "customer" ? "customer/splash.svg" : `${app}/mark.svg`, "splash.png", 1024, false],
+  [app === "customer" ? "customer/favicon.svg" : `${app}/mark.svg`, "favicon.png", 48, false],
   ["notification.svg", "notification-icon.png", 96, false],
 ];
 
@@ -51,7 +56,7 @@ for (const [name, dir] of Object.entries(apps)) {
     const input = readFileSync(join(source, svg));
     const meta = await sharp(input).metadata();
     let image = sharp(input, { density: Math.max(72, (72 * size) / meta.width) }).resize(size, size);
-    if (opaque) image = image.flatten({ background: CHARCOAL }).removeAlpha();
+    if (opaque) image = image.flatten({ background: GROUND[name] }).removeAlpha();
     await image.png({ compressionLevel: 9 }).toFile(join(out, png));
     console.log(`${dir}/assets/images/${png}  ${size}x${size}`);
   }
@@ -60,7 +65,7 @@ for (const [name, dir] of Object.entries(apps)) {
   mkdirSync(play, { recursive: true });
   await sharp(readFileSync(join(source, name, "icon.svg")), { density: 72 * (512 / 1024) })
     .resize(512, 512)
-    .flatten({ background: CHARCOAL })
+    .flatten({ background: GROUND[name] })
     .removeAlpha()
     .png({ compressionLevel: 9 })
     .toFile(join(play, `${name}-icon-512.png`));
@@ -69,15 +74,15 @@ for (const [name, dir] of Object.entries(apps)) {
 
 // The store dashboard, installed from the browser (src/app/manifest.ts).
 const portal = join(root, "apps", "merchant-portal");
-const tile = readFileSync(join(source, "customer", "icon.svg"));
+const tile = readFileSync(join(source, "portal", "icon.svg"));
 const render = (svg, size) => sharp(svg, { density: (72 * size) / 1024 }).resize(size, size);
 for (const size of [192, 512]) {
   const corners = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${size * 0.22}"/></svg>`);
   const square = await render(tile, size).png().toBuffer();
   await sharp(square).composite([{ input: corners, blend: "dest-in" }]).png({ compressionLevel: 9 }).toFile(join(portal, "public", "icons", `icon-${size}.png`));
 }
-const foreground = await render(readFileSync(join(source, "customer", "adaptive-foreground.svg")), 512).png().toBuffer();
-await render(readFileSync(join(source, "customer", "adaptive-background.svg")), 512)
+const foreground = await render(readFileSync(join(source, "portal", "adaptive-foreground.svg")), 512).png().toBuffer();
+await render(readFileSync(join(source, "portal", "adaptive-background.svg")), 512)
   .composite([{ input: foreground }])
   .flatten({ background: CHARCOAL }).removeAlpha().png({ compressionLevel: 9 })
   .toFile(join(portal, "public", "icons", "icon-maskable-512.png"));

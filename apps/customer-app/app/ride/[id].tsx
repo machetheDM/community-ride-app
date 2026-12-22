@@ -9,7 +9,7 @@ import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, shadow, size, space, type, rands } from "@/constants/theme";
-import { Badge, Button, Card, EmptyState, FrostPanel, IconButton, KeyValue, MapCanvas, PulseDot, Rise, RouteCard, Skeleton, SlideUp, Alert } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, FrostPanel, IconButton, KeyValue, MapCanvas, PulseDot, Rise, RollNumber, RouteCard, RouteFill, RouteRunner, Skeleton, SlideUp, Alert } from "@/components/ui";
 
 const STAGES = ["REQUESTED", "ACCEPTED", "DRIVER_ARRIVED", "IN_PROGRESS", "COMPLETED"];
 
@@ -201,6 +201,8 @@ export default function RideDetailScreen() {
         {/* Where the ride is, in one line, read out when it changes. */}
         <SlideUp>
         <Card tone={live ? "ink" : isCancelled ? "raised" : "brand"} style={[styles.hero, live && shadow.float]}>
+          {/* A new stage slides in; the card itself stays put. */}
+          <SlideUp key={ride.status} distance={16} style={{ gap: space.sm }}>
           <View style={styles.heroTop}>
             {live ? <PulseDot tone="live" /> : (
               <Ionicons name={meta.icon as never} size={22} color={isCancelled ? color.danger : color.brand} />
@@ -214,6 +216,8 @@ export default function RideDetailScreen() {
             </Text>
           </View>
           <Text style={[styles.heroSub, live && { color: color.onInkMuted }]}>{meta.sub}</Text>
+          </SlideUp>
+          {ride.status === "REQUESTED" ? <RouteRunner width={180} track={color.ink2} /> : null}
 
           {live ? (
             <View style={styles.steps}>
@@ -221,7 +225,7 @@ export default function RideDetailScreen() {
                 const done = idx <= currentStageIdx;
                 return (
                   <View key={label} style={styles.step}>
-                    <View style={[styles.stepBar, done && styles.stepBarDone]} />
+                    <RouteFill on={done} style={styles.stepBar} />
                     <Text style={[styles.stepLabel, done && styles.stepLabelDone]} numberOfLines={1}>{label}</Text>
                   </View>
                 );
@@ -300,9 +304,11 @@ export default function RideDetailScreen() {
             <Text style={type.bodyStrong}>
               {ride.fareActual ? "Final fare" : ride.status === "REQUESTED" ? "Estimated fare" : "You pay"}
             </Text>
-            <Text style={type.amountLarge} testID="amount-due">
-              {rands(ride.fareActual ?? ride.amountDue?.payable ?? ride.fareEstimate)}
-            </Text>
+            <View testID="amount-due">
+              <RollNumber value={Number(ride.fareActual ?? ride.amountDue?.payable ?? ride.fareEstimate)} style={type.amountLarge}>
+                {rands(ride.fareActual ?? ride.amountDue?.payable ?? ride.fareEstimate)}
+              </RollNumber>
+            </View>
           </View>
           {ride.amountDue && ride.amountDue.discount > 0 ? (
             <View accessibilityLiveRegion="polite">
@@ -346,7 +352,6 @@ const styles = StyleSheet.create({
   steps: { flexDirection: "row", gap: space.xs, marginTop: space.md },
   step: { flex: 1, gap: space.xs },
   stepBar: { height: 4, borderRadius: 2, backgroundColor: color.ink2 },
-  stepBarDone: { backgroundColor: color.live },
   stepLabel: { fontSize: 11, color: color.onInkMuted },
   stepLabelDone: { color: color.onInk, fontWeight: "700" },
   overline: { ...type.overline, marginBottom: space.xs },
