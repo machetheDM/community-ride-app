@@ -12,9 +12,9 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/dashboard",
-    name: "Community Ride store dashboard",
+    name: "Kasi Move store dashboard",
     short_name: "CR Dashboard",
-    description: "Orders, products and your store on Community Ride.",
+    description: "Orders, products and your store on Kasi Move.",
     start_url: "/dashboard",
     scope: "/",
     display: "standalone",

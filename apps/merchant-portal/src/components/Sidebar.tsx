@@ -34,6 +34,7 @@ import {
   ReceiptText,
 } from "lucide-react";
 import { signOut, signOutEverywhere } from "@/lib/actions";
+import { AREA, BRAND } from "@/lib/brand";
 import type { NavIcon, NavSections } from "@/lib/access";
 import { Avatar } from "@/components/ui/Avatar";
 import { InstallButton, useInstallPrompt } from "@/components/InstallApp";
@@ -205,9 +206,13 @@ export function Sidebar({ name, roleLabel, nav }: { name: string; roleLabel: str
   );
 
   const brand = (
-    <div>
-      <p className="font-bold text-ink text-[15px] tracking-tight leading-tight">Community Ride</p>
-      <p className="text-xs text-muted">{product}</p>
+    <div className="flex items-center gap-3 min-w-0">
+      {/* eslint-disable-next-line @next/next/no-img-element -- our own small, already-sized icon */}
+      <img src="/icons/icon-192.png" alt="" width={36} height={36} className="w-9 h-9 rounded-xl shrink-0" />
+      <div className="min-w-0">
+        <p className="font-bold text-ink text-[15px] tracking-tight leading-tight">{BRAND}</p>
+        <p className="text-[11px] text-muted truncate" title={`${product}, ${AREA}`}>{product}</p>
+      </div>
     </div>
   );
 

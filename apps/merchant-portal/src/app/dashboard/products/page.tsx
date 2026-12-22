@@ -1,4 +1,4 @@
-import { ImageOff, UserX } from "lucide-react";
+import { ChevronDown, ImageOff, UserX } from "lucide-react";
 import { PHOTO_REJECT_REASONS, PHOTOS_PER_PRODUCT, isPhotoRejectReason } from "@ride/db/photos";
 import { prisma } from "@/lib/prisma";
 import { requireMerchant } from "@/lib/session";
@@ -10,22 +10,22 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { StoreFilter } from "@/components/ui/StoreFilter";
+import { rand } from "@/lib/store-figures";
 
 export const metadata = { title: "Products" };
 export const dynamic = "force-dynamic";
 
-const statusBadge: Record<string, { label: string; variant: "warning" | "success" }> = {
-  PENDING: { label: "Waiting for review", variant: "warning" },
-  APPROVED: { label: "Shown to customers", variant: "success" },
-};
+const statusLabel: Record<string, string> = { PENDING: "waiting for review", APPROVED: "shown to customers" };
 
 /**
  * A store's products and their photos (backlog R3). Upload, order and remove; a new photo
  * waits for an admin before customers see it. Only this merchant's stores are listed: the
  * merchant id comes from the database on this request, never from the page.
  */
-export default async function ProductsPage() {
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ store?: string | string[] }> }) {
   const session = await requireMerchant();
+  const { store: asked } = await searchParams;
   const photosOn = photoStore() !== null;
 
   const stores = await prisma.store.findMany({
@@ -51,6 +51,10 @@ export default async function ProductsPage() {
     },
   });
 
+  // `?store=` narrows to one of this merchant's own stores; any other id shows them all.
+  const selected = stores.find((s) => s.id === asked)?.id ?? null;
+  const withoutPhoto = stores.flatMap((s) => s.products).filter((p) => p.photos.length === 0).length;
+
   // The latest rejection per product, so the store knows why a photo went and what to fix.
   const rejected = await prisma.productPhoto.findMany({
     where: { status: "REJECTED", product: { store: { merchantId: session.merchantId } } },
@@ -62,16 +66,19 @@ export default async function ProductsPage() {
 
   return (
     <div className="px-4 py-6 sm:px-6 lg:p-8">
-      <PageHeader title="Products" subtitle={`Up to ${PHOTOS_PER_PRODUCT} photos per product. The first one is shown on your menu.`} />
+      <PageHeader
+        title="Products"
+        subtitle={withoutPhoto > 0 ? `${withoutPhoto} ${withoutPhoto === 1 ? "product has" : "products have"} no photo yet. The first photo is the one on your menu.` : "Every product has a photo. The first one is on your menu."}
+        action={<StoreFilter stores={stores} selected={selected} path="/dashboard/products" />}
+      />
 
-      <div role="note" className="flex items-start gap-3 rounded-xl border border-warn/30 bg-warn-soft px-4 py-3 mb-6 text-sm text-ink">
+      <p role="note" className="flex items-start gap-2.5 mb-6 text-sm text-ink-2">
         <UserX size={18} className="text-warn shrink-0 mt-0.5" aria-hidden />
-        <p>
-          <span className="font-semibold">No people in photos.</span> Show only the food or the product: no faces, hands
-          with rings or tattoos, staff or customers. A photo of a person is their personal information (POPIA), and an
-          admin will turn it down. Each new photo waits for an admin before customers see it.
-        </p>
-      </div>
+        <span>
+          <span className="font-semibold text-ink">No people in photos.</span> Show only the food or product: no faces, hands with rings or tattoos,
+          staff or customers. A photo of a person is their personal information (POPIA). An admin checks each photo before customers see it.
+        </span>
+      </p>
 
       {!photosOn ? (
         <Card className="mb-6">
@@ -87,62 +94,69 @@ export default async function ProductsPage() {
 
       <div className="space-y-8">
         {stores
-          .filter((s) => s.products.length > 0)
+          .filter((s) => s.products.length > 0 && (!selected || s.id === selected))
           .map((store) => (
             <section key={store.id} aria-labelledby={`store-${store.id}`}>
-              <h2 id={`store-${store.id}`} className="text-sm font-semibold text-ink-2 mb-3">
-                {store.name}
+              <h2 id={`store-${store.id}`} className="text-base font-semibold text-ink mb-3">
+                {store.name} <span className="font-normal text-muted">· {store.products.length}</span>
               </h2>
-              <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 items-start">
                 {store.products.map((product) => {
                   const full = product.photos.length >= PHOTOS_PER_PRODUCT;
                   const reason = rejectedBy.get(product.id);
+                  const cover = product.photos[0];
+                  const pending = product.photos.filter((p) => p.status === "PENDING").length;
                   return (
-                    <Card key={product.id} padding="sm">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-                        <h3 className="text-base font-semibold text-ink">{product.name}</h3>
-                        <span className="text-sm text-muted tabular-nums">
-                          R {Number(product.price).toFixed(2)} · {product.photos.length} of {PHOTOS_PER_PRODUCT} photos
-                        </span>
+                    <Card key={product.id} padding="none" className="overflow-hidden">
+                      <div className="relative aspect-[4/3] bg-sunken">
+                        {cover ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- served by our own route, per session
+                          <img src={`/product-photo/${cover.id}`} alt={`${product.name}, the first photo`} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="h-full flex flex-col items-center justify-center gap-2 text-xs text-muted">
+                            <ImageOff size={22} aria-hidden /> No photo yet
+                          </div>
+                        )}
+                        {pending > 0 ? (
+                          <Badge variant="warning" className="absolute left-3 top-3">{pending} waiting for review</Badge>
+                        ) : null}
                       </div>
+                      <div className="p-4">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <h3 className="text-sm font-semibold text-ink min-w-0">{product.name}</h3>
+                        <span className="text-sm font-semibold text-ink tabular-nums whitespace-nowrap">{rand(Number(product.price), true)}</span>
+                      </div>
+                      <p className="mt-1 mb-3 text-xs text-muted">{product.isAvailable ? "On sale" : "Not on sale"}</p>
 
-                      {product.photos.length === 0 ? (
-                        <div className="flex items-center gap-2 text-sm text-muted bg-sunken rounded-lg px-3 py-6 justify-center mb-3">
-                          <ImageOff size={16} aria-hidden /> No photos yet. Customers see a plain placeholder.
-                        </div>
-                      ) : (
-                        <ol className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-3">
+                      {reason && isPhotoRejectReason(reason) ? (
+                        <p className="text-xs text-danger mb-3">A photo was turned down: {PHOTO_REJECT_REASONS[reason]}</p>
+                      ) : null}
+
+                      <details className="group border-t border-line -mx-4 px-4 -mb-4">
+                        <summary className="flex items-center justify-between h-12 cursor-pointer list-none text-sm font-semibold text-brand hover:text-brand-strong [&::-webkit-details-marker]:hidden">
+                          {product.photos.length === 0 ? "Add a photo" : `Photos, ${product.photos.length} of ${PHOTOS_PER_PRODUCT}`}
+                          <ChevronDown size={16} className="transition-transform group-open:rotate-180" aria-hidden />
+                        </summary>
+                        <div className="pb-4 space-y-4">
+                      {product.photos.length > 0 ? (
+                        <ol className="space-y-3">
                           {product.photos.map((photo, index) => (
-                            <li key={photo.id} className="border border-line rounded-lg overflow-hidden bg-surface">
+                            <li key={photo.id} className="flex gap-3">
                               {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route, per session */}
-                              <img
-                                src={`/product-photo/${photo.id}`}
-                                alt={`${product.name}, photo ${index + 1}`}
-                                className="w-full aspect-[4/3] object-cover bg-sunken"
-                              />
-                              <div className="p-2 space-y-2">
-                                <div className="flex items-center justify-between gap-1">
-                                  <span className="text-xs font-semibold text-ink-2">{index === 0 ? "On the menu" : `#${index + 1}`}</span>
-                                  <Badge variant={statusBadge[photo.status]?.variant}>{statusBadge[photo.status]?.label}</Badge>
-                                </div>
-                                <div className="flex flex-wrap gap-1">
-                                  <PhotoButton action={moveProductPhoto} hidden={{ photoId: photo.id, direction: "up" }} label="Earlier" disabled={index === 0} />
-                                  <PhotoButton
-                                    action={moveProductPhoto}
-                                    hidden={{ photoId: photo.id, direction: "down" }}
-                                    label="Later"
-                                    disabled={index === product.photos.length - 1}
-                                  />
+                              <img src={`/product-photo/${photo.id}`} alt={`${product.name}, photo ${index + 1}`} className="w-16 h-16 rounded-xl object-cover bg-sunken shrink-0" />
+                              <div className="min-w-0 space-y-2">
+                                <p className="text-xs text-muted">
+                                  <span className="font-semibold text-ink">{index === 0 ? "On the menu" : `Photo ${index + 1}`}</span> · {statusLabel[photo.status]}
+                                </p>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {index > 0 ? <PhotoButton action={moveProductPhoto} hidden={{ photoId: photo.id, direction: "up" }} label="Earlier" /> : null}
+                                  {index < product.photos.length - 1 ? <PhotoButton action={moveProductPhoto} hidden={{ photoId: photo.id, direction: "down" }} label="Later" /> : null}
                                   <PhotoButton action={removeProductPhoto} hidden={{ photoId: photo.id }} label="Remove" tone="danger" />
                                 </div>
                               </div>
                             </li>
                           ))}
                         </ol>
-                      )}
-
-                      {reason && isPhotoRejectReason(reason) ? (
-                        <p className="text-xs text-danger mb-3">A photo was turned down: {PHOTO_REJECT_REASONS[reason]}</p>
                       ) : null}
 
                       {photosOn && !full ? (
@@ -166,6 +180,9 @@ export default async function ProductsPage() {
                       ) : full ? (
                         <p className="text-xs text-muted">This product has {PHOTOS_PER_PRODUCT} photos. Remove one to add another.</p>
                       ) : null}
+                        </div>
+                      </details>
+                      </div>
                     </Card>
                   );
                 })}

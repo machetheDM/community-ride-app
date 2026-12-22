@@ -56,7 +56,7 @@ export default async function ErrandsPage() {
     <div className="px-4 py-6 sm:px-6 lg:p-8 space-y-8 page-enter">
       <PageHeader
         title="Errands"
-        subtitle="The shopper (R9) and pharmacy delivery (R10). Customers pay goods straight to the shopper or pharmacy; we record our fees as owed."
+        subtitle="Errand Agent shopping and pharmacy delivery. Customers pay the Errand Agent or pharmacy directly; we record our fees as owed."
       />
 
       <Card>

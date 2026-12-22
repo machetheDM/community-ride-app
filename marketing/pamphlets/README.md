@@ -125,7 +125,7 @@ social media names are free.
 
 | Claim | Evidence |
 |---|---|
-| The shop portal works on a tablet and can be added to its home screen | PR #58: the portal's web app manifest and its "Install on this tablet" menu item |
+| The shop portal works on a tablet and can be added to its home screen | PR #58: the portal's web app manifest and its "Install this dashboard" menu item |
 | The customer picks a shop, fills a cart and checks out | `apps/customer-app/app/store/[id].tsx` |
 | Orders appear in the portal, which updates by itself | `apps/merchant-portal/src/app/dashboard/orders/page.tsx`; `AutoRefresh.tsx` |
 | Accept, Reject, Start preparing, Mark ready for pickup | `apps/merchant-portal/src/components/OrderActions.tsx` |

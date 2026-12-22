@@ -20,11 +20,14 @@ import { POST as pack } from "@/app/api/errands/[id]/pack/route";
 import { GET as readMessages } from "@/app/api/errands/[id]/messages/route";
 import { POST as acceptDelivery } from "@/app/api/deliveries/[id]/accept/route";
 import { PATCH as moveDelivery } from "@/app/api/deliveries/[id]/status/route";
+import { PATCH as moveOrder } from "@/app/api/orders/[id]/status/route";
 import { GET as statement } from "@/app/api/operators/me/statement/route";
 import { setPhotoStoreForTests } from "@/lib/photo-store";
+import type { Prisma } from "@ride/db";
+import { ACTIVE_STATUSES, ownOrders } from "../../../../merchant-portal/src/lib/store-orders";
 import { sentPushes } from "./fakes/notifications";
 import { ACCOUNT, APPROVED, createPharmacy, HERE, knownCustomer, PNG, portalClient, shopper, twoStoreComplex } from "./errand-helpers";
-import { auditRows, call, createRider, createUser, data, prisma, request, type TestUser } from "./helpers";
+import { auditRows, call, createOrder, createRider, createUser, data, prisma, request, type TestUser } from "./helpers";
 
 /**
  * The faults found in review of the errands pull request (22 December 2026): each test here
@@ -322,7 +325,8 @@ describe("8. an alert when the next step starts", () => {
     expect(pushesTo(list.customer.token)[0].data).toMatchObject({ errandId: list.id, screen: "errand" });
 
     const text = JSON.stringify(all.map((p) => [p.title, p.body]));
-    expect(text).not.toMatch(/secret|rice|95|0000123456|Test Bank/i);
+    // "R95", not "95": the store's name in the riders' alert ends in random hex.
+    expect(text).not.toMatch(/secret|rice|R95|0000123456|Test Bank/i);
   });
 
   it("reaches riders when the pharmacy seals, and never says pharmacy or medicine to anyone", async () => {
@@ -390,6 +394,38 @@ describe("11. the customer's number", () => {
     const rows = await auditRows(id);
     expect(rows.filter((r) => r.action === "errand.pharmacy.call_dial")).toHaveLength(1);
     expect(JSON.stringify(rows)).not.toContain(customer.phone);
+  });
+});
+
+describe("the store an errand is collected from", () => {
+  it("never counts, lists or moves the errand's order as its own sale", async () => {
+    const errand = await packedErrand();
+    const { merchant } = await prisma.store.findUniqueOrThrow({ where: { id: errand.storeId }, select: { merchant: { select: { id: true, userId: true, user: { select: { phone: true } } } } } });
+    const sale = await createOrder((await createUser()).userId, errand.storeId, { status: "DELIVERED" });
+    await prisma.order.update({ where: { id: sale.id }, data: { deliveredAt: new Date() } });
+    const mine = ownOrders(merchant.id);
+    const ids = async (where: Prisma.OrderWhereInput) => (await portalPrisma.order.findMany({ where, select: { id: true } })).map((o) => o.id);
+
+    // Every shape the store's pages add on top: a status, a day, one store, a count per store.
+    expect(await ids(mine)).toEqual([sale.id]);
+    expect(await ids(ownOrders(merchant.id, errand.storeId))).toEqual([sale.id]);
+    expect(await ids({ ...mine, status: { in: [...ACTIVE_STATUSES] } })).toEqual([]);
+    expect(await ids({ ...mine, createdAt: { gte: new Date(Date.now() - 86_400_000) } })).toEqual([sale.id]);
+    const perStore = await portalPrisma.store.findUniqueOrThrow({ where: { id: errand.storeId }, select: { _count: { select: { orders: { where: mine } } } } });
+    expect(perStore._count.orders).toBe(1);
+
+    // The order buttons find it through the same rule, and the API refuses it outright.
+    expect(await portalPrisma.order.findFirst({ where: { ...mine, id: errand.orderId } })).toBeNull();
+    const asMerchant = { userId: merchant.userId, phone: merchant.user.phone, role: "MERCHANT" as const, name: "Test" };
+    for (const status of ["CANCELLED", "PREPARING"]) {
+      const res = await call(moveOrder, request("PATCH", "/x", { user: asMerchant, body: { status, cancelReason: "test" } }), { id: errand.orderId });
+      expect(res.status).toBe(409);
+    }
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: errand.orderId } })).status).toBe("READY_FOR_PICKUP");
+
+    // Delivered, it is still not a sale.
+    await deliver(errand);
+    expect(await ids({ ...mine, status: "DELIVERED", deliveredAt: { gte: new Date(Date.now() - 86_400_000) } })).toEqual([sale.id]);
   });
 });
 

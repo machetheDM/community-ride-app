@@ -100,7 +100,7 @@ export default async function PharmacyPage() {
         </h2>
         <p className="text-sm text-muted mb-4">
           {account ? `Saved, ending ${account.last4}. ` : "Not saved yet: customers cannot pay a deposit until it is. "}
-          Shown only to a customer whose order you have priced, until it closes. Kept encrypted.
+          Shown only to a customer whose order you have priced, until you record the rest as paid. Kept encrypted.
         </p>
         <ActionForm
           action={savePharmacyAccountAction}

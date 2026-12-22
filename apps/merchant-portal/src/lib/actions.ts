@@ -12,6 +12,7 @@ import { endSession, sessionFor, startSession } from "./session";
 import { auditPortal, requestIp } from "./audit";
 import { isMerchantSettableOrderStatus } from "./access";
 import { parseComplexForm } from "./complex-form";
+import { ownOrders } from "./store-orders";
 import { sendPushToMany, sendPushToUser } from "./notifications";
 
 /**
@@ -181,10 +182,10 @@ export async function updateOrderStatus(orderId: unknown, status: unknown): Prom
   if (!isMerchantSettableOrderStatus(status)) return { error: "A store cannot set that status" };
 
   // Ownership: the order must belong to one of this merchant's stores, with the
-  // merchant id taken from the database, never from the request.
+  // merchant id taken from the database, never from the request. `ownOrders` leaves out an
+  // errand's delivery order, which moves only with its rider (ADR 0017).
   const order = await prisma.order.findFirst({
-    // An errand's delivery order moves only with its rider (ADR 0017).
-    where: { id: orderId, store: { merchantId: session.merchantId }, errandId: null },
+    where: { ...ownOrders(session.merchantId), id: orderId },
     select: {
       id: true,
       status: true,

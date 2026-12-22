@@ -11,6 +11,7 @@ export interface FieldSpec {
   placeholder?: string;
   hint?: string;
   required?: boolean;
+  /** For a checkbox, "on" starts it ticked. */
   defaultValue?: string;
   options?: { value: string; label: string }[];
   accept?: string;
@@ -66,7 +67,7 @@ function Field({ field, error }: { field: FieldSpec; error?: string }) {
   } else if (field.type === "checkbox") {
     control = (
       <span className="flex items-center gap-2 text-sm text-ink-2">
-        <input {...common} type="checkbox" className="accent-brand" /> {field.placeholder}
+        <input {...common} type="checkbox" defaultChecked={field.defaultValue === "on"} className="accent-brand" /> {field.placeholder}
       </span>
     );
   } else {

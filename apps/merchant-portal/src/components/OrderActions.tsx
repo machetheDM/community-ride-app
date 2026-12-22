@@ -30,7 +30,9 @@ const variantClasses: Record<Action["variant"], string> = {
   neutral: "bg-sunken hover:bg-line-strong text-ink",
 };
 
-export function OrderActions({ orderId, status }: { orderId: string; status: string }) {
+/** `row`: one line of quiet buttons for a list, where the page's main action is elsewhere. */
+export function OrderActions({ orderId, status, layout = "card" }: { orderId: string; status: string; layout?: "card" | "row" }) {
+  const row = layout === "row";
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const actions = NEXT_ACTIONS[status];
@@ -51,9 +53,9 @@ export function OrderActions({ orderId, status }: { orderId: string; status: str
     });
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className={`flex gap-2 ${row ? "xl:justify-end" : ""}`}>
       {error && (
-        <p role="alert" className="w-full text-xs text-danger">
+        <p role="alert" className="self-center text-xs text-danger">
           {error}
         </p>
       )}
@@ -62,7 +64,9 @@ export function OrderActions({ orderId, status }: { orderId: string; status: str
           key={s}
           disabled={isPending}
           onClick={() => run(s)}
-          className={`press flex items-center gap-2 text-sm font-semibold rounded-pill px-4 h-11 disabled:opacity-50 ${variantClasses[variant]}`}
+          className={`press flex items-center justify-center gap-1.5 text-sm font-semibold rounded-pill whitespace-nowrap h-11 xl:h-10 disabled:opacity-50 ${
+            row ? "px-4" : variant === "primary" ? "flex-1 px-3" : "px-3"
+          } ${row && variant === "primary" ? "bg-brand-soft text-brand-strong hover:bg-brand hover:text-on-ink" : variantClasses[variant]}`}
         >
           <Icon size={16} aria-hidden />
           {isPending ? "Saving…" : label}
