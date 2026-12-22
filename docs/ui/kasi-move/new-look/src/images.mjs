@@ -30,5 +30,18 @@ export const IMAGES = [
     prompt: "A clean white step-through scooter with a plain green helmet hanging from the handlebar, no rider, no badges, three-quarter front view facing left, both wheels on one level line." },
   { n: 14, file: "14-vehicle-bicycle", name: "Bicycle", where: "Booking a ride: Bicycle", pt: [220, 130], px: [660, 390], kb: 40, cut: true, set: 2,
     prompt: "A sturdy dark green bicycle with a rear carrier rack, no rider, no badges, side view facing left, both wheels on one level line." },
+  // Our own 3D renders from the start (marketing/brand/kasi-move/3d): described, not prompted.
+  { n: 15, file: "15-object-basket", name: "The Errand Agent's basket", where: "Stores: the Errand Agent row", pt: [168, 126], px: [504, 378], kb: 36, cut: true, set: 3, own: true,
+    prompt: "A green shopping basket with our mark, full of bread, milk, maize meal, spinach, tomatoes and an orange." },
+  { n: 16, file: "16-object-pharmacy-bag", name: "Sealed pharmacy bag", where: "Stores: the Pharmacy delivery row", pt: [168, 126], px: [504, 378], kb: 30, cut: true, set: 3, own: true,
+    prompt: "A folded white bag with a green cross, our seal over the fold and a slip beside it. No medicine is shown." },
+  { n: 17, file: "17-object-parcel", name: "Two parcels", where: "Orders, when there are none yet", pt: [168, 126], px: [504, 378], kb: 36, cut: true, set: 3, own: true,
+    prompt: "A brown box with green tape, our mark and a label of blank lines, and a smaller tied box on top." },
+  { n: 18, file: "18-object-stage", name: "A stage", where: "Events, when none are listed", pt: [168, 126], px: [504, 378], kb: 40, cut: true, set: 3, own: true,
+    prompt: "A small stage with a green curtain, two speakers, a microphone, four lights and a string of flags. No people and no venue's name." },
+  { n: 19, file: "19-object-cash", name: "Notes and coins", where: "An order's page: paying the rider in cash", pt: [84, 60], px: [252, 180], kb: 12, cut: true, set: 3, own: true,
+    prompt: "Five notes and five coins of no country: no figures, faces or animals." },
+  { n: 20, file: "20-object-shopping-list", name: "Shopping list", where: "Stores: the Your errands row; Your errands, when there are none", pt: [168, 126], px: [504, 378], kb: 30, cut: true, set: 3, own: true,
+    prompt: "A green clipboard with four blank lines, three of them ticked, and a yellow pencil." },
 ];
-export const full = (i) => `${i.prompt} ${STYLE}`;
+export const full = (i) => (i.own ? `${i.prompt} Our own 3D render, in the light and colours of the rest.` : `${i.prompt} ${STYLE}`);
