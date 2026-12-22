@@ -1,8 +1,9 @@
-import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { Awning } from "@/components/brand/Awning";
+import { useStay } from "@/components/ui";
 import { headline } from "@/constants/fonts";
 import { color, radius, shadow, space, type } from "@/constants/theme";
 
@@ -34,6 +35,35 @@ export function ShopFront({ name, about, children }: { name: string; about?: str
         {about ? <Text style={styles.about}>{about}</Text> : null}
       </View>
       {children ? <View style={styles.facts}>{children}</View> : null}
+    </View>
+  );
+}
+
+/**
+ * A form behind a shop front (the Errand Agent, the pharmacy). Once the green front has scrolled away
+ * a plain strip stands behind the back button, so the button never covers the form's own words.
+ */
+export function ShopPage({ name, about, facts, onBack, children }: { name: string; about?: string | null; facts?: React.ReactNode; onBack: () => void; children: React.ReactNode }) {
+  const { back } = useShopFront();
+  const strip = back + BACK + space.sm;
+  const [front, setFront] = useState(0);
+  const stay = useStay(front, strip, 0);
+  return (
+    <View style={styles.page}>
+      <Animated.ScrollView
+        onScroll={stay.onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={styles.pageContent}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
+        <View onLayout={(e) => setFront(e.nativeEvent.layout.height)}>
+          <ShopFront name={name} about={about}>{facts}</ShopFront>
+        </View>
+        {children}
+      </Animated.ScrollView>
+      {front > 0 ? <Animated.View style={[styles.strip, { height: strip }, stay.ground]} pointerEvents="none" /> : null}
+      <ShopRoof onBack={onBack} />
     </View>
   );
 }
@@ -70,6 +100,9 @@ export function Fact({ icon, text, spoken }: { icon: React.ComponentProps<typeof
 }
 
 const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: color.surface },
+  pageContent: { paddingBottom: space.xxxl },
+  strip: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: color.surface },
   front: { backgroundColor: color.brand, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, paddingBottom: space.xl },
   roof: { position: "absolute", top: 0, left: 0, right: 0 },
   back: {

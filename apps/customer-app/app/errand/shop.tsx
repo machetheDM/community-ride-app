@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { useAuth } from "@/context/AuthContext";
@@ -9,7 +9,7 @@ import { color, radius, rands, shadow, space, type } from "@/constants/theme";
 import { headline } from "@/constants/fonts";
 import { Awning } from "@/components/brand/Awning";
 import { ErrandAddress } from "@/components/ErrandAddress";
-import { Fact, ShopFront, ShopRoof } from "@/components/ShopFront";
+import { Fact, ShopPage } from "@/components/ShopFront";
 import { Stepper } from "@/components/Stepper";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
 import {
@@ -159,138 +159,134 @@ export default function ShopScreen() {
   const shown = quote ?? lastQuote;
 
   return (
-    <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-        <ShopFront name={SHOPPER_SERVICE} about="One list across a complex's shops. An Errand Agent buys it at the till price, and a rider brings it.">
-          {config ? (
-            <>
-              <Fact icon="basket-outline" text={`Shopping fee from ${shortRands(config.shopperFeeBase)}`} />
-              <Fact icon="pricetag-outline" text={`Goods up to ${shortRands(config.orderLimit)}`} />
-              <Fact icon="wallet-outline" text={`${config.depositPercent}% deposit`} />
-            </>
-          ) : null}
-        </ShopFront>
+    <ShopPage
+      name={SHOPPER_SERVICE}
+      about="One list across a complex's shops. An Errand Agent buys it at the till price, and a rider brings it."
+      facts={config ? (
+          <>
+            <Fact icon="basket-outline" text={`Shopping fee from ${shortRands(config.shopperFeeBase)}`} />
+            <Fact icon="pricetag-outline" text={`Goods up to ${shortRands(config.orderLimit)}`} />
+            <Fact icon="wallet-outline" text={`${config.depositPercent}% deposit`} />
+          </>
+        ) : null}
+      onBack={() => router.back()}
+    >
+      <View style={styles.content}>
+        <Text style={[type.caption, styles.notice]}>For customers who have finished a ride or delivery with us.</Text>
+        {stores === null ? (
+          <SkeletonList rows={3} />
+        ) : complexes.length === 0 ? (
+          <EmptyState icon="storefront-outline" title="No shopping complex yet" body="When a complex's shops join, you can send a list here." />
+        ) : (
+          <Rise index={0}>
+            <SectionHeader title="Which complex" style={styles.section} titleStyle={headline} />
+            <ListGroup style={{ marginHorizontal: 0 }}>
+              {complexes.map((c, i) => (
+                <OptionRow
+                  key={c.id}
+                  grouped
+                  last={i === complexes.length - 1}
+                  title={c.name}
+                  subtitle={`${c.stores.length} shops`}
+                  selected={c.id === complexId}
+                  onPress={() => {
+                    setComplexId(c.id);
+                    setLines([]);
+                  }}
+                />
+              ))}
+            </ListGroup>
+          </Rise>
+        )}
 
-        <View style={styles.content}>
-          <Text style={[type.caption, styles.notice]}>For customers who have finished a ride or delivery with us.</Text>
-          {stores === null ? (
-            <SkeletonList rows={3} />
-          ) : complexes.length === 0 ? (
-            <EmptyState icon="storefront-outline" title="No shopping complex yet" body="When a complex's shops join, you can send a list here." />
-          ) : (
-            <Rise index={0}>
-              <SectionHeader title="Which complex" style={styles.section} titleStyle={headline} />
-              <ListGroup style={{ marginHorizontal: 0 }}>
-                {complexes.map((c, i) => (
-                  <OptionRow
-                    key={c.id}
-                    grouped
-                    last={i === complexes.length - 1}
-                    title={c.name}
-                    subtitle={`${c.stores.length} shops`}
-                    selected={c.id === complexId}
-                    onPress={() => {
-                      setComplexId(c.id);
-                      setLines([]);
-                    }}
-                  />
-                ))}
-              </ListGroup>
-            </Rise>
-          )}
-
-          {complex?.stores.map((store, n) => (
-            <Rise key={store.id} index={n}>
-              <View style={styles.shop}>
-                <View style={styles.shopClip}>
-                  <Awning stripes={10} height={18} drop={9} />
-                  <View style={styles.shopBody}>
-                    <View style={styles.shopSign}>
-                      <Text style={styles.shopName} accessibilityRole="header">{store.name}</Text>
-                      {store.isOpen ? null : <Badge label="Closed" tone="ink" />}
-                    </View>
-                    {lines.map((l, index) =>
-                      l.storeId !== store.id ? null : (
-                        <SlideUp key={l.key} distance={14} style={styles.line}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={type.bodyStrong}>{l.name}</Text>
-                            {unpriced.has(index) ? <Text style={[type.caption, { color: color.warn }]}>No price yet</Text> : null}
-                          </View>
-                          <Stepper name={l.name} qty={l.quantity} onAdd={() => changeQuantity(l.key, 1)} onRemove={() => changeQuantity(l.key, -1)} />
-                        </SlideUp>
-                      )
-                    )}
-                    <TextField
-                      label="Add an item"
-                      placeholder="Such as: White bread 700g"
-                      value={draft[store.id] ?? ""}
-                      onChangeText={(t) => setDraft((d) => ({ ...d, [store.id]: t }))}
-                      onSubmitEditing={() => addLine(store.id)}
-                      returnKeyType="done"
-                      maxLength={80}
-                    />
-                    <Button title="Add to list" variant="outline" size="md" icon="add" onPress={() => addLine(store.id)} disabled={!(draft[store.id] ?? "").trim()} />
+        {complex?.stores.map((store, n) => (
+          <Rise key={store.id} index={n}>
+            <View style={styles.shop}>
+              <View style={styles.shopClip}>
+                <Awning stripes={10} height={18} drop={9} />
+                <View style={styles.shopBody}>
+                  <View style={styles.shopSign}>
+                    <Text style={styles.shopName} accessibilityRole="header">{store.name}</Text>
+                    {store.isOpen ? null : <Badge label="Closed" tone="ink" />}
                   </View>
+                  {lines.map((l, index) =>
+                    l.storeId !== store.id ? null : (
+                      <SlideUp key={l.key} distance={14} style={styles.line}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={type.bodyStrong}>{l.name}</Text>
+                          {unpriced.has(index) ? <Text style={[type.caption, { color: color.warn }]}>No price yet</Text> : null}
+                        </View>
+                        <Stepper name={l.name} qty={l.quantity} onAdd={() => changeQuantity(l.key, 1)} onRemove={() => changeQuantity(l.key, -1)} />
+                      </SlideUp>
+                    )
+                  )}
+                  <TextField
+                    label="Add an item"
+                    placeholder="Such as: White bread 700g"
+                    value={draft[store.id] ?? ""}
+                    onChangeText={(t) => setDraft((d) => ({ ...d, [store.id]: t }))}
+                    onSubmitEditing={() => addLine(store.id)}
+                    returnKeyType="done"
+                    maxLength={80}
+                  />
+                  <Button title="Add to list" variant="outline" size="md" icon="add" onPress={() => addLine(store.id)} disabled={!(draft[store.id] ?? "").trim()} />
                 </View>
               </View>
-            </Rise>
-          ))}
+            </View>
+          </Rise>
+        ))}
 
-          {lines.length > 0 ? (
-            <SlideUp distance={24}>
-              <Card tone="raised">
-                <Text style={[type.heading, headline]} accessibilityRole="header">The estimate</Text>
-                {/* The last answer stays, dimmed, while the server works out the next: the card never jumps. */}
-                {shown ? (
-                  <View style={!quote && { opacity: 0.5 }}>
-                    {Number(shown.goodsEstimate) > 0
-                      ? <KeyValue label="Goods, from our last records" value={rands(shown.goodsEstimate)} rolls={Number(shown.goodsEstimate)} />
-                      : <KeyValue label="Goods" value="No price yet" />}
-                    <KeyValue label="Shopping fee" value={rands(shown.shopperFee)} rolls={Number(shown.shopperFee)} />
-                    <KeyValue label="Delivery, paid to the rider" value={rands(shown.deliveryFee)} rolls={Number(shown.deliveryFee)} />
-                    <KeyValue label="Deposit to the Errand Agent" value={shown.depositDue ? rands(shown.depositDue) : "Once priced"} strong />
-                    <Text style={[type.caption, styles.notice]}>{shown.notice}</Text>
-                    {shown.unpricedLines.length > 0 ? (
-                      <Text style={type.caption}>
-                        {shown.unpricedLines.length} item{shown.unpricedLines.length === 1 ? " has" : "s have"} no price yet. Your Errand Agent prices {shown.unpricedLines.length === 1 ? "it" : "them"} first, then you pay the deposit.
-                      </Text>
-                    ) : null}
-                    {shown.overLimit ? <Banner tone="danger" title={shown.overLimit} style={{ marginTop: space.md }} /> : null}
-                  </View>
-                ) : (
-                  <View style={styles.working} accessibilityLabel="Working out the estimate" accessibilityRole="progressbar"><RouteRunner width={180} /></View>
-                )}
-              </Card>
-            </SlideUp>
-          ) : null}
+        {lines.length > 0 ? (
+          <SlideUp distance={24}>
+            <Card tone="raised">
+              <Text style={[type.heading, headline]} accessibilityRole="header">The estimate</Text>
+              {/* The last answer stays, dimmed, while the server works out the next: the card never jumps. */}
+              {shown ? (
+                <View style={!quote && { opacity: 0.5 }}>
+                  {Number(shown.goodsEstimate) > 0
+                    ? <KeyValue label="Goods, from our last records" value={rands(shown.goodsEstimate)} rolls={Number(shown.goodsEstimate)} />
+                    : <KeyValue label="Goods" value="No price yet" />}
+                  <KeyValue label="Shopping fee" value={rands(shown.shopperFee)} rolls={Number(shown.shopperFee)} />
+                  <KeyValue label="Delivery, paid to the rider" value={rands(shown.deliveryFee)} rolls={Number(shown.deliveryFee)} />
+                  <KeyValue label="Deposit to the Errand Agent" value={shown.depositDue ? rands(shown.depositDue) : "Once priced"} strong />
+                  <Text style={[type.caption, styles.notice]}>{shown.notice}</Text>
+                  {shown.unpricedLines.length > 0 ? (
+                    <Text style={type.caption}>
+                      {shown.unpricedLines.length} item{shown.unpricedLines.length === 1 ? " has" : "s have"} no price yet. Your Errand Agent prices {shown.unpricedLines.length === 1 ? "it" : "them"} first, then you pay the deposit.
+                    </Text>
+                  ) : null}
+                  {shown.overLimit ? <Banner tone="danger" title={shown.overLimit} style={{ marginTop: space.md }} /> : null}
+                </View>
+              ) : (
+                <View style={styles.working} accessibilityLabel="Working out the estimate" accessibilityRole="progressbar"><RouteRunner width={180} /></View>
+              )}
+            </Card>
+          </SlideUp>
+        ) : null}
 
-          {lines.length > 0 ? (
-            <ErrandAddress address={address} onAddress={setAddress} note={note} onNote={setNote} located={point !== null} onLocate={useLocation} />
-          ) : null}
+        {lines.length > 0 ? (
+          <ErrandAddress address={address} onAddress={setAddress} note={note} onNote={setNote} located={point !== null} onLocate={useLocation} />
+        ) : null}
 
-          {error ? <Banner tone="danger" title={error} /> : null}
-          {complex ? (
-            <Button
-              title="Send to an Errand Agent"
-              onPress={send}
-              loading={busy}
-              disabled={!quote || Boolean(quote.overLimit) || address.trim().length === 0}
-              fullWidth
-            />
-          ) : null}
-          <Text style={[type.caption, styles.notice]}>
-            You pay the deposit to the Errand Agent&apos;s own bank account once one accepts, and the rest at your door. We never hold your money.
-          </Text>
-        </View>
-      </ScrollView>
-      <ShopRoof onBack={() => router.back()} />
-    </View>
+        {error ? <Banner tone="danger" title={error} /> : null}
+        {complex ? (
+          <Button
+            title="Send to an Errand Agent"
+            onPress={send}
+            loading={busy}
+            disabled={!quote || Boolean(quote.overLimit) || address.trim().length === 0}
+            fullWidth
+          />
+        ) : null}
+        <Text style={[type.caption, styles.notice]}>
+          You pay the deposit to the Errand Agent&apos;s own bank account once one accepts, and the rest at your door. We never hold your money.
+        </Text>
+      </View>
+    </ShopPage>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: color.surface },
-  scroll: { paddingBottom: space.xxxl },
   content: { paddingHorizontal: space.xl, paddingTop: space.lg, gap: space.lg },
   section: { paddingHorizontal: 0, marginTop: 0 },
   // Two views: iOS drops the shadow of a view that clips the awning's corners.
