@@ -407,6 +407,12 @@ real personal data.
   `OWED_SIGN` (`packages/db/src/trips.ts`); a new kind must be added there.
 - Prisma's `$queryRaw` cannot read a `void` column, so `SELECT ride.register_member_user(...)` goes
   through `$executeRaw`.
+- npm ignores a new `overrides` entry while `package-lock.json` still holds the old version, and drops
+  the package altogether if its lock entry is deleted (the audit gate then passes on a broken tree).
+  Resolve the override in a scratch folder, copy those lock entries in, run `npm install`, and check the
+  package is in `node_modules`. The root `package.json` overrides `mysql2` (the Prisma CLI pins a vulnerable
+  one; GHSA-f763-mv98-7rv9) and `plist` (`simple-plist` asks for ^3; GHSA-rwwr-mcmf-whxp). `npm ls` calls
+  both "invalid", which is expected; `npm ci` accepts them. Remove each once its parent asks for a fixed version.
 - The development stand-in names a point only within 500 m of a TEST place
   (`STANDIN_NAME_RADIUS_KM`); farther away, "Use my current location" answers an unnamed point,
   which is what an unlabelled street looks like.
