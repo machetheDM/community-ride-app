@@ -1,8 +1,8 @@
 # 0017. Shopper and pharmacy errands are paid straight to the payee, and a pharmacy order's contents are sealed to the pharmacy and the customer
 
 - Status: Accepted (the owner's decisions of 20 December 2026: the money flow, then the name, the
-  fees, the Errand Agents team and prescriptions, relayed by the main session the same day). Three
-  rules added on 22 December 2026 are **Proposed**: see "Proposed rules" below.
+  fees, the Errand Agents team and prescriptions, relayed by the main session the same day). The
+  owner accepted three more rules on 22 December 2026: see "Rules added on 22 December 2026" below.
 - Decided: 20 December 2026, for backlog R9 (the shopping-complex shopper) and R10 (pharmacy
   delivery).
 
@@ -48,7 +48,7 @@ encrypted text (`requestEnc`) the pharmacist reads.
 **The deposit estimate, step 1 of 3.** For a shopper's list, the deposit is 50% of the estimate,
 rounded up to the next R10. The estimate uses the last price a shopper recorded for an item of that
 name at that store (`ShopperPrice`, written when an item is ticked). An item with no record is
-flagged "no price yet", and there is no deposit until it has one (Proposed rule 1). The screen says: "An estimate from our last records. The
+flagged "no price yet", and there is no deposit until it has one (rule 1 below). The screen says: "An estimate from our last records. The
 final amount is what the till charges; you'll see each slip." Step 2 (reading slips with Gemini on
 Vertex AI, the shopper confirming each reading) and step 3 (a model, once it beats step 1) are
 PLANNED. Store prices are never published as a list: the quote answers a total and the unpriced
@@ -153,9 +153,10 @@ from a pharmacy. The portal has no push: the pharmacy's page fetches new orders 
 press, only while the call is waiting, audits it (`errand.pharmacy.call_dial`) and hands it to the
 device's dialler. A tablet with no way to place a call cannot use it: see the owner's questions.
 
-## Proposed rules (22 December 2026), until the owner decides
+## Rules added on 22 December 2026 (accepted by the owner)
 
-The backlog gave no rule for these, and without one an agent or a customer was stuck.
+The backlog gave no rule for these, and without one an agent or a customer was stuck. They were
+proposed with the build, and the owner accepted all three on 22 December 2026.
 
 1. **No deposit is ever R0.** At launch nobody has recorded a price, so a list could ask for a R0
    deposit and leave the agent spending their own money. The agent who takes a list prices each
@@ -173,9 +174,8 @@ The backlog gave no rule for these, and without one an agent or a customer was s
    app tells the payee to return it and tells the customer who is to return it. It never says it was
    refunded, because we cannot know.
 
-Questions for the owner:
+Still open, for the owner:
 
-- Are rules 1 to 3 right?
 - When a delivery fails after the agent has bought the goods, who carries their cost: does the
   whole deposit go back, and who keeps the goods? Today the whole deposit is recorded as due back.
 - How does the agent return it? The app shows neither side the other's account or number for this;
