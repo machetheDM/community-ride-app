@@ -1,7 +1,7 @@
 # Security policy
 
-Community Ride is a one-person project. **Nothing is deployed**, no GCP project exists, and no
-real user's data is held anywhere (`AGENTS.md`, "State"). What there is to report on is the code
+Community Ride is a one-person project. **Nothing is deployed** (the GCP project has no
+database and no running service), and no real user's data is held anywhere (`AGENTS.md`, "State"). What there is to report on is the code
 in this repository. This policy follows NIST SP 800-218A task RV.1.3 and includes the language-model
 features, as that task's R1 asks.
 

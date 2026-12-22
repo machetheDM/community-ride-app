@@ -14,8 +14,8 @@ The poster reader's evaluation has two halves (`docs/PLAN.md` 4.6, ADR 0008):
 
 ## Not run, and not a dependency
 
-- **It has never run against a model.** No GCP project exists, so there are no credentials
-  (1 December 2026). The configuration was checked offline only, as described below.
+- **It has never run against a model.** No Vertex AI region is chosen, so there is
+  nothing to call (22 December 2026). The configuration was checked offline only, as described below.
 - **CI never runs it.** `.github/workflows/ci.yml` runs `eval/run.ts` and nothing here.
 - **promptfoo is not installed by `npm ci`.** It runs through `npx` at the exact version below, so it
   never enters `package-lock.json` or `npm audit --omit=dev` (`scripts/audit-gate.mjs`). Version

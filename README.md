@@ -60,13 +60,15 @@ community-ride-app/
 ## Google Cloud
 
 GCP services, in varying states of readiness — the distinction is stated, not blurred. Every
-"Code" tick is CONFIGURED in the PRACTICES ALL-1 sense: written and checked in CI, never applied.
+"Code" tick is CONFIGURED in the PRACTICES ALL-1 sense: written and checked in CI. "Provisioned" says
+what the first Terraform apply created on 22 December 2026; none of it has served a request.
 
 | Service | Code | Provisioned |
 |---|---|---|
-| Maps Platform | ✅ | ❌ |
-| Firebase Cloud Messaging (signed as the API's own account, no key) | ✅ | ❌ |
-| BigQuery | ✅ | ❌ |
+| Maps Platform | ✅ | ❌ services on, no key |
+| Firebase Cloud Messaging (signed as the API's own account, no key) | ✅ | ❌ service on, not set up |
+| BigQuery | ✅ | ✅ dataset and two empty tables |
+| Budget alert, private network, service accounts, keyless GitHub sign-in, Secret Manager, Artifact Registry | ✅ Terraform | ✅ no secret values, no images |
 | Cloud Run (API, portal, migration job, nightly prune) | ✅ Dockerfiles + Terraform + deploy workflow | ❌ |
 | Cloud Scheduler (starts the nightly prune) | ✅ Terraform | ❌ |
 | Cloud SQL, private IP only ([ADR 0009](docs/adr/0009-cloud-sql-private-ip.md)) | ✅ Terraform | ❌ |
@@ -75,7 +77,8 @@ GCP services, in varying states of readiness — the distinction is stated, not 
 | Vertex AI (Gemini, the poster reader) | ✅ code and a one-permission role; region not chosen | ❌ |
 | Vertex AI (ETA model) | Documented, **deliberately deferred** | ❌ |
 
-**No GCP project exists and nothing has been provisioned.** The app runs without any of it: no Maps
+**Nothing is deployed.** The GCP project exists since 22 December 2026, with no database and no running
+service. The app runs without any of it: no Maps
 key means `/api/maps/*` returns 503 and everything else works; FCM left off (`FCM_ENABLED`) means
 Expo Push handles notifications alone; no BigQuery dataset means analytics writes are no-ops and the
 dashboard says so. A portfolio project that only runs against a live cloud account is one nobody can
@@ -234,7 +237,7 @@ gets spent.
 
 ### The poster reader: the one language-model feature
 
-**CONFIGURED, not WIRED.** No GCP project exists, so it has never answered a real request, and it
+**CONFIGURED, not WIRED.** No Vertex AI region is chosen, so it has never answered a real request, and it
 is off unless its settings are present (`.env.example`).
 - **What it does:** on a draft event's page, Gemini on Vertex AI reads the poster and proposes six
   details. An admin ticks the ones that match the poster and applies them to the draft.

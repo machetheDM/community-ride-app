@@ -1,7 +1,7 @@
 name: Deploy
 
 # Build, sign and deploy the API, the portal and the migration job to Cloud Run
-# (docs/PLAN.md 5.3, docs/deploy.md). CONFIGURED, never run: no GCP project exists.
+# (docs/PLAN.md 5.3, docs/deploy.md). CONFIGURED, never run.
 #
 # Does nothing until the owner sets the repository variables (docs/deploy.md
 # step 7). A push to main with them unset ends in a notice and a green run; a

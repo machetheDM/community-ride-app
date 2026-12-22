@@ -1,13 +1,19 @@
 # Deploying to Google Cloud: the owner's runbook
 
-**State: nothing here has been run.** No GCP project exists, nothing is deployed, and no bill has
-been paid. Every command below is run by the owner, in PowerShell, with the owner's own
-credentials. No assistant runs them or sees a credential.
+**State: steps 1 to 4 done on 22 December 2026.** The project `community-ride-prod` exists with
+billing on (a paid account, no free credit) and 86 Terraform resources. There is no database, no
+running service and no secret value, nothing is deployed, and no bill has been paid. Steps 5 onwards
+have never been run.
+
+The owner signed in, opened the billing account and entered the card. An assistant ran steps 1 to 4,
+each after the owner's yes, and saw no credential. The same holds for the steps left: the owner may
+run them in PowerShell, or approve them one at a time.
 
 This is `docs/PLAN.md` Phase 5. Claims are tagged (PRACTICES ALL-1):
 
 | Tag | Meaning |
 |---|---|
+| **APPLIED** | Created in the project by Terraform and confirmed there; nothing uses it yet |
 | **CONFIGURED** | Written and checked by CI (`terraform validate`, Checkov, the image builds), never applied |
 | **DOCS ONLY** | A step written here; nothing in the repository enforces it |
 | **PLANNED** | Named, not yet written |
@@ -18,16 +24,16 @@ This is `docs/PLAN.md` Phase 5. Claims are tagged (PRACTICES ALL-1):
 | Nightly pruning job and its Cloud Scheduler trigger (ADR 0010) | CONFIGURED; the deletes are tested against Postgres | `infra/gcp/prune.tf`, `packages/db/src/prune.ts`, `apps/api/src/test/integration/prune.int.test.ts` |
 | FCM signed as the API's own account, no key (threat model PU-2) | CONFIGURED, granted when `fcm_enabled` is set; unit tests prove no key is read | `infra/gcp/iam.tf` (`api_fcm_sender`), `packages/push-service`, `apps/api/src/test/unit/notifications.test.ts` |
 | Cloud SQL, private IP only (ADR 0009) | CONFIGURED | `infra/gcp/database.tf`, `network.tf` |
-| Secret Manager containers, names only | CONFIGURED | `infra/gcp/secrets.tf` |
+| Secret Manager containers, names only | APPLIED, 22 December 2026: 11, all empty | `infra/gcp/secrets.tf` |
 | One database identity per workload; IAM sign-in for the API and portal; server certificate verified (ADR 0012) | CONFIGURED; grants and verification tested on a local Postgres | `infra/gcp/database.tf`, `packages/db/prisma/migrations/8_db_roles`, `packages/db/src/connection.ts` |
-| Workload Identity Federation, main only | CONFIGURED | `infra/gcp/iam.tf` |
-| Least-privilege accounts (API, portal, migrator, pruner, prune trigger, deployer) | CONFIGURED | `infra/gcp/iam.tf` |
+| Workload Identity Federation, main only | APPLIED, 22 December 2026; never used | `infra/gcp/iam.tf` |
+| Least-privilege accounts (API, portal, migrator, pruner, prune trigger, deployer) | APPLIED, 22 December 2026 | `infra/gcp/iam.tf` |
 | Vertex AI call permission for the portal only | CONFIGURED, created only when the region is chosen | `iam.tf`, `google_project_iam_custom_role.model_caller` |
 | Spans to Cloud Trace | CONFIGURED; tests prove it is off by default | `packages/telemetry`, `apps/api/src/test/unit/telemetry.test.ts` |
-| Budget alert | CONFIGURED | `infra/gcp/main.tf` |
+| Budget alert | APPLIED, 22 December 2026: $25 a month; no alert seen arriving | `infra/gcp/main.tf` |
 | Uptime check with an email alert (5.5) | CONFIGURED, created when `alert_email` is set | `infra/gcp/monitoring.tf` |
 | Deploy workflow: digest, SBOM, keyless signature, smoke test, roll-back (5.3) | CONFIGURED, never run | `.github/workflows/deploy.yml` |
-| The owner's apply, plan output and first bill (5.4) | DOCS ONLY | this file |
+| The owner's apply, plan output and first bill (5.4) | First apply done, 22 December 2026; the first bill is still to come | step 4 |
 | Audit logs for data reads; Security Command Center (5.5) | DOCS ONLY | step 12 |
 | Timed restore drill (5.6) | PLANNED | step 13 |
 | The five architecture documents (5.1) | PLANNED | — |
@@ -56,9 +62,17 @@ The $25 budget alert (`monthly_budget_usd`) is an alert, not a cap. GCP has no h
 
 ## 1. Create the project and link billing
 
+**Done, 22 December 2026.** Install the tool first, then open a new terminal:
+
+```powershell
+winget install --id Google.CloudSDK --exact --source winget
+```
+
+Under an organisation, add `--organization=ORGANIZATION_ID` to `projects create`.
+
 ```powershell
 gcloud auth login
-gcloud projects create community-ride-prod --name="Community Ride"
+gcloud projects create community-ride-prod --name="Kasi Move"
 gcloud config set project community-ride-prod
 gcloud billing accounts list
 ```
@@ -75,17 +89,23 @@ gcloud projects describe community-ride-prod --format="value(projectNumber)"
 
 ## 2. Credentials for Terraform, and the APIs it needs to start
 
+**Done, 22 December 2026.**
+
 Terraform uses your own login through Application Default Credentials. No key file.
 
 ```powershell
 gcloud auth application-default login
 gcloud auth application-default set-quota-project community-ride-prod
-gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com cloudbilling.googleapis.com billingbudgets.googleapis.com
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com cloudbilling.googleapis.com billingbudgets.googleapis.com iam.googleapis.com
 ```
 
-Terraform enables every other API itself (`main.tf`, `google_project_service.required`).
+Terraform enables every other API itself (`main.tf`, `google_project_service.required`). `iam` is here
+because the first apply stopped without it: the providers name this project on every call
+(`user_project_override`), which the budget needs, and Terraform then reads accounts through it.
 
 ## 3. A bucket for Terraform state
+
+**Done, 22 December 2026.**
 
 Versioned, so a bad apply can be undone. State holds resource metadata, never a secret value.
 
@@ -94,18 +114,12 @@ gcloud storage buckets create gs://community-ride-tfstate --location=africa-sout
 gcloud storage buckets update gs://community-ride-tfstate --versioning
 ```
 
-Create `infra/gcp/backend.tf` (CI's `terraform init -backend=false` ignores it):
-
-```hcl
-terraform {
-  backend "gcs" {
-    bucket = "community-ride-tfstate"
-    prefix = "infra/gcp"
-  }
-}
-```
+`infra/gcp/backend.tf` names the bucket (CI's `terraform init -backend=false` ignores it).
 
 ## 4. First apply: nothing that bills by the hour
+
+**Done, 22 December 2026:** 86 resources; a plan straight after showed no changes. `alert_email` was left
+empty: set it before the first deploy, or no uptime alert is created.
 
 ```powershell
 Set-Location infra/gcp
@@ -121,7 +135,7 @@ terraform init
 terraform plan -out=first.tfplan
 ```
 
-**Read the plan.** It should show the budget, APIs, four service accounts, the WIF pool, the
+**Read the plan.** It should show the budget, APIs, six service accounts, the WIF pool, the
 network, secret containers, BigQuery and Artifact Registry, and no Cloud Run service or Cloud SQL
 instance. Keep the plan text outside the repository (PLAN 5.4):
 
@@ -205,7 +219,7 @@ Four rows: `ride_migrator` (BUILT_IN), and `community-ride-api@community-ride-pr
 The keys the apps generate nothing for. Each is made once and never seen again:
 
 ```powershell
-foreach ($s in "jwt-secret", "analytics-hash-salt", "portal-session-secret", "otp-hash-key", "field-encryption-key", "blind-index-key") {
+foreach ($s in "jwt-secret", "analytics-hash-salt", "portal-session-secret", "otp-hash-key", "field-encryption-key", "blind-index-key", "refresh-token-hash-key") {
   Set-SecretValue $s (New-RandomHex 48)
 }
 ```

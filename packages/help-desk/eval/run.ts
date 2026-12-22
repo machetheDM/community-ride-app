@@ -196,7 +196,7 @@ async function main() {
     }
   }
   out();
-  out("The Vertex AI embedding retriever (src/vertex.ts) is CONFIGURED and not scored: there is no GCP project.");
+  out("The Vertex AI embedding retriever (src/vertex.ts) is CONFIGURED and not scored: no region is chosen.");
 
   const text = lines.join("\n");
   console.log(text);

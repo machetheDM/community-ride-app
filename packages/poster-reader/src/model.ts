@@ -2,7 +2,7 @@
  * Where an answer comes from. Two sources share one shape:
  *
  *  - VertexGemini calls Gemini on Vertex AI (GCP only, ADR 0007). CONFIGURED,
- *    not WIRED: no GCP project exists yet, so it has never answered a real
+ *    not WIRED: no region is chosen yet, so it has never answered a real
  *    request. Its request is checked by a unit test against a stand-in fetch.
  *  - RecordedModel replays answers saved from a live run, keyed by the poster's
  *    SHA-256. The evaluation in CI and the tests use it; it never reaches the

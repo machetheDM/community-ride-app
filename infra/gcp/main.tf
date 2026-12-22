@@ -1,7 +1,7 @@
 /**
  * Community Ride — GCP infrastructure.
  *
- * NOT YET APPLIED. No GCP project exists and nothing here has been provisioned.
+ * First applied 22 December 2026: foundations only, no database and no running service.
  *
  * Two conventions run through this configuration and should be preserved:
  *

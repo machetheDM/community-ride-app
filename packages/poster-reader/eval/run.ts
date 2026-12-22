@@ -13,8 +13,8 @@
  *     each of its fields must survive. A correct field set aside fails the build.
  *  3. The model. Answers recorded from a live run (eval/live.ts) for the
  *     current prompt version are scored field by field against the labels. Until
- *     a live run has been recorded this part says so and scores nothing: there
- *     is no GCP project yet, so no model has answered.
+ *     a live run has been recorded this part says so and scores nothing: no
+ *     region is chosen yet, so no model has answered.
  *
  * Writes a summary to stdout and, in GitHub Actions, to the job summary.
  */

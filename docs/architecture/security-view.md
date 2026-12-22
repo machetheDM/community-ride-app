@@ -35,7 +35,7 @@ identifier, or an allegation about a person), **Personal** (POPIA personal infor
 
 | Identity | Today | Target ([target-state.md](target-state.md)) |
 |---|---|---|
-| Owner | A GitHub account and a laptop; no GCP project | Google account with a security key; a break-glass second account kept offline, alert on use |
+| Owner | A GitHub account, a laptop and the owner's Google account, an administrator of the GCP project | Google account with a security key; a break-glass second account kept offline, alert on use |
 | Reviewer | None | `roles/viewer` for a period, removed after |
 | CI | GitHub Actions with `contents: read`; no cloud credential | Workload Identity Federation from `main` only, `run.developer` and `artifactregistry.writer` (CONFIGURED, `infra/gcp/iam.tf`) |
 | API workload | The laptop's `.env` | `community-ride-api`: 9 secrets, analytics write, traces (CONFIGURED) |

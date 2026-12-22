@@ -1,7 +1,8 @@
 # GCP architecture
 
-**Status: written, not applied. No GCP project has been created and no resource has been
-provisioned.** Phase 5 (26 November 2026) added the portal's service, the migration job, Cloud SQL
+**Status: foundations applied on 22 December 2026; no database and no running service.** The first
+Terraform apply created the budget, network, accounts, empty secret containers, BigQuery, Artifact
+Registry and the photo bucket. Phase 5 (26 November 2026) added the portal's service, the migration job, Cloud SQL
 on a private network ([ADR 0009](adr/0009-cloud-sql-private-ip.md)), Cloud Trace and the deploy
 workflow. The diagram shows the database; the network, job and tracing are in `infra/gcp`. The runbook is
 [`deploy.md`](deploy.md). The application code degrades cleanly without any of it — see

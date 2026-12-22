@@ -13,7 +13,7 @@ No model writes any text the person sees.
 |---|---|---|
 | BM25 retriever and threshold | WIRED | `packages/help-desk/src/bm25.ts`, `retriever.ts`; `apps/api/src/lib/support.ts` |
 | Hand-over on "talk to a person" | WIRED | `asksForPerson` in `retriever.ts` |
-| Vertex AI embedding retriever | CONFIGURED, never run (no GCP project) | `src/vertex.ts`, `HELP_RETRIEVER=vertex` |
+| Vertex AI embedding retriever | CONFIGURED, never run (no region chosen) | `src/vertex.ts`, `HELP_RETRIEVER=vertex` |
 | A model writing replies (RAG) | Not built: the owner's decision (ADR 0013) | — |
 
 ## Evaluation
