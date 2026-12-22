@@ -253,6 +253,9 @@ export default function ErrandScreen() {
                   <Text style={[type.body, { color: color.ink }]}>{m.body}</Text>
                 </SlideUp>
               ))}
+              {open && chat?.messages.at(-1)?.author === "CUSTOMER" ? (
+                <Text style={[type.caption, styles.muted]} accessibilityLiveRegion="polite">Waiting for the pharmacist to answer. The reply shows here, and we will tell you when it comes.</Text>
+              ) : null}
               {open ? (
                 <>
                   <TextField label="Your question" value={message} onChangeText={setMessage} multiline maxLength={1000} hint="Only the pharmacist reads and answers it." />

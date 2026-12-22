@@ -17,3 +17,6 @@ export type { AddressAutocompleteProps } from "./AddressAutocomplete";
 
 export { RouteMap } from "./RouteMap";
 export type { RouteMapProps } from "./RouteMap";
+
+export { PinMap } from "./PinMap";
+export type { PinMapProps } from "./PinMap";

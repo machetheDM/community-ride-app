@@ -27,6 +27,10 @@ export interface AddressAutocompleteProps {
    * as "Use my current location" on the pickup (R2).
    */
   topAction?: { label: string; hint?: string; onPress: () => void; testID?: string };
+  /** What the red cross erases, for a screen reader: "Clear your destination". */
+  clearLabel?: string;
+  /** Called after the red cross empties the field, for what else hangs on it (a note, a price). */
+  onClear?: () => void;
 }
 
 const DEBOUNCE_MS = 300;
@@ -48,6 +52,10 @@ const MIN_QUERY_LENGTH = 3;
  * 3. **In-flight requests are aborted.** Without this a slow response for "Soweto"
  *    can land after a fast one for "Sowet" and repopulate the list with stale
  *    suggestions.
+ *
+ * The red cross (the owner's request, 22 December 2026) is there only while the field holds
+ * something. It empties the field and drops any answer still on its way, so a place that
+ * resolves late cannot come back after it was erased.
  */
 export function AddressAutocomplete({
   client,
@@ -58,6 +66,8 @@ export function AddressAutocomplete({
   bias,
   testID,
   topAction,
+  clearLabel = "Clear this location",
+  onClear,
 }: AddressAutocompleteProps) {
   const [suggestions, setSuggestions] = useState<AutocompleteSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
@@ -66,9 +76,9 @@ export function AddressAutocomplete({
   const sessionToken = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Set while applying a selection, so the resulting text change does not
-  // immediately trigger a fresh search for the text we just filled in.
-  const selectingRef = useRef(false);
+  // Goes up whenever the field changes, so a place still resolving for older text is dropped.
+  const entry = useRef(0);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     return () => {
@@ -114,17 +124,15 @@ export function AddressAutocomplete({
 
   const handleChange = useCallback(
     (text: string) => {
+      // What is already there: a selection filling the field in, not a person typing.
+      if (text === value) return;
+      entry.current += 1;
       onChangeText(text);
-
-      if (selectingRef.current) {
-        selectingRef.current = false;
-        return;
-      }
 
       if (debounceRef.current) clearTimeout(debounceRef.current);
       debounceRef.current = setTimeout(() => search(text), DEBOUNCE_MS);
     },
-    [onChangeText, search]
+    [onChangeText, search, value]
   );
 
   const handleSelect = useCallback(
@@ -132,26 +140,41 @@ export function AddressAutocomplete({
       if (debounceRef.current) clearTimeout(debounceRef.current);
       abortRef.current?.abort();
 
-      selectingRef.current = true;
+      const mine = ++entry.current;
       onChangeText(suggestion.text);
       setSuggestions([]);
+      // Chosen: the list closes, or its first row would cover the field below.
+      setFocused(false);
+      inputRef.current?.blur();
       setLoading(true);
 
       try {
         const token = sessionToken.current ?? newSessionToken();
         const address = await client.resolvePlace(suggestion.placeId, token);
-        onSelect(address);
+        if (entry.current === mine) onSelect(address);
       } catch {
         // Leave the text in place; the server geocodes it at booking time.
       } finally {
         // The session ends whether or not resolution succeeded. Reusing it past
         // this point would bill the next entry against the same session.
         sessionToken.current = null;
-        setLoading(false);
+        if (entry.current === mine) setLoading(false);
       }
     },
     [client, onChangeText, onSelect]
   );
+
+  const clear = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    abortRef.current?.abort();
+    entry.current += 1;
+    sessionToken.current = null;
+    setSuggestions([]);
+    setLoading(false);
+    onChangeText("");
+    onClear?.();
+    inputRef.current?.focus();
+  };
 
   const showList = focused && (suggestions.length > 0 || Boolean(topAction));
 
@@ -159,6 +182,7 @@ export function AddressAutocomplete({
     <View style={styles.wrapper}>
       <View style={styles.inputRow}>
         <TextInput
+          ref={inputRef}
           testID={testID}
           style={styles.input}
           placeholder={placeholder}
@@ -172,6 +196,20 @@ export function AddressAutocomplete({
           returnKeyType="search"
         />
         {loading ? <ActivityIndicator size="small" color="#0B6B4B" /> : null}
+        {value.length > 0 ? (
+          <TouchableOpacity
+            testID={testID ? `${testID}-clear` : undefined}
+            style={styles.clear}
+            onPress={clear}
+            accessibilityRole="button"
+            accessibilityLabel={clearLabel}
+          >
+            <View style={styles.clearDisc}>
+              <View style={[styles.clearBar, { transform: [{ rotate: "45deg" }] }]} />
+              <View style={[styles.clearBar, { transform: [{ rotate: "-45deg" }] }]} />
+            </View>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       {showList ? (
@@ -229,6 +267,10 @@ const styles = StyleSheet.create({
   wrapper: { position: "relative", flex: 1 },
   inputRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   input: { flex: 1, color: "#141414", fontSize: 15, paddingVertical: 2 },
+  // 44 points to press, without making the field taller.
+  clear: { width: 44, height: 44, marginVertical: -11, marginRight: -10, alignItems: "center", justifyContent: "center" },
+  clearDisc: { width: 24, height: 24, borderRadius: 12, backgroundColor: "#FDECEA", alignItems: "center", justifyContent: "center" },
+  clearBar: { position: "absolute", width: 12, height: 2.5, borderRadius: 2, backgroundColor: "#B42318" },
   list: {
     position: "absolute",
     top: 34,

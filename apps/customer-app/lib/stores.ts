@@ -17,6 +17,8 @@ export interface StoreDetail {
   name: string;
   description: string | null;
   address: string;
+  lat: number;
+  lng: number;
   isOpen: boolean;
   deliveryFee: string;
   minimumOrder: string;

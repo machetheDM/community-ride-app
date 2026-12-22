@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import * as Location from "expo-location";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { PHARMACY_SERVICE } from "@/constants/brand";
 import { color, rands, size, space, type } from "@/constants/theme";
-import { ErrandAddress } from "@/components/ErrandAddress";
+import { headline } from "@/constants/fonts";
+import { DeliveryPlace } from "@/components/DeliveryPlace";
+import { useDeliveryPlace } from "@/hooks/useDeliveryPlace";
 import { Fact, ShopPage } from "@/components/ShopFront";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
 import { Banner, Button, Card, EmptyState, Rise, SkeletonList, TextField } from "@/components/ui";
@@ -22,7 +23,7 @@ import type { Errand } from "@/lib/errands";
 interface Config {
   pharmacyServiceFee: string;
   depositPercent: number;
-  pharmacy: { id: string; name: string; isOpen: boolean } | null;
+  pharmacy: { id: string; name: string; isOpen: boolean; lat: number; lng: number } | null;
   prescriptionsAccepted: boolean;
 }
 
@@ -33,30 +34,22 @@ export default function PharmacyScreen() {
   const [config, setConfig] = useState<Config | null>(null);
   const [request, setRequest] = useState("");
   const [needsScript, setNeedsScript] = useState(false);
-  const [address, setAddress] = useState("");
-  const [note, setNote] = useState("");
-  const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
+  const place = useDeliveryPlace();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!token) return; // the saved sign-in is still being read
     api<Config>(token, "/api/errands/config").then((res) => setConfig(res.data));
   }, [token]);
 
-  async function useLocation() {
-    const perm = await Location.requestForegroundPermissionsAsync();
-    if (perm.status !== "granted") return setError("Allow location, or type your address and the nearest landmark.");
-    const pos = await Location.getCurrentPositionAsync({});
-    setPoint({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-  }
-
   async function send() {
-    if (!point) return setError("Tap \"Use my location\" so the rider can find you.");
+    if (!place.point) return;
     setBusy(true);
     setError(null);
     const res = await api<Errand>(token, "/api/errands", {
       method: "POST",
-      body: { kind: "PHARMACY", request, needsPrescription: needsScript, deliveryAddress: address, deliveryLat: point.lat, deliveryLng: point.lng, addressNote: note || undefined },
+      body: { kind: "PHARMACY", request, needsPrescription: needsScript, deliveryAddress: place.text, deliveryLat: place.point.lat, deliveryLng: place.point.lng, addressNote: place.note.trim() || undefined },
     });
     setBusy(false);
     if (!res.ok || !res.data) return setError(res.error);
@@ -117,15 +110,19 @@ export default function PharmacyScreen() {
                 </View>
               </Card>
             </Rise>
-            <Rise index={2}>
-              <ErrandAddress address={address} onAddress={setAddress} note={note} onNote={setNote} located={point !== null} onLocate={useLocation} />
+            {/* Above what follows, so the suggestions can hang over it. */}
+            <Rise index={2} style={{ zIndex: 30 }}>
+              <Card tone="raised" style={{ gap: space.md }}>
+                <Text style={[type.heading, headline]} accessibilityRole="header">Where to</Text>
+                <DeliveryPlace place={place} near={pharmacy} noteHint="The rider reads this at your door. Leave out anything about your medicine." />
+              </Card>
             </Rise>
             {error ? <Banner tone="danger" title={error} /> : null}
             <Button
               title="Send to the pharmacy"
               onPress={send}
               loading={busy}
-              disabled={request.trim().length < 3 || address.trim().length === 0 || !pharmacy.isOpen}
+              disabled={request.trim().length < 3 || !place.point || !place.text.trim() || !pharmacy.isOpen}
               fullWidth
             />
             <Text style={[type.caption, styles.muted]}>

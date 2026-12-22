@@ -11,6 +11,8 @@ them: `docs/store-release.md`.
 | `new-look/after-shop.png`, `new-look/after-move.png`, `new-look/after-errands.png` | The new look: welcome, home, stores, a store, a product and checkout; the splash, booking, a ride and an order; a shopping list, the agent's question, the handover code, your errands and the pharmacy. `new-look/before.png` is the same sign-in, home, stores and store on `main` the same day | The browser preview, 22 December 2026, demo data on a throwaway Postgres |
 | `new-look/with-3d.png` | The first 14 picture slots filled with our own 3D renders: welcome, both home banners and the tiles, booking. The boards above were taken before them | The same; the renders' source is `marketing/brand/kasi-move/3d/` |
 | `new-look/with-3d-objects.png` | Six more 3D objects in place: the Stores rows, the empty Orders, Events and Your errands screens, and the cash line on an order | The same, 22 December 2026 |
+| `new-look/pharmacy-and-place.webp` | Booking with a red cross on each end; the exact spot on the map; the phone's position with its accuracy; the store checkout; the pharmacist's answer (22 December 2026) | The same, on a private copy with TEST places; the map is the browser's stand-in |
+| `pharmacist-desk.webp` | The portal's pharmacy page: who waits, the conversation and its reply box beside the next step | A local portal at 1280 × 900 |
 | `driver-sign-in.png`, `driver-home.png` | The driver app's sign-in ("Kasi Move Driver · Leeuwfontein & surrounds") and home (a greeting and the vehicle; it never showed the brand) | The same |
 | `driver-profile.png` | "what you owe Kasi Move" and the footer with the area | The same |
 

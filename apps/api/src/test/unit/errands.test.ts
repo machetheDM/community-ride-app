@@ -18,6 +18,9 @@ import {
   prescriptionsEnabled,
   settingsFrom,
   shopperFeeCents,
+  customerWaits,
+  pharmacyTasks,
+  type PharmacyDeskFacts,
 } from "@ride/db/errands";
 import { alertsFor, type ErrandEvent } from "@ride/db/errand-alerts";
 import { encryptField } from "@ride/db/crypto";
@@ -263,5 +266,34 @@ describe("who sees an errand", () => {
 
   it("reads a pharmacy order's text to its customer", () => {
     expect((presentErrand(record("REQUESTED", "PHARMACY"), "CUSTOMER", new Map()) as { request: string }).request).toBe("Test syrup");
+  });
+});
+
+describe("what the pharmacist does next", () => {
+  const facts = (over: Partial<PharmacyDeskFacts>): PharmacyDeskFacts => ({
+    status: "REQUESTED", needsPrescription: false, scriptSent: false, scriptChecked: false, callWaiting: false, balanceConfirmed: false, lastAuthor: null, ...over,
+  });
+
+  it.each([
+    ["a new order", {}, ["PRICE"]],
+    ["an unanswered question, before anything else", { lastAuthor: "CUSTOMER" }, ["REPLY", "PRICE"]],
+    ["a question already answered", { lastAuthor: "PHARMACY" }, ["PRICE"]],
+    ["a script not sent yet: the customer's move", { needsPrescription: true }, []],
+    ["a script to check, before the price", { needsPrescription: true, scriptSent: true }, ["CHECK_SCRIPT"]],
+    ["a checked script", { needsPrescription: true, scriptSent: true, scriptChecked: true }, ["PRICE"]],
+    ["a call they asked for, before the price", { callWaiting: true }, ["CALL"]],
+    ["a priced order", { status: "ACCEPTED" }, ["FIND_DEPOSIT"]],
+    ["a paid deposit", { status: "DEPOSIT_CONFIRMED" }, ["SEAL"]],
+    ["a question while the rider is on the way", { status: "PACKED", lastAuthor: "CUSTOMER" }, ["REPLY", "FIND_REST"]],
+    ["a delivered order not paid in full", { status: "DELIVERED", lastAuthor: "CUSTOMER" }, ["FIND_REST"]],
+    ["a finished order", { status: "DELIVERED", balanceConfirmed: true }, []],
+    ["a declined order with a question left", { status: "DECLINED", lastAuthor: "CUSTOMER" }, []],
+  ] as [string, Partial<PharmacyDeskFacts>, string[]][])("%s", (_name, over, tasks) => {
+    expect(pharmacyTasks(facts(over))).toEqual(tasks);
+  });
+
+  it("does not count money to look for as a customer waiting", () => {
+    expect(customerWaits(pharmacyTasks(facts({ status: "ACCEPTED" })))).toBe(false);
+    expect(customerWaits(pharmacyTasks(facts({ status: "PACKED", lastAuthor: "CUSTOMER" })))).toBe(true);
   });
 });

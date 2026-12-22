@@ -3,12 +3,12 @@ import { Animated, View, Text, StyleSheet, Pressable, RefreshControl, ScrollView
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { AddressAutocomplete } from "@ride/maps-service/native";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { useAuth } from "@/context/AuthContext";
 import { useBasket } from "@/context/BasketContext";
-import { useMapsClient } from "@/hooks/useMapsClient";
+import { useDeliveryPlace } from "@/hooks/useDeliveryPlace";
+import { DeliveryPlace } from "@/components/DeliveryPlace";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
 import { DeliveryFeeLine, useDeliveryQuote } from "@/components/DeliveryFeeQuote";
 import { CountBadge } from "@/components/brand/CountBadge";
@@ -17,7 +17,7 @@ import { BACK, Fact, ShopFront, ShopRoof, useShopFront } from "@/components/Shop
 import { Stepper } from "@/components/Stepper";
 import { color, radius, shadow, size, space, type, rands } from "@/constants/theme";
 import {
-  Alert, Banner, Button, Divider, EmptyState, Field, KeyValue, PressScale, Rise, Sheet, Skeleton, SlideUp, useFly, useStay,
+  Alert, Banner, Button, Divider, EmptyState, KeyValue, PressScale, Rise, Sheet, Skeleton, SlideUp, useFly, useStay,
 } from "@/components/ui";
 import { openProduct } from "@/lib/open-product";
 import { hoursLine, shortRands, useStore, type Product } from "@/lib/stores";
@@ -42,11 +42,7 @@ export default function StoreDetailScreen() {
   const basket = useBasket(id);
   const [category, setCategory] = useState("All");
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const mapsClient = useMapsClient();
-  const [deliveryAddress, setDeliveryAddress] = useState("");
-  // Set when the customer picks a suggestion; cleared when they type again, so a
-  // point is never sent for an address it does not belong to.
-  const [deliveryPoint, setDeliveryPoint] = useState<{ lat: number; lng: number } | null>(null);
+  const place = useDeliveryPlace();
   const [placing, setPlacing] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const count = useRef<ViewInstance>(null);
@@ -65,8 +61,7 @@ export default function StoreDetailScreen() {
 
   const placeOrder = async () => {
     if (!token) { Alert.alert("Please sign in first"); return; }
-    if (!deliveryAddress.trim()) { Alert.alert("Enter your delivery address"); return; }
-    if (!store) return;
+    if (!store || !place.point || !place.text.trim()) return;
     setPlacing(true);
     try {
       const res = await authFetch(`${API_URL}/api/orders`, {
@@ -75,10 +70,10 @@ export default function StoreDetailScreen() {
         body: JSON.stringify({
           storeId: store.id,
           items: basket.items.map((c) => ({ productId: c.product.id, quantity: c.qty })),
-          deliveryAddress: deliveryAddress.trim(),
-          // The picked suggestion's point, or none: this used to send 0,0, a spot in
-          // the Gulf of Guinea. Without a point the server geocodes the address.
-          ...(deliveryPoint ? { deliveryLat: deliveryPoint.lat, deliveryLng: deliveryPoint.lng } : {}),
+          deliveryAddress: place.text.trim(),
+          deliveryLat: place.point.lat,
+          deliveryLng: place.point.lng,
+          ...(place.note.trim() ? { notes: place.note.trim() } : {}),
           paymentMethod: "CASH",
         }),
       });
@@ -89,8 +84,8 @@ export default function StoreDetailScreen() {
       setTimeout(() => {
         setCheckoutOpen(false);
         setOrderSuccess(false);
-        setDeliveryAddress("");
-        setDeliveryPoint(null);
+        place.type("");
+        place.setNote("");
         router.push("/(tabs)/orders" as never);
       }, 1800);
     } catch (e: unknown) {
@@ -270,8 +265,8 @@ export default function StoreDetailScreen() {
             trailing={orderTotal === null ? undefined : rands(orderTotal)}
             onPress={placeOrder}
             loading={placing}
-            disabled={!deliveryAddress.trim() || orderTotal === null}
-            accessibilityHint={deliveryAddress.trim() ? undefined : "Enter your delivery address first"}
+            disabled={!place.point || !place.text.trim() || orderTotal === null}
+            accessibilityHint={place.point ? undefined : "Choose where to deliver first"}
           />
         )}
       >
@@ -302,26 +297,13 @@ export default function StoreDetailScreen() {
               {orderTotal !== null && <KeyValue label="Total" value={rands(orderTotal)} strong />}
             </View>
 
-            <Field
-              label="Deliver to"
-              hint={store.complex ? `${store.complex.name} delivers within ${store.complex.deliveryRadiusKm} km.` : "Choose your address from the list as you type."}
-              style={{ marginTop: space.lg, zIndex: 30 }}
-            >
-              <View style={styles.addressBox}>
-                <Ionicons name="location-outline" size={18} color={color.muted} />
-                <AddressAutocomplete
-                  testID="delivery-address-input"
-                  client={mapsClient}
-                  placeholder="Start typing your address"
-                  value={deliveryAddress}
-                  onChangeText={(text) => { setDeliveryAddress(text); setDeliveryPoint(null); }}
-                  onSelect={(addr) => {
-                    setDeliveryAddress(addr.formatted);
-                    setDeliveryPoint({ lat: addr.lat, lng: addr.lng });
-                  }}
-                />
-              </View>
-            </Field>
+            <Text style={styles.sheetLabel}>Deliver to</Text>
+            {store.complex ? (
+              <Text style={[type.caption, { marginBottom: space.sm }]}>{store.complex.name} delivers within {store.complex.deliveryRadiusKm} km.</Text>
+            ) : null}
+            <View style={{ zIndex: 30 }}>
+              <DeliveryPlace place={place} near={store} noteHint="The store and the rider read this." />
+            </View>
 
             {/* Card needs a licensed provider that splits the payout; none is chosen yet. */}
             <View style={styles.cashRow}>
@@ -412,11 +394,6 @@ const styles = StyleSheet.create({
   },
   cartQtyText: { fontSize: 13, fontWeight: "800", color: color.ink },
   cartLinePrice: { ...type.body, color: color.ink, fontVariant: ["tabular-nums"] },
-  addressBox: {
-    flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: size.field,
-    backgroundColor: color.canvas, borderRadius: radius.md, paddingHorizontal: space.lg,
-    borderWidth: 1.5, borderColor: color.line, zIndex: 30,
-  },
   cashRow: {
     flexDirection: "row", alignItems: "center", gap: space.md, marginTop: space.lg,
     padding: space.lg, borderRadius: radius.lg, backgroundColor: color.brandSoft,

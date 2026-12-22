@@ -334,6 +334,45 @@ export function pharmacyStatusLine(status: ErrandStatusName, balancePaid: boolea
   return status === "DELIVERED" && balancePaid ? "Delivered and paid. Thank you." : PHARMACY_STATUS_LINES[status];
 }
 
+// ─── What the pharmacist does next ────────────────────────────
+
+/** What waits on the pharmacist now. The first four hold the customer up; the last two are money to look for. */
+export type PharmacyTask = "REPLY" | "CHECK_SCRIPT" | "CALL" | "PRICE" | "SEAL" | "FIND_DEPOSIT" | "FIND_REST";
+
+export interface PharmacyDeskFacts {
+  status: ErrandStatusName;
+  needsPrescription: boolean;
+  scriptSent: boolean;
+  scriptChecked: boolean;
+  /** The pharmacist asked to speak to the customer and has not yet. */
+  callWaiting: boolean;
+  balanceConfirmed: boolean;
+  /** Who wrote the conversation's last message; null when nobody has. */
+  lastAuthor: "CUSTOMER" | "PHARMACY" | null;
+}
+
+/** The pharmacist's next steps on one order, the most urgent first. Pure: the page and the menu's count share it. */
+export function pharmacyTasks(e: PharmacyDeskFacts): PharmacyTask[] {
+  if (e.status === "CANCELLED" || e.status === "DECLINED") return [];
+  if (e.status === "DELIVERED") return e.balanceConfirmed ? [] : ["FIND_REST"];
+  const tasks: PharmacyTask[] = e.lastAuthor === "CUSTOMER" ? ["REPLY"] : [];
+  if (e.status === "REQUESTED") {
+    if (e.callWaiting) tasks.push("CALL");
+    if (e.needsPrescription && !e.scriptSent) return tasks; // the customer sends it first
+    if (e.needsPrescription && !e.scriptChecked) tasks.push("CHECK_SCRIPT");
+    else if (!e.callWaiting) tasks.push("PRICE");
+  }
+  if (e.status === "ACCEPTED") tasks.push("FIND_DEPOSIT");
+  if (e.status === "DEPOSIT_CONFIRMED") tasks.push("SEAL");
+  if (e.status === "PACKED" && !e.balanceConfirmed) tasks.push("FIND_REST");
+  return tasks;
+}
+
+/** Whether the customer is waiting on the pharmacist: money to look for is not the customer waiting. */
+export function customerWaits(tasks: readonly PharmacyTask[]): boolean {
+  return tasks.some((t) => t !== "FIND_DEPOSIT" && t !== "FIND_REST");
+}
+
 // ─── Closing a stuck errand ───────────────────────────────────
 
 /**

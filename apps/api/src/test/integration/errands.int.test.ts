@@ -20,6 +20,7 @@ import { GET as readMessages, POST as sendMessage } from "@/app/api/errands/[id]
 import { POST as script } from "@/app/api/errands/[id]/script/route";
 import { PUT as putAccount } from "@/app/api/shopper/account/route";
 import { GET as listOrders } from "@/app/api/orders/route";
+import { GET as getOrder } from "@/app/api/orders/[id]/route";
 import { GET as availableDeliveries } from "@/app/api/deliveries/available/route";
 import { POST as acceptDelivery } from "@/app/api/deliveries/[id]/accept/route";
 import { PATCH as moveDelivery } from "@/app/api/deliveries/[id]/status/route";
@@ -214,7 +215,7 @@ describe("a pharmacy errand", () => {
     const customer = await createUser();
     const rider = await createRider();
 
-    const made = await post(createErrand, "/api/errands", customer, {}, { kind: "PHARMACY", request: "Test cough syrup, 100 ml", ...HERE });
+    const made = await post(createErrand, "/api/errands", customer, {}, { kind: "PHARMACY", request: "Test cough syrup, 100 ml", ...HERE, addressNote: "Green gate, test spaza" });
     expect(made.status).toBe(201);
     const id = data(made).id as string;
     expect(data(made).request).toBe("Test cough syrup, 100 ml");
@@ -245,7 +246,12 @@ describe("a pharmacy errand", () => {
     const offered = await call(availableDeliveries, request("GET", "/x", as(rider)));
     expect(offered.text).toContain(deliveryId);
     expect(offered.text).not.toMatch(/cough|syrup|tablets/i);
+    expect(offered.text).not.toContain("Green gate"); // where the door is, only once the job is theirs
     expect((await post(acceptDelivery, "/x", rider, { id: deliveryId })).status).toBe(200);
+    const orderId = (await prisma.order.findFirstOrThrow({ where: { errandId: id } })).id;
+    const job = await call(getOrder, request("GET", "/x", as(rider)), { id: orderId });
+    expect(data(job)).toMatchObject({ addressNote: "Green gate, test spaza", deliveryLat: HERE.deliveryLat, notes: null });
+    expect(job.text).not.toMatch(/cough|syrup|tablets/i);
     for (const status of ["PICKED_UP", "EN_ROUTE"]) {
       const moved = await call(moveDelivery, request("PATCH", "/x", { user: rider, body: { status } }), { id: deliveryId });
       expect(moved.text).not.toMatch(/cough|syrup/i);
@@ -256,6 +262,19 @@ describe("a pharmacy errand", () => {
     const ours = await prisma.ledgerEntry.findFirstOrThrow({ where: { sourceType: "ERRAND", sourceId: id } });
     expect(ours).toMatchObject({ kind: "FEE_DUE", operatorUserId: pharmacist.userId });
     expect(ours.amount.toFixed(2)).toBe("3.00"); // 30% of the R10 service fee
+
+    // Finished: neither side can write on it any more.
+    expect((await post(sendMessage, "/x", customer, { id }, { message: "One more thing" })).status).toBe(409);
+    expect((await pharmacistReply(portalPrisma, pharmacist, id, "Too late")).ok).toBe(false);
+  });
+
+  it("cannot be priced while there is no account for the customer to pay into", async () => {
+    const { pharmacist } = await pharmacy();
+    const customer = await createUser();
+    const id = data(await post(createErrand, "/api/errands", customer, {}, { kind: "PHARMACY", request: "Test antacid", ...HERE })).id as string;
+    await prisma.payeeAccount.delete({ where: { userId: pharmacist.userId } });
+    expect(await quotePharmacyErrand(portalPrisma, pharmacist, id, 60, APPROVED)).toMatchObject({ ok: false, error: expect.stringMatching(/bank account/i) });
+    expect((await prisma.errand.findUniqueOrThrow({ where: { id } })).status).toBe("REQUESTED");
   });
 
   it("refuses a prescription only if the switch is turned off, when the script route does not exist (ER-7)", async () => {

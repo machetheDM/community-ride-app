@@ -1,14 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import * as Location from "expo-location";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { SHOPPER_SERVICE } from "@/constants/brand";
 import { color, radius, rands, shadow, space, type } from "@/constants/theme";
 import { headline } from "@/constants/fonts";
 import { Awning } from "@/components/brand/Awning";
-import { ErrandAddress } from "@/components/ErrandAddress";
+import { DeliveryPlace } from "@/components/DeliveryPlace";
+import { useDeliveryPlace } from "@/hooks/useDeliveryPlace";
 import { Fact, ShopPage } from "@/components/ShopFront";
 import { Stepper } from "@/components/Stepper";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
@@ -30,6 +30,8 @@ interface StoreRow {
   id: string;
   name: string;
   isOpen: boolean;
+  lat: number;
+  lng: number;
   complex: { id: string | null; name: string } | null;
 }
 
@@ -70,19 +72,19 @@ export default function ShopScreen() {
   const [quote, setQuote] = useState<Quote | null>(null);
   /** The answer before this one, shown while the next is worked out; never what an order is sent on. */
   const [lastQuote, setLastQuote] = useState<Quote | null>(null);
-  const [address, setAddress] = useState("");
-  const [note, setNote] = useState("");
-  const [point, setPoint] = useState<{ lat: number; lng: number } | null>(null);
+  const place = useDeliveryPlace();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [config, setConfig] = useState<Config | null>(null);
   useLightStatusBar();
 
   useEffect(() => {
+    if (!token) return; // the saved sign-in is still being read
     api<Config>(token, "/api/errands/config").then((res) => { if (res.ok) setConfig(res.data); });
   }, [token]);
 
   useEffect(() => {
+    if (!token) return; // the saved sign-in is still being read
     (async () => {
       const res = await api<{ items: StoreRow[] } | StoreRow[]>(token, "/api/stores?pageSize=100");
       const list = Array.isArray(res.data) ? res.data : (res.data?.items ?? []);
@@ -131,24 +133,13 @@ export default function ShopScreen() {
     setLines((ls) => ls.flatMap((l) => (l.key !== key ? [l] : l.quantity + by <= 0 ? [] : [{ ...l, quantity: Math.min(99, l.quantity + by) }])));
   }
 
-  async function useLocation() {
-    setError(null);
-    const perm = await Location.requestForegroundPermissionsAsync();
-    if (perm.status !== "granted") {
-      setError("Allow location to use where you are, or type your address and the nearest landmark.");
-      return;
-    }
-    const pos = await Location.getCurrentPositionAsync({});
-    setPoint({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-  }
-
   async function send() {
-    if (!point) return setError("Tap \"Use my location\" so the rider can find you.");
+    if (!place.point) return;
     setBusy(true);
     setError(null);
     const res = await api<Errand>(token, "/api/errands", {
       method: "POST",
-      body: { kind: "SHOPPER", ...body(), deliveryAddress: address, deliveryLat: point.lat, deliveryLng: point.lng, addressNote: note || undefined },
+      body: { kind: "SHOPPER", ...body(), deliveryAddress: place.text, deliveryLat: place.point.lat, deliveryLng: place.point.lng, addressNote: place.note.trim() || undefined },
     });
     setBusy(false);
     if (!res.ok || !res.data) return setError(res.error);
@@ -265,7 +256,10 @@ export default function ShopScreen() {
         ) : null}
 
         {lines.length > 0 ? (
-          <ErrandAddress address={address} onAddress={setAddress} note={note} onNote={setNote} located={point !== null} onLocate={useLocation} />
+          <Card tone="raised" style={{ gap: space.md, zIndex: 30 }}>
+            <Text style={[type.heading, headline]} accessibilityRole="header">Where to</Text>
+            <DeliveryPlace place={place} near={complex?.stores[0]} />
+          </Card>
         ) : null}
 
         {error ? <Banner tone="danger" title={error} /> : null}
@@ -274,7 +268,7 @@ export default function ShopScreen() {
             title="Send to an Errand Agent"
             onPress={send}
             loading={busy}
-            disabled={!quote || Boolean(quote.overLimit) || address.trim().length === 0}
+            disabled={!quote || Boolean(quote.overLimit) || !place.point || !place.text.trim()}
             fullWidth
           />
         ) : null}
