@@ -1,6 +1,6 @@
 # Pictures for the customer app's new look
 
-Written by `src/build.mjs` from `src/images.mjs`. Generated pictures are for the welcome screen, banners, tiles and vehicle types only; a product shows the store's own approved photo or "No photo yet". The weights are limits, not measurements.
+Written by `src/build.mjs` from `src/images.mjs`. Generated pictures are for the welcome screen, banners, tiles and vehicle types only; a product shows the store's own approved photo or "No photo yet". The weights are limits, not measurements. To place one, save it under its name in `apps/customer-app/assets/images/look/`: the app picks it up, with no code change.
 
 ## 1. Delivery rider
 

@@ -1,25 +1,43 @@
 import type { ImageSourcePropType } from "react-native";
 
 /**
- * The generated pictures of the new look (the owner's choice, 22 December 2026: placeholders
- * first). Each name is one numbered prompt in docs/ui/kasi-move/new-look/image-prompts.md, with
- * its size and its weight limit. Until a picture exists the screen shows our own drawing or an
- * icon, never an empty box.
- *
- * To place one: save it in assets/images/look/ at the size the prompt gives (cut out, WebP or
- * PNG) and add its line below, for example
- *
- *   bannerFood: require("../assets/images/look/02-banner-kota.webp"),
+ * The generated pictures of the new look (the owner's decision, 22 December 2026: placeholders
+ * first). Each slot has one named file. Save a picture under that name in assets/images/look/ and
+ * it appears, with no code change; until then the screen shows our own drawing or an icon, never
+ * an empty box. The prompts, sizes and weight limits are in
+ * docs/ui/kasi-move/new-look/image-prompts.md, and scripts/check-app-look.mjs refuses a file here
+ * with any other name or over its weight.
  *
  * Never a product: a product shows the store's own approved photo or "No photo yet"
  * (components/ProductPhotos.tsx).
  */
-export type PictureName =
-  | "welcomeRider" | "bannerFood" | "bannerMinibus"
-  | "tileRide" | "tileFood" | "tileGrocery" | "tilePharmacy" | "tileFashion" | "tileHardware"
-  | "vehicleSedan" | "vehicleMinivan" | "vehicleBakkie" | "vehicleScooter" | "vehicleBicycle";
+export const PICTURE_FILES = {
+  welcomeRider: "01-welcome-rider.png",
+  bannerFood: "02-banner-kota.png",
+  bannerMinibus: "03-banner-minibus.png",
+  tileRide: "04-tile-ride.png",
+  tileFood: "05-tile-food.png",
+  tileGrocery: "06-tile-grocery.png",
+  tilePharmacy: "07-tile-pharmacy.png",
+  tileFashion: "08-tile-fashion.png",
+  tileHardware: "09-tile-hardware.png",
+  vehicleSedan: "10-vehicle-sedan.png",
+  vehicleMinivan: "11-vehicle-minivan.png",
+  vehicleBakkie: "12-vehicle-bakkie.png",
+  vehicleScooter: "13-vehicle-scooter.png",
+  vehicleBicycle: "14-vehicle-bicycle.png",
+} as const;
 
-export const PICTURES: Partial<Record<PictureName, ImageSourcePropType>> = {};
+export type PictureName = keyof typeof PICTURE_FILES;
+
+/** Whatever pictures are in the folder when the app is bundled. Metro reads the folder, not this list. */
+const placed = require.context("../assets/images/look", false, /\.png$/);
+
+/** The slot's picture, or undefined while it has none. */
+export function pictureFor(name: PictureName): ImageSourcePropType | undefined {
+  const key = `./${PICTURE_FILES[name]}`;
+  return placed.keys().includes(key) ? (placed(key) as ImageSourcePropType) : undefined;
+}
 
 /** The booking screen's vehicle types and their pictures. */
 export const VEHICLE_PICTURE: Record<string, PictureName> = {

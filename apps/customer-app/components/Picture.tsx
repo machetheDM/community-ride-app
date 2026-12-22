@@ -1,6 +1,6 @@
 import React from "react";
 import { Image, View, type DimensionValue, type StyleProp, type ViewStyle } from "react-native";
-import { PICTURES, type PictureName } from "@/constants/pictures";
+import { pictureFor, type PictureName } from "@/constants/pictures";
 
 /**
  * One of the approved pictures (constants/pictures.ts), standing on the bottom of its box, or
@@ -14,7 +14,7 @@ export function Picture({ name, width, height, style, children }: {
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
-  const source = PICTURES[name];
+  const source = pictureFor(name);
   return (
     <View
       style={[{ width, height, alignItems: "center", justifyContent: source ? "flex-end" : "center" }, style]}

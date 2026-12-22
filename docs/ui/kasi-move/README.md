@@ -28,13 +28,11 @@ yellow badge with a steering wheel, so the two icons tell apart at a glance on o
 - Render: `node scripts/make-app-icons.mjs` writes `apps/*/assets/images/*.png` and the Play listing
   icons in `marketing/brand/kasi-move/play/`.
 - The adaptive-icon foreground keeps everything inside Android's 66 dp safe circle, so a circle,
-  squircle or rounded-square launcher never cuts the pin or the badge (`launcher.png`, first phone).
+  squircle or rounded-square launcher never cuts the K route, the pin or the badge (`launcher.png`, first phone).
 - The status-bar notification icon is the pin alone: Android draws it white at 24 dp, where the dashed
   route would blur.
 
 ## Not yet seen
-
-`launcher.png` predates the K route: `launcher.html` is updated, its picture is not retaken.
 
 On a real launcher or phone: no build has run (`docs/store-release.md`). Long names: some launchers
 cut "Kasi Move Driver" to "Kasi Move…", as the mock-up shows; the badge is what tells the two apart there.
