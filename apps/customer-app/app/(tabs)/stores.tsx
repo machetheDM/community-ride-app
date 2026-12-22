@@ -10,6 +10,7 @@ import { shortRands } from "@/lib/stores";
 import { API_URL } from "@/constants/api";
 
 import { color, radius, size, space, type, shadow } from "@/constants/theme";
+import { RowPicture } from "@/components/Picture";
 import { EmptyState, ListGroup, ListRow, PageTitle, Rise, Skeleton } from "@/components/ui";
 import { PHARMACY_SERVICE, SHOPPER_SERVICE } from "@/constants/brand";
 const CATEGORIES = ["All", "Food", "Grocery", "Pharmacy", "Fashion", "Hardware"];
@@ -78,9 +79,9 @@ export default function StoresScreen() {
   const errands = search ? undefined : (
     <View style={styles.errands}>
       <ListGroup>
-        <ListRow icon="basket-outline" title={SHOPPER_SERVICE} subtitle="One list, several shops, bought for you" onPress={() => router.push("/errand/shop")} />
-        <ListRow icon="medkit-outline" title={PHARMACY_SERVICE} subtitle="Sealed, with the pharmacist's answers" onPress={() => router.push("/errand/pharmacy")} />
-        <ListRow icon="receipt-outline" title="Your errands" last onPress={() => router.push("/errand" as never)} />
+        <ListRow leading={<RowPicture name="basket" />} title={SHOPPER_SERVICE} subtitle="One list, several shops, bought for you" onPress={() => router.push("/errand/shop")} />
+        <ListRow leading={<RowPicture name="pharmacyBag" />} title={PHARMACY_SERVICE} subtitle="Sealed, with the pharmacist's answers" onPress={() => router.push("/errand/pharmacy")} />
+        <ListRow leading={<RowPicture name="shoppingList" />} title="Your errands" last onPress={() => router.push("/errand" as never)} />
       </ListGroup>
     </View>
   );

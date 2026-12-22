@@ -10,6 +10,7 @@ import { TRIP_STATUS, type MyTrip } from "@/lib/trips";
 import { color, radius, space, type, rands, shadow } from "@/constants/theme";
 import { useTabBarSpace } from "@/components/TabBar";
 import { headline } from "@/constants/fonts";
+import { EmptyPicture } from "@/components/Picture";
 import { Badge, EmptyState, ErrorState, PageTitle, Rise, SectionHeader, Skeleton } from "@/components/ui";
 
 /** An upcoming event (GET /api/events). */
@@ -122,6 +123,7 @@ export default function EventsScreen() {
           ) : (
             <EmptyState
               icon="calendar-outline"
+              art={<EmptyPicture name="stage" />}
               title="No events listed yet"
               body="When a venue near you publishes an event, it shows here and you can ask for a seat."
               compact

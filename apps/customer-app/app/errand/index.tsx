@@ -8,6 +8,7 @@ import { api, sastDateTime } from "@/lib/request";
 import { PHARMACY_SERVICE, SHOPPER_SERVICE } from "@/constants/brand";
 import { headline } from "@/constants/fonts";
 import { color, radius, shadow, size, space, type } from "@/constants/theme";
+import { EmptyPicture } from "@/components/Picture";
 import { Badge, EmptyState, ErrorState, IconButton, PageTitle, PressScale, Rise, SkeletonList } from "@/components/ui";
 import { ERRAND_STATUS, isOver, listSummary, type Errand } from "@/lib/errands";
 
@@ -49,6 +50,7 @@ export default function ErrandsScreen() {
         ) : errands.length === 0 ? (
           <EmptyState
             icon="basket-outline"
+            art={<EmptyPicture name="shoppingList" />}
             title="No errands yet"
             body="Send a shopping list or a pharmacy order from the Stores tab, and follow it here to your door."
             action={{ title: "Go to Stores", onPress: () => router.replace("/(tabs)/stores" as never) }}

@@ -94,6 +94,8 @@ interface ListRowProps {
   title: string;
   subtitle?: string;
   icon?: React.ComponentProps<typeof Ionicons>["name"];
+  /** A picture in place of the icon. */
+  leading?: React.ReactNode;
   /** A tinted icon tile: brand for good news, danger for a warning. */
   iconTone?: "neutral" | "brand" | "danger" | "warn";
   right?: React.ReactNode;
@@ -113,12 +115,12 @@ const ICON_TONE = {
 
 /** One line of a list: an icon, a title and a detail, something on the right. */
 export function ListRow({
-  title, subtitle, icon, iconTone = "neutral", right, onPress, destructive, last, testID,
+  title, subtitle, icon, leading, iconTone = "neutral", right, onPress, destructive, last, testID,
 }: ListRowProps) {
   const tone = ICON_TONE[destructive ? "danger" : iconTone];
   const body = (
     <>
-      {icon ? (
+      {leading ? leading : icon ? (
         <View style={[styles.rowIcon, { backgroundColor: tone.bg }]}>
           <Ionicons name={icon} size={20} color={tone.fg} />
         </View>

@@ -28,6 +28,12 @@ export const PICTURE_FILES = {
   vehicleBakkie: "12-vehicle-bakkie.png",
   vehicleScooter: "13-vehicle-scooter.png",
   vehicleBicycle: "14-vehicle-bicycle.png",
+  basket: "15-object-basket.png",
+  pharmacyBag: "16-object-pharmacy-bag.png",
+  parcel: "17-object-parcel.png",
+  stage: "18-object-stage.png",
+  cash: "19-object-cash.png",
+  shoppingList: "20-object-shopping-list.png",
 } as const;
 
 export type PictureName = keyof typeof PICTURE_FILES;
