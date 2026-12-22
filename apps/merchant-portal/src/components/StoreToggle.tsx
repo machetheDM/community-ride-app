@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toggleStoreOpen } from "@/lib/actions";
 
-export function StoreToggle({ storeId, initialOpen }: { storeId: string; initialOpen: boolean }) {
+export function StoreToggle({ storeId, storeName, initialOpen }: { storeId: string; storeName: string; initialOpen: boolean }) {
   const [open, setOpen] = useState(initialOpen);
   const [isPending, startTransition] = useTransition();
 
@@ -20,18 +20,18 @@ export function StoreToggle({ storeId, initialOpen }: { storeId: string; initial
 
   return (
     <button
+      type="button"
+      role="switch"
+      aria-checked={open}
+      aria-label={`${storeName} takes orders`}
       onClick={toggle}
       disabled={isPending}
-      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-60 ${
-        open ? "bg-ok" : "bg-line-strong"
-      }`}
-      aria-pressed={open}
+      className="press inline-flex items-center justify-end gap-2 h-11 pl-2 rounded-pill disabled:opacity-60"
     >
-      <span
-        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-          open ? "translate-x-6" : "translate-x-1"
-        }`}
-      />
+      <span className={`text-xs font-semibold ${open ? "text-ok" : "text-muted"}`}>{open ? "Open" : "Closed"}</span>
+      <span className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${open ? "bg-ok" : "bg-line-strong"}`} aria-hidden>
+        <span className={`inline-block h-4 w-4 rounded-full bg-canvas transition-transform ${open ? "translate-x-6" : "translate-x-1"}`} />
+      </span>
     </button>
   );
 }

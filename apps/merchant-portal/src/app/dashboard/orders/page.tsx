@@ -1,176 +1,126 @@
-import { CalendarDays, Clock, MapPin, Package } from "lucide-react";
+import { MapPin, Package } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireMerchant } from "@/lib/session";
 import { orderFeeSum } from "@/lib/delivery-fee";
+import { ACTIVE_STATUSES, ORDER_LABEL, ownOrders } from "@/lib/store-orders";
+import { rand, waited } from "@/lib/store-figures";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { OrderActions } from "@/components/OrderActions";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { Badge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { StoreFilter } from "@/components/ui/StoreFilter";
 
 export const metadata = { title: "Orders" };
 export const dynamic = "force-dynamic";
-
-const ACTIVE_STATUSES = ["PENDING", "CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY"] as const;
-
-const statusBadge: Record<string, string> = {
-  PENDING: "bg-info-soft text-info border-info/25",
-  CONFIRMED: "bg-violet-soft text-violet border-violet/25",
-  PREPARING: "bg-brand-soft text-brand border-brand/30",
-  READY_FOR_PICKUP: "bg-info-soft text-info border-info/25",
-  OUT_FOR_DELIVERY: "bg-warn-soft text-warn border-warn/25",
-  DELIVERED: "bg-ok-soft text-ok border-ok/25",
-  CANCELLED: "bg-danger-soft text-danger border-danger/25",
-};
-
-/** What each state means to the person behind the counter. */
-const statusLabel: Record<string, string> = {
-  PENDING: "New",
-  CONFIRMED: "Accepted",
-  PREPARING: "Preparing",
-  READY_FOR_PICKUP: "Ready for pickup",
-  OUT_FOR_DELIVERY: "Out for delivery",
-  DELIVERED: "Delivered",
-  CANCELLED: "Cancelled",
-};
 
 /** The board's columns, left to right: where an order waits on the store, then on a rider. */
 const COLUMNS = [
   { title: "New", statuses: ["PENDING"], empty: "No new orders." },
   { title: "Preparing", statuses: ["CONFIRMED", "PREPARING"], empty: "Nothing being prepared." },
   { title: "Ready", statuses: ["READY_FOR_PICKUP"], empty: "Nothing waiting for a rider." },
-  { title: "With rider", statuses: ["OUT_FOR_DELIVERY"], empty: "Nothing on the road." },
+  { title: "With a rider", statuses: ["OUT_FOR_DELIVERY"], empty: "Nothing on the road." },
 ] as const;
 
-/** The order's steps, for its progress bar. */
-const STEPS = ["PENDING", "CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY"] as const;
-
 /** When it was placed, in South African time: "19 Dec, 13:59". */
-function placedAt(date: Date) {
-  return new Date(date).toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-}
+const placedAt = (date: Date) =>
+  date.toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-function timeAgo(date: Date) {
-  const mins = Math.floor((Date.now() - new Date(date).getTime()) / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  return `${hrs}h ago`;
-}
+const include = {
+  // Name only: the page never shows the customer's phone, so it is not read.
+  customer: { select: { name: true } },
+  store: { select: { name: true } },
+  items: { include: { product: { select: { name: true } } } },
+} as const;
 
-async function getOrders(merchantId: string) {
-  return prisma.order.findMany({
-    where: { store: { merchantId } },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    include: {
-      // Name only: the page never shows the customer's phone, so it is not read.
-      customer: { select: { name: true } },
-      store: { select: { name: true } },
-      items: { include: { product: { select: { name: true } } } },
-    },
-  });
-}
-
-export default async function OrdersPage() {
-  // The merchant id comes from the database through the session, never from
-  // the request, so this list is always the signed-in merchant's own.
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ store?: string | string[] }> }) {
+  // The merchant id comes from the database through the session, never from the request, so
+  // these lists are always the signed-in merchant's own. `?store=` only narrows them.
   const session = await requireMerchant();
+  const { store: asked } = await searchParams;
+  const stores = await prisma.store.findMany({ where: { merchantId: session.merchantId }, orderBy: { createdAt: "asc" }, select: { id: true, name: true } });
+  const storeId = stores.find((s) => s.id === asked)?.id;
+  const mine = ownOrders(session.merchantId, storeId);
+  const now = new Date();
 
-  const orders = await getOrders(session.merchantId);
-  const active = orders.filter((o) => ACTIVE_STATUSES.includes(o.status as never));
-  const past = orders.filter((o) => !ACTIVE_STATUSES.includes(o.status as never));
+  // Read apart, so a busy day of finished orders can never push a waiting one off the board.
+  const [active, past] = await Promise.all([
+    prisma.order.findMany({ where: { ...mine, status: { in: [...ACTIVE_STATUSES] } }, orderBy: { createdAt: "asc" }, take: 200, include }),
+    prisma.order.findMany({ where: { ...mine, status: { in: ["DELIVERED", "CANCELLED"] } }, orderBy: { createdAt: "desc" }, take: 20, include }),
+  ]);
 
   return (
     <div className="px-4 py-6 sm:px-6 lg:p-8">
       <AutoRefresh />
-
       <PageHeader
         title="Orders"
-        subtitle={`${active.length} active ${active.length === 1 ? "order" : "orders"} · the board updates by itself`}
-        action={
-          <span className="flex items-center gap-2 h-11 px-4 rounded-pill bg-surface text-xs text-muted">
-            <span className="w-2 h-2 rounded-full bg-ok animate-pulse" aria-hidden />
-            Auto-refresh on
-          </span>
-        }
+        subtitle={`${active.length} on the go, longest waiting first. The board updates by itself.`}
+        action={<StoreFilter stores={stores} selected={storeId ?? null} path="/dashboard/orders" />}
       />
 
-      {/* The board (round 3, the dashboard reference): one column per state, with its count and
-          total; each card shows how far along the order is. Two columns on a tablet held upright,
-          four from 1024 px. */}
+      {/* One column per stage, with its count and the goods in it. Two columns on a tablet held
+          upright, four from 1024 px. */}
       {active.length === 0 ? (
-        <div className="bg-canvas border border-line rounded-panel p-12 flex flex-col items-center gap-3">
-          <span className="w-14 h-14 rounded-full bg-surface flex items-center justify-center">
-            <Package size={26} className="text-ink" aria-hidden />
-          </span>
-          <p className="text-ink font-semibold">No orders waiting</p>
-          <p className="text-muted text-sm text-center max-w-xs">New orders appear here by themselves. Keep this page open and you will see them come in.</p>
-        </div>
+        <Card>
+          <EmptyState title="No orders on the go" description="New orders appear here by themselves. Keep this page open and you will see them come in." icon={<Package size={26} className="text-ink" />} />
+        </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 items-start">
           {COLUMNS.map((col) => {
             const cards = active.filter((o) => col.statuses.includes(o.status as never));
-            const total = cards.reduce((sum, o) => sum + Number(o.total), 0);
+            const goods = cards.reduce((sum, o) => sum + Number(o.subtotal), 0);
             return (
-              <section key={col.title} aria-label={`${col.title}, ${cards.length}`} className="rounded-[24px] bg-sunken p-3">
-                <header className="flex items-center justify-between px-2 pt-1 pb-3">
+              <section key={col.title} aria-label={`${col.title}, ${cards.length}`} className="rounded-panel bg-sunken p-2.5">
+                <header className="flex items-center justify-between px-2.5 pt-1.5 pb-3">
                   <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
                     {col.title}
                     <span className="min-w-6 h-6 px-2 rounded-pill bg-canvas text-xs flex items-center justify-center tabular-nums">{cards.length}</span>
                   </h2>
-                  <span className="text-xs text-muted tabular-nums">R {total.toFixed(0)}</span>
+                  {cards.length > 0 ? <span className="text-xs text-muted tabular-nums">{rand(goods)}</span> : null}
                 </header>
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   {cards.length === 0 ? (
-                    <p className="px-2 pb-2 text-xs text-muted">{col.empty}</p>
+                    <p className="px-2.5 pb-3 text-xs text-muted">{col.empty}</p>
                   ) : (
-                    cards.map((order) => {
-                      const step = STEPS.indexOf(order.status as (typeof STEPS)[number]);
-                      return (
-                        <article key={order.id} className="bg-canvas rounded-[18px] p-4 shadow-[0_1px_2px_rgba(20,20,20,0.05)] space-y-3">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="text-ink text-sm font-semibold truncate">{order.customer.name}</p>
-                              <p className="text-muted text-xs truncate">{order.store.name}</p>
-                            </div>
-                            {/* The column names the state; only Preparing holds two, so only there a badge says which. */}
-                            {col.statuses.length > 1 ? (
-                              <span className={`text-[11px] px-2 py-0.5 rounded-pill font-semibold border shrink-0 ${statusBadge[order.status] ?? "bg-sunken text-ink-2"}`}>
-                                {statusLabel[order.status] ?? order.status}
-                              </span>
-                            ) : null}
+                    cards.map((order) => (
+                      <article key={order.id} className="bg-canvas rounded-2xl p-4 shadow-[0_1px_2px_rgba(20,20,20,0.06)]">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <h3 className="text-ink text-sm font-semibold truncate">{order.customer.name}</h3>
+                            <p className="text-muted text-xs truncate mt-0.5">{order.store.name}</p>
                           </div>
-                          <ul className="text-sm text-ink-2 space-y-0.5">
-                            {order.items.slice(0, 3).map((item) => (
-                              <li key={item.id} className="truncate">
-                                <span className="text-brand font-semibold">{item.quantity}×</span> {item.product.name}
-                              </li>
-                            ))}
-                            {order.items.length > 3 ? <li className="text-xs text-muted">and {order.items.length - 3} more</li> : null}
-                          </ul>
-                          {order.notes && <p className="text-xs text-muted italic border-l-2 border-line pl-2">“{order.notes}”</p>}
-                          {/* How far along: placed, accepted, preparing, ready, with the rider. */}
-                          <div className="h-1.5 rounded-pill bg-sunken overflow-hidden" role="img" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
-                            <div className="h-full rounded-pill bg-brand" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} />
+                          <p className="shrink-0 text-right text-sm font-semibold text-ink tabular-nums" title={`Placed ${placedAt(order.createdAt)}`}>
+                            {waited(order.createdAt, now)}
+                          </p>
+                        </div>
+                        {/* The column names the stage; only Preparing holds two, so only there a badge says which. */}
+                        {order.status === "CONFIRMED" ? <Badge variant="info" className="mt-2">Accepted, not started</Badge> : null}
+                        <ul className="mt-3 space-y-1 text-sm text-ink-2">
+                          {order.items.map((item) => (
+                            <li key={item.id} className="flex gap-2">
+                              <span className="w-6 shrink-0 font-semibold text-brand tabular-nums">{item.quantity}×</span>
+                              <span className="min-w-0">{item.product.name}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        {order.notes && <p className="mt-3 text-xs text-ink-2 bg-warn-soft rounded-lg px-3 py-2">“{order.notes}”</p>}
+                        <p className="mt-3 flex items-start gap-1.5 text-xs text-muted">
+                          <MapPin size={13} className="mt-0.5 shrink-0" aria-hidden />
+                          <span className="line-clamp-2">{order.deliveryAddress}</span>
+                        </p>
+                        <div className="mt-3 pt-3 border-t border-line">
+                          <div className="flex items-baseline justify-between text-sm">
+                            <span className="text-muted">Goods</span>
+                            <span className="text-ink font-semibold tabular-nums">{rand(Number(order.subtotal), true)}</span>
                           </div>
-                          <div className="flex items-center justify-between text-xs text-muted">
-                            <span className="flex items-center gap-1"><Clock size={12} aria-hidden /> {timeAgo(order.createdAt)}</span>
-                            <span className="flex items-center gap-1"><CalendarDays size={12} aria-hidden /> {placedAt(order.createdAt)}</span>
-                          </div>
-                          <div className="flex items-start gap-1.5 text-xs text-muted">
-                            <MapPin size={12} className="mt-0.5 shrink-0" aria-hidden />
-                            <span className="line-clamp-2">{order.deliveryAddress}</span>
-                          </div>
-                          <div className="pt-3 border-t border-line space-y-3">
-                            <div className="flex items-baseline justify-between">
-                              <span className="text-xs text-muted">Total</span>
-                              <span className="text-ink font-semibold tabular-nums whitespace-nowrap">R {Number(order.total).toFixed(2)}</span>
-                            </div>
-                            {orderFeeSum(order) ? <p className="text-[11px] text-muted">Delivery: {orderFeeSum(order)}</p> : null}
-                            <OrderActions orderId={order.id} status={order.status} />
-                          </div>
-                        </article>
-                      );
-                    })
+                          <p className="mt-0.5 mb-3 text-xs text-muted">
+                            {rand(Number(order.total), true)} with delivery{orderFeeSum(order) ? ` (${orderFeeSum(order)})` : ""}
+                          </p>
+                          <OrderActions orderId={order.id} status={order.status} />
+                        </div>
+                      </article>
+                    ))
                   )}
                 </div>
               </section>
@@ -179,27 +129,36 @@ export default async function OrdersPage() {
         </div>
       )}
 
-      {/* Past orders */}
       {past.length > 0 && (
-        <div className="mt-10">
-          <h2 className="text-sm font-semibold text-ink-2 mb-3">Earlier orders</h2>
-          <div className="bg-canvas border border-line rounded-panel divide-y divide-line">
-            {past.slice(0, 15).map((order) => (
-              <div key={order.id} className="flex items-center justify-between p-4 gap-3">
-                <div className="min-w-0">
-                  <p className="text-ink-2 text-sm truncate">{order.customer.name}</p>
-                  <p className="text-muted text-xs">{timeAgo(order.createdAt)} · {order.items.length} items</p>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className={`text-xs px-2 py-1 rounded-md font-semibold border ${statusBadge[order.status] ?? "bg-sunken text-ink-2"}`}>
-                    {statusLabel[order.status] ?? order.status}
-                  </span>
-                  <span className="text-muted text-sm w-20 text-right">R {Number(order.total).toFixed(2)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <section className="mt-8" aria-labelledby="earlier">
+          <h2 id="earlier" className="text-base font-semibold text-ink mb-3">Earlier orders</h2>
+          <Card padding="none" className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead>
+                <tr className="text-left text-xs text-muted">
+                  <th scope="col" className="font-medium px-5 py-3">Customer</th>
+                  <th scope="col" className="font-medium px-3 py-3">Store</th>
+                  <th scope="col" className="font-medium px-3 py-3">Items</th>
+                  <th scope="col" className="font-medium px-3 py-3">Placed</th>
+                  <th scope="col" className="font-medium px-3 py-3">Result</th>
+                  <th scope="col" className="font-medium px-5 py-3 text-right">Goods</th>
+                </tr>
+              </thead>
+              <tbody>
+                {past.map((order) => (
+                  <tr key={order.id} className="border-t border-line hover:bg-surface">
+                    <td className="px-5 py-3 font-medium text-ink whitespace-nowrap">{order.customer.name}</td>
+                    <td className="px-3 py-3 text-ink-2 whitespace-nowrap">{order.store.name}</td>
+                    <td className="px-3 py-3 text-muted max-w-80 truncate">{order.items.map((i) => `${i.quantity}× ${i.product.name}`).join(", ")}</td>
+                    <td className="px-3 py-3 text-muted whitespace-nowrap">{placedAt(order.createdAt)}</td>
+                    <td className="px-3 py-3"><Badge variant={order.status === "DELIVERED" ? "success" : "neutral"}>{ORDER_LABEL[order.status]}</Badge></td>
+                    <td className="px-5 py-3 text-right text-ink whitespace-nowrap">{rand(Number(order.subtotal), true)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        </section>
       )}
     </div>
   );

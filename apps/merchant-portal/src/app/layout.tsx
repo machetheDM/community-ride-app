@@ -3,8 +3,8 @@ import { connection } from "next/server";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Community Ride — Merchant", template: "%s | Merchant Portal" },
-  description: "Manage your store, products, and orders on Community Ride",
+  title: { default: "Kasi Move store dashboard", template: "%s | Merchant Portal" },
+  description: "Manage your store, products, and orders on Kasi Move",
   // The manifest (app/manifest.ts) is linked by Next itself; this names the installed app on iOS.
   appleWebApp: { capable: true, title: "CR Dashboard", statusBarStyle: "default" },
 };

@@ -13,6 +13,7 @@
  *    LinearGradient), outside comments.
  * 4. The portal's dark feature panel (owner's decision, 19 December 2026): a portal file renders
  *    `<FeaturePanel` at most once, so a page has at most one dark panel.
+ * 5. The portal's product name and area (src/lib/brand.ts) are the apps'.
  *
  *   node scripts/check-app-look.mjs
  */
@@ -44,6 +45,14 @@ for (const item of shared) {
     else if (read(pa) !== read(pb)) problems.push(`${label}: the two copies differ`);
   }
 }
+
+const brandOf = (file) => {
+  const text = read(join(root, file));
+  return ["BRAND", "AREA"].map((name) => text.match(new RegExp(`export const ${name} = "([^"]+)"`))?.[1]).join(" · ");
+};
+const appBrand = brandOf(`${apps[0]}/constants/brand.ts`);
+const portalBrand = brandOf("apps/merchant-portal/src/lib/brand.ts");
+if (portalBrand !== appBrand) problems.push(`apps/merchant-portal/src/lib/brand.ts: "${portalBrand}", but the apps say "${appBrand}"`);
 
 const COLOUR = /#[0-9a-fA-F]{3,8}\b|\brgba?\(/;
 for (const app of apps) {

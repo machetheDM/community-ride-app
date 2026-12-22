@@ -1,0 +1,26 @@
+import type { Prisma } from "@ride/db";
+
+/** Order states as the person behind the counter says them. */
+export const ORDER_LABEL: Record<string, string> = {
+  PENDING: "New",
+  CONFIRMED: "Accepted",
+  PREPARING: "Preparing",
+  READY_FOR_PICKUP: "Ready for pickup",
+  OUT_FOR_DELIVERY: "With a rider",
+  DELIVERED: "Delivered",
+  CANCELLED: "Cancelled",
+};
+
+/** Orders still on the go, in the order they move. */
+export const ACTIVE_STATUSES = ["PENDING", "CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY"] as const;
+/** Orders waiting on the store itself. */
+export const WAITING_STATUSES = ["PENDING", "CONFIRMED", "PREPARING"] as const;
+
+/**
+ * Which orders are this merchant's own sales. Every figure and list on the store pages reads
+ * through here, so a rule about what counts is changed once. The merchant id is the
+ * session's, from the database; `storeId` only narrows it and can never widen it.
+ */
+export function ownOrders(merchantId: string, storeId?: string): Prisma.OrderWhereInput {
+  return { store: { merchantId, ...(storeId ? { id: storeId } : {}) } };
+}
