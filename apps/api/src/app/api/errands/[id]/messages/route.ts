@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { recordAuditStrict } from "@ride/db";
 import { encryptField } from "@ride/db/crypto";
 import { readSealed } from "@ride/db/errand-ops";
-import { PHARMACY_STATUS_LINES, type ErrandStatusName } from "@ride/db/errands";
+import { pharmacyStatusLine, type ErrandStatusName } from "@ride/db/errands";
 import { prisma } from "@/lib/prisma";
 import { auditRefusals, requireViewer } from "@/lib/actor";
 import { parseBody } from "@/lib/validate";
@@ -17,7 +17,7 @@ import { errandMessageSchema } from "@/lib/errands";
  * app's own line is fixed text about the order's status, never advice.
  */
 async function ownPharmacyErrand(userId: string, id: string) {
-  const errand = await prisma.errand.findFirst({ where: { id, kind: "PHARMACY", customerId: userId }, select: { status: true } });
+  const errand = await prisma.errand.findFirst({ where: { id, kind: "PHARMACY", customerId: userId }, select: { status: true, balanceConfirmedAt: true } });
   if (!errand) throw new ConcealedRecordError("Errand");
   return errand;
 }
@@ -28,7 +28,7 @@ export const GET = withErrorHandler(async (req: NextRequest, ctx) => {
   const errand = await ownPharmacyErrand(viewer.userId, id);
   const rows = await prisma.errandMessage.findMany({ where: { errandId: id }, orderBy: { createdAt: "asc" }, select: { id: true, author: true, bodyEnc: true, createdAt: true } });
   return ok({
-    statusLine: PHARMACY_STATUS_LINES[errand.status as ErrandStatusName],
+    statusLine: pharmacyStatusLine(errand.status as ErrandStatusName, errand.balanceConfirmedAt !== null),
     messages: rows.map((m) => ({ id: m.id, author: m.author, body: readSealed(m.bodyEnc), createdAt: m.createdAt })),
   });
 });

@@ -103,14 +103,14 @@ async function notifyCustomer(orderId: string): Promise<void> {
   try {
     const order = await prisma.order.findUnique({
       where: { id: orderId },
-      select: { customer: { select: { pushToken: true } } },
+      select: { errandId: true, customer: { select: { pushToken: true } } },
     });
     if (!order) return;
     await sendPushToUser(
       order.customer.pushToken,
       "A rider is on the way 🛵",
-      "A rider has taken your delivery and is heading to the store.",
-      { orderId, screen: "orders" }
+      order.errandId ? "A rider has taken your delivery and is on the way to collect it." : "A rider has taken your delivery and is heading to the store.",
+      order.errandId ? { errandId: order.errandId, screen: "errand" } : { orderId, screen: "orders" }
     );
   } catch (error) {
     logger.warn("[deliveries] accept notification failed", {

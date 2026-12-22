@@ -61,6 +61,12 @@ export default function ShopList() {
     await step(item.id, itemPath(item), { method: "PATCH", body: { action: "FOUND", pricePaid: price } });
   }
 
+  async function price(item: ErrandItem) {
+    const amount = Number((prices[item.id] ?? "").replace(",", "."));
+    if (!Number.isFinite(amount) || amount <= 0) return Alert.alert("Enter a price", "About what the whole line will cost, in rands.");
+    if (await step(item.id, itemPath(item), { method: "PATCH", body: { action: "PRICE", price: amount } })) setPrices((p) => ({ ...p, [item.id]: "" }));
+  }
+
   async function ask(item: ErrandItem) {
     const question = (questions[item.id] ?? "").trim();
     if (question.length < 3) return Alert.alert("Write your question", "Such as: no 700g, take the 600g?");
@@ -82,6 +88,8 @@ export default function ShopList() {
 
   const status = ERRAND_STATUS[errand.status];
   const shopping = errand.status === "DEPOSIT_CONFIRMED";
+  // A line nobody has recorded a price for: priced here first, so the deposit is never R0.
+  const pricing = errand.status === "ACCEPTED" && !errand.deposit.due;
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
@@ -92,14 +100,28 @@ export default function ShopList() {
         keyboardShouldPersistTaps="handled"
       >
         <Card>
-          <KeyValue label="Deposit the customer pays you" value={rands(errand.deposit.due ?? "0")} />
+          <KeyValue label="Deposit the customer pays you" value={errand.deposit.due ? rands(errand.deposit.due) : "Price the items first"} />
           <KeyValue label="Bought so far" value={rands(errand.goods.paidSoFar)} />
           <KeyValue label="Limit" value={rands(errand.goods.limit)} />
           <KeyValue label="Your shopping fee" value={rands(errand.fees.shopperFee)} />
           <KeyValue label="Still to collect at the door" value={rands(errand.balanceDue)} strong />
         </Card>
 
-        {errand.status === "ACCEPTED" ? (
+        {errand.closed ? (
+          <Banner
+            tone="warn"
+            title={`Our team closed this: ${errand.closed.text.toLowerCase()}.`}
+            body={
+              errand.closed.depositReturnDue
+                ? `Return the customer's ${rands(errand.closed.deposit ?? "0")} deposit to them. Quote ${errand.reference} to our team in Help.`
+                : `Quote ${errand.reference} to our team in Help if you have a question.`
+            }
+          />
+        ) : null}
+        {pricing ? (
+          <Banner tone="info" title="Price the items first" body="We have no price for some items. Enter about what each line will cost; half the total is your deposit." />
+        ) : null}
+        {errand.status === "ACCEPTED" && !pricing ? (
           <>
             <Banner tone="info" title="Wait for the deposit" body="Check your bank. Only once it is in your account, confirm it here; then you can shop." />
             <Button title="The deposit is in my account" loading={busy === "deposit"} onPress={() => step("deposit", `/api/errands/${id}/deposit`, { method: "POST" })} />
@@ -119,6 +141,18 @@ export default function ShopList() {
                   </View>
                   {item.answer ? <Text style={type.body}>Customer: {item.answer}</Text> : null}
                   {item.status === "ASKED" ? <Text style={[type.caption, styles.muted]}>Waiting for the customer: {item.question}</Text> : null}
+                  {pricing && item.estimate === null ? (
+                    <>
+                      <TextField
+                        label="About what the line costs (R)"
+                        value={prices[item.id] ?? ""}
+                        onChangeText={(t) => setPrices((p) => ({ ...p, [item.id]: t }))}
+                        keyboardType="decimal-pad"
+                        hint="Your estimate, for the deposit. You enter the till price later."
+                      />
+                      <Button title="Save price" size="md" loading={busy === item.id} onPress={() => price(item)} />
+                    </>
+                  ) : null}
                   {shopping && item.status === "PENDING" ? (
                     <>
                       <TextField
@@ -153,7 +187,7 @@ export default function ShopList() {
         {shopping ? (
           <Button title="Packed: call a rider" loading={busy === "pack"} onPress={() => step("pack", `/api/errands/${id}/pack`, { method: "POST" })} fullWidth />
         ) : null}
-        {errand.status === "PACKED" || errand.status === "DELIVERED" ? (
+        {(errand.status === "PACKED" || errand.status === "DELIVERED") && !errand.balanceConfirmedAt ? (
           <Button title="The rest is in my account" variant="secondary" loading={busy === "balance"} onPress={() => step("balance", `/api/errands/${id}/balance`, { method: "POST" })} />
         ) : null}
       </ScrollView>

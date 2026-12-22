@@ -1,7 +1,8 @@
 import { ShoppingBasket, UserCheck } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireCapability } from "@/lib/session";
-import { saveErrandSettingsAction } from "@/lib/errand-actions";
+import { ERRAND_CLOSE_REASONS, depositReference } from "@ride/db/errands";
+import { closeErrandAction, saveErrandSettingsAction } from "@/lib/errand-actions";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
  */
 export default async function ErrandsPage() {
   await requireCapability("errands.configure");
-  const [config, counts, riders] = await Promise.all([
+  const [config, counts, riders, pricing, openErrands] = await Promise.all([
     prisma.errandConfig.findUnique({ where: { id: "default" } }),
     prisma.errand.groupBy({ by: ["kind", "status"], _count: { _all: true } }),
     prisma.user.findMany({
@@ -27,7 +28,26 @@ export default async function ErrandsPage() {
       orderBy: { name: "asc" },
       take: 100,
     }),
+    // The fee every lane takes, read as the API reads it: never a number typed on this page.
+    prisma.pricingConfig.findFirst({ where: { name: "Standard Ride", isActive: true }, select: { platformFeePercent: true } }),
+    // States only. Neither the customer's name nor what was ordered: that someone uses the
+    // pharmacy is itself about their health (ER-5). The customer gives support the reference.
+    prisma.errand.findMany({
+      where: { status: { in: ["REQUESTED", "ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED"] } },
+      orderBy: { createdAt: "asc" },
+      take: 100,
+      select: {
+        id: true,
+        kind: true,
+        status: true,
+        createdAt: true,
+        depositConfirmedAt: true,
+        payee: { select: { name: true } },
+        order: { select: { delivery: { select: { status: true } } } },
+      },
+    }),
   ]);
+  const feePercent = pricing?.platformFeePercent ?? 30;
   const placeholder = !config?.feesSetAt;
   const statuses = ["REQUESTED", "ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED", "DELIVERED", "CANCELLED", "DECLINED"];
   const count = (kind: string, status: string) => counts.find((c) => c.kind === kind && c.status === status)?._count._all ?? 0;
@@ -47,7 +67,7 @@ export default async function ErrandsPage() {
           {placeholder
             ? "These fee amounts are marked as placeholders. Tick the box once they are the owner's."
             : "The owner's decisions of 20 December 2026: R10 an order for one or two stores, 40% more (R14) from three stores, a R10 pharmacy service fee, a R600 limit and a 50% deposit."}{" "}
-          Our 30% comes from the shopping fee; the whole service fee is ours.
+          We take our {feePercent}% from each of the two fees; the Errand Agent or pharmacy keeps the rest.
         </p>
         <ActionForm
           action={saveErrandSettingsAction}
@@ -94,6 +114,50 @@ export default async function ErrandsPage() {
             </tbody>
           </table>
         </Card>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="open-heading">
+        <h2 id="open-heading" className="text-sm font-semibold text-ink">Open errands</h2>
+        <p className="text-sm text-muted">
+          Close one only when it cannot finish: the customer is freed to send another, and any rider holding it is freed too. We never
+          held the money. If a deposit was paid, closing records that the Errand Agent or pharmacy is to return it; it does not return it.
+        </p>
+        {openErrands.length === 0 ? (
+          <EmptyState title="Nothing open" description="Lists and pharmacy orders appear here until they are delivered." />
+        ) : (
+          openErrands.map((e) => (
+            <Card key={e.id} padding="sm">
+              <div className="flex flex-wrap items-center gap-3 mb-3">
+                <span className="font-semibold text-ink tabular-nums">{depositReference(e.id)}</span>
+                <Badge>{e.kind === "PHARMACY" ? "Pharmacy" : "Errand Agent"}</Badge>
+                <Badge variant={e.order?.delivery?.status === "FAILED" ? "danger" : "info"}>
+                  {e.order?.delivery?.status === "FAILED" ? "delivery failed" : e.status.replace("_", " ").toLowerCase()}
+                </Badge>
+                <span className="text-sm text-muted">
+                  Sent {e.createdAt.toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", dateStyle: "medium", timeStyle: "short" })}
+                  {e.payee ? ` · ${e.payee.name}` : " · nobody has taken it"}
+                  {e.depositConfirmedAt ? " · deposit paid" : ""}
+                </span>
+              </div>
+              <ActionForm
+                action={closeErrandAction}
+                hidden={{ errandId: e.id }}
+                submitLabel="Close this errand"
+                submitVariant="quiet"
+                successMessage="Closed. Both sides have been told."
+                fields={[
+                  {
+                    name: "reason",
+                    label: "Why",
+                    type: "select",
+                    required: true,
+                    options: Object.entries(ERRAND_CLOSE_REASONS).map(([value, label]) => ({ value, label })),
+                  },
+                ]}
+              />
+            </Card>
+          ))
+        )}
       </section>
 
       <section className="space-y-3" aria-labelledby="agents-heading">

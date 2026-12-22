@@ -32,7 +32,10 @@ const SECTION_LABELS: Record<Section, string> = {
   RIDE_UNTIMED: "Everyday rides, start not recorded",
   GROUP_TRIP: "Event trips",
   DELIVERY: "Deliveries",
+  ERRAND_SHOPPING: "Errand Agent shopping fees",
+  ERRAND_PHARMACY: "Pharmacy service fees",
 };
+const KIND_LABELS = { DRIVER: "Driver", RIDER: "Scooter rider", ERRAND_AGENT: "Errand Agent", PHARMACY: "Partner pharmacy" } as const;
 const hour = (h: number) => `${String(h).padStart(2, "0")}:00 to ${String((h + 1) % 24).padStart(2, "0")}:00`;
 
 /** A rule's name beside what it found, so nothing here reads as a model's prediction (PRACTICES ML-6). */
@@ -207,7 +210,7 @@ export default async function OwnerDashboardPage({ searchParams }: { searchParam
                 <span className="text-ink">{m.name}</span>
                 <Badge variant={m.owed > data.limit ? "danger" : "warning"}>
                   owes {rands(m.owed)}
-                  {m.owed > data.limit ? " · paused" : ""}
+                  {m.owed > data.limit && m.kind !== "PHARMACY" ? " · paused" : ""}
                 </Badge>
               </li>
             ))}
@@ -243,7 +246,7 @@ export default async function OwnerDashboardPage({ searchParams }: { searchParam
                   <tr key={m.userId}>
                     <td className="py-2.5">
                       <span className="text-ink font-medium">{m.name}</span>
-                      <span className="block text-xs text-muted">{m.kind === "DRIVER" ? "Driver" : "Scooter rider"}{m.approved ? "" : " · waiting"}</span>
+                      <span className="block text-xs text-muted">{KIND_LABELS[m.kind]}{m.approved ? "" : " · waiting"}</span>
                     </td>
                     <td className="py-2.5 text-right">{m.jobs}</td>
                     <td className="py-2.5 text-right">{rands(m.toMembers)}</td>

@@ -475,6 +475,20 @@ await step("agent: save the bank account and take the list", async () => {
   if (JSON.stringify(waiting).includes("TEST Home A")) throw new Error("the shopper sees the customer's address before taking the list");
   errand = expectOk(await call("POST", `/api/errands/${errand.id}/accept`, tokens.agent), "take the list");
 });
+await step("agent: price what we have no record for, so the deposit is never R0", async () => {
+  const lines = errand.stores.flatMap((s) => s.items);
+  const unpriced = lines.filter((i) => i.estimate === null);
+  if (unpriced.length > 0) {
+    if (errand.deposit.due !== null) throw new Error("a deposit was worked out before every item had a price");
+    const early = await call("POST", `/api/errands/${errand.id}/deposit`, tokens.agent);
+    if (early.status !== 409) throw new Error(`confirming a deposit nobody has worked out got ${early.status}, not 409`);
+  }
+  for (const line of unpriced) {
+    errand = expectOk(await call("PATCH", `/api/errands/${errand.id}/items/${line.id}`, tokens.agent, { action: "PRICE", price: 40 }), "price an item");
+  }
+  if (!(Number(errand.deposit.due) > 0)) throw new Error(`the deposit is R${errand.deposit.due}`);
+  return `${unpriced.length} priced by the agent, deposit R${errand.deposit.due}`;
+});
 await step("customer: sees the shopper's account for the deposit", async () => {
   const seen = expectOk(await call("GET", `/api/errands/${errand.id}`, tokens.customer), "errand");
   if (seen.payee?.accountNumber !== "000000000002") throw new Error("the customer cannot see where to pay the deposit");
@@ -515,11 +529,13 @@ await step("rider: deliver the bags with the customer's code", async () => {
   expectOk(await call("PATCH", `/api/deliveries/${job.id}/status`, tokens.rider, { status: "DELIVERED", handoverCode: code }), "delivered");
   const after = expectOk(await call("GET", `/api/errands/${errand.id}`, tokens.customer), "errand after");
   if (after.status !== "DELIVERED") throw new Error(`the errand is ${after.status}, not DELIVERED`);
-  if (after.payee !== null) throw new Error("the customer still sees the shopper's account after delivery");
+  if (after.payee === null) throw new Error("the customer cannot see where to pay the rest");
   return `errand DELIVERED; balance R${after.balanceDue} at the door`;
 });
 await step("agent: confirm the rest; rider: go offline", async () => {
   expectOk(await call("POST", `/api/errands/${errand.id}/balance`, tokens.agent), "confirm the rest");
+  const settled = expectOk(await call("GET", `/api/errands/${errand.id}`, tokens.customer), "errand once paid");
+  if (settled.payee !== null) throw new Error("the customer still sees the agent's account once everything is paid");
   expectOk(await call("PATCH", "/api/riders/me", tokens.rider, { isOnline: false }), "offline");
   const asRider = await call("GET", "/api/errands/available", tokens.rider);
   if (asRider.status !== 403) throw new Error(`a scooter rider listing errands got ${asRider.status}, not 403`);

@@ -102,7 +102,7 @@ export const CAPABILITIES = [
   "fees.raise",
   "owner.dashboard",
   "errands.configure",
-  "shoppers.approve",
+  "errands.close",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 

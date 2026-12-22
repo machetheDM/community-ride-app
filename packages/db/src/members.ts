@@ -13,7 +13,7 @@ import {
   type NewMemberTerms,
   type PaymentMethodName,
 } from "./membership";
-import type { PrismaClient } from "./generated/prisma/index";
+import type { Prisma, PrismaClient } from "./generated/prisma/index";
 
 /**
  * The owner's steps on members (backlog R6, ADR 0015): registering a driver or
@@ -254,6 +254,70 @@ export async function approveMember(
     });
     return { ok: true, value: { userId, terms, grandfathered: user.membership?.grandfathered ?? false } };
   });
+}
+
+/**
+ * Who owes us fees, and so whose payments an admin records: drivers, scooter riders, Errand
+ * Agents, and the partner pharmacy, which owes our share of its service fee (ADR 0017). The
+ * Operators page and the owner's dashboard list these same people.
+ */
+export const OWES_FEES = {
+  OR: [
+    { role: { in: ["DRIVER", "RIDER", "ERRAND_AGENT"] } },
+    { role: "MERCHANT", merchantProfile: { stores: { some: { isPharmacy: true } } } },
+  ],
+} satisfies Prisma.UserWhereInput;
+
+export interface OperatorEntryInput {
+  kind: "FEE_PAID" | "ADJUSTMENT";
+  operatorUserId: string;
+  /** Rands with two decimals, as a string; an adjustment may be negative. */
+  amount: string;
+  note: string;
+  /** The form's one-time key: the same submission twice is recorded once. */
+  entryKey: string;
+}
+
+/** Records a payment or correction on an operator's fees. Events only: no balance is stored. */
+export async function recordOperatorEntry(
+  db: Db,
+  input: OperatorEntryInput,
+  actor: Actor,
+  ip: string | null = null
+): Promise<StepResult<{ id: string | null }>> {
+  if (input.operatorUserId === actor.userId) return { ok: false, error: "You cannot record money against your own account" };
+  try {
+    return await db.$transaction(async (tx): Promise<StepResult<{ id: string | null }>> => {
+      const operator = await tx.user.findFirst({ where: { id: input.operatorUserId, ...OWES_FEES }, select: { id: true } });
+      if (!operator) return { ok: false, error: "Not an operator" };
+      const row = await tx.ledgerEntry.create({
+        data: {
+          operatorUserId: input.operatorUserId,
+          kind: input.kind,
+          amount: input.amount,
+          sourceType: input.kind === "FEE_PAID" ? "PAYMENT" : "MANUAL",
+          sourceId: input.entryKey,
+          note: input.note,
+          recordedById: actor.userId,
+        },
+        select: { id: true },
+      });
+      await recordAuditStrict(tx, {
+        actorUserId: actor.userId,
+        actorRole: actor.role,
+        action: input.kind === "FEE_PAID" ? "ledger.payment" : "ledger.adjustment",
+        entityType: "LedgerEntry",
+        entityId: row.id,
+        ip,
+        detail: { channel: "portal", operatorUserId: input.operatorUserId, amount: input.amount },
+      });
+      return { ok: true, value: { id: row.id } };
+    });
+  } catch (error) {
+    // The same form submitted twice carries the same key: recorded once.
+    if ((error as { code?: string }).code === "P2002") return { ok: true, value: { id: null } };
+    throw error;
+  }
 }
 
 export interface MemberPaymentInput {

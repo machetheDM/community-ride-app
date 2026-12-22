@@ -1,15 +1,18 @@
--- Shopper and pharmacy errands (backlog R9 and R10, ADR 0017, threat model ER-1 to ER-8).
+-- Shopper and pharmacy errands (backlog R9 and R10, ADR 0017, threat model ER-1 to ER-14).
 --
 -- 1. "Errand" and its lines, slips and messages; "ShopperPrice" (the step-1 estimate's
 --    records, never listed); "ShopperProfile"; "PayeeAccount" (encrypted); "ErrandConfig"
---    with PLACEHOLDER fee amounts until the owner sets them.
+--    with the owner's fees of 20 December 2026.
 -- 2. "Store"."isPharmacy" and "Order"."errandId": an errand's delivery leg is an ordinary
 --    order and delivery, so dispatch, handover codes and the rider's fee are reused.
 -- 3. ride.dispatch_errand: the one way the portal (which has no INSERT on "Order" or
 --    "Delivery") creates that leg, and only for a PACKED errand with none yet.
--- 4. Grants (ADR 0012).
---
--- 5. Errand Agents are their own operator role (the owner's decision, 20 December 2026), joined
+-- 4. ride.close_errand_delivery: when an admin closes a stuck errand, the portal (which has no
+--    UPDATE on "Delivery") frees its rider and cancels its order, only for a closed errand.
+-- 5. One open errand per customer, held by a partial unique index: a count before the insert
+--    let lists sent at the same moment all through.
+-- 6. Grants (ADR 0012).
+-- 7. Errand Agents are their own operator role (the owner's decision, 20 December 2026), joined
 --    through the R6 Members flow: role and member kind ERRAND_AGENT, register_member_user
 --    allows it, and "FeeSchedule" gains a "plan" so agents have their own versioned plan
 --    (R300 to join, R100 a month).
@@ -87,6 +90,10 @@ CREATE TABLE "ride"."Errand" (
     "balanceConfirmedAt" TIMESTAMP(3),
     "cancelledAt" TIMESTAMP(3),
     "declineReason" TEXT,
+    "agentPricedAt" TIMESTAMP(3),
+    "closeReason" TEXT,
+    "closedById" TEXT,
+    "depositReturnDue" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,
     CONSTRAINT "Errand_pkey" PRIMARY KEY ("id")
@@ -196,7 +203,12 @@ ALTER TABLE "ride"."ErrandMessage" ADD CONSTRAINT "ErrandMessage_errandId_fkey" 
 -- Hand-written: amounts never negative, a sane deposit share.
 ALTER TABLE "ride"."ErrandItem" ADD CONSTRAINT "ErrandItem_quantity_check" CHECK ("quantity" BETWEEN 1 AND 99);
 ALTER TABLE "ride"."ErrandItem" ADD CONSTRAINT "ErrandItem_pricePaid_check" CHECK ("pricePaid" IS NULL OR "pricePaid" >= 0);
-ALTER TABLE "ride"."ErrandConfig" ADD CONSTRAINT "ErrandConfig_depositPercent_check" CHECK ("depositPercent" BETWEEN 0 AND 100);
+ALTER TABLE "ride"."ErrandConfig" ADD CONSTRAINT "ErrandConfig_depositPercent_check" CHECK ("depositPercent" BETWEEN 1 AND 100);
+-- No deposit is ever R0: until every line has a price there is no deposit at all (null).
+ALTER TABLE "ride"."Errand" ADD CONSTRAINT "Errand_depositDue_check" CHECK ("depositDue" IS NULL OR "depositDue" > 0);
+-- One open errand per customer. Hand-written: Prisma's schema cannot say WHERE.
+CREATE UNIQUE INDEX "Errand_one_open_per_customer" ON "ride"."Errand"("customerId")
+  WHERE "status" IN ('REQUESTED', 'ACCEPTED', 'DEPOSIT_CONFIRMED', 'PACKED');
 ALTER TABLE "ride"."ErrandConfig" ADD CONSTRAINT "ErrandConfig_minCompletedJobs_check" CHECK ("minCompletedJobs" BETWEEN 0 AND 50);
 ALTER TABLE "ride"."ErrandConfig" ADD CONSTRAINT "ErrandConfig_amounts_check" CHECK ("shopperFeeBase" >= 0 AND "shopperFeeBigListStores" >= 1 AND "shopperFeeBigListPercent" BETWEEN 0 AND 500 AND "pharmacyServiceFee" >= 0 AND "orderLimit" > 0);
 
@@ -234,6 +246,31 @@ $fn$;
 
 REVOKE ALL ON FUNCTION "ride".dispatch_errand(TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;
 
+-- Ends the delivery leg of an errand an admin has closed: the delivery fails, so its rider is
+-- free for other work, and the order is cancelled. It refuses an errand that is not closed.
+CREATE FUNCTION "ride".close_errand_delivery(p_errand TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = "ride", pg_temp
+AS $fn$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM "ride"."Errand" WHERE "id" = p_errand AND "status" = 'CANCELLED' AND "closeReason" IS NOT NULL) THEN
+    RAISE EXCEPTION 'close_errand_delivery needs an errand an admin has closed' USING ERRCODE = '42501';
+  END IF;
+  UPDATE "ride"."Delivery" d
+     SET "status" = 'FAILED', "failedAt" = CURRENT_TIMESTAMP, "failReason" = 'Closed by our team', "updatedAt" = CURRENT_TIMESTAMP
+    FROM "ride"."Order" o
+   WHERE o."id" = d."orderId" AND o."errandId" = p_errand AND d."status" NOT IN ('DELIVERED', 'FAILED');
+  UPDATE "ride"."Order"
+     SET "status" = 'CANCELLED', "cancelledAt" = CURRENT_TIMESTAMP, "cancelledBy" = 'ADMIN',
+         "cancelReason" = 'Errand closed by our team', "updatedAt" = CURRENT_TIMESTAMP
+   WHERE "errandId" = p_errand AND "status" NOT IN ('DELIVERED', 'CANCELLED');
+END
+$fn$;
+
+REVOKE ALL ON FUNCTION "ride".close_errand_delivery(TEXT) FROM PUBLIC;
+
 DO $grants$
 DECLARE
   g record;
@@ -266,5 +303,9 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION "ride".dispatch_errand(TEXT, TEXT, TEXT, TEXT) TO %I', r);
     END IF;
   END LOOP;
+  -- Closing is the admin's, in the portal only.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ride_portal') THEN
+    GRANT EXECUTE ON FUNCTION "ride".close_errand_delivery(TEXT) TO "ride_portal";
+  END IF;
 END
 $grants$;

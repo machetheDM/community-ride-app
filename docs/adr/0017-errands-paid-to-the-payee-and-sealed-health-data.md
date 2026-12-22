@@ -1,7 +1,8 @@
 # 0017. Shopper and pharmacy errands are paid straight to the payee, and a pharmacy order's contents are sealed to the pharmacy and the customer
 
 - Status: Accepted (the owner's decisions of 20 December 2026: the money flow, then the name, the
-  fees, the Errand Agents team and prescriptions, relayed by the main session the same day).
+  fees, the Errand Agents team and prescriptions, relayed by the main session the same day). Three
+  rules added on 22 December 2026 are **Proposed**: see "Proposed rules" below.
 - Decided: 20 December 2026, for backlog R9 (the shopping-complex shopper) and R10 (pharmacy
   delivery).
 
@@ -31,7 +32,8 @@ encrypted text (`requestEnc`) the pharmacist reads.
 - An errand's goods are limited to R600 (`ErrandConfig.orderLimit`, a setting).
 - The customer pays a 50% deposit (`depositPercent`) by instant EFT **straight to the payee's own
   bank account**: the shopper's for R9, the pharmacy's for R10. The account is `PayeeAccount`,
-  encrypted, and shown only to that errand's customer while the errand is open.
+  encrypted, and shown only to that errand's customer, from when there is a deposit to pay until
+  the payee records the rest as paid.
 - The payee confirms receipt in the app (shopper) or portal (pharmacy) before shopping or packing
   starts. Nothing can be ticked, packed or sealed before.
 - The rest is paid to the payee at the door, and the payee confirms it. No route takes, holds or
@@ -46,7 +48,7 @@ encrypted text (`requestEnc`) the pharmacist reads.
 **The deposit estimate, step 1 of 3.** For a shopper's list, the deposit is 50% of the estimate,
 rounded up to the next R10. The estimate uses the last price a shopper recorded for an item of that
 name at that store (`ShopperPrice`, written when an item is ticked). An item with no record is
-flagged "no price yet" and adds nothing. The screen says: "An estimate from our last records. The
+flagged "no price yet", and there is no deposit until it has one (Proposed rule 1). The screen says: "An estimate from our last records. The
 final amount is what the till charges; you'll see each slip." Step 2 (reading slips with Gemini on
 Vertex AI, the shopper confirming each reading) and step 3 (a model, once it beats step 1) are
 PLANNED. Store prices are never published as a list: the quote answers a total and the unpriced
@@ -140,7 +142,56 @@ of the formula, not of the data; the owner should confirm this reading.
   approves every model output, and here the person must be a pharmacist; ADR 0013's articles are
   not reviewed by one.
 
+**An alert when the next step starts** (the owner's request). `@ride/db/errand-alerts` holds every
+text and who gets it, sent after the step commits by the API and the portal alike: agents when a
+list is sent, the customer when it is taken, priced, questioned, ready, delivered or closed, the
+agent when a question is answered, and nearby riders when bags are packed or sealed. A lock screen
+is read by whoever is near it, so no text names an item, a person or a bank, or says an order is
+from a pharmacy. The portal has no push: the pharmacy's page fetches new orders every 20 seconds.
+
+**The pharmacist's call.** The page prints no number. A Call button asks the server for it on the
+press, only while the call is waiting, audits it (`errand.pharmacy.call_dial`) and hands it to the
+device's dialler. A tablet with no way to place a call cannot use it: see the owner's questions.
+
+## Proposed rules (22 December 2026), until the owner decides
+
+The backlog gave no rule for these, and without one an agent or a customer was stuck.
+
+1. **No deposit is ever R0.** At launch nobody has recorded a price, so a list could ask for a R0
+   deposit and leave the agent spending their own money. The agent who takes a list prices each
+   line that has no record (an estimate for the whole line, not a till price, and never kept as
+   one). Only when every line has a price is the deposit worked out and the account shown. Prices
+   past the limit are refused and the customer is asked for a smaller list. A database check
+   refuses a deposit of R0, and the deposit setting starts at 1%.
+2. **An admin can close an errand that cannot finish**: the agent or pharmacy went quiet after the
+   deposit, or the delivery failed. On the portal's Errands page, with a reason from a fixed list
+   (`ERRAND_CLOSE_REASONS`; no free text, which could hold health data) and an audit row
+   (`errand.close`). The errand is cancelled, the customer can send another, a rider holding the
+   job is freed (`ride.close_errand_delivery`, which refuses an errand that is not closed), and no
+   fee is owed to us on it. The page shows a reference and a state, never the customer's name.
+3. **A deposit on a closed errand is recorded as due back, and no more.** We never held it, so the
+   app tells the payee to return it and tells the customer who is to return it. It never says it was
+   refunded, because we cannot know.
+
+Questions for the owner:
+
+- Are rules 1 to 3 right?
+- When a delivery fails after the agent has bought the goods, who carries their cost: does the
+  whole deposit go back, and who keeps the goods? Today the whole deposit is recorded as due back.
+- How does the agent return it? The app shows neither side the other's account or number for this;
+  for now our team arranges it.
+- Does the rider or the agent earn anything on an errand we close? Today neither owes us a fee on
+  it, and nothing is recorded as earned.
+- What does the pharmacist use to call? If the portal is open on a device that cannot, they need a
+  phone linked to it, or an exception to the rule that no screen shows a full number (R11).
+
 ## Consequences
+
+- A customer has one open errand at a time, held by a partial unique index
+  (`Errand_one_open_per_customer`), not by a count two requests can both pass.
+- An Errand Agent over the R500 limit, or held by an admin over a report, takes no new list, as
+  drivers and riders. An admin records an agent's or the pharmacy's payment on the Operators page.
+- The owner's dashboard counts the shopping and service fees as earnings, never the goods.
 
 - A shopper and the pharmacy carry the goods money; a dispute about it is between them and the
   customer, with the slips as evidence. The platform's support can see states, not amounts paid.
@@ -155,4 +206,7 @@ of the formula, not of the data; the owner should confirm this reading.
   approved as `ride_portal` on their own plan and held back until the joining fee is paid).
 - `db-roles.int.test.ts`: the new tables' grants.
 - The rehearsal (`scripts/rehearse-phone-flows.mjs`) runs both errands through the API.
-- Threat model §6c, ER-1 to ER-8.
+- `errand-faults.int.test.ts`: the deposit never R0, a stuck errand closed, lists sent at the same
+  moment, the owed limit and its payment, the dashboard, each alert, the account until paid, the
+  pharmacist's call.
+- Threat model §6c, ER-1 to ER-14.

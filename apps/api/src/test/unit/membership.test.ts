@@ -202,6 +202,18 @@ describe("the owner's dashboard", () => {
     expect(total).toEqual({ jobs: 3, gross: 141.6, ourFees: 42.48, toMembers: 99.12 });
   });
 
+  it("puts errands in sections of their own, by whose fee it is", () => {
+    const jobs: Job[] = [
+      { id: "e1", lane: "ERRAND", errandKind: "SHOPPER", memberUserId: "lerato", gross: 14, completedAt: now },
+      { id: "e2", lane: "ERRAND", errandKind: "PHARMACY", memberUserId: "pharmacy", gross: 10, completedAt: now },
+    ];
+    const { lanes, sections, total } = summariseJobs(jobs, new Map([["ERRAND:e1", 4.2], ["ERRAND:e2", 3]]));
+    expect(sections.ERRAND_SHOPPING).toEqual({ jobs: 1, gross: 14, ourFees: 4.2, toMembers: 9.8 });
+    expect(sections.ERRAND_PHARMACY).toEqual({ jobs: 1, gross: 10, ourFees: 3, toMembers: 7 });
+    expect(lanes.ERRAND.ourFees).toBe(7.2);
+    expect(total.jobs).toBe(2);
+  });
+
   it("splits our share into 5 points of running costs and 25 of profit, adding up to the cent", () => {
     expect(revenueSplit(30)).toEqual({ reserve: 5, profit: 25 });
     expect(revenueSplit(21)).toEqual({ reserve: 3.5, profit: 17.5 });

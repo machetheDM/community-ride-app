@@ -126,8 +126,22 @@ export function ourErrandShareCents(
 export const ESTIMATE_NOTICE =
   "An estimate from our last records. The final amount is what the till charges; you'll see each slip.";
 
+/** The same, once the agent has priced the lines we had no record for. */
+export const AGENT_ESTIMATE_NOTICE =
+  "An estimate from our last records and your Errand Agent. The final amount is what the till charges; you'll see each slip.";
+
 /** The label for a line with no recorded price. */
 export const NO_PRICE_YET = "no price yet";
+
+/**
+ * The deposit for a list, or null while any line has no price: a deposit is never R0 and never
+ * worked out on part of a list. The agent prices the rest first (Proposed, ADR 0017).
+ */
+export function listDepositCents(lines: readonly { estimateCents: number | null }[], percent: number): number | null {
+  if (lines.length === 0 || lines.some((l) => l.estimateCents === null)) return null;
+  const due = depositCents(lines.reduce((sum, l) => sum + (l.estimateCents ?? 0), 0), percent);
+  return due > 0 ? due : null;
+}
 
 /** The share of the goods, rounded up to the next R10. Nothing is due on nothing. */
 export function depositCents(goodsCents: number, percent: number): number {
@@ -171,7 +185,8 @@ export function estimateList(
   let unpriced = 0;
   const out = lines.map((line) => {
     const unit = lastUnitCents(line.storeId, itemKey(line.name));
-    if (unit === undefined) {
+    // A record of R0 is no price: it would make a deposit of nothing.
+    if (unit === undefined || unit <= 0) {
       unpriced += 1;
       return { ...line, estimateCents: null };
     }
@@ -210,11 +225,16 @@ export function groupByStore<T extends { storeId: string }>(lines: readonly T[])
 
 // ─── Who sees what ────────────────────────────────────────────
 
-/** Statuses in which the customer sees the payee's account: accepted, not yet closed. */
-export const PAYEE_VISIBLE_STATUSES: readonly ErrandStatusName[] = ["ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED"];
+/** Statuses in which the customer may still have something to pay the payee. */
+export const PAYEE_VISIBLE_STATUSES: readonly ErrandStatusName[] = ["ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED", "DELIVERED"];
 
-export function payeeVisible(status: ErrandStatusName): boolean {
-  return PAYEE_VISIBLE_STATUSES.includes(status);
+/**
+ * Whether the customer sees the payee's account: once there is a deposit to pay into it, until
+ * the payee records the rest as paid, and no longer (ER-1). Delivered with money still owed is
+ * exactly when the customer needs it.
+ */
+export function payeeVisible(errand: { status: ErrandStatusName; depositSet: boolean; balancePaid: boolean }): boolean {
+  return errand.depositSet && !errand.balancePaid && PAYEE_VISIBLE_STATUSES.includes(errand.status);
 }
 
 export function isOpenErrand(status: ErrandStatusName): boolean {
@@ -308,6 +328,31 @@ export const PHARMACY_STATUS_LINES: Record<ErrandStatusName, string> = {
   CANCELLED: "This order was cancelled.",
   DECLINED: "The pharmacy could not take this order.",
 };
+
+/** That line, except that an order already paid for in full is not asked to pay. */
+export function pharmacyStatusLine(status: ErrandStatusName, balancePaid: boolean): string {
+  return status === "DELIVERED" && balancePaid ? "Delivered and paid. Thank you." : PHARMACY_STATUS_LINES[status];
+}
+
+// ─── Closing a stuck errand ───────────────────────────────────
+
+/**
+ * Why an admin closed an errand (Proposed, ADR 0017). A fixed list and no free text: a typed
+ * note on a pharmacy order could hold health data.
+ */
+export const ERRAND_CLOSE_REASONS = {
+  NO_REPLY: "The Errand Agent or pharmacy stopped answering",
+  DELIVERY_FAILED: "The delivery failed",
+  CUSTOMER_ASKED: "The customer asked us to stop it",
+  PAYEE_ASKED: "The Errand Agent or pharmacy could not finish it",
+  OTHER: "Another reason, settled with both sides",
+} as const;
+
+export type ErrandCloseReason = keyof typeof ERRAND_CLOSE_REASONS;
+
+export function isErrandCloseReason(value: unknown): value is ErrandCloseReason {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(ERRAND_CLOSE_REASONS, value);
+}
 
 // ─── Who may send a shopping list ─────────────────────────────
 

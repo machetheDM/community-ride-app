@@ -2,9 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { createPrismaClient } from "@ride/db";
 import { LocalDiskPhotoStore } from "@ride/db/photo-store";
-import { recordCall, requireCall, checkScript, confirmDeposit, declinePharmacyErrand, pharmacistReply, quotePharmacyErrand, savePayeeAccount, sealPharmacyErrand } from "@ride/db/errand-ops";
+import { recordCall, requireCall, checkScript, confirmDeposit, declinePharmacyErrand, pharmacistReply, quotePharmacyErrand, sealPharmacyErrand } from "@ride/db/errand-ops";
 import { POST as createErrand, GET as listErrands } from "@/app/api/errands/route";
 import { POST as quote } from "@/app/api/errands/quote/route";
 import { GET as available } from "@/app/api/errands/available/route";
@@ -25,10 +24,10 @@ import { GET as availableDeliveries } from "@/app/api/deliveries/available/route
 import { POST as acceptDelivery } from "@/app/api/deliveries/[id]/accept/route";
 import { PATCH as moveDelivery } from "@/app/api/deliveries/[id]/status/route";
 import { setPhotoStoreForTests } from "@/lib/photo-store";
-import { call, createRide, createRider, createStore, createUser, data, items, prisma, request, type TestUser } from "./helpers";
+import { call, createRider, createStore, createUser, data, items, prisma, request, type TestUser } from "./helpers";
 import { approveMember, registerMember } from "@ride/db/members";
 import { POST as acceptAsAgent } from "@/app/api/errands/[id]/accept/route";
-import { throwawayDatabaseUrl } from "./guard";
+import { ACCOUNT, APPROVED, createPharmacy, HERE, knownCustomer, PNG, portalClient, shopper, twoStoreComplex } from "./errand-helpers";
 
 /**
  * Shopper and pharmacy errands end to end (backlog R9 and R10, ADR 0017, threat model ER-1
@@ -38,16 +37,7 @@ import { throwawayDatabaseUrl } from "./guard";
  */
 
 const root = mkdtempSync(path.join(tmpdir(), "ride-errands-it-"));
-const portalUrl = new URL(throwawayDatabaseUrl());
-portalUrl.searchParams.set("options", "-c role=ride_portal");
-const portalPrisma = createPrismaClient({ connectionString: portalUrl.toString() });
-
-/** A 1×1 PNG: enough for the type check from bytes. */
-const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
-const ACCOUNT = { bank: "Test Bank", accountHolder: "Test Payee", accountNumber: "0000123456", branchCode: "000000" };
-/** The pharmacist's approval: they applied the exclusions (question 25). */
-const APPROVED = { exclusionsApplied: true };
-const HERE = { deliveryAddress: "1 Test Street, Fakecity", deliveryLat: -26.201, deliveryLng: 28.041 };
+const portalPrisma = portalClient();
 
 beforeAll(() => setPhotoStoreForTests(new LocalDiskPhotoStore(root, { NODE_ENV: "test" })));
 afterAll(async () => {
@@ -60,28 +50,6 @@ afterAll(async () => {
 const as = (user: TestUser) => ({ user });
 const post = (handler: Parameters<typeof call>[0], p: string, user: TestUser, params: Record<string, string>, body?: unknown) =>
   call(handler, request("POST", p, { user, body }), params);
-
-/** A customer with one completed ride: Errand Agent lists need a completed job (question 22). */
-async function knownCustomer(): Promise<TestUser> {
-  const customer = await createUser();
-  await createRide(customer.userId, { status: "COMPLETED" });
-  return customer;
-}
-
-async function twoStoreComplex() {
-  const first = await createStore({ complex: { fee: "18.00" } });
-  const second = await createStore();
-  const complexId = (await prisma.store.findUniqueOrThrow({ where: { id: first.storeId } })).complexId as string;
-  await prisma.store.update({ where: { id: second.storeId }, data: { complexId } });
-  return { complexId, a: first.storeId, b: second.storeId };
-}
-
-/** An approved Errand Agent: their own role and team, not a rider (the owner's decision). */
-async function shopper(): Promise<TestUser> {
-  const agent = await createUser("ERRAND_AGENT");
-  await prisma.shopperProfile.create({ data: { userId: agent.userId, isApproved: true } });
-  return agent;
-}
 
 describe("a shopper errand", () => {
   it("runs from list to door: deposit to the shopper, live ticks, slips, delivery and our fee", async () => {
@@ -103,7 +71,7 @@ describe("a shopper errand", () => {
     ];
     const q = await post(quote, "/api/errands/quote", customer, {}, { complexId, items: list });
     expect(q.status).toBe(200);
-    expect(data(q)).toMatchObject({ goodsEstimate: "43.98", depositDue: "30.00", unpricedLines: [1], shopperFee: "10.00", overLimit: null });
+    expect(data(q)).toMatchObject({ goodsEstimate: "43.98", depositDue: null, unpricedLines: [1], shopperFee: "10.00", overLimit: null });
     // ER-3: no price per line in a quote.
     expect(q.text).not.toContain("21.99");
 
@@ -123,6 +91,9 @@ describe("a shopper errand", () => {
     expect((await post(accept, `/api/errands/${id}/accept`, shop, { id })).status).toBe(409);
     expect((await call(putAccount, request("PUT", "/api/shopper/account", { user: shop, body: ACCOUNT }))).status).toBe(200);
     expect((await post(accept, `/api/errands/${id}/accept`, shop, { id })).status).toBe(200);
+
+    // One line had no record: the shopper prices it, and only then is there a deposit to pay.
+    expect((await call(item, request("PATCH", "/x", { user: shop, body: { action: "PRICE", price: 20 } }), { id, itemId: lines[1].id })).status).toBe(200);
 
     // ER-1: the customer sees the shopper's account; a stranger hears 404.
     const seen = data(await call(getErrand, request("GET", `/api/errands/${id}`, as(customer)), { id }));
@@ -162,7 +133,7 @@ describe("a shopper errand", () => {
     const errandView = data(await call(getErrand, request("GET", `/api/errands/${id}`, as(customer)), { id }));
     const code = (errandView.delivery as { handoverCode: string }).handoverCode;
     expect(code).toMatch(/^\d{4}$/);
-    expect(errandView.balanceDue).toBe("42.50"); // goods 62.50 + shopping fee 10 − deposit 30
+    expect(errandView.balanceDue).toBe("32.50"); // goods 62.50 + shopping fee 10 − deposit 40 (half of 63.98, up to R10)
     const waiting = await call(availableDeliveries, request("GET", "/api/deliveries/available", as(rider)));
     const deliveryId = (await prisma.delivery.findFirstOrThrow({ where: { order: { errandId: id } } })).id;
     expect(waiting.text).toContain(deliveryId);
@@ -179,7 +150,7 @@ describe("a shopper errand", () => {
     expect(await prisma.ledgerEntry.count({ where: { sourceType: "DELIVERY", sourceId: deliveryId, operatorUserId: rider.userId } })).toBe(1);
 
     expect((await post(balance, `/api/errands/${id}/balance`, shop, { id })).status).toBe(200);
-    // Closed: the account is no longer shown.
+    // Paid in full: the account is no longer shown.
     expect(data(await call(getErrand, request("GET", `/api/errands/${id}`, as(customer)), { id })).payee).toBeNull();
   });
 
@@ -236,14 +207,7 @@ describe("a shopper errand", () => {
 });
 
 describe("a pharmacy errand", () => {
-  async function pharmacy() {
-    const { storeId } = await createStore();
-    await prisma.store.updateMany({ where: { isPharmacy: true }, data: { isPharmacy: false } });
-    const store = await prisma.store.update({ where: { id: storeId }, data: { isPharmacy: true }, select: { merchant: { select: { userId: true } } } });
-    const pharmacist = { userId: store.merchant.userId, role: "MERCHANT" };
-    expect((await savePayeeAccount(portalPrisma, pharmacist, ACCOUNT)).ok).toBe(true);
-    return { storeId, pharmacist };
-  }
+  const pharmacy = () => createPharmacy(portalPrisma);
 
   it("goes to the pharmacist, sealed to the door, with the rider seeing nothing of it (ER-5, ER-6, ER-8)", async () => {
     const { pharmacist } = await pharmacy();

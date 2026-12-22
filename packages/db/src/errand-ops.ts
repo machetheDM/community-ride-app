@@ -4,6 +4,8 @@ import { decryptField, encryptField } from "./crypto";
 import {
   PHARMACY_DECLINE_REASONS,
   depositCents,
+  isErrandCloseReason,
+  isOpenErrand,
   dispatchErrand,
   limitRefusal,
   payeeDetailsRefusal,
@@ -43,10 +45,11 @@ export function newErrandHandoverCode(): string {
 export async function confirmDeposit(db: Db, actor: Actor, errandId: string): Promise<StepResult> {
   return db.$transaction(async (tx) => {
     const moved = await tx.errand.updateMany({
-      where: { id: errandId, payeeUserId: actor.userId, status: "ACCEPTED" },
+      // `depositDue` is null while a line has no price: there is no deposit to have arrived.
+      where: { id: errandId, payeeUserId: actor.userId, status: "ACCEPTED", depositDue: { gt: 0 } },
       data: { status: "DEPOSIT_CONFIRMED", depositConfirmedAt: new Date() },
     });
-    if (moved.count !== 1) return fail("Only the payee can confirm a deposit, once, on an accepted errand");
+    if (moved.count !== 1) return fail("Only the payee can confirm a deposit, once, on an accepted errand with every item priced");
     await recordAuditStrict(tx, { actorUserId: actor.userId, actorRole: actor.role, action: "errand.deposit.confirm", entityType: "Errand", entityId: errandId });
     return { ok: true, value: null };
   });
@@ -62,6 +65,49 @@ export async function confirmBalance(db: Db, actor: Actor, errandId: string): Pr
     if (moved.count !== 1) return fail("Only the payee can confirm the rest, once, after packing");
     await recordAuditStrict(tx, { actorUserId: actor.userId, actorRole: actor.role, action: "errand.balance.confirm", entityType: "Errand", entityId: errandId });
     return { ok: true, value: null };
+  });
+}
+
+// ─── The admin's step (portal) ────────────────────────────────
+
+/**
+ * An admin closes an errand that cannot finish: the payee went quiet, or the delivery failed
+ * (Proposed, ADR 0017). The customer is free to send another, a rider holding the job is freed,
+ * and nothing is owed to us. If the payee had confirmed a deposit, the errand records that they
+ * are to return it: we never held the money, so nothing here refunds it or says it was refunded.
+ */
+export async function closeErrand(
+  db: Db,
+  actor: Actor,
+  errandId: string,
+  reason: string
+): Promise<StepResult<{ depositReturnDue: boolean }>> {
+  if (actor.role !== "ADMIN") return fail("Only an admin can close an errand");
+  if (!isErrandCloseReason(reason)) return fail("Choose a reason");
+  return db.$transaction(async (tx) => {
+    const errand = await tx.errand.findUnique({
+      where: { id: errandId },
+      select: { status: true, customerId: true, payeeUserId: true, depositConfirmedAt: true },
+    });
+    if (!errand) return fail("No such errand");
+    if (errand.customerId === actor.userId || errand.payeeUserId === actor.userId) return fail("You cannot close your own errand");
+    if (!isOpenErrand(errand.status)) return fail("This errand is already finished");
+    const depositReturnDue = errand.depositConfirmedAt !== null;
+    const moved = await tx.errand.updateMany({
+      where: { id: errandId, status: errand.status },
+      data: { status: "CANCELLED", cancelledAt: new Date(), closeReason: reason, closedById: actor.userId, depositReturnDue, requestEnc: null },
+    });
+    if (moved.count !== 1) return fail("This errand changed while you were looking at it. Refresh and try again.");
+    if (errand.status === "PACKED") await tx.$executeRaw`SELECT ride.close_errand_delivery(${errandId})`;
+    await recordAuditStrict(tx, {
+      actorUserId: actor.userId,
+      actorRole: actor.role,
+      action: "errand.close",
+      entityType: "Errand",
+      entityId: errandId,
+      detail: { from: errand.status, reason, depositReturnDue },
+    });
+    return { ok: true, value: { depositReturnDue } };
   });
 }
 
@@ -132,6 +178,22 @@ export async function requireCall(db: Db, actor: Actor, errandId: string): Promi
     if (moved.count !== 1) return fail("A call can be asked for once, before approval");
     await recordAuditStrict(tx, { actorUserId: actor.userId, actorRole: actor.role, action: "errand.pharmacy.call_required", entityType: "Errand", entityId: errandId });
     return { ok: true, value: null };
+  });
+}
+
+/**
+ * The customer's number, for the call the pharmacist asked for and only while it is waiting.
+ * Given when they press Call, never printed on the page (R11's rule), and each time audited.
+ */
+export async function customerNumberForCall(db: Db, actor: Actor, errandId: string): Promise<StepResult<{ phone: string }>> {
+  return db.$transaction(async (tx) => {
+    const errand = await tx.errand.findFirst({
+      where: { id: errandId, kind: "PHARMACY", payeeUserId: actor.userId, status: "REQUESTED", callRequiredAt: { not: null }, callDoneAt: null },
+      select: { customer: { select: { phone: true } } },
+    });
+    if (!errand) return fail("No call is waiting on this order");
+    await recordAuditStrict(tx, { actorUserId: actor.userId, actorRole: actor.role, action: "errand.pharmacy.call_dial", entityType: "Errand", entityId: errandId });
+    return { ok: true, value: { phone: errand.customer.phone } };
   });
 }
 

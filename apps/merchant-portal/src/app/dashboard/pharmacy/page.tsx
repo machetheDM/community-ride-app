@@ -1,6 +1,6 @@
 import { Lock, MessageSquare, Pill } from "lucide-react";
 import { readSealed } from "@ride/db/errand-ops";
-import { PHARMACY_DECLINE_REASONS, depositReference } from "@ride/db/errands";
+import { ERRAND_CLOSE_REASONS, PHARMACY_DECLINE_REASONS, depositReference, isErrandCloseReason } from "@ride/db/errands";
 import { prisma } from "@/lib/prisma";
 import { requireMerchant } from "@/lib/session";
 import {
@@ -20,6 +20,8 @@ import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ActionForm } from "@/components/ActionForm";
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { CallCustomer } from "@/components/CallCustomer";
 
 export const metadata = { title: "Pharmacy orders" };
 export const dynamic = "force-dynamic";
@@ -73,8 +75,10 @@ export default async function PharmacyPage() {
         deliveryAddress: true,
         balanceConfirmedAt: true,
         declineReason: true,
+        closeReason: true,
+        depositReturnDue: true,
         createdAt: true,
-        customer: { select: { name: true, phone: true } },
+        customer: { select: { name: true } },
         messages: { orderBy: { createdAt: "asc" }, select: { id: true, author: true, bodyEnc: true, createdAt: true } },
       },
     }),
@@ -86,6 +90,9 @@ export default async function PharmacyPage() {
         title="Pharmacy orders"
         subtitle={`${pharmacy.name}. Customers pay the deposit and the rest straight to your account; you confirm each. Medicine questions are yours to answer.`}
       />
+
+      {/* The portal has no push: this page fetches new orders and messages itself. */}
+      <AutoRefresh intervalMs={20_000} />
 
       <Card>
         <h2 className="text-base font-semibold text-ink mb-1 flex items-center gap-2">
@@ -125,13 +132,16 @@ export default async function PharmacyPage() {
                 {e.requestEnc ? readSealed(e.requestEnc) : "Not kept after sealing or closing: your own system holds the record."}
               </p>
               {e.callRequiredAt && !e.callDoneAt && (
-                <p className="text-sm text-ink mb-2">
-                  Call the customer before approving: <span className="font-semibold tabular-nums">{e.customer.phone}</span>
-                </p>
+                <div className="mb-3 space-y-2">
+                  <p className="text-sm text-ink">Speak to the customer before approving.</p>
+                  <CallCustomer errandId={e.id} />
+                </div>
               )}
               <p className="text-sm text-muted mb-4">
                 To {e.deliveryAddress}. Service fee R{e.serviceFee.toFixed(2)}, delivery R{e.deliveryFee.toFixed(2)} (paid to the rider).
                 {e.goodsEstimate && ` Medicine R${e.goodsEstimate.toFixed(2)}, deposit R${e.depositDue?.toFixed(2)}.`}
+                {isErrandCloseReason(e.closeReason) &&
+                  ` Closed by Kasi Move: ${ERRAND_CLOSE_REASONS[e.closeReason]}.${e.depositReturnDue ? ` Return the customer's R${e.depositDue?.toFixed(2)} deposit.` : ""}`}
                 {e.declineReason && ` Declined: ${PHARMACY_DECLINE_REASONS[e.declineReason as keyof typeof PHARMACY_DECLINE_REASONS] ?? e.declineReason}`}
               </p>
 

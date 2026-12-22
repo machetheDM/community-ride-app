@@ -133,7 +133,7 @@ export default function ShopperHome() {
                     </Text>
                   ))}
                   <Text style={[type.caption, styles.muted]}>
-                    Shopping fee {rands(e.fees.shopperFee)} · goods about {rands(e.goods.estimate ?? "0")} · deposit {rands(e.deposit.due ?? "0")}
+                    Shopping fee {rands(e.fees.shopperFee)} · goods about {rands(e.goods.estimate ?? "0")} · {e.deposit.due ? `deposit ${rands(e.deposit.due)}` : "some items for you to price"}
                   </Text>
                   <Button title="Take this list" size="md" onPress={() => accept(e)} disabled={!standing.account} />
                 </Card>
@@ -143,6 +143,7 @@ export default function ShopperHome() {
         )}
         {agent ? (
           <>
+            <Button title="What you owe" variant="ghost" icon="document-text-outline" onPress={() => router.push("/operator" as never)} />
             <Button title="Help" variant="ghost" icon="chatbubble-ellipses-outline" onPress={() => router.push("/help" as never)} />
             <Button title="Sign out" variant="ghost" icon="log-out-outline" onPress={() => signOut()} />
           </>

@@ -3,9 +3,9 @@ import { encryptField } from "@ride/db/crypto";
 import {
   MAX_LIST_STORES,
   knownCustomerRefusal,
-  depositCents,
   distinctStores,
   limitRefusal,
+  listDepositCents,
   prescriptionsEnabled,
   rands,
   shopperFeeCents,
@@ -51,6 +51,20 @@ export type ErrandCreate =
     };
 
 const OPEN = ["REQUESTED", "ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED"] as const;
+const ONE_AT_A_TIME = "You already have an errand on the go; finish or cancel it first";
+
+/**
+ * Writes the errand. The count in `createErrand` answers the usual case; two sent at the same
+ * moment both pass it, and the partial unique index `Errand_one_open_per_customer` lets one in.
+ */
+async function insertErrand(tx: Tx, data: Prisma.ErrandUncheckedCreateInput): Promise<{ id: string }> {
+  try {
+    return await tx.errand.create({ data, select: { id: true } });
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2002") throw new ConflictError(ONE_AT_A_TIME);
+    throw error;
+  }
+}
 
 /**
  * Makes an errand inside the caller's transaction. One open errand per customer: it keeps a
@@ -58,7 +72,7 @@ const OPEN = ["REQUESTED", "ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED"] as const;
  */
 export async function createErrand(tx: Tx, customerId: string, body: ErrandCreate) {
   const open = await tx.errand.count({ where: { customerId, status: { in: [...OPEN] } } });
-  if (open > 0) throw new ConflictError("You already have an errand on the go; finish or cancel it first");
+  if (open > 0) throw new ConflictError(ONE_AT_A_TIME);
 
   const settings = await loadErrandSettings(tx);
   const point = { lat: body.deliveryLat, lng: body.deliveryLng };
@@ -88,29 +102,28 @@ export async function createErrand(tx: Tx, customerId: string, body: ErrandCreat
     const over = limitRefusal(estimate.goodsCents, settings);
     if (over) throw new ValidationError(over);
     const stores = distinctStores(body.items);
+    // Null while any line has no price; the agent who takes the list prices those first.
+    const deposit = listDepositCents(estimate.lines, settings.depositPercent);
 
-    return tx.errand.create({
-      data: {
-        ...common,
-        kind: "SHOPPER",
-        complexId: complex.id,
-        pickupStoreId: stores[0] as string,
-        storeCount: stores.length,
-        goodsEstimate: rands(estimate.goodsCents),
-        depositDue: rands(depositCents(estimate.goodsCents, settings.depositPercent)),
-        shopperFee: rands(shopperFeeCents(settings, stores.length)),
-        deliveryFee: rands(toCents(complex.deliveryFee)),
-        items: {
-          create: estimate.lines.map((line, position) => ({
-            storeId: line.storeId,
-            name: line.name,
-            quantity: line.quantity,
-            position,
-            estimate: line.estimateCents === null ? null : rands(line.estimateCents),
-          })),
-        },
+    return insertErrand(tx, {
+      ...common,
+      kind: "SHOPPER",
+      complexId: complex.id,
+      pickupStoreId: stores[0] as string,
+      storeCount: stores.length,
+      goodsEstimate: rands(estimate.goodsCents),
+      depositDue: deposit === null ? null : rands(deposit),
+      shopperFee: rands(shopperFeeCents(settings, stores.length)),
+      deliveryFee: rands(toCents(complex.deliveryFee)),
+      items: {
+        create: estimate.lines.map((line, position) => ({
+          storeId: line.storeId,
+          name: line.name,
+          quantity: line.quantity,
+          position,
+          estimate: line.estimateCents === null ? null : rands(line.estimateCents),
+        })),
       },
-      select: { id: true },
     });
   }
 
@@ -135,19 +148,16 @@ export async function createErrand(tx: Tx, customerId: string, body: ErrandCreat
   const zone = outsideZoneRefusal(pharmacy, point);
   if (zone) throw new ValidationError(zone, { deliveryAddress: [zone] });
 
-  return tx.errand.create({
-    data: {
-      ...common,
-      kind: "PHARMACY",
-      pickupStoreId: pharmacy.id,
-      // The pharmacy is the payee from the start: its pharmacist prices the order.
-      payeeUserId: pharmacy.merchant.userId,
-      storeCount: 1,
-      requestEnc: encryptField(body.request),
-      needsPrescription: body.needsPrescription,
-      serviceFee: rands(settings.pharmacyServiceFeeCents),
-      deliveryFee: rands(toCents(deliveryFeeFor(pharmacy))),
-    },
-    select: { id: true },
+  return insertErrand(tx, {
+    ...common,
+    kind: "PHARMACY",
+    pickupStoreId: pharmacy.id,
+    // The pharmacy is the payee from the start: its pharmacist prices the order.
+    payeeUserId: pharmacy.merchant.userId,
+    storeCount: 1,
+    requestEnc: encryptField(body.request),
+    needsPrescription: body.needsPrescription,
+    serviceFee: rands(settings.pharmacyServiceFeeCents),
+    deliveryFee: rands(toCents(deliveryFeeFor(pharmacy))),
   });
 }

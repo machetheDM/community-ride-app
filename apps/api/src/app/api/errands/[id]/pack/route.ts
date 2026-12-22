@@ -8,6 +8,7 @@ import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { ConcealedRecordError, ConflictError } from "@/lib/errors";
 import { errandView, isApprovedShopper } from "@/lib/errands";
+import { alertErrand } from "@/lib/errand-alerts";
 
 /**
  * The shopper has packed the bags. Every line must be decided and every store bought from
@@ -32,5 +33,6 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
       await recordAuditStrict(tx, { actorUserId: viewer.userId, actorRole: viewer.role, action: "errand.pack", entityType: "Errand", entityId: id, detail: { orderId } });
     })
   );
+  await alertErrand(id, "PACKED");
   return ok(await errandView(prisma, viewer, id));
 });

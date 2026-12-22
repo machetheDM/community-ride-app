@@ -3,11 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { auditRefusals, requireViewer } from "@/lib/actor";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
-import { ConcealedRecordError, ConflictError } from "@/lib/errors";
+import { AuthorizationError, ConcealedRecordError, ConflictError } from "@/lib/errors";
 import { errandView } from "@/lib/errands";
 import { recordAuditStrict } from "@ride/db";
 import { isApprovedShopper } from "@/lib/errands";
 import { joiningFeeRefusal } from "@/lib/membership";
+import { pauseRefusal } from "@/lib/group-trips";
+import { alertErrand } from "@/lib/errand-alerts";
 
 /**
  * An approved shopper takes a list. They need their bank account saved first: the
@@ -25,6 +27,10 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
     const unpaid = await joiningFeeRefusal(viewer.userId);
     if (unpaid) throw new ConflictError(unpaid);
     await prisma.$transaction(async (tx) => {
+      // The rule every operator works under: over the R500 limit, or held by an admin over a
+      // report, they take no new work until it is settled.
+      const paused = await pauseRefusal(tx, viewer.userId);
+      if (paused) throw new AuthorizationError(paused);
       const moved = await tx.errand.updateMany({
         where: { id, kind: "SHOPPER", status: "REQUESTED", payeeUserId: null, customerId: { not: viewer.userId } },
         data: { status: "ACCEPTED", payeeUserId: viewer.userId, acceptedAt: new Date() },
@@ -33,5 +39,6 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
       await recordAuditStrict(tx, { actorUserId: viewer.userId, actorRole: viewer.role, action: "errand.accept", entityType: "Errand", entityId: id });
     });
   });
+  await alertErrand(id, "TAKEN");
   return ok(await errandView(prisma, viewer, id));
 });

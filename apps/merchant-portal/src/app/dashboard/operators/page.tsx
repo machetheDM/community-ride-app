@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { BadgeCheck, FileText, Wallet } from "lucide-react";
 import { OWED_LIMIT_RANDS, REQUIRED_OPERATOR_DOCUMENTS, missingDocuments, owedBalance } from "@ride/db/trips";
+import { OWES_FEES } from "@ride/db/members";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
 import { auditAdminRead } from "@/lib/audit";
@@ -21,6 +22,13 @@ const DOCUMENT_LABELS: Record<string, string> = {
   INSURANCE: "Insurance",
 };
 
+const ROLE_LABELS: Record<string, string> = {
+  DRIVER: "Driver",
+  RIDER: "Scooter rider",
+  ERRAND_AGENT: "Errand Agent",
+  MERCHANT: "Partner pharmacy",
+};
+
 const rands = (n: number) => `R${n.toFixed(2)}`;
 
 /**
@@ -34,7 +42,8 @@ export default async function OperatorsPage() {
   const session = await requireAdmin();
 
   const operators = await prisma.user.findMany({
-    where: { role: { in: ["DRIVER", "RIDER"] } },
+    // Everyone who owes us fees: Errand Agents and the partner pharmacy too (ADR 0017).
+    where: OWES_FEES,
     orderBy: { name: "asc" },
     take: 200,
     select: {
@@ -68,14 +77,14 @@ export default async function OperatorsPage() {
         subtitle={`${waiting} document${waiting === 1 ? "" : "s"} waiting for a check · ${rands(totalOwed)} owed in fees · paused above ${rands(OWED_LIMIT_RANDS)}`}
       />
 
-      {rows.length === 0 && <EmptyState title="No operators yet" description="Drivers and scooter riders appear here once they sign up." />}
+      {rows.length === 0 && <EmptyState title="No operators yet" description="Drivers, scooter riders, Errand Agents and the partner pharmacy appear here once they join." />}
 
       {rows.map((o) => (
         <Card key={o.id}>
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
               <p className="text-ink font-semibold">{o.name ?? "Unnamed"}</p>
-              <p className="text-muted text-xs">{o.role === "DRIVER" ? "Driver" : "Scooter rider"}</p>
+              <p className="text-muted text-xs">{ROLE_LABELS[o.role] ?? o.role}</p>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               {o.role === "DRIVER" &&
@@ -86,7 +95,7 @@ export default async function OperatorsPage() {
                 ))}
               <Badge variant={o.owed > OWED_LIMIT_RANDS ? "danger" : o.owed > 0 ? "info" : "neutral"}>
                 Owes {rands(o.owed)}
-                {o.owed > OWED_LIMIT_RANDS ? " · paused" : ""}
+                {o.owed > OWED_LIMIT_RANDS && o.role !== "MERCHANT" ? " · paused" : ""}
               </Badge>
             </div>
           </div>

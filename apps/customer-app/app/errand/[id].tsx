@@ -105,7 +105,7 @@ export default function ErrandScreen() {
   }
 
   function cancel() {
-    Alert.alert("Cancel this errand?", "You can cancel until the deposit is confirmed.", [
+    Alert.alert("Cancel this errand?", "You can cancel until the deposit is confirmed. If you have already paid it, ask for it back from the person you paid.", [
       { text: "Keep it", style: "cancel" },
       {
         text: "Cancel errand",
@@ -138,6 +138,23 @@ export default function ErrandScreen() {
         {errand.callWaiting ? (
           <Banner tone="warn" title="The pharmacist will phone you" body="They want to speak to you before approving your order. Keep your phone near." />
         ) : null}
+        {errand.closed ? (
+          <Banner
+            tone="warn"
+            title={`Our team closed this: ${errand.closed.text.toLowerCase()}.`}
+            body={
+              errand.closed.depositReturnDue
+                ? `Your ${rands(errand.closed.deposit ?? "0")} deposit is to be returned by the person you paid. We never held it, so we cannot tell you when it is back: check your bank. Quote ${errand.reference} to our team in Help.`
+                : `Quote ${errand.reference} to our team in Help if you have a question.`
+            }
+          />
+        ) : null}
+        {errand.kind === "SHOPPER" && errand.status === "ACCEPTED" && !errand.deposit.due ? (
+          <Banner tone="info" title="Your Errand Agent is pricing some items" body="We had no price for them. You pay the deposit once they are priced." />
+        ) : null}
+        {errand.delivery?.status === "FAILED" && errand.status === "PACKED" ? (
+          <Banner tone="warn" title="The rider could not deliver" body={`Our team will settle it with you. Your reference is ${errand.reference}.`} />
+        ) : null}
         {errand.kind === "SHOPPER" && errand.status === "REQUESTED" ? <Banner tone="info" title="Waiting for a shopper to take your list." /> : null}
 
         {errand.delivery?.handoverCode ? (
@@ -151,7 +168,7 @@ export default function ErrandScreen() {
         {errand.payee ? (
           <Card>
             <Text style={type.heading}>
-              {errand.deposit.confirmedAt ? "Pay the rest at your door" : `Pay the ${errand.deposit.percent}% deposit`}
+              {errand.status === "DELIVERED" ? "Pay the rest" : errand.deposit.confirmedAt ? "Pay the rest at your door" : `Pay the ${errand.deposit.percent}% deposit`}
             </Text>
             <Text style={[type.caption, styles.muted]}>
               Straight to {errand.payee.name}&apos;s own account by instant EFT, never to us. Use the reference so they can see it is yours.
@@ -252,6 +269,14 @@ export default function ErrandScreen() {
         {errand.declineReason ? <Banner tone="danger" title="The pharmacy could not take this order." /> : null}
         {open && (errand.status === "REQUESTED" || errand.status === "ACCEPTED") ? (
           <Button title="Cancel errand" variant="ghost" onPress={cancel} />
+        ) : null}
+        {errand.status === "DEPOSIT_CONFIRMED" || errand.status === "PACKED" ? (
+          <>
+            <Text style={[type.caption, styles.muted]}>
+              Something wrong, or no answer? Our team can close this errand. Quote {errand.reference}.
+            </Text>
+            <Button title="Ask our team" variant="ghost" icon="chatbubble-ellipses-outline" onPress={() => router.push("/help" as never)} />
+          </>
         ) : null}
       </ScrollView>
     </SafeAreaView>

@@ -5,12 +5,15 @@ import { decryptField } from "@ride/db/crypto";
 import {
   ESTIMATE_NOTICE,
   NO_PRICE_YET,
-  PHARMACY_STATUS_LINES,
+  AGENT_ESTIMATE_NOTICE,
+  ERRAND_CLOSE_REASONS,
   depositReference,
   estimateList,
   groupByStore,
   itemKey,
+  isErrandCloseReason,
   payeeVisible,
+  pharmacyStatusLine,
   rands,
   settingsFrom,
   toCents,
@@ -87,6 +90,7 @@ export const errandCreateSchema = z.discriminatedUnion("kind", [
 ]);
 
 export const errandItemActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("PRICE"), price: z.number().min(0.01, "Enter what the line costs").max(10_000) }),
   z.object({ action: z.literal("FOUND"), pricePaid: z.number().min(0).max(10_000) }),
   z.object({ action: z.literal("NOT_FOUND") }),
   z.object({ action: z.literal("ASK"), question: z.string().trim().min(3).max(300) }),
@@ -143,6 +147,9 @@ export const errandSelect = {
   balanceConfirmedAt: true,
   cancelledAt: true,
   declineReason: true,
+  agentPricedAt: true,
+  closeReason: true,
+  depositReturnDue: true,
   createdAt: true,
   customer: { select: { name: true } },
   payee: { select: { name: true, payeeAccount: { select: { detailsEnc: true } } } },
@@ -209,8 +216,8 @@ function readRequest(enc: string | null): string | null {
 /**
  * The errand as `relation` sees it.
  *
- * - The payee's bank account goes to the customer only, only while accepted and not closed
- *   (ER-1). Nobody else's view carries it.
+ * - The payee's bank account goes to the customer only, from when there is a deposit to pay
+ *   until the payee records the rest as paid (ER-1). Nobody else's view carries it.
  * - A pharmacy order's text goes to its customer only here; the pharmacy reads it in the
  *   portal (ER-5). A shopper never sees a pharmacy errand at all.
  * - The handover code goes to the customer only, as for every order (OD-4).
@@ -247,7 +254,7 @@ export function presentErrand(errand: ErrandRecord, relation: ErrandRelation, st
     },
     goods: {
       estimate: errand.goodsEstimate?.toFixed(2) ?? null,
-      estimateNotice: errand.kind === "SHOPPER" ? ESTIMATE_NOTICE : null,
+      estimateNotice: errand.kind !== "SHOPPER" ? null : errand.agentPricedAt ? AGENT_ESTIMATE_NOTICE : ESTIMATE_NOTICE,
       paidSoFar: rands(goodsPaid),
       limit: errand.orderLimit.toFixed(2),
     },
@@ -263,6 +270,18 @@ export function presentErrand(errand: ErrandRecord, relation: ErrandRelation, st
     balanceConfirmedAt: errand.balanceConfirmedAt,
     cancelledAt: errand.cancelledAt,
     declineReason: errand.declineReason,
+    // How the customer and our team name the errand to each other; it says nothing about it.
+    reference: depositReference(errand.id),
+    // An admin closed it (Proposed, ADR 0017). A deposit is to be returned by whoever was paid:
+    // we never held it, so nothing here says it was refunded.
+    closed: isErrandCloseReason(errand.closeReason)
+      ? {
+          reason: errand.closeReason,
+          text: ERRAND_CLOSE_REASONS[errand.closeReason],
+          depositReturnDue: errand.depositReturnDue,
+          deposit: errand.depositReturnDue ? (errand.depositDue?.toFixed(2) ?? null) : null,
+        }
+      : null,
     createdAt: errand.createdAt,
   };
 
@@ -275,7 +294,8 @@ export function presentErrand(errand: ErrandRecord, relation: ErrandRelation, st
     };
   }
 
-  const payee = payeeVisible(status) ? readPayee(errand.payee?.payeeAccount?.detailsEnc) : null;
+  const balancePaid = errand.balanceConfirmedAt !== null;
+  const payee = payeeVisible({ status, depositSet: errand.depositDue !== null, balancePaid }) ? readPayee(errand.payee?.payeeAccount?.detailsEnc) : null;
   const goodsForBalance = errand.kind === "PHARMACY" ? (errand.goodsEstimate ? toCents(errand.goodsEstimate) : 0) : goodsPaid;
   const feeForPayee = errand.kind === "PHARMACY" ? toCents(errand.serviceFee) : toCents(errand.shopperFee);
   return {
@@ -288,7 +308,7 @@ export function presentErrand(errand: ErrandRecord, relation: ErrandRelation, st
     scriptCheckedAt: errand.scriptCheckedAt,
     // The pharmacist will phone before approving (question 25).
     callWaiting: errand.callRequiredAt !== null && errand.callDoneAt === null,
-    statusLine: errand.kind === "PHARMACY" ? PHARMACY_STATUS_LINES[status] : null,
+    statusLine: errand.kind === "PHARMACY" ? pharmacyStatusLine(status, balancePaid) : null,
     payee: payee
       ? {
           name: errand.kind === "PHARMACY" ? payee.accountHolder : firstName(errand.payee?.name),

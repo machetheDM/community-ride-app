@@ -29,6 +29,11 @@ export interface Errand {
   request?: string | null;
   statusLine?: string | null;
   declineReason?: string | null;
+  /** What to quote to our team; it says nothing about the errand. */
+  reference: string;
+  /** Our team closed it. A deposit is returned by whoever was paid: we never held it. */
+  closed: { reason: string; text: string; depositReturnDue: boolean; deposit: string | null } | null;
+  balanceConfirmedAt: string | null;
   payee?: { name: string; bank: string; accountHolder: string; accountNumber: string; branchCode: string; reference: string } | null;
   delivery?: { status: string; rider: { name: string } | null; handoverCode: string | null } | null;
   createdAt: string;

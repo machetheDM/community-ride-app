@@ -1544,7 +1544,8 @@ enum ErrandAuthor {
   @@schema("ride")
 }
 
-/// One shopper list or one pharmacy order. Money is never held: the deposit and
+/// One shopper list or one pharmacy order. A customer has at most one open
+/// (the partial unique index `Errand_one_open_per_customer`, migration 9k). Money is never held: the deposit and
 /// the rest go straight to the payee's account, and the payee confirms each.
 model Errand {
   id                 String       @id @default(cuid())
@@ -1590,6 +1591,14 @@ model Errand {
   balanceConfirmedAt DateTime?
   cancelledAt        DateTime?
   declineReason      String?
+  /// SHOPPER: when the agent priced the lines no shopper had recorded, so a deposit could be worked out.
+  agentPricedAt      DateTime?
+  /// Set when an admin closed a stuck errand (status CANCELLED): a key of ERRAND_CLOSE_REASONS.
+  closeReason        String?
+  closedById         String?
+  /// The payee had confirmed a deposit when it was closed, and is to return it. We never held it
+  /// and cannot tell whether it was returned.
+  depositReturnDue   Boolean      @default(false)
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
 

@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { ESTIMATE_NOTICE, depositCents, distinctStores, limitRefusal, rands, shopperFeeCents } from "@ride/db/errands";
+import { ESTIMATE_NOTICE, distinctStores, limitRefusal, listDepositCents, rands, shopperFeeCents } from "@ride/db/errands";
 import { prisma } from "@/lib/prisma";
 import { requireViewer } from "@/lib/actor";
 import { parseBody } from "@/lib/validate";
@@ -21,11 +21,13 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   const complex = await checkListStores(prisma, body.complexId, body.items);
   const settings = await loadErrandSettings(prisma);
   const estimate = await estimateFor(prisma, body.items);
+  // Null while a line has no price: the agent prices it first, and a deposit is never R0.
+  const deposit = listDepositCents(estimate.lines, settings.depositPercent);
   const shopperFee = shopperFeeCents(settings, distinctStores(body.items).length);
   return ok({
     goodsEstimate: rands(estimate.goodsCents),
     unpricedLines: estimate.lines.flatMap((l, i) => (l.estimateCents === null ? [i] : [])),
-    depositDue: rands(depositCents(estimate.goodsCents, settings.depositPercent)),
+    depositDue: deposit === null ? null : rands(deposit),
     shopperFee: rands(shopperFee),
     deliveryFee: rands(Math.round(Number(complex.deliveryFee) * 100)),
     overLimit: limitRefusal(estimate.goodsCents, settings),

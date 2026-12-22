@@ -8,7 +8,9 @@ import {
   groupByStore,
   itemKey,
   knownCustomerRefusal,
+  isErrandCloseReason,
   limitRefusal,
+  listDepositCents,
   ourErrandShareCents,
   packRefusal,
   payeeDetailsRefusal,
@@ -17,6 +19,7 @@ import {
   settingsFrom,
   shopperFeeCents,
 } from "@ride/db/errands";
+import { alertsFor, type ErrandEvent } from "@ride/db/errand-alerts";
 import { encryptField } from "@ride/db/crypto";
 import { errandRelation, presentErrand, type ErrandRecord } from "@/lib/errands";
 import { Prisma } from "@ride/db";
@@ -43,6 +46,18 @@ describe("the deposit, step 1", () => {
     expect(result.goodsCents).toBe(4_998);
     expect(result.unpriced).toBe(1);
     expect(result.lines.map((l) => l.estimateCents)).toEqual([4_998, null]);
+  });
+
+  it("is null, never R0, while any line has no price", () => {
+    expect(listDepositCents([{ estimateCents: null }], 50)).toBeNull();
+    expect(listDepositCents([{ estimateCents: 9_000 }, { estimateCents: null }], 50)).toBeNull();
+    expect(listDepositCents([{ estimateCents: 0 }], 50)).toBeNull();
+    expect(listDepositCents([], 50)).toBeNull();
+    expect(listDepositCents([{ estimateCents: 6_000 }, { estimateCents: 4_500 }], 50)).toBe(6_000);
+  });
+
+  it("treats a record of R0 as no price", () => {
+    expect(estimateList([{ storeId: "s", name: "Test", quantity: 1 }], () => 0)).toMatchObject({ unpriced: 1, goodsCents: 0 });
   });
 
   it("matches names whatever their case, spacing or punctuation", () => {
@@ -114,16 +129,52 @@ describe("payee accounts", () => {
     expect(payeeDetailsRefusal({ ...good, accountNumber: "12ab" })).toMatch(/6 to 13/);
   });
 
-  it("are visible only from acceptance until the errand closes", () => {
-    expect(["REQUESTED", "ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED", "DELIVERED", "CANCELLED", "DECLINED"].filter((s) => payeeVisible(s as never))).toEqual([
+  it("are visible from when there is a deposit to pay until the rest is recorded as paid", () => {
+    const all = ["REQUESTED", "ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED", "DELIVERED", "CANCELLED", "DECLINED"] as const;
+    const seen = (facts: { depositSet: boolean; balancePaid: boolean }) => all.filter((status) => payeeVisible({ status, ...facts }));
+    // Not before there is a deposit to pay, and not once the rest is recorded as paid.
+    expect(seen({ depositSet: false, balancePaid: false })).toEqual([]);
+    expect(seen({ depositSet: true, balancePaid: true })).toEqual([]);
+    expect(seen({ depositSet: true, balancePaid: false })).toEqual([
       "ACCEPTED",
       "DEPOSIT_CONFIRMED",
       "PACKED",
+      "DELIVERED",
     ]);
   });
 
   it("get a reference that names no person or item", () => {
     expect(depositReference("cm123abcdef")).toBe("KM-ABCDEF");
+  });
+});
+
+describe("closing a stuck errand", () => {
+  it("takes a reason from the list only", () => {
+    expect(isErrandCloseReason("NO_REPLY")).toBe(true);
+    expect(["", "no reply", "toString", null].some(isErrandCloseReason)).toBe(false);
+  });
+});
+
+describe("alerts", () => {
+  const facts = { shopperFee: "10.00", deliveryFee: "18.00", storeName: "Test Spaza", depositReturnDue: true } as const;
+  const EVENTS: ErrandEvent[] = ["SENT", "TAKEN", "PRICED", "OVER_LIMIT", "APPROVED", "DECLINED", "CALL_REQUIRED", "REPLY", "DEPOSIT_CONFIRMED", "QUESTION", "ANSWER", "PACKED", "DELIVERED", "DELIVERY_FAILED", "CANCELLED", "CLOSED"];
+
+  it.each(EVENTS)("say something short on %s, and nothing about health, money paid or an account", (event) => {
+    for (const kind of ["SHOPPER", "PHARMACY"] as const) {
+      const alerts = alertsFor(event, { ...facts, kind, depositSet: event !== "TAKEN" });
+      expect(alerts.length).toBeGreaterThan(0);
+      for (const a of alerts) {
+        expect(`${a.title} ${a.body}`).not.toMatch(/pharm|medic|script|prescri|refunded|account number|bank/i);
+        expect(a.title.length).toBeLessThanOrEqual(40);
+        if (kind === "PHARMACY") expect(`${a.title} ${a.body}`).not.toContain(facts.storeName);
+      }
+    }
+  });
+
+  it("asks for the deposit only once there is one", () => {
+    const taken = (depositSet: boolean) => alertsFor("TAKEN", { ...facts, kind: "SHOPPER", depositSet })[0].title;
+    expect(taken(true)).toMatch(/Pay the deposit/);
+    expect(taken(false)).not.toMatch(/Pay/);
   });
 });
 
@@ -200,7 +251,9 @@ describe("who sees an errand", () => {
   it("shows the payee's account to the customer while open, never to the shopper (ER-1)", () => {
     const names = new Map<string, string>();
     expect((presentErrand(record("ACCEPTED"), "CUSTOMER", names) as { payee: unknown }).payee).toMatchObject({ accountNumber: "0000123456" });
-    expect((presentErrand(record("DELIVERED"), "CUSTOMER", names) as { payee: unknown }).payee).toBeNull();
+    expect((presentErrand(record("DELIVERED"), "CUSTOMER", names) as { payee: unknown }).payee).not.toBeNull();
+    const paid = { ...record("DELIVERED"), balanceConfirmedAt: new Date(0) } as ErrandRecord;
+    expect((presentErrand(paid, "CUSTOMER", names) as { payee: unknown }).payee).toBeNull();
     expect(JSON.stringify(presentErrand(record("ACCEPTED"), "SHOPPER", names))).not.toContain("0000123456");
   });
 

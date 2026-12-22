@@ -7,6 +7,7 @@ import { ConcealedRecordError, ConflictError } from "@/lib/errors";
 import { errandView } from "@/lib/errands";
 import { recordAuditStrict } from "@ride/db";
 import { photoStore } from "@/lib/photo-store";
+import { alertErrand } from "@/lib/errand-alerts";
 
 /**
  * The customer cancels, before the payee has confirmed the deposit. After it, money has
@@ -34,5 +35,6 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
       await prisma.errand.updateMany({ where: { id, scriptKey: sent.scriptKey }, data: { scriptKey: null } });
     }
   });
+  await alertErrand(id, "CANCELLED");
   return ok(await errandView(prisma, viewer, id));
 });

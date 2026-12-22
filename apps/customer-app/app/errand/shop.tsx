@@ -37,7 +37,8 @@ interface Line {
 interface Quote {
   goodsEstimate: string;
   unpricedLines: number[];
-  depositDue: string;
+  /** Null while a line has no price: the agent prices it first. */
+  depositDue: string | null;
   shopperFee: string;
   deliveryFee: string;
   overLimit: string | null;
@@ -203,10 +204,10 @@ export default function ShopScreen() {
             <KeyValue label="Goods, from our last records" value={rands(quote.goodsEstimate)} />
             <KeyValue label="Shopping fee" value={rands(quote.shopperFee)} />
             <KeyValue label="Delivery, paid to the rider" value={rands(quote.deliveryFee)} />
-            <KeyValue label="Deposit to the shopper" value={rands(quote.depositDue)} strong />
+            <KeyValue label="Deposit to the shopper" value={quote.depositDue ? rands(quote.depositDue) : "Once priced"} strong />
             <Text style={[type.caption, styles.notice]}>{quote.notice}</Text>
             {quote.unpricedLines.length > 0 ? (
-              <Text style={type.caption}>{quote.unpricedLines.length} item(s) have no price yet and are not in the estimate.</Text>
+              <Text style={type.caption}>{quote.unpricedLines.length} item(s) have no price yet. Your Errand Agent prices them first, then you pay the deposit.</Text>
             ) : null}
             {quote.overLimit ? <Banner tone="danger" title={quote.overLimit} /> : null}
           </Card>

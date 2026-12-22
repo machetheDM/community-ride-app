@@ -7,6 +7,7 @@ import { ok, created } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { errandCreateSchema, errandSelect, isApprovedShopper, presentErrand, storeNamesFor } from "@/lib/errands";
 import { createErrand } from "@/lib/errand-create";
+import { alertErrand } from "@/lib/errand-alerts";
 
 /**
  * The caller's errands: a customer's own, or a shopper's accepted ones (ADR 0017). A
@@ -43,5 +44,6 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
       return tx.errand.findUniqueOrThrow({ where: { id: errand.id }, select: errandSelect });
     })
   );
+  await alertErrand(made.id, "SENT");
   return created(presentErrand(made, "CUSTOMER", await storeNamesFor(prisma, [made])));
 });
