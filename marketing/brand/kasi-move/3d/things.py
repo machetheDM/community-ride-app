@@ -40,7 +40,7 @@ def food():
     """a kota: a quarter loaf, hollowed and packed"""
     CR=mat('crust','#B4622A',.55,coat=.15); CB=mat('crumb','#F6DFB0',.85); CH=mat('chip','#F2B93B',.55,coat=.15); CZ=mat('cheese','#FFC02A',.55,coat=.1); PL=mat('polony','#E88C86',.4,coat=.3); GR=mat('lett','#58A63C',.45,coat=.2); RD=mat('tom','#D63A2A',.25,coat=.6); PP=mat('paper','#FBF8F0',.8); GN=mat('paperg','brand',.7)
     w,d,h=1.0,.92,.80
-    box('crustb',(0,0,h/2),(w,d,h),CR,.085,seg=6); box('crumb',(0,0,h-.02),(w-.09,d-.09,.10),CB,.035); 
+    box('crustb',(0,0,h/2),(w,d,h),CR,.085,seg=6); box('crumb',(0,0,h-.02),(w-.09,d-.09,.10),CB,.035);
     box('hole',(0,0,h+.012),(w-.32,d-.32,.05),mat('hole','#7A3E1C',.9),.02)
     box('polony',(-.05,-.26,h+.085),(.66,.40,.045),PL,.02); lathe('pol1',[(0,-.022),(.29,-.022),(.29,.022),(0,.022)],PL,(-.20,-.17,h+.10),'Z',48); lathe('pol2',[(0,-.022),(.27,-.022),(.27,.022),(0,.022)],PL,(.20,-.12,h+.125),'Z',48)
     q=[]

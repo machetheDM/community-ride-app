@@ -47,7 +47,7 @@ def car(kind):
         zt=z['low'][5][2]-.06; zl=z['low'][5][1]+.12
         for x in doors: strip('door',low,run((x,zl),(x,zt)),s,.006,N,.001)
         for x in doors[1:]:
-            q=side(low,x-.16,zt-.10,s); 
+            q=side(low,x-.16,zt-.10,s);
             if q: box('handle',(q.x,q.y+s*.012,q.z),(.15,.03,.032),P if kind!='bakkie' else K,.012,root,3)
         strip('sill',low,run((z['ax'][0]+r+.08,z['low'][5][1]+.075),(min(z['ax'][1]-r-.08,z['low'][-2][0]),z['low'][5][1]+.075),18),s,.035,K,-.012)
         if kind=='minibus':
@@ -72,7 +72,7 @@ def car(kind):
     hz=zt-.075 if kind!='minibus' else zt-.12
     for s in(-1,1):
         w=.60 if kind!='minibus' else .62; q=fx(s*w*.93,hz)
-        if q: 
+        if q:
             ball('lampback',(q.x+.070,s*w*.93,hz),(.10,.185,.082),K,root); ball('lamp',(q.x+.057,s*w*.93,hz),(.10,.158,.060),L,root)
         q=fx(s*w*.95,zl+.10)
         if q: ball('fog',(q.x+.01,s*w*.95,zl+.10),(.03,.05,.035),L,root)
