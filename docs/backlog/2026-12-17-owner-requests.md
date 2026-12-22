@@ -20,8 +20,8 @@ in code.
 | R6 | Owner | The owner's own web app: register drivers and riders, a joining fee, a small administration fee, a dashboard with analytics | BUILT (19 December 2026): the portal's Members, Fees and offer, and Owner dashboard pages; R300 to join and R150 a month as settings with history, the launch offer (R150, 3 months free); ledger events and the go-online gate (migration `9i_membership_fees`, ADR 0015, three points Proposed). Administration fees are raised from the portal; their schedule is PLANNED. Not yet seen on a phone |
 | R7 | Rides | A night rate: rides from 19:30 cost more, "around R23" | PLANNED: the exact rule is the owner's to confirm (below) |
 | R8 | Events | Venue deals: we promote venues' events free, they give a group entrance discount, we sell transport and entrance together and take a service fee of about 15% per person | PLANNED: the money flow must keep non-negotiable 2 (below) |
-| R9 | Shopping complex | A shopper: one list across several stores, bought live with the customer watching, then delivered by a scooter rider ("Errand Agent") | PLANNED (20 December 2026): name, fees (R10 for one or two stores, R14 for three or more) and money rules decided; questions 19 to 22 answered (below); needs a threat-model pass before any build |
-| R10 | Pharmacy | Delivery from the area's pharmacy, sealed, with medicine questions answered only by the pharmacist | PLANNED (20 December 2026): over-the-counter and prescriptions, R10 service fee, cautious defaults until the pharmacist confirms the law; health data is POPIA special personal information (below); needs a threat-model pass before any build |
+| R9 | Shopping complex | A shopper: one list across several stores, bought live with the customer watching, then delivered by a scooter rider ("Errand Agent") | BUILT in code (22 December 2026, #70), not yet seen on a phone: name, fees (R10 for one or two stores, R14 for three or more) and money rules decided; questions 19 to 22 answered (below); [ADR 0017](../adr/0017-errands-paid-to-the-payee-and-sealed-health-data.md) and threat model ER-1 to ER-14. Reading slips with a model and a price model are PLANNED |
+| R10 | Pharmacy | Delivery from the area's pharmacy, sealed, with medicine questions answered only by the pharmacist | BUILT in code (22 December 2026, #70), not yet seen on a phone: over-the-counter and prescriptions, R10 service fee, cautious defaults until the pharmacist confirms the law; health data is POPIA special personal information (below); [ADR 0017](../adr/0017-errands-paid-to-the-payee-and-sealed-health-data.md). No pharmacy has joined yet |
 | R11 | Calls | Calls between a rider or driver and the customer: over data first, then a masked number, never showing anyone's number | PLANNED (21 December 2026), [ADR 0018](../adr/0018-calls-without-showing-numbers.md) Proposed: provider, account and limits are the owner's. The interim fix is WIRED: no app screen shows a full number (`maskPhone`, `apps/api/src/test/unit/phone-on-screen.test.ts`); not yet seen on a phone |
 
 The event flow was not finished in the demo. Walk through it on the phone again before building
@@ -405,7 +405,7 @@ The owner's answers, 20 December 2026 (each may change later):
 
     The pharmacist's answer replaces these defaults where it differs.
 
-**Before building either:** a threat-model pass for each (`docs/threat-model.md`): R9 for the
+**Threat-model pass, done before the merge** (`docs/threat-model.md` §6c, ER-1 to ER-14): R9 for the
 deposit, the shopper's bank details and the slip photos; R10 for health data, scripts and the sealed
 handover.
 
