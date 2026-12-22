@@ -184,7 +184,7 @@ real personal data.
   Agent's or pharmacy's own account, shown only to that errand's customer from when there is a deposit
   until the payee records the rest as paid, and the payee confirms each. An admin's close records that a
   deposit is due back from the payee; never write that it was refunded. A deposit is never R0: the agent
-  prices what has no record first (`listDepositCents`; both rules Proposed, ADR 0017). Nothing is shopped or sealed before the deposit is confirmed. Store prices are
+  prices what has no record first (`listDepositCents`; the owner accepted both rules on 22 December 2026, ADR 0017). Nothing is shopped or sealed before the deposit is confirmed. Store prices are
   never published as a list: the quote answers totals only, and `ride_portal` cannot read
   `ShopperPrice` or `ErrandItem`. Errand Agents are not riders: do not let `RIDER` into the shopper
   routes.
@@ -639,8 +639,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 ## Open
 
 - Errands (ADR 0017): the owner to confirm that "40% more for 3 or more stores" is one step (R14 for
-  any list of three stores or more), as built; the three Proposed rules and their questions in ADR 0017
-  (agent-priced lines, an admin's close, a deposit due back); what the pharmacist says the law requires (question
+  any list of three stores or more), as built; the questions left in ADR 0017 (who
+  carries the cost of a failed delivery, how a deposit is sent back, any pay on a closed errand, what the
+  pharmacist calls with), its three added rules being accepted (22 December 2026); what the pharmacist says the law requires (question
   25), which replaces the cautious defaults where it differs; which
   pharmacy and its real account; Vertex AI slip reading (step 2) and a price model (step 3) are
   PLANNED. Not built: an Errand Agent's ID number is not stored (agents have no profile row for it).
