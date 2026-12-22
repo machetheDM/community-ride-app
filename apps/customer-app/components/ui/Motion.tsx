@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, StyleSheet, Text, View,
-  type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle, type ViewInstance,
+  type NativeScrollEvent, type NativeSyntheticEvent, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle, type ViewInstance,
 } from "react-native";
 import { BlurView } from "expo-blur";
 import { color, motion } from "@/constants/theme";
@@ -295,6 +295,37 @@ export function RouteRunner({ width = 120, track = color.brand, style }: { width
       />
     </View>
   );
+}
+
+/**
+ * A row that scrolls up with the page and then stays at the top (a store's kinds of food): it
+ * rests at `rest`, stops at `stop`, and over the last stretch moves `shift` to the right, clear
+ * of a floating back button. Put `onScroll` on an Animated list, `row` on the row drawn over it and
+ * `ground` on what stands behind the row once it has stopped. It follows the finger and nothing
+ * else, so reduce motion has nothing to stop.
+ */
+export function useStay(rest: number, stop: number, shift: number) {
+  const y = useRef(new Animated.Value(0)).current;
+  const at = useRef(0);
+  const onScroll = useMemo(
+    () => Animated.event([{ nativeEvent: { contentOffset: { y } } }], {
+      useNativeDriver: nativeDriver,
+      listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => { at.current = e.nativeEvent.contentOffset.y; },
+    }),
+    [y],
+  );
+  const way = Math.max(rest - stop, shift + 1);
+  const styles = useMemo(() => ({
+    row: {
+      transform: [
+        { translateY: y.interpolate({ inputRange: [0, way], outputRange: [stop + way, stop], extrapolateRight: "clamp" }) },
+        { translateX: y.interpolate({ inputRange: [way - shift, way], outputRange: [0, shift], extrapolate: "clamp" }) },
+      ],
+    },
+    ground: { opacity: y.interpolate({ inputRange: [way - 16, way], outputRange: [0, 1], extrapolate: "clamp" }) },
+  }), [y, way, stop, shift]);
+  /** Whether the page is scrolled past the place where the row stops, and how far that is. */
+  return { ...styles, onScroll, way, stopped: () => at.current > way };
 }
 
 /** A place on the screen, in points from its top left corner. */

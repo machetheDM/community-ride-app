@@ -1,0 +1,85 @@
+import React from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { Awning } from "@/components/brand/Awning";
+import { headline } from "@/constants/fonts";
+import { color, radius, shadow, space, type } from "@/constants/theme";
+
+/** The awning under the clock: a straight part and its scallops. */
+const ROOF = 34;
+const SCALLOP = 16;
+export const BACK = 46;
+
+/** Where things sit under the awning: `edge` is the bottom of its scallops, `back` the top of the back button. */
+export function useShopFront() {
+  const { top } = useSafeAreaInsets();
+  const edge = top + ROOF + SCALLOP;
+  return { edge, back: edge + space.md };
+}
+
+/**
+ * The top of a place that sells (the owner's choice, 22 December 2026): the name is the sign,
+ * painted on the green front under the awning, with a few facts in white. A store, the Errand
+ * Agent and the pharmacy share it. `ShopRoof`, drawn last, is the awning and the way back.
+ */
+export function ShopFront({ name, about, children }: { name: string; about?: string | null; children?: React.ReactNode }) {
+  const { back } = useShopFront();
+  return (
+    <View style={[styles.front, { paddingTop: back }]}>
+      <View style={styles.sign}>
+        <Text style={styles.name} accessibilityRole="header" numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.2}>
+          {name}
+        </Text>
+        {about ? <Text style={styles.about}>{about}</Text> : null}
+      </View>
+      {children ? <View style={styles.facts}>{children}</View> : null}
+    </View>
+  );
+}
+
+/** The awning over the top of the screen, with the shop's roof behind the clock, and the back button. The page slides under it. */
+export function ShopRoof({ onBack }: { onBack: () => void }) {
+  const { top } = useSafeAreaInsets();
+  const { back } = useShopFront();
+  return (
+    <>
+      <View style={styles.roof} pointerEvents="none">
+        <View style={{ height: top, backgroundColor: color.brandStrong }} />
+        <Awning stripes={10} height={ROOF} drop={SCALLOP} />
+      </View>
+      <Pressable
+        style={({ pressed }) => [styles.back, { top: back }, pressed && { transform: [{ scale: 0.94 }] }]}
+        onPress={onBack}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+      >
+        <Ionicons name="chevron-back" size={22} color={color.ink} />
+      </Pressable>
+    </>
+  );
+}
+
+export function Fact({ icon, text, spoken }: { icon: React.ComponentProps<typeof Ionicons>["name"]; text: string; spoken?: string }) {
+  return (
+    <View style={styles.fact} accessible accessibilityLabel={spoken ?? text}>
+      <Ionicons name={icon} size={16} color={color.ink} />
+      <Text style={styles.factText} maxFontSizeMultiplier={1.3}>{text}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  front: { backgroundColor: color.brand, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, paddingBottom: space.xl },
+  roof: { position: "absolute", top: 0, left: 0, right: 0 },
+  back: {
+    position: "absolute", left: 18, width: BACK, height: BACK, borderRadius: radius.pill, backgroundColor: color.canvas,
+    alignItems: "center", justifyContent: "center", ...shadow.float,
+  },
+  sign: { paddingLeft: 82, paddingRight: space.xl, minHeight: BACK },
+  name: { ...headline, fontSize: 42, lineHeight: 41, letterSpacing: -1.9, color: color.canvas },
+  about: { ...type.body, color: color.canvas, marginTop: 10 },
+  facts: { flexDirection: "row", flexWrap: "wrap", gap: 7, paddingHorizontal: space.xl, marginTop: space.lg },
+  fact: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: color.canvas, borderRadius: radius.pill, paddingVertical: 7, paddingLeft: 9, paddingRight: 11 },
+  factText: { fontSize: 12.5, lineHeight: 17, fontWeight: "600", color: color.ink },
+});

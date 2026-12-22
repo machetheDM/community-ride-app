@@ -59,3 +59,21 @@ export const ITEM_STATUS: Record<ErrandItem["status"], string> = {
   NOT_FOUND: "Not found",
   ASKED: "Question for you",
 };
+
+/** Delivered, cancelled or declined: nothing more will happen to it. */
+export const isOver = (e: Pick<Errand, "status">) => ["DELIVERED", "CANCELLED", "DECLINED"].includes(e.status);
+
+/** "3 items from 2 shops" for a shopping list; nothing for a pharmacy order, whose text is private. */
+export function listSummary(e: Pick<Errand, "kind" | "stores">): string | null {
+  if (e.kind !== "SHOPPER" || e.stores.length === 0) return null;
+  const lines = e.stores.reduce((n, s) => n + s.items.length, 0);
+  const shops = e.stores.length;
+  return `${lines} item${lines === 1 ? "" : "s"} from ${shops === 1 ? e.stores[0].name : `${shops} shops`}`;
+}
+
+/** The steps to the door, in the order an errand takes them. */
+export const ERRAND_STEPS: Record<Errand["kind"], readonly string[]> = {
+  SHOPPER: ["List sent", "An Errand Agent took it", "Deposit received, shopping", "Packed for the rider", "Delivered"],
+  PHARMACY: ["Order sent", "Priced by the pharmacist", "Deposit received", "Sealed for the rider", "Delivered"],
+};
+export const ERRAND_ORDER: readonly Errand["status"][] = ["REQUESTED", "ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED", "DELIVERED"];

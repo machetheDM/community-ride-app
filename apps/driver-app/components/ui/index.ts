@@ -14,7 +14,7 @@ export { Field, TextField, OptionRow, Sheet } from "./Form";
 export { Alert } from "./Alert";
 export {
   Rise, StepSwap, SlideUp, SlideIn, FocusIn, PressScale, RollNumber, Bump, RouteFill, RouteRunner,
-  useFly, useTravel, placeOf, useReduceMotion, type Place,
+  useFly, useStay, useTravel, placeOf, useReduceMotion, type Place,
 } from "./Motion";
 export { FrostPanel } from "./Frost";
 export { MapCanvas } from "./MapCanvas";

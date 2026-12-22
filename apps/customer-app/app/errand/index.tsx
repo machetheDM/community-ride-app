@@ -1,15 +1,17 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet } from "react-native";
+import React, { useCallback, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api, sastDateTime } from "@/lib/request";
 import { PHARMACY_SERVICE, SHOPPER_SERVICE } from "@/constants/brand";
-import { color, space } from "@/constants/theme";
-import { Badge, EmptyState, ErrorState, ListGroup, ListRow, ScreenHeader, SkeletonList } from "@/components/ui";
-import { ERRAND_STATUS, type Errand } from "@/lib/errands";
+import { headline } from "@/constants/fonts";
+import { color, radius, shadow, size, space, type } from "@/constants/theme";
+import { Badge, EmptyState, ErrorState, IconButton, PageTitle, PressScale, Rise, SkeletonList } from "@/components/ui";
+import { ERRAND_STATUS, isOver, listSummary, type Errand } from "@/lib/errands";
 
-/** The customer's shopper lists and pharmacy orders, newest first (R9, R10). */
+/** The customer's shopper lists and pharmacy orders, newest first (R9, R10). What is over is muted, as on Orders. */
 export default function ErrandsScreen() {
   const router = useRouter();
   const { token } = useAuth();
@@ -23,47 +25,87 @@ export default function ErrandsScreen() {
     setFailed(null);
     setErrands(res.data ?? []);
   }, [token]);
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Read again on the way back from an errand: its state may have moved on.
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+
+  const groups = [
+    { title: "Active", list: (errands ?? []).filter((e) => !isOver(e)) },
+    { title: "Past errands", list: (errands ?? []).filter(isOver) },
+  ].filter((g) => g.list.length > 0);
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
-      <ScreenHeader title="Your errands" onBack={() => router.back()} />
+      <View style={styles.bar}><IconButton icon="arrow-back" label="Back" onPress={() => router.back()} variant="plain" /></View>
+      <PageTitle title="Your errands" titleStyle={headline} />
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={color.ink} />}
       >
         {failed ? (
           <ErrorState message={failed} onRetry={load} />
         ) : errands === null ? (
           <SkeletonList rows={3} />
         ) : errands.length === 0 ? (
-          <EmptyState icon="basket-outline" title="No errands yet" body="Send a shopping list or a pharmacy order from the Stores tab." />
+          <EmptyState
+            icon="basket-outline"
+            title="No errands yet"
+            body="Send a shopping list or a pharmacy order from the Stores tab, and follow it here to your door."
+            action={{ title: "Go to Stores", onPress: () => router.replace("/(tabs)/stores" as never) }}
+          />
         ) : (
-          <ListGroup>
-            {errands.map((e, i) => {
-              const s = ERRAND_STATUS[e.status];
-              return (
-                <ListRow
-                  key={e.id}
-                  last={i === errands.length - 1}
-                  icon={e.kind === "PHARMACY" ? "medkit-outline" : "basket-outline"}
-                  title={e.kind === "PHARMACY" ? PHARMACY_SERVICE : SHOPPER_SERVICE}
-                  subtitle={sastDateTime(e.createdAt)}
-                  right={<Badge label={s.label} tone={s.tone} />}
-                  onPress={() => router.push({ pathname: "/errand/[id]", params: { id: e.id } })}
-                />
-              );
-            })}
-          </ListGroup>
+          groups.map((g) => (
+            <View key={g.title} style={{ gap: space.md }}>
+              <Text style={[type.overline, styles.group]} accessibilityRole="header">{g.title}</Text>
+              {g.list.map((e, i) => <ErrandCard key={e.id} errand={e} index={i} onPress={() => router.push(`/errand/${e.id}` as never)} />)}
+            </View>
+          ))
         )}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+function ErrandCard({ errand, index, onPress }: { errand: Errand; index: number; onPress: () => void }) {
+  const past = isOver(errand);
+  const status = ERRAND_STATUS[errand.status];
+  const name = errand.kind === "PHARMACY" ? PHARMACY_SERVICE : SHOPPER_SERVICE;
+  const summary = listSummary(errand);
+  return (
+    <Rise index={Math.min(index, 6)}>
+      <PressScale
+        style={[styles.card, past && styles.cardPast]}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${past ? "Past errand, " : ""}${name}, ${status.label}, ${sastDateTime(errand.createdAt)}`}
+      >
+        <View style={styles.cardTop}>
+          <View style={[styles.icon, past && { backgroundColor: color.sunken }]}>
+            <Ionicons name={errand.kind === "PHARMACY" ? "medkit-outline" : "basket-outline"} size={20} color={past ? color.muted : color.brand} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[type.bodyStrong, past && { color: color.muted }]} numberOfLines={1}>{name}</Text>
+            <Text style={type.caption}>{sastDateTime(errand.createdAt)}</Text>
+          </View>
+        </View>
+        {summary ? <Text style={[type.caption, { color: past ? color.muted : color.ink2 }]} numberOfLines={1}>{summary}</Text> : null}
+        <View style={styles.cardFoot}>
+          <Badge label={status.label} tone={past ? "neutral" : status.tone} dot />
+          <Ionicons name="chevron-forward" size={18} color={color.subtle} />
+        </View>
+      </PressScale>
+    </Rise>
+  );
+}
+
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.surface },
-  content: { padding: space.lg, gap: space.lg },
+  bar: { height: 48, paddingHorizontal: space.sm, justifyContent: "center" },
+  content: { flexGrow: 1, gap: space.xl, paddingBottom: space.xxxl },
+  group: { marginHorizontal: space.xl },
+  card: { marginHorizontal: space.xl, backgroundColor: color.canvas, borderRadius: radius.xl, padding: space.lg, gap: space.sm, ...shadow.card },
+  // Flat with a hairline, like a past order (the owner, 21 December 2026).
+  cardPast: { backgroundColor: color.surface, shadowOpacity: 0, elevation: 0, borderWidth: 1, borderColor: color.lineStrong },
+  cardTop: { flexDirection: "row", alignItems: "center", gap: space.md },
+  icon: { width: size.avatar, height: size.avatar, borderRadius: radius.md, backgroundColor: color.brandSoft, alignItems: "center", justifyContent: "center" },
+  cardFoot: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
 });

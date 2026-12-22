@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { color, radius, shadow, size, space, type } from "@/constants/theme";
 import { IconButton } from "./Button";
+import { RollNumber } from "./Motion";
 
 interface ScreenHeaderProps {
   title: string;
@@ -199,11 +200,18 @@ export function Divider({ inset = 0 }: { inset?: number }) {
 }
 
 /** A label on the left and a value on the right: "Delivery fee  R15.00". */
-export function KeyValue({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+export function KeyValue({ label, value, strong, rolls }: {
+  label: string;
+  value: string;
+  strong?: boolean;
+  /** The number in `value`, when it changes while the person looks at it. */
+  rolls?: number;
+}) {
+  const figure = strong ? type.amount : [type.body, styles.kvValue];
   return (
     <View style={styles.kv}>
       <Text style={strong ? type.bodyStrong : type.body}>{label}</Text>
-      <Text style={strong ? type.amount : [type.body, styles.kvValue]}>{value}</Text>
+      {rolls === undefined ? <Text style={figure}>{value}</Text> : <RollNumber value={rolls} style={figure}>{value}</RollNumber>}
     </View>
   );
 }

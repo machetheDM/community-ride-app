@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { View, Text, StyleSheet, FlatList, Pressable, RefreshControl, ScrollView, useWindowDimensions, type ViewInstance } from "react-native";
+import { Animated, View, Text, StyleSheet, Pressable, RefreshControl, ScrollView, useWindowDimensions, type FlatList, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -11,27 +11,26 @@ import { useBasket } from "@/context/BasketContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
 import { DeliveryFeeLine, useDeliveryQuote } from "@/components/DeliveryFeeQuote";
-import { Awning } from "@/components/brand/Awning";
 import { CountBadge } from "@/components/brand/CountBadge";
 import { ProductPicture, productPhotoUrl } from "@/components/ProductPhotos";
+import { BACK, Fact, ShopFront, ShopRoof, useShopFront } from "@/components/ShopFront";
 import { Stepper } from "@/components/Stepper";
-import { headline } from "@/constants/fonts";
 import { color, radius, shadow, size, space, type, rands } from "@/constants/theme";
 import {
-  Alert, Banner, Button, Divider, EmptyState, Field, KeyValue, PressScale, Rise, Sheet, Skeleton, SlideUp, useFly,
+  Alert, Banner, Button, Divider, EmptyState, Field, KeyValue, PressScale, Rise, Sheet, Skeleton, SlideUp, useFly, useStay,
 } from "@/components/ui";
 import { openProduct } from "@/lib/open-product";
 import { hoursLine, shortRands, useStore, type Product } from "@/lib/stores";
 
 const GAP = 14;
-/** The awning under the clock: a straight part and its scallops. */
-const ROOF = 34;
-const SCALLOP = 16;
+/** How far the kinds of food move aside for the back button once they stop beside it. */
+const ASIDE = 66;
 
 /**
  * A store as a shop front (the owner's choice, 22 December 2026): its awning stays at the top,
  * its name is the sign, and the shelf is a grid of the store's own approved photos. A card opens
- * into the product's page; + puts one straight in the basket.
+ * into the product's page; + puts one straight in the basket. The kinds of food stop beside the back
+ * button as the shelf scrolls, so they are always in reach and never under it.
  */
 export default function StoreDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -108,7 +107,16 @@ export default function StoreDetailScreen() {
   );
 
   const cardWidth = Math.min(260, Math.floor((width - 2 * space.xl - GAP) / 2));
-  const top = insets.top + ROOF;
+  const { edge, back: backTop } = useShopFront();
+  // Where the row of kinds rests on the page: known once the sign and any notice are laid out.
+  const [chipsAt, setChipsAt] = useState<number | null>(null);
+  const shelf = useRef<FlatList<Product>>(null);
+  const stay = useStay(chipsAt ?? 0, backTop + (BACK - size.touch) / 2, ASIDE);
+  const choose = (kind: string) => {
+    setCategory(kind);
+    // From far down one shelf to the start of the next.
+    if (stay.stopped()) shelf.current?.scrollToOffset({ offset: stay.way, animated: false });
+  };
   const back = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/stores" as never));
 
   const add = useCallback((product: Product, picture: ViewInstance | null) => {
@@ -120,32 +128,25 @@ export default function StoreDetailScreen() {
   if (loading) {
     return (
       <View style={styles.container}>
-        <View style={[styles.front, { paddingTop: top + SCALLOP + space.xl }]} accessibilityLabel="Loading the store" accessibilityRole="progressbar">
-          <View style={styles.sign}>
-            <Skeleton width="70%" height={38} />
-            <Skeleton width="90%" height={14} style={{ marginTop: space.md }} />
-          </View>
-        </View>
+        <View accessibilityLabel="Loading the store" accessibilityRole="progressbar"><ShopFront name=" " about=" "><View style={{ height: 31 }} /></ShopFront></View>
         <View style={[styles.row, { paddingTop: space.xxxl, flexWrap: "wrap" }]}>
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} width={cardWidth} height={cardWidth * 1.35} rounded={radius.xl} />)}
         </View>
-        <Roof inset={insets.top} />
-        <Back top={top} onPress={back} />
+        <ShopRoof onBack={back} />
       </View>
     );
   }
 
   if (!store) {
     return (
-      <View style={[styles.container, { paddingTop: top + SCALLOP + space.xxxl }]}>
+      <View style={[styles.container, { paddingTop: edge + space.xxxl }]}>
         <EmptyState
           icon="storefront-outline"
           title="This store is not available"
           body="It may have closed for good, or the link is out of date."
           action={{ title: "See other stores", onPress: () => router.replace("/(tabs)/stores" as never) }}
         />
-        <Roof inset={insets.top} />
-        <Back top={top} onPress={back} />
+        <ShopRoof onBack={back} />
       </View>
     );
   }
@@ -154,10 +155,14 @@ export default function StoreDetailScreen() {
   const shortOfMinimum = Math.max(0, minimum - basket.subtotal);
   const closed = !store.isOpen;
   const some = basket.count > 0;
+  const kinds = categories.length > 1;
 
   return (
     <View style={styles.container}>
-      <FlatList
+      <Animated.FlatList
+        ref={shelf}
+        onScroll={stay.onScroll}
+        scrollEventThrottle={16}
         data={products}
         keyExtractor={(p) => p.id}
         numColumns={2}
@@ -165,23 +170,15 @@ export default function StoreDetailScreen() {
         contentContainerStyle={{ paddingBottom: some ? 140 + insets.bottom : space.xxxl + insets.bottom, gap: GAP }}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={top + SCALLOP} tintColor={color.live} colors={[color.live]} progressBackgroundColor={color.deep} />
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={edge} tintColor={color.live} colors={[color.live]} progressBackgroundColor={color.deep} />
         }
         ListHeaderComponent={
           <View>
-            <View style={[styles.front, { paddingTop: top + SCALLOP + space.md }]}>
-              <View style={styles.sign}>
-                <Text style={styles.name} accessibilityRole="header" numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1.2}>
-                  {store.name}
-                </Text>
-                {store.description ? <Text style={styles.about}>{store.description}</Text> : null}
-              </View>
-              <View style={styles.facts}>
-                <Fact icon="time-outline" text={hoursLine(store)} />
-                <Fact icon="bicycle-outline" text={`From ${shortRands(store.deliveryFee)}`} spoken={`Delivery from ${shortRands(store.deliveryFee)}`} />
-                <Fact icon="bag-outline" text={`Minimum ${shortRands(minimum)}`} />
-              </View>
-            </View>
+            <ShopFront name={store.name} about={store.description}>
+              <Fact icon="time-outline" text={hoursLine(store)} />
+              <Fact icon="bicycle-outline" text={`From ${shortRands(store.deliveryFee)}`} spoken={`Delivery from ${shortRands(store.deliveryFee)}`} />
+              <Fact icon="bag-outline" text={`Minimum ${shortRands(minimum)}`} />
+            </ShopFront>
             {closed ? (
               <Banner
                 tone="warn"
@@ -190,18 +187,8 @@ export default function StoreDetailScreen() {
                 style={styles.notice}
               />
             ) : null}
-            {categories.length > 1 ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-                {["All", ...categories.map((c) => c.name)].map((c) => {
-                  const on = c === category;
-                  return (
-                    <Pressable key={c} style={[styles.chip, on && styles.chipOn]} onPress={() => setCategory(c)} accessibilityRole="tab" accessibilityState={{ selected: on }}>
-                      <Text style={[styles.chipText, on && { color: color.canvas }]}>{c}</Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            ) : <View style={{ height: space.lg }} />}
+            {/* The row itself is drawn over the shelf, below: this keeps its place. */}
+            <View style={{ height: kinds ? space.lg + size.touch + 2 : space.lg }} onLayout={(e) => setChipsAt(e.nativeEvent.layout.y + space.lg)} />
           </View>
         }
         renderItem={({ item, index }) => (
@@ -224,8 +211,24 @@ export default function StoreDetailScreen() {
         }
       />
 
-      <Roof inset={insets.top} />
-      <Back top={top} onPress={back} />
+      {kinds && chipsAt !== null ? (
+        <>
+          <Animated.View style={[styles.chipGround, { height: backTop + BACK + space.sm }, stay.ground]} pointerEvents="none" />
+          <Animated.View style={[styles.chipRow, stay.row]}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityRole="tablist">
+              {["All", ...categories.map((c) => c.name)].map((c) => {
+                const on = c === category;
+                return (
+                  <Pressable key={c} style={[styles.chip, on && styles.chipOn]} onPress={() => choose(c)} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+                    <Text style={[styles.chipText, on && { color: color.canvas }]}>{c}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </Animated.View>
+        </>
+      ) : null}
+      <ShopRoof onBack={back} />
 
       <SlideUp visible={some} distance={120} style={[styles.basketBox, { bottom: Math.max(insets.bottom, space.lg) + space.xs }]}>
         <PressScale
@@ -335,38 +338,6 @@ export default function StoreDetailScreen() {
   );
 }
 
-/** The awning over the top of the screen, with the shop's roof behind the clock. The shelf slides under it. */
-function Roof({ inset }: { inset: number }) {
-  return (
-    <View style={styles.roof} pointerEvents="none">
-      <View style={{ height: inset, backgroundColor: color.brandStrong }} />
-      <Awning stripes={10} height={ROOF} drop={SCALLOP} />
-    </View>
-  );
-}
-
-function Back({ top, onPress }: { top: number; onPress: () => void }) {
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.back, { top: top + SCALLOP + space.md }, pressed && { transform: [{ scale: 0.94 }] }]}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel="Back"
-    >
-      <Ionicons name="chevron-back" size={22} color={color.ink} />
-    </Pressable>
-  );
-}
-
-function Fact({ icon, text, spoken }: { icon: React.ComponentProps<typeof Ionicons>["name"]; text: string; spoken?: string }) {
-  return (
-    <View style={styles.fact} accessible accessibilityLabel={spoken ?? text}>
-      <Ionicons name={icon} size={16} color={color.ink} />
-      <Text style={styles.factText} maxFontSizeMultiplier={1.3}>{text}</Text>
-    </View>
-  );
-}
-
 /** The stepper sits beside the pressable, not inside it, so a screen reader reaches both. */
 function ProductCard({ product, width, qty, unavailable, onOpen, onAdd, onRemove }: {
   product: Product;
@@ -407,20 +378,11 @@ function ProductCard({ product, width, qty, unavailable, onOpen, onAdd, onRemove
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.surface },
-  front: { backgroundColor: color.brand, borderBottomLeftRadius: 36, borderBottomRightRadius: 36, paddingBottom: space.xl },
-  roof: { position: "absolute", top: 0, left: 0, right: 0 },
-  back: {
-    position: "absolute", left: 18, width: 46, height: 46, borderRadius: radius.pill, backgroundColor: color.canvas,
-    alignItems: "center", justifyContent: "center", ...shadow.float,
-  },
-  sign: { paddingLeft: 82, paddingRight: space.xl, minHeight: 46 },
-  name: { ...headline, fontSize: 42, lineHeight: 41, letterSpacing: -1.9, color: color.canvas },
-  about: { ...type.body, color: color.canvas, marginTop: 10 },
-  facts: { flexDirection: "row", flexWrap: "wrap", gap: 7, paddingHorizontal: space.xl, marginTop: space.lg },
-  fact: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: color.canvas, borderRadius: radius.pill, paddingVertical: 7, paddingLeft: 9, paddingRight: 11 },
-  factText: { fontSize: 12.5, lineHeight: 17, fontWeight: "600", color: color.ink },
   notice: { marginHorizontal: space.xl, marginTop: space.lg },
-  chips: { gap: space.sm, paddingHorizontal: space.xl, paddingTop: space.lg, paddingBottom: 2 },
+  chipGround: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: color.surface },
+  chipRow: { position: "absolute", top: 0, left: 0, right: 0 },
+  // The last kind can still be brought clear of the edge once the row has moved aside.
+  chips: { gap: space.sm, paddingLeft: space.xl, paddingRight: space.xl + ASIDE },
   chip: { height: size.touch, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: color.canvas, justifyContent: "center" },
   chipOn: { backgroundColor: color.deep },
   chipText: { fontSize: 15, fontWeight: "600", color: color.ink },

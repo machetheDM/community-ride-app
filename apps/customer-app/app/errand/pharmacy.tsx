@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { PHARMACY_SERVICE } from "@/constants/brand";
 import { color, rands, space, type } from "@/constants/theme";
-import { Banner, Button, Card, EmptyState, ScreenHeader, SkeletonList, TextField } from "@/components/ui";
+import { ErrandAddress } from "@/components/ErrandAddress";
+import { Fact, ShopFront, ShopRoof } from "@/components/ShopFront";
+import { useLightStatusBar } from "@/hooks/useStatusBar";
+import { Banner, Button, Card, EmptyState, Rise, SkeletonList, TextField } from "@/components/ui";
+import { shortRands } from "@/lib/stores";
 import type { Errand } from "@/lib/errands";
 
 /**
@@ -26,6 +29,7 @@ interface Config {
 export default function PharmacyScreen() {
   const router = useRouter();
   const { token } = useAuth();
+  useLightStatusBar();
   const [config, setConfig] = useState<Config | null>(null);
   const [request, setRequest] = useState("");
   const [needsScript, setNeedsScript] = useState(false);
@@ -59,76 +63,89 @@ export default function PharmacyScreen() {
     router.replace({ pathname: "/errand/[id]", params: { id: res.data.id } });
   }
 
+  const pharmacy = config?.pharmacy ?? null;
   return (
-    <SafeAreaView style={styles.page} edges={["top"]}>
-      <ScreenHeader title={PHARMACY_SERVICE} onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {config === null ? (
-          <SkeletonList rows={2} />
-        ) : !config.pharmacy ? (
-          <EmptyState icon="medkit-outline" title="No pharmacy yet" body="When our partner pharmacy joins, you can order here." />
-        ) : (
-          <>
-            <Text style={type.body}>
-              {config.pharmacy.name} prices your order and seals it with the slip inside. A rider brings it; you give them your code at the door.
-            </Text>
-            {!config.pharmacy.isOpen ? <Banner tone="warn" title="The pharmacy is closed right now." /> : null}
-            <Banner tone="info" title="Medicine questions go to the pharmacist" body="Ask them in the order's chat. They may ask to speak to you first. Nothing in this app gives medical advice." />
-            <Card>
-              <TextField
-                label="What do you need?"
-                value={request}
-                onChangeText={setRequest}
-                multiline
-                maxLength={1000}
-                placeholder="Name, strength and how many"
-                hint="Only the pharmacy reads this. Items that must stay cold, and Schedule 5 and higher medicines, cannot be delivered for now."
-                style={{ minHeight: 96, textAlignVertical: "top" }}
+    <View style={styles.page}>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <ShopFront
+          name={PHARMACY_SERVICE}
+          about={pharmacy ? `${pharmacy.name} prices your order and seals it with the slip inside. A rider brings it; you give them your code at the door.` : null}
+        >
+          {config && pharmacy ? (
+            <>
+              <Fact icon="medkit-outline" text={`Service fee ${shortRands(config.pharmacyServiceFee)}`} />
+              <Fact icon="wallet-outline" text={`${config.depositPercent}% deposit once priced`} />
+            </>
+          ) : null}
+        </ShopFront>
+        <View style={styles.content}>
+          {config === null ? (
+            <SkeletonList rows={2} />
+          ) : !pharmacy ? (
+            <EmptyState icon="medkit-outline" title="No pharmacy yet" body="When our partner pharmacy joins, you can order here." />
+          ) : (
+            <>
+              {!pharmacy.isOpen ? <Banner tone="warn" title="The pharmacy is closed right now." /> : null}
+              <Rise index={0}>
+                <Banner tone="info" title="Medicine questions go to the pharmacist" body="Ask them in the order's chat. They may ask to speak to you first. Nothing in this app gives medical advice." />
+              </Rise>
+              <Rise index={1}>
+                <Card tone="raised" style={{ gap: space.md }}>
+                  <TextField
+                    label="What do you need?"
+                    value={request}
+                    onChangeText={setRequest}
+                    multiline
+                    maxLength={1000}
+                    placeholder="Name, strength and how many"
+                    hint="Only the pharmacy reads this. Items that must stay cold, and Schedule 5 and higher medicines, cannot be delivered for now."
+                    style={{ minHeight: 96, textAlignVertical: "top" }}
+                  />
+                  <View style={styles.switchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={type.bodyStrong}>Needs a prescription</Text>
+                      <Text style={type.caption}>
+                        {config.prescriptionsAccepted ? "After sending, photograph the script for the pharmacist to check." : "Over-the-counter medicine only for now."}
+                      </Text>
+                    </View>
+                    <Switch
+                      value={needsScript}
+                      onValueChange={setNeedsScript}
+                      disabled={!config.prescriptionsAccepted}
+                      accessibilityLabel="Needs a prescription"
+                      trackColor={{ true: color.brand, false: color.lineStrong }}
+                    />
+                  </View>
+                </Card>
+              </Rise>
+              <Rise index={2}>
+                <ErrandAddress address={address} onAddress={setAddress} note={note} onNote={setNote} located={point !== null} onLocate={useLocation} />
+              </Rise>
+              {error ? <Banner tone="danger" title={error} /> : null}
+              <Button
+                title="Send to the pharmacy"
+                onPress={send}
+                loading={busy}
+                disabled={request.trim().length < 3 || address.trim().length === 0 || !pharmacy.isOpen}
+                fullWidth
               />
-              <View style={styles.switchRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={type.bodyStrong}>Needs a prescription</Text>
-                  <Text style={type.caption}>
-                    {config.prescriptionsAccepted ? "After sending, photograph the script for the pharmacist to check." : "Over-the-counter medicine only for now."}
-                  </Text>
-                </View>
-                <Switch
-                  value={needsScript}
-                  onValueChange={setNeedsScript}
-                  disabled={!config.prescriptionsAccepted}
-                  accessibilityLabel="Needs a prescription"
-                  trackColor={{ true: color.brand, false: color.lineStrong }}
-                />
-              </View>
-            </Card>
-            <Card>
-              <Text style={type.heading}>Where to</Text>
-              <TextField label="Address" value={address} onChangeText={setAddress} maxLength={300} />
-              <TextField label="Landmark or note (optional)" value={note} onChangeText={setNote} maxLength={200} />
-              <Button title={point ? "Location set" : "Use my location"} variant="secondary" size="md" icon="locate" onPress={useLocation} />
-            </Card>
-            <Text style={[type.caption, styles.muted]}>
-              You pay the medicine at the pharmacy&apos;s price plus a service fee of {rands(config.pharmacyServiceFee)}: {config.depositPercent}% to the
-              pharmacy&apos;s own account once it has priced your order, the rest at your door. The rider&apos;s delivery fee is paid to the rider.
-            </Text>
-            {error ? <Banner tone="danger" title={error} /> : null}
-            <Button
-              title="Send to the pharmacy"
-              onPress={send}
-              loading={busy}
-              disabled={request.trim().length < 3 || address.trim().length === 0 || !config.pharmacy.isOpen}
-              fullWidth
-            />
-          </>
-        )}
+              <Text style={[type.caption, styles.muted]}>
+                You pay the medicine at the pharmacy&apos;s price plus a service fee of {rands(config.pharmacyServiceFee)}: {config.depositPercent}% to the
+                pharmacy&apos;s own account once it has priced your order, the rest at your door. The rider&apos;s delivery fee is paid to the rider.
+              </Text>
+            </>
+          )}
+        </View>
       </ScrollView>
-    </SafeAreaView>
+      <ShopRoof onBack={() => router.back()} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.surface },
-  content: { padding: space.lg, gap: space.lg, paddingBottom: space.xxxl },
+  scroll: { paddingBottom: space.xxxl },
+  content: { paddingHorizontal: space.xl, paddingTop: space.lg, gap: space.lg },
   switchRow: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },
   muted: { color: color.muted },
 });
