@@ -3,7 +3,8 @@
  *
  * Light, high-contrast and plain, the way established ride and delivery apps work: black
  * for the one action that matters on a screen, one brand green for state and links, warm
- * greys for surfaces. No gradients. Both apps keep an identical copy of this file and of
+ * greys for surfaces. No gradients but one: the soft light on the customer app's deep green
+ * ground (the owner's decision, 22 December 2026). Both apps keep an identical copy of this file and of
  * components/ui (apps/customer-app and apps/driver-app); `node scripts/check-app-look.mjs`
  * fails the lint job when they drift.
  *
@@ -28,8 +29,24 @@ export const color = {
   onInk: "#FFFFFF",
   /** Secondary text on an ink surface (11:1). */
   onInkMuted: "#C9C8C2",
-  /** The "live" dot on an ink surface; decoration only, never text. */
+  /**
+   * Live green marks three things: the route, the tab you are on and where you are (the owner's
+   * decision, 22 December 2026). An icon on it is ink (9.41:1). On `deep` it is 8.07:1; on white
+   * it is under 2:1, so it is never text there.
+   */
   live: "#3FD18F",
+  /**
+   * The customer app's ground: launcher icon, splash, welcome, top of home, tab bar and basket
+   * bar. White is 15.80:1 on it. `deepLight` is the brightest point of the one soft light on it
+   * (components/brand/DeepGround.tsx) and is nothing else; white is 9.17:1 there.
+   */
+  deep: "#06281D",
+  deepLight: "#0F523B",
+  /**
+   * A small mark: the light in the logo's home and the count of things in the basket, with ink on
+   * it (11.21:1). Never a field, a button or a word: check-app-look.mjs lists the files that may.
+   */
+  spark: "#F5C400",
   danger: "#B42318",
   dangerSoft: "#FDECEA",
   warn: "#B54708",
@@ -98,12 +115,19 @@ export const shadow = {
  * for everything (`ease`, fast out, gentle in: Easing.bezier's four numbers) and one spring
  * for things that slide in or give under a finger. Every helper in components/ui/Motion.tsx
  * shows the end state at once when the phone's "reduce motion" setting is on.
+ *
+ * Three movements may take longer than `slow` (the owner's decision, 22 December 2026): the
+ * splash, which plays while the app loads (`splash` at most), a card opening into its page
+ * (`travel`), and an item flying to the basket (`fly`). None of them holds up a tap.
  */
 export const motion = {
   fast: 120,
   base: 200,
   slow: 320,
   stagger: 40,
+  splash: 1300,
+  travel: 400,
+  fly: 480,
   ease: [0.2, 0, 0, 1] as const,
   spring: { damping: 20, stiffness: 240, mass: 1 },
 } as const;

@@ -5,6 +5,8 @@ import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { color, radius, space, type } from "@/constants/theme";
 import { BRAND_WITH_AREA } from "@/constants/brand";
+import { useTabBarSpace } from "@/components/TabBar";
+import { headline } from "@/constants/fonts";
 import { Alert, ListRow, PageTitle, ListGroup } from "@/components/ui";
 import { api } from "@/lib/request";
 import { maskPhone } from "@/lib/phone";
@@ -12,6 +14,7 @@ import { maskPhone } from "@/lib/phone";
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const bottom = useTabBarSpace();
   const { user, token, signOut, signOutEverywhere } = useAuth();
   // Marketing consent (POPIA s69): off until the customer turns it on (backlog R5).
   // Null while it loads, so the switch never shows a guess.
@@ -64,8 +67,8 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: space.xxxl }}>
-        <PageTitle title="Profile" />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottom }}>
+        <PageTitle title="Profile" titleStyle={headline} />
 
         <View style={styles.who}>
           <View style={styles.avatar}>

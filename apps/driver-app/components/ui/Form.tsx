@@ -2,12 +2,13 @@ import React, { useState } from "react";
 import {
   KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextInputProps, type ViewStyle,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { color, radius, size, space, type } from "@/constants/theme";
 import { IconButton } from "./Button";
-import { SlideUp } from "./Motion";
+import { RollNumber, SlideUp } from "./Motion";
 
 interface FieldProps {
   label: string;
@@ -68,6 +69,8 @@ interface OptionRowProps {
   icon?: React.ComponentProps<typeof Ionicons>["name"];
   /** On the right: a price, a count. */
   value?: string;
+  /** The number in `value`, when a change in it should roll (a price for more people). */
+  rolls?: number;
   selected: boolean;
   onPress: () => void;
   disabled?: boolean;
@@ -83,7 +86,7 @@ interface OptionRowProps {
 }
 
 /** One choice among several, as a whole row: the chosen one has an ink border and a tick. */
-export function OptionRow({ title, subtitle, icon, value, selected, onPress, disabled, testID, leading, grouped, last }: OptionRowProps) {
+export function OptionRow({ title, subtitle, icon, value, rolls, selected, onPress, disabled, testID, leading, grouped, last }: OptionRowProps) {
   return (
     <Pressable
       testID={testID}
@@ -111,7 +114,9 @@ export function OptionRow({ title, subtitle, icon, value, selected, onPress, dis
         <Text style={type.bodyStrong}>{title}</Text>
         {subtitle ? <Text style={type.caption}>{subtitle}</Text> : null}
       </View>
-      {value ? <Text style={type.amount}>{value}</Text> : null}
+      {value === undefined ? null : rolls === undefined
+        ? <Text style={type.amount}>{value}</Text>
+        : <RollNumber value={rolls} style={type.amount}>{value}</RollNumber>}
       <Ionicons
         name={selected ? "checkmark-circle" : "ellipse-outline"}
         size={22}
@@ -137,13 +142,16 @@ interface SheetProps {
  */
 export function Sheet({ visible, title, onClose, locked, children, footer }: SheetProps) {
   const insets = useSafeAreaInsets();
+  // Of the window, not a percentage: inside the sliding view that was a share of the sheet's own
+  // height, and a long sheet floated above the bottom of the screen.
+  const { height } = useWindowDimensions();
   const close = () => { if (!locked) onClose(); };
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={close}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.overlay}>
         <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close" accessibilityRole="button" />
-        <SlideUp distance={480}>
-        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, space.lg) }]} accessibilityViewIsModal>
+        <SlideUp distance={480} style={{ flexShrink: 1 }}>
+        <View style={[styles.sheet, { flexShrink: 1, maxHeight: Math.round(height * 0.88), paddingBottom: Math.max(insets.bottom, space.lg) }]} accessibilityViewIsModal>
           <View style={styles.handle} />
           <View style={styles.sheetHeader}>
             <Text style={type.title} accessibilityRole="header">{title}</Text>
@@ -214,8 +222,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     paddingTop: space.sm,
-    maxHeight: "88%",
-  },
+    },
   handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: color.lineStrong, alignSelf: "center", marginBottom: space.sm },
   sheetHeader: {
     flexDirection: "row",

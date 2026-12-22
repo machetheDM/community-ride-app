@@ -10,8 +10,25 @@ import { color, radius, shadow, space } from "@/constants/theme";
  * expo-blur uses CSS backdrop-filter.
  */
 export function FrostPanel({
-  children, style, padded = true, testID,
-}: { children: React.ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean; testID?: string }) {
+  children, style, padded = true, overhang, testID,
+}: {
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  padded?: boolean;
+  /** Its content may reach past its edge, such as a list of suggestions: only the glass is clipped. */
+  overhang?: boolean;
+  testID?: string;
+}) {
+  if (overhang) {
+    return (
+      <View testID={testID} style={[styles.lift, style]}>
+        <BlurView intensity={40} tint="light" style={[StyleSheet.absoluteFill, styles.clip]}>
+          <View style={[styles.fill, { flex: 1 }]} />
+        </BlurView>
+        <View style={padded && styles.pad}>{children}</View>
+      </View>
+    );
+  }
   return (
     <View testID={testID} style={[styles.lift, style]}>
       <BlurView intensity={40} tint="light" style={styles.clip}>

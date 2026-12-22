@@ -221,7 +221,7 @@ real personal data.
 | Customer app | `apps/customer-app` | — | Expo SDK 58, React Native 0.88, React 19.3.0 (exact). Named "Kasi Move", package `za.co.businessesblackbox.kasimove` (proposed, owner to confirm before the first Play upload) |
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK. Named "Kasi Move Driver", package `za.co.businessesblackbox.kasimove.driver` (proposed) |
 | Brand on screens | `apps/*/constants/brand.ts` | — | `BRAND`, `DRIVER_APP_NAME`, `AREA` ("Leeuwfontein & surrounds"); identical in both apps, kept so by `check-app-look.mjs`, which also holds the portal's copy (`apps/merchant-portal/src/lib/brand.ts`) to them. The next township is a change to `AREA` |
-| App artwork | `marketing/brand/kasi-move/*.svg`, `scripts/make-app-icons.mjs`, `apps/*/assets/images/` | — | Icon, adaptive and themed icon, splash, favicon, notification icon and the Play listing icon, drawn from the pamphlets' mark; the driver app has a yellow wheel badge. PNGs rendered with sharp (from Next.js) and committed. Mock-up: `docs/ui/kasi-move/` |
+| App artwork | `marketing/brand/kasi-move/*.svg`, `scripts/make-app-icons.mjs`, `apps/*/assets/images/` | — | Icon, adaptive and themed icon, splash, favicon, notification icon and the Play listing icon, drawn from a mark; the customer app's is "the K route" (the owner's choice, 22 December 2026: `docs/ui/kasi-move/new-look/src/app-icons.mjs` writes its SVGs and the wordmark's outlines), the driver app and the portal keep the pamphlets' mark, the driver's with a yellow wheel badge. PNGs rendered with sharp (from Next.js) and committed. Mock-up: `docs/ui/kasi-move/` |
 | Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | CONFIGURED, never built: `development`, `preview` (APK) and `production` (AAB) profiles; no Expo project, keystore or Play account exists. A production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api`, `ride_portal` and `ride_prune` with per-table grants (`8_db_roles`, ADR 0012) |
 | Database connection | `packages/db/src/connection.ts`, `packages/db/scripts/migrate-job.ts` | — | `@ride/db/connection`: verifies Cloud SQL's server CA, IAM sign-in for the services; the migration job's entry point, with a verifying tunnel for Prisma's engine |
@@ -246,6 +246,7 @@ real personal data.
 | Owner's console (R6) | `packages/db/src/{membership,members,owner}.ts`, `apps/merchant-portal/src/app/dashboard/{owner,members,fees}`, `apps/merchant-portal/src/lib/{member-actions,member-forms,offer}.ts`, `apps/api/src/lib/membership.ts` | — | Joining and administration fees as ledger events (`JOINING_FEE_*`, `ADMIN_FEE_*`), the normal plan as `FeeSchedule` versions, offers as `Promotion`, terms copied to `Membership` at approval (migration `9i_membership_fees`, ADR 0015). Going online needs the joining fee paid. `raiseAdminFees` is idempotent per member and month, run from the Fees page; its schedule is PLANNED. Dashboard and three insights are counts and rules (`@ride/db/owner`). Capabilities in `lib/access.ts` (`can`), ADMIN holds all |
 | Customer intelligence (R5) | `packages/db/src/{habits,suggest,remind}.ts`, `apps/api/src/lib/intelligence.ts`, `apps/api/scripts/send-order-reminders.ts`, `apps/customer-app/components/Suggestions.tsx` | — | Rules and counts, never called AI: the reminder (`habit-rule-v1`), Popular now, You might like, the usual weekday ride. Marketing consent `User.marketingConsentAt`, off by default, every change audited. The job runs as role `ride_remind` (migration `9e_customer_intelligence`), off unless `REMINDERS_ENABLED=true`; its schedule is PLANNED. Plan: `docs/ai/customer-intelligence-plan.md` |
 | Look | `apps/*/constants/theme.ts`, `apps/*/components/ui`, `apps/driver-app/components/OperatorKit.tsx`, `apps/merchant-portal/src/app/globals.css`, `scripts/check-app-look.mjs` | — | One palette, type, size, depth and motion scale with measured contrast; shared components (Button, ListRow, Sheet, Skeleton, EmptyState, `Alert` and more). theme.ts and components/ui are identical copies in both apps, and `check-app-look.mjs` (CI lint job) fails on a difference or on any colour literal outside theme.ts. The portal's tokens are Tailwind `@theme` names by role (`text-muted`, `border-line`, `bg-brand`); its shell is a top bar and slide-over menu below `md`, a rail of labelled icons for tablets (`md` to `xl`) and a floating sidebar from `xl`. Motion: `components/ui/Motion.tsx` (apps) and the keyframes in `globals.css` (portal). Review and screenshots: `docs/ui/README.md`, round 2: `docs/ui/round-2-direction.md` |
+| Customer app's new look | `apps/customer-app/components/{brand,TabBar,StoreFront,ShopFront,Tracking,ErrandAddress,Stepper,Picture,ProductPhotos}*`, `context/{Basket,Splash}Context.tsx`, `app/product/[id].tsx`, `lib/{stores,open-product}.ts`, `constants/{pictures,fonts}.ts` | — | The K route logo, the splash that draws it (Reanimated, on the drawing thread), the green ground, awnings, the tab bar as a route. A basket is per store, in memory, emptied when the person changes. A store, the Errand Agent and the pharmacy share `ShopFront` (`ShopPage` for a form behind one); an order and an errand share `Tracking` (status, code, steps). The 14 generated pictures each have one named file: saved in `assets/images/look/` it shows with no code change (`constants/pictures.ts`, `require.context`), and until then our own drawing or an icon does. `check-app-look.mjs` refuses another name or a file over its weight. Headlines are Geist ExtraBold (`assets/fonts`, 25 KB, Latin only); all other text is the phone's own font |
 | Browser preview | `tools/web-preview`, `apps/*/metro.config.js` | 8081, 8082 | `npx expo start --web`; Metro swaps expo-secure-store and react-native-maps for stand-ins on web only. Guide: `docs/demo-guide.md` |
 
 ## Conventions
@@ -306,11 +307,19 @@ real personal data.
   an unfamiliar API.
 - **The look:** colours come from `constants/theme.ts` (apps) or the `@theme` tokens in the
   portal's `globals.css`, never a new hex or a Tailwind hue class. Black (`ink`) is the one main
-  action on a screen, brand green marks state, warm greys are surfaces. No gradients or emoji.
+  action on a screen, brand green marks state, warm greys are surfaces. No emoji.
+  The customer app's new look (the owner's five decisions, 22 December 2026; `check-app-look.mjs` holds
+  the ones it can): `deep` is the ground of the splash, the welcome screen, the top of home, the tab bar
+  and the basket bar, and on green a button is white. `live` marks three things, the route, the tab you
+  are on and your location; what sits on it is ink. `spark` (yellow) is a small mark only, the light in
+  the logo's home and the basket's count: never a field, a button or a word. The one gradient is the soft
+  light on that green ground (`components/brand/DeepGround.tsx`) and in the app icon's artwork.
   Since round 3 (19 December 2026) blur and translucency are part of the look: over a map, panels
   are `FrostPanel` (expo-blur, `color.frost` with a `frostEdge` bevel, text contrast measured at the
   worst case), and where no live map shows, `MapCanvas` draws an abstract town. Pictures of vehicles
-  are our own `VehicleArt` drawings, never photographs or traces. The destination pin is `color.pin`
+  are our own `VehicleArt` drawings, never photographs or traces, except the generated pictures the owner
+  approves for a slot in `constants/pictures.ts` (welcome, banners, tiles, vehicle types). A product never
+  gets one: it shows its store's own approved photo or "No photo yet" (`ProductPicture`). The destination pin is `color.pin`
   and nothing else; captions under addresses are `type.caps`.
   One exception, the owner's decision of 19 December 2026: a portal page may have at most one dark
   feature panel (`FeaturePanel`, plain `ink`, text `on-ink` or `on-ink-muted`, both AA), and its
@@ -324,7 +333,11 @@ real personal data.
   honours reduce motion: in the apps build it from `Rise`, `StepSwap`, `SlideUp` and `PressScale`
   (`components/ui/Motion.tsx`, which check `useReduceMotion()`), never a bare `Animated` call; in
   the portal from the `page-enter`, `sheet-enter` and `press` classes, which
-  `prefers-reduced-motion` stops. The portal is designed for a tablet either way round (768 to
+  `prefers-reduced-motion` stops. Three moments are longer (22 December 2026): the splash (up to 1.3 s, only while the app loads; it
+  hurries the moment the app is ready), a card opening into its page (400 ms, `useTravel`) and an item
+  flying to the basket (480 ms, `useFly`). `useStay` is a row that follows the scroll and stops beside a
+  floating back button; it has no time of its own. None of them holds up a tap: the count changes first and the
+  picture follows. Only transform and opacity move, on the native thread. The portal is designed for a tablet either way round (768 to
   1280 px): on a finger every control is 44 px (`pointer: coarse` in `globals.css`). Before and
   after screenshots and the review: `docs/ui/`.
 
@@ -454,6 +467,10 @@ real personal data.
 - The development stand-in names a point only within 500 m of a TEST place
   (`STANDIN_NAME_RADIUS_KM`); farther away, "Use my current location" answers an unnamed point,
   which is what an unlabelled street looks like.
+
+- `useAuth()`'s `token` is null for a moment after a cold start, while the saved sign-in is read. A screen
+  that loads at once asks without it, gets a 401, and shows "Authentication required" if that answer lands
+  last. Return early while it is null (`if (!token) return;`): a push notification opens a screen this way.
 
 ## Verification
 
@@ -595,6 +612,16 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   change, which adds these fees. Seen in a local portal
   (`docs/ui/r6/`); not on a phone. Converting a customer account into a member is not built.
 
+- The customer app's new look (22 December 2026, the owner's choice from samples,
+  `docs/ui/kasi-move/new-look/`): the K route logo and icon, a splash that draws it, and new welcome,
+  home, store and product screens with a route tab bar, a basket shared by shelf and product page, and
+  motion in booking and in ride and order tracking. "Popular now" and "You might like" carry the
+  product's first approved photo (`photoId`). The generated pictures are placeholders until the owner
+  makes them (`image-prompts.md`); food is photographed at the stores and uploaded through the portal
+  (R3). Pull to refresh is the phone's own, coloured, not the sample's drawn one. Seen in the browser
+  preview only: smoothness on a cheap phone is not judged yet. The driver app, the portal and the
+  pamphlets keep the old mark: moving them is the owner's decision.
+
 - Errands, R9 and R10 (20 December 2026, ADR 0017, the owner's decisions): an "Errand Agent" (their
   own team, joined through Members on a R300 / R100 plan) shops one list across a complex's stores,
   ticking items with the till price, asking about substitutes and photographing each till slip; the
@@ -602,12 +629,14 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   order. Deposits (50%, rounded up to R10) and the rest go straight to the agent or pharmacy, never
   us; ours is 30% of the R10 / R14 shopping fee and of the R10 service fee (R3), as `FEE_DUE`. Riders
   deliver through the ordinary flow. Unit and integration tests on a throwaway Postgres, the rehearsal
-  extended. The portal's two pages were seen in a local portal at desktop and tablet widths; the app
-  screens in no browser preview or phone yet. An errand's order is never a store's sale: `ownOrders`
+  extended. The portal's two pages were seen in a local portal at desktop and tablet widths, and the
+  customer's four errand screens, in the new look, in the browser preview (22 December 2026); the Errand
+  Agent's in the driver app in no preview, and none of them on a phone. An errand's order is never a store's sale: `ownOrders`
   (`apps/merchant-portal/src/lib/store-orders.ts`) leaves it out. Review faults fixed on 22 December 2026
   (`errand-faults.int.test.ts`): no R0 deposit, an admin's close for a stuck errand, one open errand held
   by an index, the R500 limit and payments for agents and the pharmacy, errand fees on the owner's
   dashboard, and a push at each step.
+
 - Calls, R11 (21 December 2026, the owner's decision): PLANNED, a call over data first, then a masked
   number that the platform pays for (ADR 0018, Proposed; threat model CA-1 to CA-7). Built now: the
   interim fix, no full phone number on any app screen, and the API sends one only to the two screens that

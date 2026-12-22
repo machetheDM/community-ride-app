@@ -7,6 +7,8 @@ import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, size, space, type, rands, shadow } from "@/constants/theme";
+import { useTabBarSpace } from "@/components/TabBar";
+import { headline } from "@/constants/fonts";
 import { Badge, EmptyState, PageTitle, Rise, SkeletonList } from "@/components/ui";
 
 const STATUS_TABS = [
@@ -50,6 +52,7 @@ interface Order {
 
 export default function OrdersScreen() {
   const router = useRouter();
+  const bottom = useTabBarSpace();
   const { token } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -137,7 +140,7 @@ export default function OrdersScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <PageTitle title="Orders" />
+      <PageTitle title="Orders" titleStyle={headline} />
 
       <ScrollView
         horizontal
@@ -181,7 +184,7 @@ export default function OrdersScreen() {
               action={filtered ? undefined : { title: "Browse stores", onPress: () => router.push("/(tabs)/stores" as never) }}
             />
           }
-          contentContainerStyle={{ flexGrow: 1, paddingTop: space.sm, paddingBottom: space.xxl }}
+          contentContainerStyle={{ flexGrow: 1, paddingTop: space.sm, paddingBottom: bottom }}
           showsVerticalScrollIndicator={false}
         />
       )}
