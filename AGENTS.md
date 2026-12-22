@@ -127,6 +127,13 @@ real personal data.
 - The pamphlets in this public repository never carry a real phone number or a WhatsApp QR code:
   they are placeholders, filled from the git-ignored `marketing/pamphlets/contacts.local.json` into
   the ignored `print/` (the owner's decision, 19 December 2026).
+- No app screen shows anyone's full phone number, the person's own included: the last four digits at most
+  (`maskPhone`, `apps/*/lib/phone.ts`); the owner's decision, 21 December 2026 (R11). Only the portal's
+  admin-only pages show one. The API sends the other side's number only from `GET /api/rides/:id` and
+  `GET /api/orders/:id`, while the job is active, for the call button (`{ dial: true }` in `views.ts`,
+  off by default): do not add it to a list, an accept or a status change. `phone-on-screen.test.ts`
+  reads every screen and fails the build. Do not add a voice provider before the owner accepts ADR 0018:
+  ADR 0016's exception covers sign-in codes only.
 - No screen shows a number the server did not send: the driver earnings screen once showed
   hardcoded zeros and a weekly payout, and profile menus listed items that did nothing. A feature
   that is not built is left off the screen, not mocked.
@@ -183,10 +190,10 @@ real personal data.
 |---|---|---|---|
 | API | `apps/api` | 3000 | Next.js 16 route handlers. Request hook is `src/proxy.ts` (Next 16 renamed middleware), `/api` only |
 | Public event pages | `apps/api/src/app/e` | 3000 | Server-rendered, headers in `apps/api/next.config.ts` (ADR 0005) |
-| Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions. Request hook `src/proxy.ts` sets the nonce CSP (`src/lib/csp.ts`); installable from the browser (`src/app/manifest.ts`, icons by `scripts/make-portal-icons.py`) |
+| Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions. Request hook `src/proxy.ts` sets the nonce CSP (`src/lib/csp.ts`); installable from the browser (`src/app/manifest.ts`, icons by `scripts/make-app-icons.mjs`) |
 | Customer app | `apps/customer-app` | — | Expo SDK 58, React Native 0.88, React 19.3.0 (exact). Named "Kasi Move", package `za.co.businessesblackbox.kasimove` (proposed, owner to confirm before the first Play upload) |
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK. Named "Kasi Move Driver", package `za.co.businessesblackbox.kasimove.driver` (proposed) |
-| Brand on screens | `apps/*/constants/brand.ts` | — | `BRAND`, `DRIVER_APP_NAME`, `AREA` ("Leeuwfontein & surrounds"); identical in both apps, kept so by `check-app-look.mjs`. The next township is a change to `AREA` |
+| Brand on screens | `apps/*/constants/brand.ts` | — | `BRAND`, `DRIVER_APP_NAME`, `AREA` ("Leeuwfontein & surrounds"); identical in both apps, kept so by `check-app-look.mjs`, which also holds the portal's copy (`apps/merchant-portal/src/lib/brand.ts`) to them. The next township is a change to `AREA` |
 | App artwork | `marketing/brand/kasi-move/*.svg`, `scripts/make-app-icons.mjs`, `apps/*/assets/images/` | — | Icon, adaptive and themed icon, splash, favicon, notification icon and the Play listing icon, drawn from the pamphlets' mark; the driver app has a yellow wheel badge. PNGs rendered with sharp (from Next.js) and committed. Mock-up: `docs/ui/kasi-move/` |
 | Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | CONFIGURED, never built: `development`, `preview` (APK) and `production` (AAB) profiles; no Expo project, keystore or Play account exists. A production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api`, `ride_portal` and `ride_prune` with per-table grants (`8_db_roles`, ADR 0012) |
@@ -400,6 +407,12 @@ real personal data.
   `OWED_SIGN` (`packages/db/src/trips.ts`); a new kind must be added there.
 - Prisma's `$queryRaw` cannot read a `void` column, so `SELECT ride.register_member_user(...)` goes
   through `$executeRaw`.
+- npm ignores a new `overrides` entry while `package-lock.json` still holds the old version, and drops
+  the package altogether if its lock entry is deleted (the audit gate then passes on a broken tree).
+  Resolve the override in a scratch folder, copy those lock entries in, run `npm install`, and check the
+  package is in `node_modules`. The root `package.json` overrides `mysql2` (the Prisma CLI pins a vulnerable
+  one; GHSA-f763-mv98-7rv9) and `plist` (`simple-plist` asks for ^3; GHSA-rwwr-mcmf-whxp). `npm ls` calls
+  both "invalid", which is expected; `npm ci` accepts them. Remove each once its parent asks for a fixed version.
 - The development stand-in names a point only within 500 m of a TEST place
   (`STANDIN_NAME_RADIUS_KM`); farther away, "Use my current location" answers an unnamed point,
   which is what an unlabelled street looks like.
@@ -447,8 +460,8 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0016). Threat model: 99 rows DONE, 6 OPEN, 1
-  PLANNED.
+- Decisions are in `docs/adr/` (0001 to 0018; 0017 is the errands pull request's). Threat model: 101
+  rows DONE, 5 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Nothing deployed. No GCP project. No real users or data.
@@ -516,6 +529,12 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   blur-and-focus step motion; the portal floats its page as a sheet with a title capsule, draws the
   merchant's figures (rings, hour bars) from server counts, shows orders as a board and makes the
   dark panel the overview's hero with an approved product photo. Seen in the browser previews only.
+- UI round 4 (22 December 2026, `docs/ui/round-2-direction.md` "Round 4"): the store owner's four
+  screens laid out for a desktop: a work queue with its buttons on the overview, 14 days of goods sold,
+  best sellers, a longest-waiting-first board with a store filter, a photo grid of products, and My Store
+  redrawn. "Today" is South Africa's day, not the server's (`src/lib/store-figures.ts`, tested), sales
+  are goods without the rider's delivery fee, and every store query reads through `ownOrders`
+  (`src/lib/store-orders.ts`): change what counts as a store's order there. Seen in a browser only.
 - Kasi Move apps ready to build (19 December 2026): the apps are named "Kasi Move" and "Kasi Move
   Driver" on screen and under the icon, with the area from `constants/brand.ts`; proposed package ids
   `za.co.businessesblackbox.kasimove(.driver)`, permanent once on Play and the owner's to confirm;
@@ -543,8 +562,16 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   change, which adds these fees. Seen in a local portal
   (`docs/ui/r6/`); not on a phone. Converting a customer account into a member is not built.
 
+- Calls, R11 (21 December 2026, the owner's decision): PLANNED, a call over data first, then a masked
+  number that the platform pays for (ADR 0018, Proposed; threat model CA-1 to CA-7). Built now: the
+  interim fix, no full phone number on any app screen, and the API sends one only to the two screens that
+  dial it. The dialler itself still shows the number. Not yet seen on a phone.
+
 ## Open
 
+- R11 (ADR 0018, backlog questions 26 to 30), all the owner's: the relay on GCP, the voice provider with its
+  account and money (a new exception to non-negotiable 5), who pays each leg, the limits, and how long
+  call records are kept. It needs a development build: Expo Go has no WebRTC.
 - The apps' package ids (`za.co.businessesblackbox.kasimove`, `….driver`) are proposed: the owner
   confirms them, and the Expo and Play accounts, before the first store upload. Play also needs a
   privacy policy page and account deletion, neither built (`docs/store-release.md`).

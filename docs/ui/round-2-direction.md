@@ -104,15 +104,15 @@ page gave it; check boxes get a 24 px box. On a mouse nothing changes size.
 The portal is a web app, so it is installed from the browser, not from an app store.
 
 - `apps/merchant-portal/src/app/manifest.ts` (served as `/manifest.webmanifest`, linked by Next on
-  every page): name "Community Ride store dashboard", short name "CR Dashboard", `display:
+  every page): name "Kasi Move store dashboard", short name "CR Dashboard", `display:
   standalone`, `start_url` and `id` `/dashboard`, any orientation, `theme_color` `--color-canvas`
   (matches the portal's top bar), `background_color` `--color-surface`.
-- Icons: a white "CR" lettermark on brand green, 192 and 512 px, a maskable 512 with the letters in
-  the middle 60%, and a 180 px `apple-icon.png` for iPads. Drawn by
-  `scripts/make-portal-icons.py`, so they can be redrawn rather than edited by hand.
+- Icons: the Kasi Move mark on charcoal (round 4; a "CR" lettermark before), 192 and 512 px, a
+  maskable 512 with the mark in the safe middle, and a 180 px `apple-icon.png` for iPads. Drawn by
+  `scripts/make-app-icons.mjs` from the apps' own SVGs.
 - **Android Chrome:** once the manifest is read, Chrome offers "Install app" (older versions: "Add
   to home screen") in its menu. When Chrome also hands the page its install offer
-  (`beforeinstallprompt`), the menu sheet and the wide sidebar show **"Install on this tablet"**
+  (`beforeinstallprompt`), the menu sheet and the wide sidebar show **"Install this dashboard"**
   (`components/InstallApp.tsx`); Chrome then shows its own confirmation. Where no offer comes
   (Safari, Firefox, already installed) the button is not shown and the browser's menu still works.
   On an iPad: Share, then "Add to Home Screen".
@@ -285,3 +285,48 @@ The rules never forbade them; round 3 makes them deliberate:
 - The GIFs were recorded from the browser previews with Chrome's screencast.
 
 **Not checked:** any of this on a phone or a tablet, or the blur's cost on a low-end Android phone.
+
+## Round 4: the store owner's desktop (22 December 2026)
+
+The owner asked for a better-looking vendor dashboard on a desktop. Rounds 2 and 3 were drawn for a
+tablet, and a desktop only stretched them. Seen at 1440 by 900 with 160 sample orders: about a third
+of the screen was the page's name, the overview took two screens in one column and nothing on it could
+be acted on, Products was 8,546 px tall with one product per row, and My Store had never been redrawn.
+
+### What changed
+
+- **Shell.** From `xl` the page's name is one line instead of the capsule, and the content may be
+  1,560 px wide. The sidebar carries the Kasi Move mark and name. Tablets and phones keep round 3's
+  capsule.
+- **Overview.** Four figures, then the dark panel beside a **work queue**: the longest-waiting orders
+  with their Accept, Start and Ready buttons. Then goods sold per day for 14 days beside the best
+  sellers with their photos, and orders by hour beside the store switches.
+- **Orders.** The longest wait comes first, and the wait is the figure on each card. A filter shows one
+  store. Finished orders are a table.
+- **Products.** A photo grid. Managing photos folds away under each product.
+- **My Store.** Each store has its own approved photos, today's figures and its switch.
+
+### Figures, and what they mean
+
+- **Goods sold** is the goods on delivered orders, on the day they were delivered. The old figure
+  included the delivery fee, which is the rider's.
+- **Today** starts at midnight in South Africa. It used the server's midnight, which on Cloud Run (UTC)
+  is 02:00 here (`src/lib/store-figures.ts`, tested).
+- **By this time yesterday** compares like with like: yesterday up to the same time of day.
+- **Order to ready** is the middle value of placed-to-ready over 14 days. It is a measurement, not a
+  target: the server records no promised time, so nothing is called late.
+- Waiting orders are read apart from finished ones. One list of 50 held both, so a busy day could push a
+  waiting order off the board.
+
+### Charts
+
+One component, `ColumnChart`: one brand green, a zero baseline, three quiet grid lines, the highest
+column labelled, every column's figure on hover or keyboard focus, and the same figures in a table for a
+screen reader. It replaces the lollipop bars and the rings.
+
+### How it was checked
+
+In Chrome at 1440, 768 and 390 px against a throwaway database with sample orders: no sideways overflow
+and no small controls. Accept and a store's switch were clicked and their rows read back. The store filter
+was given another merchant's store id: it showed the signed-in merchant's own stores and nothing else.
+Pictures: `round4-desktop-before-after.webp`. Not yet seen on a real tablet.

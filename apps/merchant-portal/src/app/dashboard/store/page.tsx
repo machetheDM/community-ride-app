@@ -1,84 +1,97 @@
-import { MapPin, Phone, Package, Star, CheckCircle, Clock } from "lucide-react";
+import { Clock, MapPin, Phone, Star, Store as StoreIcon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireMerchant } from "@/lib/session";
+import { ACTIVE_STATUSES, ownOrders } from "@/lib/store-orders";
+import { rand, startOfSaDay } from "@/lib/store-figures";
 import { StoreToggle } from "@/components/StoreToggle";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Badge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 export const metadata = { title: "My Store" };
 export const dynamic = "force-dynamic";
 
 export default async function StorePage() {
   const session = await requireMerchant();
+  const mine = ownOrders(session.merchantId);
 
-  const stores = await prisma.store.findMany({
-    where: { merchantId: session.merchantId },
-    orderBy: { createdAt: "asc" },
-    include: { _count: { select: { products: true, orders: true } } },
-  });
+  const [stores, active, today] = await Promise.all([
+    prisma.store.findMany({
+      where: { merchantId: session.merchantId },
+      orderBy: { createdAt: "asc" },
+      include: {
+        _count: { select: { products: { where: { isAvailable: true } } } },
+        // Up to three products with an approved photo: the store's own shop window.
+        products: {
+          where: { photos: { some: { status: "APPROVED" } } },
+          orderBy: { name: "asc" },
+          take: 3,
+          select: { id: true, name: true, photos: { where: { status: "APPROVED" }, orderBy: { position: "asc" }, take: 1, select: { id: true } } },
+        },
+      },
+    }),
+    prisma.order.groupBy({ by: ["storeId"], where: { ...mine, status: { in: [...ACTIVE_STATUSES] } }, _count: { _all: true } }),
+    prisma.order.groupBy({ by: ["storeId"], where: { ...mine, createdAt: { gte: startOfSaDay(new Date()) } }, _count: { _all: true } }),
+  ]);
+  const of = (rows: { storeId: string; _count: { _all: number } }[], id: string) => rows.find((r) => r.storeId === id)?._count._all ?? 0;
 
   return (
     <div className="px-4 py-6 sm:px-6 lg:p-8">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-ink">My Stores</h1>
-        <p className="text-muted text-sm mt-1">
-          Toggle a store open or closed to control whether customers can order.
-        </p>
-      </div>
+      <PageHeader title={stores.length === 1 ? "My store" : "My stores"} subtitle="Switch a store to Closed and customers cannot order from it until you open it again." />
 
       {stores.length === 0 ? (
-        <div className="bg-canvas border border-line rounded-xl p-12 text-center text-muted text-sm">
-          No stores registered yet.
-        </div>
+        <Card><EmptyState title="No stores yet" description="Your store appears here once it is registered." icon={<StoreIcon size={26} className="text-ink" />} /></Card>
       ) : (
-        <div className="space-y-4">
+        <div className="grid gap-4 xl:gap-5 lg:grid-cols-2">
           {stores.map((store) => (
-            <div key={store.id} className="bg-canvas border border-line rounded-xl p-5">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-lg font-bold text-ink">{store.name}</h2>
-                    {store.isApproved ? (
-                      <span className="flex items-center gap-1 text-[11px] text-ok bg-ok-soft border border-ok/25 px-2 py-0.5 rounded-md">
-                        <CheckCircle size={11} /> Approved
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-1 text-[11px] text-brand bg-brand-soft border border-brand/30 px-2 py-0.5 rounded-md">
-                        <Clock size={11} /> Pending
-                      </span>
-                    )}
+            <Card key={store.id} padding="none" className="overflow-hidden flex flex-col">
+              <div className="h-32 xl:h-40 bg-sunken flex gap-0.5">
+                {store.products.length === 0 ? (
+                  <span className="flex-1 flex flex-col items-center justify-center gap-2 text-xs text-muted"><StoreIcon size={28} strokeWidth={1.5} /> Approved product photos show here</span>
+                ) : (
+                  store.products.map((p) =>
+                    p.photos[0] ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- served by our own route, per session
+                      <img key={p.id} src={`/product-photo/${p.photos[0].id}`} alt="" className={`flex-1 min-w-0 h-full object-cover ${store.isOpen ? "" : "grayscale opacity-60"}`} />
+                    ) : null
+                  )
+                )}
+              </div>
+              <div className="p-5 xl:p-6 flex-1 flex flex-col">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <h2 className="text-xl font-semibold tracking-tight text-ink">{store.name}</h2>
+                    {store.description && <p className="text-muted text-sm mt-1">{store.description}</p>}
+                    {store.isApproved ? null : <Badge variant="warning" className="mt-2">Waiting for approval</Badge>}
                   </div>
-                  {store.description && (
-                    <p className="text-muted text-sm mt-1">{store.description}</p>
-                  )}
+                  <StoreToggle key={String(store.isOpen)} storeId={store.id} storeName={store.name} initialOpen={store.isOpen} />
                 </div>
 
-                <div className="flex flex-col items-end gap-1 shrink-0">
-                  <StoreToggle storeId={store.id} initialOpen={store.isOpen} />
-                  <span className={`text-xs font-medium ${store.isOpen ? "text-ok" : "text-muted"}`}>
-                    {store.isOpen ? "Open" : "Closed"}
-                  </span>
-                </div>
-              </div>
+                <dl className="grid grid-cols-4 gap-3 mt-5 pt-5 border-t border-line">
+                  {[
+                    { label: "Orders today", value: String(of(today, store.id)) },
+                    { label: "On the go", value: String(of(active, store.id)) },
+                    { label: "On sale", value: String(store._count.products) },
+                    { label: "Rating", value: store.rating ? store.rating.toFixed(1) : "–", star: Boolean(store.rating) },
+                  ].map((f) => (
+                    <div key={f.label} className="flex flex-col-reverse justify-end">
+                      <dt className="text-xs text-muted mt-1">{f.label}</dt>
+                      <dd className="text-2xl font-semibold leading-none text-ink flex items-center gap-1.5">
+                        {f.value}{f.star ? <Star size={15} className="fill-ink" aria-hidden /> : null}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
-                {[
-                  { icon: MapPin, label: store.address },
-                  { icon: Phone, label: store.phone },
-                  { icon: Package, label: `${store._count.products} products` },
-                  { icon: Star, label: store.rating ? store.rating.toFixed(1) : "No rating" },
-                ].map(({ icon: Icon, label }, i) => (
-                  <div key={i} className="flex items-center gap-2 text-xs text-muted bg-sunken rounded-lg px-3 py-2">
-                    <Icon size={13} className="text-muted shrink-0" />
-                    <span className="truncate">{label}</span>
-                  </div>
-                ))}
+                <ul className="mt-5 grid sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-ink-2">
+                  <li className="flex items-center gap-2 min-w-0"><MapPin size={15} className="text-muted shrink-0" aria-hidden /><span className="truncate" title={store.address}>{store.address}</span></li>
+                  <li className="flex items-center gap-2"><Clock size={15} className="text-muted shrink-0" aria-hidden />{store.openTime ? `${store.openTime} to ${store.closeTime}` : "No hours set"}</li>
+                  <li className="flex items-center gap-2"><Phone size={15} className="text-muted shrink-0" aria-hidden />{store.phone}</li>
+                  <li className="text-muted">Delivery from {rand(Number(store.deliveryFee))}, orders from {rand(Number(store.minimumOrder))}</li>
+                </ul>
               </div>
-
-              <div className="flex items-center gap-4 mt-3 text-xs text-muted">
-                <span>Delivery fee, 1 item: <span className="text-ink-2">R {Number(store.deliveryFee).toFixed(2)}</span></span>
-                <span>Min order: <span className="text-ink-2">R {Number(store.minimumOrder).toFixed(2)}</span></span>
-                {store.openTime && <span>Hours: <span className="text-ink-2">{store.openTime}–{store.closeTime}</span></span>}
-              </div>
-            </div>
+            </Card>
           ))}
         </div>
       )}

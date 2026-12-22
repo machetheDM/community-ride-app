@@ -99,6 +99,17 @@ export const rideSelect = {
 export type RideRecord = Prisma.RideGetPayload<{ select: typeof rideSelect }>;
 
 /**
+ * R11 interim (the owner's decision, 21 December 2026). The other side's phone
+ * number leaves the API only for the screen whose call button dials it, so it is
+ * off unless a route asks: lists, accepts and status changes never carry it. No
+ * screen prints it (apps/api/src/test/unit/phone-on-screen.test.ts). It goes
+ * altogether when R11's calls are built (ADR 0018).
+ */
+export interface DialOption {
+  dial?: boolean;
+}
+
+/**
  * The ride as `relation` may see it.
  *
  * During an active trip (accepted, driver arrived, in progress) the customer sees
@@ -106,11 +117,14 @@ export type RideRecord = Prisma.RideGetPayload<{ select: typeof rideSelect }>;
  * customer's first name and phone and the pickup. Before acceptance there is no
  * driver to show; after the trip neither side keeps the other's number.
  *
+ * The number itself is sent only when the caller asks for it with `dial`, which
+ * only the single-ride read does: that screen has the call button.
+ *
  * Nobody but an admin gets the driver's live coordinates, here or anywhere: the
  * operator's position is the data a person hunting operators would want (threat
  * model RD-6), and the customer app gets an arrival push instead.
  */
-export function presentRide(ride: RideRecord, relation: RideRelation) {
+export function presentRide(ride: RideRecord, relation: RideRelation, { dial = false }: DialOption = {}) {
   const active = isActiveTrip(ride.status);
   const base = {
     id: ride.id,
@@ -158,7 +172,11 @@ export function presentRide(ride: RideRecord, relation: RideRelation) {
           ? {
               id: driver.id,
               rating: driver.rating,
-              user: { name: driver.user.name, phone: driver.user.phone, avatar: driver.user.avatar },
+              user: {
+                name: driver.user.name,
+                ...(dial ? { phone: driver.user.phone } : {}),
+                avatar: driver.user.avatar,
+              },
               vehicle: driver.vehicle,
               // Where the car is, while it is coming for or carrying this customer:
               // what the tracking map is for. Not before a driver accepts, and not
@@ -189,7 +207,7 @@ export function presentRide(ride: RideRecord, relation: RideRelation) {
       ...base,
       customer: {
         name: firstName(ride.customer.name),
-        ...(active ? { phone: ride.customer.phone } : {}),
+        ...(active && dial ? { phone: ride.customer.phone } : {}),
       },
     };
   }
@@ -303,7 +321,9 @@ export const driverSelfSelect = {
   rating: true,
   totalRides: true,
   idNumberLast4: true,
-  user: { select: { name: true, phone: true, avatar: true } },
+  // No phone: the driver's own number is on their profile from the session, and
+  // no screen of this response shows or dials it (R11 interim).
+  user: { select: { name: true, avatar: true } },
   vehicle: {
     select: { type: true, make: true, model: true, year: true, color: true, licensePlate: true, isApproved: true },
   },
@@ -396,7 +416,8 @@ export type OrderRecord = Prisma.OrderGetPayload<{ select: typeof orderSelect }>
  * The order as `relation` may see it. The store and the rider see the
  * customer's first name and the delivery address, which they need to do the job.
  * The customer's phone goes to the assigned rider only while the delivery is
- * theirs and active (the rule rides already follow), and to an admin. Nobody sees
+ * theirs and active, and only on the single-order read (`dial`, as for rides), and
+ * to an admin. Nobody sees
  * the merchant id.
  *
  * Delivery (PLAN.md Phase 2):
@@ -407,7 +428,7 @@ export type OrderRecord = Prisma.OrderGetPayload<{ select: typeof orderSelect }>
  *   and the rider's position only between pickup and handover: where a rider is
  *   on their way to the store, or after the job, is not the customer's business.
  */
-export function presentOrder(order: OrderRecord, relation: OrderRelation) {
+export function presentOrder(order: OrderRecord, relation: OrderRelation, { dial = false }: DialOption = {}) {
   const delivery = order.delivery;
   const active = delivery ? isActiveDelivery(delivery.status) : false;
   const tracked = delivery ? isTrackedDelivery(delivery.status) : false;
@@ -457,7 +478,7 @@ export function presentOrder(order: OrderRecord, relation: OrderRelation) {
       ...view,
       delivery: deliveryForEveryone,
       store: { ...view.store, lat: order.store.lat, lng: order.store.lng },
-      customer: active
+      customer: active && dial
         ? { name: firstName(order.customer.name), phone: order.customer.phone }
         : { name: firstName(order.customer.name) },
     };

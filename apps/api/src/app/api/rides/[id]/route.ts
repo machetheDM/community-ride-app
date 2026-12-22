@@ -56,7 +56,8 @@ export const GET = withErrorHandler(async (req: NextRequest, ctx) => {
     if (!ride) throw new NotFoundError("Ride");
     const relation = rideRelation(viewer, ride);
     if (!relation) throw new ConcealedRecordError("Ride");
-    return ok(presentRide(ride, relation));
+    // The one ride response with the number its call button dials (R11 interim).
+    return ok(presentRide(ride, relation, { dial: true }));
   });
 });
 

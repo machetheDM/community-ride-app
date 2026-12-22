@@ -8,7 +8,7 @@ type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Pro
 
 /**
  * Holds Chrome's install offer (Android Chrome and desktop Chrome and Edge) until the person
- * asks for it, so "Install on this tablet" can sit in the menu instead of a banner over the
+ * asks for it, so "Install this dashboard" can sit in the menu instead of a banner over the
  * page. Where the browser makes no offer (Safari, Firefox, or already installed) it stays
  * null and nothing is shown; the browser's own menu ("Add to home screen") still works.
  */
@@ -44,7 +44,7 @@ export function InstallButton({ onInstall }: { onInstall: () => void }) {
       className="press w-full flex items-center gap-3 px-3 h-11 rounded-xl text-sm font-medium text-brand-strong hover:bg-brand-soft"
     >
       <Download size={16} strokeWidth={2} aria-hidden />
-      Install on this tablet
+      Install this dashboard
     </button>
   );
 }

@@ -12,7 +12,9 @@
  * no transparency (the App Store refuses one), 1024 px adaptive-icon layers for Android,
  * a 1024 px splash image that expo-splash-screen shows at `imageWidth`, a 48 px favicon
  * for the web preview and a 96 px white status-bar icon for notifications. It also writes
- * the 512 px store icon Google Play asks for in the listing (marketing/brand/kasi-move/play).
+ * the 512 px store icon Google Play asks for in the listing (marketing/brand/kasi-move/play),
+ * and the store dashboard's install icons (apps/merchant-portal: 192 and 512 px with round
+ * corners, a 512 px maskable one with the mark in the safe middle, and Apple's 180 px).
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -64,3 +66,20 @@ for (const [name, dir] of Object.entries(apps)) {
     .toFile(join(play, `${name}-icon-512.png`));
   console.log(`marketing/brand/kasi-move/play/${name}-icon-512.png  512x512`);
 }
+
+// The store dashboard, installed from the browser (src/app/manifest.ts).
+const portal = join(root, "apps", "merchant-portal");
+const tile = readFileSync(join(source, "customer", "icon.svg"));
+const render = (svg, size) => sharp(svg, { density: (72 * size) / 1024 }).resize(size, size);
+for (const size of [192, 512]) {
+  const corners = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${size * 0.22}"/></svg>`);
+  const square = await render(tile, size).png().toBuffer();
+  await sharp(square).composite([{ input: corners, blend: "dest-in" }]).png({ compressionLevel: 9 }).toFile(join(portal, "public", "icons", `icon-${size}.png`));
+}
+const foreground = await render(readFileSync(join(source, "customer", "adaptive-foreground.svg")), 512).png().toBuffer();
+await render(readFileSync(join(source, "customer", "adaptive-background.svg")), 512)
+  .composite([{ input: foreground }])
+  .flatten({ background: CHARCOAL }).removeAlpha().png({ compressionLevel: 9 })
+  .toFile(join(portal, "public", "icons", "icon-maskable-512.png"));
+await render(tile, 180).flatten({ background: CHARCOAL }).removeAlpha().png({ compressionLevel: 9 }).toFile(join(portal, "src", "app", "apple-icon.png"));
+console.log("apps/merchant-portal: icon-192, icon-512, icon-maskable-512, apple-icon");
