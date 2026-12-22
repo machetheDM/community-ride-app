@@ -10,6 +10,7 @@ import { riderAcceptRefusal } from "@/lib/policy";
 import { orderSelect, presentOrder } from "@/lib/views";
 import { ACTIVE_DELIVERY_STATUSES, DISPATCHABLE_ORDER_STATUSES } from "@/lib/delivery";
 import { sendPushToUser } from "@/lib/notifications";
+import { deliveryAlert } from "@ride/db/step-alerts";
 import { logger } from "@/lib/logger";
 import { pauseRefusal } from "@/lib/group-trips";
 
@@ -107,10 +108,11 @@ async function notifyCustomer(orderId: string): Promise<void> {
       select: { errandId: true, customer: { select: { pushToken: true } } },
     });
     if (!order) return;
+    const said = deliveryAlert("ASSIGNED");
     await sendPushToUser(
       order.customer.pushToken,
-      "A rider is on the way 🛵",
-      order.errandId ? "A rider has taken your delivery and is on the way to collect it." : "A rider has taken your delivery and is heading to the store.",
+      said.title,
+      said.body,
       order.errandId ? { errandId: order.errandId, screen: "errand" } : { orderId, screen: "orders" }
     );
   } catch (error) {

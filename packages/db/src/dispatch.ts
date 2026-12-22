@@ -21,7 +21,7 @@ export function deliveryJobPush(job: { storeName: string; deliveryFee: Prisma.De
   body: string;
 } {
   return {
-    title: "New delivery near you 🛵",
+    title: "New delivery near you",
     body: `${job.storeName} · R${Number(job.deliveryFee).toFixed(2)}`,
   };
 }

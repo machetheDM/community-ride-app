@@ -202,7 +202,7 @@ async function notifyAvailableDrivers(
     const area = coarseArea(pickupAddress);
     await sendPushToMany(
       drivers.map((d) => d.user.pushToken),
-      "New ride request 🚗",
+      "New ride request",
       `${area ? `Pickup in ${area}` : "Pickup nearby"} · ${distanceKm.toFixed(1)} km trip · ${
         passengers > 1 ? `${passengers} people · ` : ""
       }R${fare.toFixed(2)}`,

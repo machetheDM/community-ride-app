@@ -192,8 +192,16 @@ without Google credentials logs one line and lets Expo carry every push.
 Nothing in the transport throws. A push is a courtesy on top of an operation that already
 succeeded; a ride is still accepted whether or not the notification lands.
 
-**Triggers:** driver assigned · driver arriving (ETA threshold) · trip started · new ride request →
-drivers · order picked up · order delivered.
+**Triggers** (the words are in `packages/db/src/step-alerts.ts`; no push has reached a real phone yet):
+
+| Who | Is told when |
+|---|---|
+| Passenger | a driver accepts, is almost there, has arrived; the trip starts, ends or is cancelled |
+| Driver | a ride is requested; the ride they accepted is cancelled |
+| Customer of a store | the store accepts, prepares, has it ready or cancels; a rider takes it, reaches the store, collects it, sets off, is near the door, delivers it or cannot |
+| Scooter rider | a job is near them; the order they took is ready, or is cancelled |
+| Event passenger | an operator counters; the trip is booked, or over; the event is cancelled |
+| Event operator | their counter is taken or refused; a passenger leaves a booked trip; the event is cancelled |
 
 ### BigQuery analytics
 

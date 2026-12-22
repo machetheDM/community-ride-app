@@ -6,7 +6,7 @@ import { auditRefusals, requireViewer } from "@/lib/actor";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { ConcealedRecordError, ConflictError, NotFoundError } from "@/lib/errors";
-import { operatorOf } from "@/lib/group-trips";
+import { notifyPassengers, operatorOf } from "@/lib/group-trips";
 
 /**
  * The operator finishes a group trip, after it has left.
@@ -62,5 +62,6 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
     });
   });
 
+  void notifyPassengers(id, "COMPLETED"); // logged inside; a push never undoes a completed trip
   return ok(result);
 });

@@ -11,6 +11,7 @@ import {
   lapseCounterIfExpired,
   lockPool,
   myRequestSelect,
+  notifyOperator,
   notifyPassengers,
   presentMyRequest,
   settleCounter,
@@ -80,6 +81,7 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
           lapsed: false as const,
           tripId: trip.id,
           booked: settled === "BOOKED",
+          refused: settled === "CLOSED",
           request: await tx.tripRequest.findUniqueOrThrow({ where: { id }, select: myRequestSelect }),
         };
       });
@@ -90,6 +92,11 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
   if (outcome.booked) {
     notifyPassengers(outcome.tripId).catch(() => {
       /* logged inside; a push never undoes a booking */
+    });
+  }
+  if (outcome.booked || outcome.refused) {
+    notifyOperator(outcome.tripId, outcome.booked ? "COUNTER_TAKEN" : "COUNTER_REFUSED").catch(() => {
+      /* logged inside */
     });
   }
   return ok(presentMyRequest(outcome.request));

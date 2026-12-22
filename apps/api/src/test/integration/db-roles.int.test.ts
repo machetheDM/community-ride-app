@@ -3,11 +3,12 @@ import { afterAll, describe, expect, it } from "@jest/globals";
 import { Client } from "pg";
 import { createPrismaClient } from "@ride/db";
 import { approveEventPost } from "@ride/db/event-posts";
+import { cancelOrder } from "@ride/db/order-moves";
 import { PRUNE_AUDIT_ACTION, pruneExpired } from "@ride/db/prune";
 import { signOutEverywhere } from "@ride/db/refresh";
 import { prisma as apiPrisma } from "@/lib/prisma";
 import { grantRoleMembers, parseRoleMembers } from "../../../../../packages/db/scripts/migrate-job";
-import { createEvent, createUser, prisma } from "./helpers";
+import { createEvent, createOrder, createRider, createStore, createUser, prisma } from "./helpers";
 import { throwawayDatabaseUrl } from "./guard";
 
 /**
@@ -106,6 +107,35 @@ describe("what the portal's role may not do", () => {
     expect(await asRole("ride_portal", `UPDATE ride."User" SET "tokenVersion" = "tokenVersion" + 1, "updatedAt" = now()`)).toEqual({
       ok: true,
     });
+  });
+});
+
+describe("cancelling an order as the portal's role (migration 9l)", () => {
+  it("cannot write stock or a delivery itself, but the cancel returns one and ends the other", async () => {
+    expect(await asRole("ride_portal", `UPDATE ride."Product" SET stock = 99`)).toMatchObject({ ok: false, code: DENIED });
+    expect(await asRole("ride_portal", `UPDATE ride."Delivery" SET status = 'FAILED'`)).toMatchObject({ ok: false, code: DENIED });
+
+    const customer = await createUser();
+    const rider = await createRider();
+    const { storeId } = await createStore();
+    const order = await createOrder(customer.userId, storeId, { status: "PREPARING", riderId: rider.riderId });
+    const item = await prisma.orderItem.findFirstOrThrow({ where: { orderId: order.id } });
+    await prisma.product.update({ where: { id: item.productId }, data: { stock: 2 } });
+
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe("SET LOCAL ROLE ride_portal");
+      expect(await cancelOrder(tx, { id: order.id, from: "PREPARING", by: "MERCHANT" })).toBe(true);
+    });
+
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: item.productId } })).stock).toBe(3);
+    const after = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, include: { delivery: true } });
+    expect(after).toMatchObject({ status: "CANCELLED", cancelledBy: "MERCHANT", delivery: { status: "FAILED" } });
+  });
+
+  it("is not for the other roles", async () => {
+    for (const role of ["ride_prune", "ride_remind"]) {
+      expect(await asRole(role, `SELECT ride.cancel_order('x', 'PENDING', 'ADMIN', NULL)`)).toMatchObject({ ok: false, code: DENIED });
+    }
   });
 });
 

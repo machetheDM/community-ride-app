@@ -160,3 +160,14 @@ address into Postgres, so they hold across instances (`RateCounter`, migration
 `db-roles.int.test.ts` checks both: the prune cannot read a key or change a count, the portal
 cannot read the table, the API cannot delete from it, and the list of `DELETE` holders is exact.
 
+## Addendum, 22 December 2026: cancelling an order
+
+A cancelled order must return its stock and end its delivery, or the rider who took it can take no
+other job. `ride_portal` can write neither `Product` nor `Delivery`, and it stays that way. Instead,
+migration `9l_cancel_order` adds `ride.cancel_order`, a `SECURITY DEFINER` function that does the
+three writes together, only from the status the caller read, and refuses an errand's order. `EXECUTE`
+goes to `ride_api` and `ride_portal` and to nobody else. It does not decide who may cancel: that stays
+in `packages/db/src/lifecycle.ts`, so a caller must check it first, and both do.
+
+`db-roles.int.test.ts` runs the cancel as `ride_portal`, and checks that the role still cannot write
+either table and that the other roles cannot call the function.

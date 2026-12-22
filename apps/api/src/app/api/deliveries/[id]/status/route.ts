@@ -19,6 +19,7 @@ import { isAssignedRider, type Viewer } from "@/lib/policy";
 import { checkHandoverCode, HANDOVER_MAX_ATTEMPTS } from "@/lib/delivery";
 import { deliverySelect } from "@/lib/views";
 import { sendPushToUser } from "@/lib/notifications";
+import { deliveryAlert } from "@ride/db/step-alerts";
 import { emitOrderEvent } from "@/lib/analytics";
 import { alertErrand } from "@/lib/errand-alerts";
 import { logger } from "@/lib/logger";
@@ -49,25 +50,6 @@ import { logger } from "@/lib/logger";
  * outside the move's transaction, so failing the move cannot roll the count
  * back; at the limit the delivery can only be closed by support.
  */
-
-const DELIVERY_MESSAGES: Record<string, { title: string; body: string }> = {
-  PICKED_UP: {
-    title: "Order picked up 🛵",
-    body: "Your rider has collected your order and is on the way.",
-  },
-  EN_ROUTE: {
-    title: "Rider en route 📍",
-    body: "Your order is close — please be ready to receive it.",
-  },
-  DELIVERED: {
-    title: "Delivered 🎉",
-    body: "Your order has been delivered. Enjoy!",
-  },
-  FAILED: {
-    title: "Delivery problem",
-    body: "We could not complete your delivery. Support will be in touch.",
-  },
-};
 
 const VERB: Record<DeliveryStatus, string> = {
   PENDING: "delivery.status",
@@ -312,8 +294,8 @@ async function afterTransition(orderId: string, status: DeliveryStatus, riderId:
       emitOrderEvent({ ...order, storeName: order.store.name, itemCount: order._count.items, riderId });
     }
 
-    const msg = DELIVERY_MESSAGES[status];
-    if (msg) {
+    if (status !== "PENDING") {
+      const msg = deliveryAlert(status);
       await sendPushToUser(order.customer.pushToken, msg.title, msg.body, order.errandId ? { errandId: order.errandId, screen: "errand" } : { orderId, screen: "orders" });
     }
   } catch (error) {

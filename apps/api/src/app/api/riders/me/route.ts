@@ -7,6 +7,7 @@ import { withErrorHandler } from "@/lib/handler";
 import { AuthorizationError, NotFoundError } from "@/lib/errors";
 import { goOnlineRefusal } from "@/lib/policy";
 import { joiningFeeRefusal } from "@/lib/membership";
+import { maybeNotifyRiderNear } from "@/lib/rider-near";
 import { riderSelfSelect } from "@/lib/views";
 
 /**
@@ -74,6 +75,13 @@ export const PATCH = withErrorHandler(async (req: NextRequest) => {
       },
       select: riderSelfSelect,
     });
+
+    // Fire-and-forget: the position is what was asked for, and must not wait on a push.
+    if (stored) {
+      maybeNotifyRiderNear(current.id, stored).catch(() => {
+        /* logs its own failures */
+      });
+    }
 
     return ok(rider);
   });

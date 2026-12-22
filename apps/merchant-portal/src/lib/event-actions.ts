@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { recordAuditStrict } from "@ride/db";
+import { alertEventCancelled, eventGoers } from "@ride/db/event-alerts";
 import { sanitizePoster } from "@ride/db/poster";
 import { prisma } from "./prisma";
 import { sessionFor } from "./session";
 import { requestIp } from "./audit";
+import { sendPushToMany, sendPushToUser } from "./notifications";
 import { parseEventForm, parsePickupPointForm, parseSpendForm, parseVenueForm } from "./event-forms";
 
 /**
@@ -217,6 +219,7 @@ export async function setEventStatus(eventId: unknown, status: unknown): Promise
   const ip = await requestIp();
   const now = new Date();
   const changed = await prisma.$transaction(async (tx) => {
+    const goers = status === "CANCELLED" ? await eventGoers(tx, eventId) : null;
     const { count } = await tx.event.updateMany({
       where: { id: eventId, status: event.status },
       data: { status, ...(status === "PUBLISHED" ? { publishedAt: now } : {}) },
@@ -242,9 +245,14 @@ export async function setEventStatus(eventId: unknown, status: unknown): Promise
       ip,
       detail: { channel: "portal", from: event.status, to: status },
     });
-    return true;
+    return { goers };
   });
   if (!changed) return { error: "This event changed while you were looking at it. Refresh and try again." };
+  if (changed.goers) {
+    await alertEventCancelled({ toUser: sendPushToUser, toMany: sendPushToMany }, changed.goers, (error) =>
+      console.warn("[portal] event alert failed", { eventId, error })
+    );
+  }
 
   revalidatePath("/dashboard/events");
   revalidatePath(`/dashboard/events/${eventId}`);

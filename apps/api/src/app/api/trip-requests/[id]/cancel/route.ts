@@ -11,6 +11,8 @@ import {
   closeIfEmpty,
   lockPool,
   myRequestSelect,
+  notifyOperator,
+  notifyPassengers,
   presentMyRequest,
   settleCounter,
 } from "@/lib/group-trips";
@@ -68,9 +70,23 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
         entityId: id,
         detail: { from: current.status, groupTripId: current.groupTripId, trip },
       });
-      return tx.tripRequest.findUniqueOrThrow({ where: { id }, select: myRequestSelect });
+      return {
+        request: await tx.tripRequest.findUniqueOrThrow({ where: { id }, select: myRequestSelect }),
+        tripId: current.groupTripId,
+        was: current.groupTrip?.status,
+        settled: trip,
+      };
     });
   });
 
-  return ok(presentMyRequest(result));
+  // Whoever is still on the trip hears what this changed. Logged inside; never undoes the cancel.
+  if (result.tripId) {
+    const { tripId, was, settled } = result;
+    if (was === "BOOKED") void notifyOperator(tripId, "SEATS_CHANGED");
+    else if (was === "COUNTERED" && settled === "BOOKED") {
+      void notifyPassengers(tripId);
+      void notifyOperator(tripId, "COUNTER_TAKEN");
+    } else if (was === "COUNTERED" && settled === "CLOSED") void notifyOperator(tripId, "COUNTER_REFUSED");
+  }
+  return ok(presentMyRequest(result.request));
 });

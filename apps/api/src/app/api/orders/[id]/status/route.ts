@@ -9,17 +9,10 @@ import { withErrorHandler } from "@/lib/handler";
 import { AuthorizationError, ConcealedRecordError, ConflictError, NotFoundError } from "@/lib/errors";
 import { orderRelation, type OrderRelation, type Viewer } from "@/lib/policy";
 import { orderSelect, presentOrder, type OrderRecord } from "@/lib/views";
-import { deliveryJobPush, pushTokensOfRidersNear } from "@ride/db/dispatch";
+import { alertOrderStep, cancelOrder } from "@ride/db/order-moves";
 import { sendPushToMany, sendPushToUser } from "@/lib/notifications";
 import { emitOrderEvent } from "@/lib/analytics";
 import { logger } from "@/lib/logger";
-
-const STATUS_MESSAGES: Record<string, { title: string; body: string }> = {
-  CONFIRMED:        { title: "Order Confirmed ✅", body: "Your order has been confirmed by the store." },
-  PREPARING:        { title: "Being Prepared 👨‍🍳", body: "The store is preparing your order." },
-  READY_FOR_PICKUP: { title: "Ready for Pickup 📦", body: "Your order is ready and waiting for a rider." },
-  CANCELLED:        { title: "Order Cancelled", body: "Your order has been cancelled." },
-};
 
 /** Audit verb for each target status, used before the move is known to be valid. */
 const VERB: Record<OrderStatus, string> = {
@@ -107,36 +100,29 @@ async function transition(
 
   const now = new Date();
   const order = await prisma.$transaction(async (tx) => {
-    const written = await tx.order.updateMany({
-      where: {
-        id,
-        status: current.status,
-        // Restated in the write so the decision and the change rest on the
-        // same facts: the store a merchant owns, the customer's own order.
-        ...(actor === "MERCHANT" ? { storeId: current.storeId } : {}),
-        ...(actor === "CUSTOMER" ? { customerId: viewer.userId } : {}),
-      },
-      data: {
-        status: to,
-        ...(to === "CONFIRMED" ? { confirmedAt: now } : {}),
-        ...(to === "PREPARING" ? { preparedAt: now } : {}),
-        ...(to === "READY_FOR_PICKUP" ? { readyAt: now } : {}),
-        ...(to === "CANCELLED" ? { cancelledAt: now, cancelledBy: actor, cancelReason: cancelReason ?? null } : {}),
-      },
-    });
-    if (written.count !== 1) throw new ConflictError("This order changed while you were updating it; reload it");
-
-    // A cancelled order gives back the stock it took when it was placed.
-    // Products that do not track stock (null) are left alone.
-    if (to === "CANCELLED") {
-      const items = await tx.orderItem.findMany({ where: { orderId: id }, select: { productId: true, quantity: true } });
-      for (const item of items) {
-        await tx.product.updateMany({
-          where: { id: item.productId, stock: { not: null } },
-          data: { stock: { increment: item.quantity } },
-        });
-      }
-    }
+    // A cancel returns the stock and frees the rider with it, in one function the portal uses too.
+    const written =
+      to === "CANCELLED"
+        ? await cancelOrder(tx, { id, from: current.status, by: actor === "DELIVERY" ? "ADMIN" : actor, reason: cancelReason })
+        : (
+            await tx.order.updateMany({
+              where: {
+                id,
+                status: current.status,
+                // Restated in the write so the decision and the change rest on the
+                // same facts: the store a merchant owns, the customer's own order.
+                ...(actor === "MERCHANT" ? { storeId: current.storeId } : {}),
+                ...(actor === "CUSTOMER" ? { customerId: viewer.userId } : {}),
+              },
+              data: {
+                status: to,
+                ...(to === "CONFIRMED" ? { confirmedAt: now } : {}),
+                ...(to === "PREPARING" ? { preparedAt: now } : {}),
+                ...(to === "READY_FOR_PICKUP" ? { readyAt: now } : {}),
+              },
+            })
+          ).count === 1;
+    if (!written) throw new ConflictError("This order changed while you were updating it; reload it");
 
     await recordAuditStrict(tx, {
       actorUserId: viewer.userId,
@@ -165,25 +151,9 @@ async function afterTransition(order: OrderRecord, actor: OrderActor): Promise<v
       });
     }
 
-    const msg = STATUS_MESSAGES[order.status];
-    if (msg && actor !== "CUSTOMER") {
-      const customer = await prisma.user.findUnique({ where: { id: order.customerId }, select: { pushToken: true } });
-      await sendPushToUser(customer?.pushToken, msg.title, msg.body, { orderId: order.id, screen: "orders" });
-    }
-
-    // The store has said yes: the job is now on the riders' list, so tell the
-    // nearby ones who could take it (threat model DL-7). Store and fee only.
-    if (order.status === "CONFIRMED" && order.delivery?.status === "PENDING") {
-      const tokens = await pushTokensOfRidersNear(
-        prisma,
-        { lat: order.store.lat, lng: order.store.lng },
-        { excludeUserId: order.customerId }
-      );
-      if (tokens.length > 0) {
-        const job = deliveryJobPush({ storeName: order.store.name, deliveryFee: order.deliveryFee });
-        await sendPushToMany(tokens, job.title, job.body, { deliveryId: order.delivery.id, screen: "deliveries" });
-      }
-    }
+    await alertOrderStep(prisma, { toUser: sendPushToUser, toMany: sendPushToMany }, order.id, order.status, actor, (error) =>
+      logger.warn("[orders] alert failed", { orderId: order.id, error })
+    );
   } catch (error) {
     logger.warn("[orders] post-transition notification failed", {
       orderId: order.id,
