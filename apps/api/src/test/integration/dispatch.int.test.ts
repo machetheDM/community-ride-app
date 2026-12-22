@@ -3,7 +3,7 @@ import { GET as listAvailable } from "@/app/api/deliveries/available/route";
 import { POST as acceptDelivery } from "@/app/api/deliveries/[id]/accept/route";
 import { PATCH as moveDelivery } from "@/app/api/deliveries/[id]/status/route";
 import { GET as getOrder } from "@/app/api/orders/[id]/route";
-import { POST as placeOrder } from "@/app/api/orders/route";
+import { GET as listOrders, POST as placeOrder } from "@/app/api/orders/route";
 import { GET as getRiderMe, PATCH as patchRiderMe } from "@/app/api/riders/me/route";
 import { PATCH as confirmOrder } from "@/app/api/orders/[id]/status/route";
 import { sentPushes } from "./fakes/notifications";
@@ -137,7 +137,9 @@ describe("taking a delivery", () => {
 
     expect(res.status).toBe(200);
     const order = data(res);
-    expect(order.customer).toEqual({ name: "Test", phone: customer.phone });
+    // The number comes with GET /api/orders/{id}, whose screen has the call button (R11 interim).
+    expect(order.customer).toEqual({ name: "Test" });
+    expect(res.text).not.toContain(customer.phone);
     expect(order.deliveryAddress).toBe("12 Test Street, Testville, Fakecity");
     expect(JSON.stringify(order)).not.toContain(TEST_HANDOVER_CODE);
   });
@@ -274,8 +276,12 @@ describe("what each party sees of a delivery", () => {
   it("stops showing the rider the customer's phone once the job is over", async () => {
     const rider = await createRider();
     const { customer, orderId, deliveryId } = await waitingDelivery("READY_FOR_PICKUP");
-    await accept(deliveryId, rider);
+    // Only the order's own screen, which has the call button, gets the number (R11 interim).
+    expect((await accept(deliveryId, rider)).text).not.toContain(customer.phone);
     expect((await viewOrder(orderId, rider)).text).toContain(customer.phone);
+    const list = await call(listOrders, request("GET", "/api/orders", { user: rider }));
+    expect(list.text).toContain(orderId);
+    expect(list.text).not.toContain(customer.phone);
 
     await move(deliveryId, rider, { status: "PICKED_UP" });
     await move(deliveryId, rider, { status: "EN_ROUTE" });

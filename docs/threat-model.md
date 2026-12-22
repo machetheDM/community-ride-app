@@ -2,9 +2,9 @@
 
 **Date:** 4 November 2026 · **Commit audited:** `4fe55a7` (`main`) · **Owner:** the repository owner (`machetheDM`)
 
-**Status, updated 22 December 2026 for the shopper and pharmacy errands (ER-1 to ER-14, backlog R9 and R10, ADR 0017: done in code); before that, 19 December 2026 for the SMS gateway (AU-9, gaps item 23: done in code) and the owner's console (OC-1 to OC-5, backlog R6, ADR 0015); before that, 18 December 2026 for product photos (UP-1 to UP-6, backlog R3); before that, 9 December 2026 for the portal's CSP nonces (IN-11), one database identity per workload (IN-4), keyless FCM (PU-2), trip reports (PL-4), mobile token refresh (AU-4), the Facebook post draft (4.7) and Phase 5 (written, not applied):**
-114 rows DONE, 5 OPEN (RD-13 reduced but not closed; AI-5, AI-6,
-AI-8 and SC-5), 1 PLANNED (PL-10). Row AU-9, SMS pumping across many numbers, was added on 19 December 2026
+**Status, updated 22 December 2026 for the shopper and pharmacy errands (ER-1 to ER-14, backlog R9 and R10, ADR 0017: done in code) and, 21 December 2026, for calls and phone numbers on screen (CA-1 to CA-7, backlog R11, ADR 0018); before that, 19 December 2026 for the SMS gateway (AU-9, gaps item 23: done in code) and the owner's console (OC-1 to OC-5, backlog R6, ADR 0015); before that, 18 December 2026 for product photos (UP-1 to UP-6, backlog R3); before that, 9 December 2026 for the portal's CSP nonces (IN-11), one database identity per workload (IN-4), keyless FCM (PU-2), trip reports (PL-4), mobile token refresh (AU-4), the Facebook post draft (4.7) and Phase 5 (written, not applied):**
+115 rows DONE, 5 OPEN (RD-13 reduced but not closed; AI-5, AI-6,
+AI-8 and SC-5), 7 PLANNED (PL-10, and CA-2 to CA-7 for calls that are not built). Row AU-9, SMS pumping across many numbers, was added on 19 December 2026
 with ADR 0016. Rows MK-1 to MK-4 were added on 18 December 2026 for reminders and
 suggestions (backlog R5), and SC-1 to SC-5 the same day for the support chat (ADR 0013). Rows IN-14 and IN-15 were added for Phase 5; GT-1, GT-2 and
 EV-1 for Phase 3. Each DONE
@@ -380,6 +380,22 @@ delivery flow (ADR 0017). Built and tested locally; nothing is deployed, no real
 | ER-11 | Pharmacy | E, R | **An order is dispatched without the pharmacist's approval**, or with a medicine the cautious defaults exclude, and nobody can say who allowed it | API5 | `quotePharmacyErrand`, `requireCall`, `recordCall` | Approval is the pharmacist's step in the portal, refused unless they confirm the exclusions (no controlled or cold-chain medicine), the script is checked and any call they asked for is recorded; one `errand.pharmacy.approve` audit row per approval names the approver. Only an approved, paid order can be sealed. PENDING the pharmacist's confirmation of the law | DONE (this branch): `errands.int.test.ts` "is approved only by the pharmacist applying the exclusions, after any call they asked for, audited" |
 | ER-8 | Handover | S | **Sealed medicine is handed to the wrong person** | API6 | Delivery handover code | The pharmacy's delivery is an ordinary `Delivery` with a handover code shown only to the customer (OD-4); the pharmacy marks it sealed before a rider can accept it. Cold-chain items are refused by the pharmacy (`COLD_CHAIN` decline) | DONE (this branch): `errands.int.test.ts` "goes to the pharmacist" (delivered with the customer's code), "can be declined for a cold-chain item" |
 
+## 6d. Calls between an operator and a customer (added 21 December 2026)
+
+Today a call button opens the phone's dialler with the other person's number. Backlog R11 replaces that
+with a call over data, then a masked number (ADR 0018, Proposed). Only CA-1 is built; CA-2 to CA-7 must
+each be mitigated and tested before R11 is switched on.
+
+| ID | Flow | STRIDE | Threat | API | Evidence | Mitigation | State |
+|---|---|---|---|---|---|---|---|
+| CA-1 | Rides, delivery | I | **A phone number is read off a screen**, by someone looking over a shoulder or from a screenshot, or collected from a list of jobs | API3 | `apps/driver-app/app/ride/[id].tsx` printed the customer's number; the ride and order lists carried it | Screens show the last four digits at most (`maskPhone`); only the single ride and order reads send a number, only while the job is active (`DialOption`, `apps/api/src/lib/views.ts`). Full numbers stay on the portal's admin-only, audited pages; the pharmacist's Call button fetches one on the press, while the call they asked for is waiting, and prints none (ER-14) | DONE (this branch): `phone-on-screen.test.ts` reads every screen; `drivers.int.test.ts` and `dispatch.int.test.ts` check the lists. Residual: the dialler and call log still show the number, and the other person sees the caller's, until R11 is built |
+| CA-2 | Calls | S, I | **Someone calls a person they have no job with**, or keeps calling after the trip ends | API1 | ADR 0018 | Every attempt checks the active job and the caller's place in it, in the database; dial-in from a number with no active job is refused | PLANNED (R11) |
+| CA-3 | Calls | D | **Masked calls run up our bill**: long calls, repeated calls, many accounts, or calls to premium or foreign numbers | API4 | ADR 0018 | Minutes a call and a job, a platform-wide daily ceiling taken by one conditional update, South African mobiles only, a spending limit at the provider | PLANNED (R11) |
+| CA-4 | Calls | D | **Ringing is used to harass** a customer or a driver, or to distract someone who is driving | API6 | ADR 0018 | At most 10 attempts a job; Decline ends it with no fallback; trip reports (PL-4) stay the route for abuse | PLANNED (R11) |
+| CA-5 | Calls | S, T | **A forged provider callback** asks our server whom to connect, and so learns a real number or joins a stranger to a call | API2 | ADR 0018 | The provider's signature is checked on every callback, an old or repeated one is refused, and the answer goes only to the provider | PLANNED (R11) |
+| CA-6 | Calls | I | **The call leaks what the number no longer does**: the other phone's internet address, a recording, or call records kept too long at the provider | API3 | ADR 0018 | Relay-only connections; no recording, here or at the provider; our record holds no number and no sound and is pruned; the provider's retention is in its contract (POPIA s21, s72) | PLANNED (R11) |
+| CA-7 | Calls | E, D | **Our relay is used by strangers** to carry their traffic, or to reach our private network | API2, API4 | ADR 0018 | Relay passwords issued per call that last minutes; the relay refuses private addresses and has no route to the database; a bandwidth limit per call | PLANNED (R11) |
+
 ## 7. Residual risks and what is out of scope
 
 | Item | Decision | Reason |
@@ -409,6 +425,10 @@ delivery flow (ADR 0017). Built and tested locally; nothing is deployed, no real
 - **Location.** An operator's live position is used for matching and for their active trip only.
   It is not kept as a trail, and it is never listed publicly (RD-6). Customers' coordinates are to
   be coarsened before analytics (AN-2).
+- **Phone numbers and calls (R11, ADR 0018).** During an active job each side's app receives the other's
+  number to dial, and no screen prints it. When masked calls are built, the provider becomes an operator
+  that holds both numbers (s21, and s72 if abroad); calls are never recorded; how long our call records are
+  kept is the owner's decision (s14, proposed 90 days).
 - **Direct marketing (s69).** Event promotion by SMS, WhatsApp or push needs opt-in consent, with a
   narrow exception for existing customers, who must be offered an opt-out in every message.
   Consent to trip messages and consent to marketing are stored separately (6.1). No Meta pixel or

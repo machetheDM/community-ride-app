@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
+import { maskPhone } from "@/lib/phone";
 import { color, radius, shadow, space, type, rands } from "@/constants/theme";
 import { Alert, Badge, BottomBar, Button, Card, EmptyState, FrostPanel, IconButton, KeyValue, MapCanvas, PulseDot, Rise, RouteCard, Skeleton, SlideUp } from "@/components/ui";
 // Maps the current status to the next action a driver can take.
@@ -241,7 +242,7 @@ export default function DriverRideScreen() {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={type.heading}>{ride.customer.name}</Text>
-              {ride.customer.phone ? <Text style={type.caption}>{ride.customer.phone}</Text> : null}
+              {ride.customer.phone ? <Text style={type.caption}>{maskPhone(ride.customer.phone)}</Text> : null}
             </View>
             {ride.customer.phone ? (
               // Grey, not ink: the ink button in the bottom bar is the screen's one main action.

@@ -20,6 +20,7 @@ export const GET = withErrorHandler(async (req: NextRequest, ctx) => {
     if (!order) throw new NotFoundError("Order");
     const relation = orderRelation(viewer, order);
     if (!relation) throw new ConcealedRecordError("Order");
-    return ok(presentOrder(order, relation));
+    // The one order response with the number the rider's call button dials (R11 interim).
+    return ok(presentOrder(order, relation, { dial: true }));
   });
 });
