@@ -8,7 +8,7 @@ them: `docs/store-release.md`.
 |---|---|---|
 | `launcher.png` | Both apps' adaptive icons under three launcher masks, the Android 13 themed icons, the full icon and both splash screens | `launcher.html`, a mock-up built from the committed PNGs, screenshotted with headless Chrome. Not a phone: no build has run |
 | `customer-sign-in.png`, `customer-home.png` | The customer app's sign-in ("Kasi Move · Leeuwfontein & surrounds") and home ("Kasi Move") | The browser preview (`npx expo start --web`) at a 390 × 844 phone size, against a local API and a throwaway Postgres seeded with the demo, 19 December 2026, after UI round 3 |
-| `new-look/after-shop.png`, `new-look/after-move.png` | The new look: welcome, home, stores, a store, a product and checkout; the splash, booking, a ride and an order. `customer-sign-in.png` and `customer-home.png` above are the screens before it | The browser preview, 22 December 2026, demo data on a throwaway Postgres |
+| `new-look/after-shop.png`, `new-look/after-move.png` | The new look: welcome, home, stores, a store, a product and checkout; the splash, booking, a ride and an order. `new-look/before.png` is the same sign-in, home, stores and store on `main` the same day | The browser preview, 22 December 2026, demo data on a throwaway Postgres |
 | `driver-sign-in.png`, `driver-home.png` | The driver app's sign-in ("Kasi Move Driver · Leeuwfontein & surrounds") and home (a greeting and the vehicle; it never showed the brand) | The same |
 | `driver-profile.png` | "what you owe Kasi Move" and the footer with the area | The same |
 
