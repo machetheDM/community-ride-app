@@ -13,7 +13,7 @@ export default async function LoginPage() {
     <div className="min-h-screen flex items-center justify-center p-6">
       <div className="w-full max-w-sm">
         <div className="mb-8">
-          <p className="text-xs font-bold uppercase tracking-wider text-brand">Community Ride</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-brand">Kasi Move</p>
           <h1 className="text-[28px] leading-tight font-bold tracking-tight text-ink mt-2">Sign in to the portal</h1>
           <p className="text-muted text-sm mt-2">For stores and admins. We send a code to your mobile number.</p>
         </div>
