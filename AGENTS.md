@@ -370,6 +370,9 @@ real personal data.
   the same change, or every pull request waits for a check that never reports. Since 19 December
   2026 CI's lint job fails on it (`scripts/check-required-checks.mjs`, against the recorded
   protection); refresh `docs/security/branch-protection.json` in the same change.
+- Green checks go stale: `main` does not require a branch to be up to date, so two pull requests that
+  each pass can break `main` together (22 December 2026: #72's phone-number test and #75's store page).
+  When `main` has moved since a pull request's checks ran, `gh pr update-branch` it and wait for them again.
 - PowerShell 5.1 appends a newline to text piped into a native command, so
   `"x" | gcloud secrets versions add` stores `x` plus a newline. `docs/deploy.md` writes the value
   to a temporary file without one.
@@ -444,6 +447,10 @@ real personal data.
   package is in `node_modules`. The root `package.json` overrides `mysql2` (the Prisma CLI pins a vulnerable
   one; GHSA-f763-mv98-7rv9) and `plist` (`simple-plist` asks for ^3; GHSA-rwwr-mcmf-whxp). `npm ls` calls
   both "invalid", which is expected; `npm ci` accepts them. Remove each once its parent asks for a fixed version.
+- `npm audit --json` prints a JSON error object, not a report, when it cannot reach the registry, and exits 1
+  as it does for a finding. Until 22 December 2026 `scripts/audit-gate.mjs` read that as "nothing found",
+  passed, and called the accepted exceptions stale. It now judges only a complete report and fails otherwise.
+  A gate that reads a tool's output checks that the tool ran before it checks what the tool found (DSO-2).
 - The development stand-in names a point only within 500 m of a TEST place
   (`STANDIN_NAME_RADIUS_KM`); farther away, "Use my current location" answers an unnamed point,
   which is what an unlabelled street looks like.
