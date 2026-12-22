@@ -11,14 +11,14 @@
   const pages = $$(".tabpage"), store = $(".store"), det = $(".details"), nav = $(".tabs"), base = $(".base"), scrim = $(".scrim");
   let tab = 0, card = null, from = null;
 
-  // Tabs: the stop runs along the road (CSS) and the page follows in the same direction.
+  // Tabs: the stop runs along the route (CSS) and the page follows in the same direction.
   function toTab(n) {
     if (n === tab) return; const d = n > tab ? 1 : -1, was = pages[tab], now = pages[n]; tab = n;
     $$("button", nav).forEach((b, i) => b.classList.toggle("on", i === n)); nav.style.setProperty("--on", n);
     pages.forEach((p) => (p.hidden = p !== now)); was.hidden = still; $(".scroll", now).scrollTop = 0;
     done(go(was, [{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(${-28 * d}px)` }], 120, { fill: "both" })).then(() => { was.getAnimations().forEach((a) => a.cancel()); if (pages[tab] !== was) was.hidden = true; });
     go(now, [{ opacity: 0, transform: `translateX(${36 * d}px)` }, { opacity: 1, transform: "none" }], 240, { delay: 40 });
-    rise($$(".item,.shop,.tile,.row-shop", now)); say("Tabs: the stop travels along the road, and the page moves the same way. 240 to 320 ms.");
+    rise($$(".item,.shop,.tile,.row-shop", now)); say("Tabs: the stop travels along the route, and the page moves the same way. 240 to 320 ms.");
   }
   $$("button", nav).forEach((b, i) => b.addEventListener("click", () => toTab(i)));
 
@@ -91,11 +91,11 @@
     say("Add to basket: the count changes at once, the photo flies over in 480 ms, and the button says Added.");
   });
 
-  // Pull to refresh: the page gives, a stretch of road shows, and its lane lines run while it loads.
+  // Pull to refresh: the page gives, a stretch of route shows, and it runs while the list loads.
   const pull = (sc) => {
     const body = $(".pullbody", sc), ptr = $(".ptr", sc); let busy = false, y = 0; const set = (v) => { y = v; body.style.transform = v ? `translateY(${v}px)` : ""; ptr.style.opacity = Math.min(1, v / 50); $(".pin-i", ptr).style.transform = `translateY(${Math.min(0, v - 74)}px) scale(${Math.min(1, .5 + v / 150)})`; };
     const back = (to) => { const o = y; set(to); go(body, [{ transform: `translateY(${o}px)` }, { transform: `translateY(${to}px)` }], 280, { easing: E1 }); };
-    const refresh = async () => { if (busy) return; busy = true; ptr.classList.add("run"); back(74); say("Pull to refresh: the pin drops and the lane lines run until fresh data arrives. The wait here is pretend."); await nap(1100 * slow); ptr.classList.remove("run"); back(0); busy = false; rise($$(".item", body)); };
+    const refresh = async () => { if (busy) return; busy = true; ptr.classList.add("run"); back(74); say("Pull to refresh: the pin drops and the route runs until fresh data arrives. The wait here is pretend."); await nap(1100 * slow); ptr.classList.remove("run"); back(0); busy = false; rise($$(".item", body)); };
     drag(sc, "y", { start: (e) => sc.scrollTop <= 0 && !busy && !e.target.closest(".banners,.tiles,.shops"), move: (a) => set(Math.max(0, 120 * (1 - Math.exp(-a / 170)))), end: () => (y > 62 ? refresh() : back(0)) }); return { set, refresh, back };
   };
   const P = $$(".pull").map(pull);
