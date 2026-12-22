@@ -1,0 +1,9 @@
+// crop to the object, fit into the slot on a transparent ground, compress under the slot's limit
+const [,,repo,src,out]=process.argv; const sharp=require(repo+"/node_modules/sharp"); const fs=require("fs");
+const S=[["01-welcome-rider","scooter",1050,990,110,"bottom"],["02-banner-kota","food",558,648,55,"bottom"],["03-banner-minibus","minibus",642,570,55],["04-tile-ride","sedan",252,180,12],["05-tile-food","food",252,180,12],["06-tile-grocery","grocery",252,180,12],["07-tile-pharmacy","pharmacy",252,180,12],["08-tile-fashion","fashion",252,180,12],["09-tile-hardware","hardware",252,180,12],["10-vehicle-sedan","sedan",660,390,40],["11-vehicle-minivan","minivan",660,390,40],["12-vehicle-bakkie","bakkie",660,390,40],["13-vehicle-scooter","scooter",660,390,40],["14-vehicle-bicycle","bicycle",660,390,40]];
+(async()=>{fs.mkdirSync(out,{recursive:true});for(const [n,f,w,h,kb,pos] of S){const p=`${src}/${f}.png`;if(!fs.existsSync(p)){console.log("missing",f);continue}
+ const m=Math.round(Math.min(w,h)*(f=="bicycle"?.055:.025));
+ const c=await sharp(p).trim({background:{r:0,g:0,b:0,alpha:0},threshold:8}).toBuffer();
+ const b=await sharp(c).resize(w-2*m,h-2*m,{fit:"contain",position:pos||"centre",background:{r:0,g:0,b:0,alpha:0}}).extend({top:m,bottom:m,left:m,right:m,background:{r:0,g:0,b:0,alpha:0}}).png().toBuffer();
+ let o,q,d,k;L:for([q,d,k=256] of [[95,.8],[95,.4],[90,.2],[90,0],[80,.2],[80,0],[70,0],[60,0],[50,0],[50,.2],[40,.2]]){o=await sharp(b).png({palette:true,quality:q,colours:k,effort:10,dither:d,compressionLevel:9}).toBuffer();if(o.length<=kb*1024*.97)break L}
+ fs.writeFileSync(`${out}/${n}.png`,o);const i=await sharp(o).metadata();console.log(n,`${i.width}x${i.height}`,(o.length/1024).toFixed(1)+"/"+kb+"KB","q"+q+" d"+d+" c"+k,i.hasAlpha,o.length<=kb*1024?"":"OVER")}})();

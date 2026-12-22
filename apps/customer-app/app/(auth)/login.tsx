@@ -102,8 +102,8 @@ export default function LoginScreen() {
               </Rise>
             ) : null}
 
-            <SlideIn value="rider" style={[styles.rider, { top: roomy ? 214 + shift : insets.top + 96, height: landing.edge + 54 - (roomy ? 214 + shift : insets.top + 96) }]}>
-              <Picture name="welcomeRider" width="100%" height={landing.edge + 54 - (roomy ? 214 + shift : insets.top + 96)}>
+            <SlideIn value="rider" style={[styles.rider, { top: roomy ? 214 + shift : insets.top + 112, height: landing.edge + 54 - (roomy ? 214 + shift : insets.top + 112) }]}>
+              <Picture name="welcomeRider" width="100%" height={landing.edge + 54 - (roomy ? 214 + shift : insets.top + 112)}>
                 <VehicleArt type="SCOOTER" size={Math.min(270, landing.edge * 0.6)} style={styles.scooter} />
               </Picture>
             </SlideIn>
@@ -120,7 +120,7 @@ export default function LoginScreen() {
                   <Ionicons name="storefront-outline" size={16} color={color.ink} />
                   <Text style={styles.pillText} maxFontSizeMultiplier={1.2}>From the shops</Text>
                 </Rise>
-                <Rise index={7} style={[styles.pill, { left: 14, top: 420 + shift }]}>
+                <Rise index={7} style={[styles.pill, { left: 14, top: 494 + shift }]}>
                   <Ionicons name="location-outline" size={16} color={color.ink} />
                   <Text style={styles.pillText} maxFontSizeMultiplier={1.2}>To your gate</Text>
                 </Rise>
