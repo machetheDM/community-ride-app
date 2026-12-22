@@ -61,9 +61,12 @@ export default function ErrandScreen() {
   const [chat, setChat] = useState<Chat | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
+  /** What is being sent now: an item's answer, by its id, or the question to the pharmacist. */
+  const [sending, setSending] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
+    if (!token) return; // the saved sign-in is still being read; this runs again once it is
     const res = await api<Errand>(token, `/api/errands/${id}`);
     if (!res.ok || !res.data) return setFailed(res.error);
     setErrand(res.data);
@@ -83,13 +86,17 @@ export default function ErrandScreen() {
   async function answer(item: ErrandItem) {
     const text = (answers[item.id] ?? "").trim();
     if (!text) return;
+    setSending(item.id);
     const res = await api<Errand>(token, `/api/errands/${id}/items/${item.id}`, { method: "PATCH", body: { action: "ANSWER", answer: text } });
+    setSending(null);
     if (!res.ok) return Alert.alert("Not sent", res.error ?? "");
     setErrand(res.data);
   }
 
   async function send() {
+    setSending("question");
     const res = await api(token, `/api/errands/${id}/messages`, { method: "POST", body: { message } });
+    setSending(null);
     if (!res.ok) return Alert.alert("Not sent", res.error ?? "");
     setMessage("");
     load();
@@ -147,6 +154,20 @@ export default function ErrandScreen() {
             {waitingForAgent ? <Text style={styles.line}>Waiting for an Errand Agent to take your list.</Text> : null}
           </StatusPanel>
         </Rise>
+        {/* The agent is standing in the shop waiting: their question comes before everything else. */}
+        {errand.stores.flatMap((store) => store.items.filter((item) => item.status === "ASKED").map((item) => (
+          <SlideUp key={item.id} distance={24}>
+            <Card tone="raised" style={{ gap: space.md }}>
+              <View style={{ gap: space.xs }}>
+                <Text style={type.caps}>Your Errand Agent asks · {store.name}</Text>
+                <Text style={type.heading}>{item.quantity} × {item.name}</Text>
+                <Text style={[type.body, { color: color.ink }]}>{item.question}</Text>
+              </View>
+              <TextField label="Your answer" value={answers[item.id] ?? ""} onChangeText={(t) => setAnswers((a) => ({ ...a, [item.id]: t }))} maxLength={300} />
+              <Button title="Send answer" size="md" onPress={() => answer(item)} loading={sending === item.id} disabled={!(answers[item.id] ?? "").trim()} />
+            </Card>
+          </SlideUp>
+        )))}
         {errand.callWaiting ? (
           <Banner tone="warn" title="The pharmacist will phone you" body="They want to speak to you before approving your order. Keep your phone near." />
         ) : null}
@@ -179,7 +200,7 @@ export default function ErrandScreen() {
             <Text style={type.heading}>
               {errand.status === "DELIVERED" ? "Pay the rest" : errand.deposit.confirmedAt ? "Pay the rest at your door" : `Pay the ${errand.deposit.percent}% deposit`}
             </Text>
-            <Text style={[type.caption, styles.muted]}>
+            <Text style={[type.caption, styles.muted, { marginTop: space.xs, marginBottom: space.sm }]}>
               Straight to {errand.payee.name}&apos;s own account by instant EFT, never to us. Use the reference so they can see it is yours.
             </Text>
             <KeyValue label="Bank" value={errand.payee.bank} />
@@ -235,7 +256,7 @@ export default function ErrandScreen() {
               {open ? (
                 <>
                   <TextField label="Your question" value={message} onChangeText={setMessage} multiline maxLength={1000} hint="Only the pharmacist reads and answers it." />
-                  <Button title="Send to the pharmacist" variant="secondary" size="md" onPress={send} disabled={!message.trim()} />
+                  <Button title="Send to the pharmacist" variant="secondary" size="md" onPress={send} loading={sending === "question"} disabled={!message.trim()} />
                 </>
               ) : null}
             </Card>
@@ -244,7 +265,7 @@ export default function ErrandScreen() {
           <>
             <Rise index={2}><Card tone="raised">
               <KeyValue label="Bought so far" value={rands(errand.goods.paidSoFar)} rolls={Number(errand.goods.paidSoFar)} strong />
-              <KeyValue label="Estimate when sent" value={rands(errand.goods.estimate ?? "0")} />
+              <KeyValue label="Estimate when sent" value={Number(errand.goods.estimate) > 0 ? rands(errand.goods.estimate ?? "0") : "No price yet"} />
               <KeyValue label="Shopping fee" value={rands(errand.fees.shopperFee)} />
               <KeyValue label="Delivery, paid to the rider" value={rands(errand.fees.deliveryFee)} />
               {errand.goods.estimateNotice ? <Text style={[type.caption, styles.muted]}>{errand.goods.estimateNotice}</Text> : null}
@@ -264,16 +285,6 @@ export default function ErrandScreen() {
                     />
                   ))}
                 </ListGroup>
-                {store.items
-                  .filter((item) => item.status === "ASKED")
-                  .map((item) => (
-                    <SlideUp key={item.id} distance={24}><Card tone="raised" style={{ gap: space.md }}>
-                      <Text style={type.bodyStrong}>Your Errand Agent asks about {item.name}</Text>
-                      <Text style={type.body}>{item.question}</Text>
-                      <TextField label="Your answer" value={answers[item.id] ?? ""} onChangeText={(t) => setAnswers((a) => ({ ...a, [item.id]: t }))} maxLength={300} />
-                      <Button title="Send answer" size="md" variant="secondary" onPress={() => answer(item)} disabled={!(answers[item.id] ?? "").trim()} />
-                    </Card></SlideUp>
-                  ))}
                 {errand.slips
                   .filter((s) => s.storeId === store.storeId)
                   .map((s) => (

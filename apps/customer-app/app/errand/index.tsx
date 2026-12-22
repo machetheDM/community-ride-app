@@ -20,6 +20,7 @@ export default function ErrandsScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
+    if (!token) return; // the saved sign-in is still being read; this runs again once it is
     const res = await api<Errand[]>(token, "/api/errands");
     if (!res.ok) return setFailed(res.error);
     setFailed(null);

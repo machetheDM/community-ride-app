@@ -299,8 +299,8 @@ export function RouteRunner({ width = 120, track = color.brand, style }: { width
 
 /**
  * A row that scrolls up with the page and then stays at the top (a store's kinds of food): it
- * rests at `rest`, stops at `stop`, and over the last stretch moves `shift` to the right, clear
- * of a floating back button. Put `onScroll` on an Animated list, `row` on the row drawn over it and
+ * rests at `rest`, stops at `stop`, and on its way up moves `shift` to the right, clear of a
+ * floating back button before it reaches the button's height (which must be less than `shift`). Put `onScroll` on an Animated list, `row` on the row drawn over it and
  * `ground` on what stands behind the row once it has stopped. It follows the finger and nothing
  * else, so reduce motion has nothing to stop.
  */
@@ -314,12 +314,12 @@ export function useStay(rest: number, stop: number, shift: number) {
     }),
     [y],
   );
-  const way = Math.max(rest - stop, shift + 1);
+  const way = Math.max(rest - stop, 2 * shift + 1);
   const styles = useMemo(() => ({
     row: {
       transform: [
         { translateY: y.interpolate({ inputRange: [0, way], outputRange: [stop + way, stop], extrapolateRight: "clamp" }) },
-        { translateX: y.interpolate({ inputRange: [way - shift, way], outputRange: [0, shift], extrapolate: "clamp" }) },
+        { translateX: y.interpolate({ inputRange: [way - 2 * shift, way - shift], outputRange: [0, shift], extrapolate: "clamp" }) },
       ],
     },
     ground: { opacity: y.interpolate({ inputRange: [way - 16, way], outputRange: [0, 1], extrapolate: "clamp" }) },

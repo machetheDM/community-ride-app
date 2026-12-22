@@ -243,7 +243,9 @@ export default function ShopScreen() {
                 {/* The last answer stays, dimmed, while the server works out the next: the card never jumps. */}
                 {shown ? (
                   <View style={!quote && { opacity: 0.5 }}>
-                    <KeyValue label="Goods, from our last records" value={rands(shown.goodsEstimate)} rolls={Number(shown.goodsEstimate)} />
+                    {Number(shown.goodsEstimate) > 0
+                      ? <KeyValue label="Goods, from our last records" value={rands(shown.goodsEstimate)} rolls={Number(shown.goodsEstimate)} />
+                      : <KeyValue label="Goods" value="No price yet" />}
                     <KeyValue label="Shopping fee" value={rands(shown.shopperFee)} rolls={Number(shown.shopperFee)} />
                     <KeyValue label="Delivery, paid to the rider" value={rands(shown.deliveryFee)} rolls={Number(shown.deliveryFee)} />
                     <KeyValue label="Deposit to the Errand Agent" value={shown.depositDue ? rands(shown.depositDue) : "Once priced"} strong />

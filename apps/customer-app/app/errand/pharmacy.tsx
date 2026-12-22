@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { PHARMACY_SERVICE } from "@/constants/brand";
-import { color, rands, space, type } from "@/constants/theme";
+import { color, rands, size, space, type } from "@/constants/theme";
 import { ErrandAddress } from "@/components/ErrandAddress";
 import { Fact, ShopFront, ShopRoof } from "@/components/ShopFront";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
@@ -102,12 +102,13 @@ export default function PharmacyScreen() {
                     style={{ minHeight: 96, textAlignVertical: "top" }}
                   />
                   <View style={styles.switchRow}>
-                    <View style={{ flex: 1 }}>
+                    {/* The words turn it too: a switch alone is smaller than a thumb. */}
+                    <Pressable style={styles.switchText} accessible={false} disabled={!config.prescriptionsAccepted} onPress={() => setNeedsScript((on) => !on)}>
                       <Text style={type.bodyStrong}>Needs a prescription</Text>
                       <Text style={type.caption}>
                         {config.prescriptionsAccepted ? "After sending, photograph the script for the pharmacist to check." : "Over-the-counter medicine only for now."}
                       </Text>
-                    </View>
+                    </Pressable>
                     <Switch
                       value={needsScript}
                       onValueChange={setNeedsScript}
@@ -146,6 +147,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.surface },
   scroll: { paddingBottom: space.xxxl },
   content: { paddingHorizontal: space.xl, paddingTop: space.lg, gap: space.lg },
+  switchText: { flex: 1, minHeight: size.touch, justifyContent: "center" },
   switchRow: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },
   muted: { color: color.muted },
 });

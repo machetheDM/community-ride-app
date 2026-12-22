@@ -246,7 +246,7 @@ real personal data.
 | Owner's console (R6) | `packages/db/src/{membership,members,owner}.ts`, `apps/merchant-portal/src/app/dashboard/{owner,members,fees}`, `apps/merchant-portal/src/lib/{member-actions,member-forms,offer}.ts`, `apps/api/src/lib/membership.ts` | — | Joining and administration fees as ledger events (`JOINING_FEE_*`, `ADMIN_FEE_*`), the normal plan as `FeeSchedule` versions, offers as `Promotion`, terms copied to `Membership` at approval (migration `9i_membership_fees`, ADR 0015). Going online needs the joining fee paid. `raiseAdminFees` is idempotent per member and month, run from the Fees page; its schedule is PLANNED. Dashboard and three insights are counts and rules (`@ride/db/owner`). Capabilities in `lib/access.ts` (`can`), ADMIN holds all |
 | Customer intelligence (R5) | `packages/db/src/{habits,suggest,remind}.ts`, `apps/api/src/lib/intelligence.ts`, `apps/api/scripts/send-order-reminders.ts`, `apps/customer-app/components/Suggestions.tsx` | — | Rules and counts, never called AI: the reminder (`habit-rule-v1`), Popular now, You might like, the usual weekday ride. Marketing consent `User.marketingConsentAt`, off by default, every change audited. The job runs as role `ride_remind` (migration `9e_customer_intelligence`), off unless `REMINDERS_ENABLED=true`; its schedule is PLANNED. Plan: `docs/ai/customer-intelligence-plan.md` |
 | Look | `apps/*/constants/theme.ts`, `apps/*/components/ui`, `apps/driver-app/components/OperatorKit.tsx`, `apps/merchant-portal/src/app/globals.css`, `scripts/check-app-look.mjs` | — | One palette, type, size, depth and motion scale with measured contrast; shared components (Button, ListRow, Sheet, Skeleton, EmptyState, `Alert` and more). theme.ts and components/ui are identical copies in both apps, and `check-app-look.mjs` (CI lint job) fails on a difference or on any colour literal outside theme.ts. The portal's tokens are Tailwind `@theme` names by role (`text-muted`, `border-line`, `bg-brand`); its shell is a top bar and slide-over menu below `md`, a rail of labelled icons for tablets (`md` to `xl`) and a floating sidebar from `xl`. Motion: `components/ui/Motion.tsx` (apps) and the keyframes in `globals.css` (portal). Review and screenshots: `docs/ui/README.md`, round 2: `docs/ui/round-2-direction.md` |
-| Customer app's new look | `apps/customer-app/components/{brand,TabBar,StoreFront,Stepper,Picture,ProductPhotos}*`, `context/{Basket,Splash}Context.tsx`, `app/product/[id].tsx`, `lib/{stores,open-product}.ts`, `constants/{pictures,fonts}.ts` | — | The K route logo, the splash that draws it (Reanimated, on the drawing thread), the green ground, awnings, the tab bar as a route. A basket is per store, in memory, emptied when the person changes. The 14 generated pictures each have one named file: saved in `assets/images/look/` it shows with no code change (`constants/pictures.ts`, `require.context`), and until then our own drawing or an icon does. `check-app-look.mjs` refuses another name or a file over its weight. Headlines are Geist ExtraBold (`assets/fonts`, 25 KB, Latin only); all other text is the phone's own font |
+| Customer app's new look | `apps/customer-app/components/{brand,TabBar,StoreFront,ShopFront,Tracking,ErrandAddress,Stepper,Picture,ProductPhotos}*`, `context/{Basket,Splash}Context.tsx`, `app/product/[id].tsx`, `lib/{stores,open-product}.ts`, `constants/{pictures,fonts}.ts` | — | The K route logo, the splash that draws it (Reanimated, on the drawing thread), the green ground, awnings, the tab bar as a route. A basket is per store, in memory, emptied when the person changes. A store, the Errand Agent and the pharmacy share `ShopFront`; an order and an errand share `Tracking` (status, code, steps). The 14 generated pictures each have one named file: saved in `assets/images/look/` it shows with no code change (`constants/pictures.ts`, `require.context`), and until then our own drawing or an icon does. `check-app-look.mjs` refuses another name or a file over its weight. Headlines are Geist ExtraBold (`assets/fonts`, 25 KB, Latin only); all other text is the phone's own font |
 | Browser preview | `tools/web-preview`, `apps/*/metro.config.js` | 8081, 8082 | `npx expo start --web`; Metro swaps expo-secure-store and react-native-maps for stand-ins on web only. Guide: `docs/demo-guide.md` |
 
 ## Conventions
@@ -335,7 +335,8 @@ real personal data.
   the portal from the `page-enter`, `sheet-enter` and `press` classes, which
   `prefers-reduced-motion` stops. Three moments are longer (22 December 2026): the splash (up to 1.3 s, only while the app loads; it
   hurries the moment the app is ready), a card opening into its page (400 ms, `useTravel`) and an item
-  flying to the basket (480 ms, `useFly`). None of them holds up a tap: the count changes first and the
+  flying to the basket (480 ms, `useFly`). `useStay` is a row that follows the scroll and stops beside a
+  floating back button; it has no time of its own. None of them holds up a tap: the count changes first and the
   picture follows. Only transform and opacity move, on the native thread. The portal is designed for a tablet either way round (768 to
   1280 px): on a finger every control is 44 px (`pointer: coarse` in `globals.css`). Before and
   after screenshots and the review: `docs/ui/`.
@@ -466,6 +467,10 @@ real personal data.
 - The development stand-in names a point only within 500 m of a TEST place
   (`STANDIN_NAME_RADIUS_KM`); farther away, "Use my current location" answers an unnamed point,
   which is what an unlabelled street looks like.
+
+- `useAuth()`'s `token` is null for a moment after a cold start, while the saved sign-in is read. A screen
+  that loads at once asks without it, gets a 401, and shows "Authentication required" if that answer lands
+  last. Return early while it is null (`if (!token) return;`): a push notification opens a screen this way.
 
 ## Verification
 
@@ -624,8 +629,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   order. Deposits (50%, rounded up to R10) and the rest go straight to the agent or pharmacy, never
   us; ours is 30% of the R10 / R14 shopping fee and of the R10 service fee (R3), as `FEE_DUE`. Riders
   deliver through the ordinary flow. Unit and integration tests on a throwaway Postgres, the rehearsal
-  extended. The portal's two pages were seen in a local portal at desktop and tablet widths; the app
-  screens in no browser preview or phone yet. An errand's order is never a store's sale: `ownOrders`
+  extended. The portal's two pages were seen in a local portal at desktop and tablet widths, and the
+  customer's four errand screens, in the new look, in the browser preview (22 December 2026); the Errand
+  Agent's in the driver app in no preview, and none of them on a phone. An errand's order is never a store's sale: `ownOrders`
   (`apps/merchant-portal/src/lib/store-orders.ts`) leaves it out. Review faults fixed on 22 December 2026
   (`errand-faults.int.test.ts`): no R0 deposit, an admin's close for a stuck errand, one open errand held
   by an index, the R500 limit and payments for agents and the pharmacy, errand fees on the owner's
