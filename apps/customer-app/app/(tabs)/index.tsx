@@ -340,7 +340,8 @@ const styles = StyleSheet.create({
   dotOn: { width: 34, backgroundColor: color.brand },
   tiles: { gap: 10, paddingHorizontal: space.xl, paddingTop: 14 },
   tile: { width: 92 },
-  tileBox: { height: 78, borderRadius: radius.xl, backgroundColor: color.canvas, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  // Tinted, not white: a white pouch or a cream car would fade into white.
+  tileBox: { height: 78, borderRadius: radius.xl, backgroundColor: color.brandSoft, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   tileLabel: { fontSize: 13.5, lineHeight: 18, fontWeight: "700", color: color.ink, textAlign: "center", marginTop: 6 },
   section: { marginTop: space.xl },
   heading: { ...headline, fontSize: 21, lineHeight: 27, letterSpacing: -0.5 },

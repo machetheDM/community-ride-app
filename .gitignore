@@ -87,3 +87,6 @@ packages/db/src/generated/
 # Real contact numbers stay on the owner laptop (public repository)
 marketing/pamphlets/contacts.local.json
 marketing/pamphlets/print/
+
+# Full-size 3D renders (marketing/brand/kasi-move/3d)
+.renders/

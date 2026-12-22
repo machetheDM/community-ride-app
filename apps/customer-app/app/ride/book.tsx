@@ -397,10 +397,10 @@ export default function BookRideScreen() {
           <FrostPanel style={styles.choicePanel} padded={false}>
             <View style={styles.choiceTop}>
               <SlideIn value={vehicle.type} style={styles.hero}>
-                <Picture name={VEHICLE_PICTURE[vehicle.type]} width={104} height={132}><VehicleArt type={vehicle.type} size={132} /></Picture>
+                <Picture name={VEHICLE_PICTURE[vehicle.type]} width={138} height={84}><VehicleArt type={vehicle.type} size={84} /></Picture>
               </SlideIn>
               <View style={{ flex: 1, gap: space.xs }}>
-                <Text style={styles.caps}>Your ride</Text>
+                <Text style={type.caps}>Your ride</Text>
                 <Text style={type.title}>{vehicle.label}</Text>
                 {quote && !quoting ? (
                   <Text style={type.caption} accessibilityLiveRegion="polite">
@@ -424,7 +424,7 @@ export default function BookRideScreen() {
                   testID={`vehicle-${v.type}`}
                   grouped
                   last={idx === VEHICLES.length - 1}
-                  leading={<VehicleArt type={v.type} size={44} />}
+                  leading={<View style={styles.rowPicture}><Picture name={VEHICLE_PICTURE[v.type]} width={62} height={42}><VehicleArt type={v.type} size={42} /></Picture></View>}
                   title={v.label}
                   subtitle={tooSmall ? `Too small for ${passengers} people` : `${seats}${v.hint}`}
                   /* Only a real quote shows a price: a made-up fare is worse than none. */
@@ -558,7 +558,9 @@ const styles = StyleSheet.create({
   quoting: { flexDirection: "row", alignItems: "center", gap: space.md },
   choicePanel: { marginHorizontal: space.xl, marginTop: space.md },
   choiceTop: { flexDirection: "row", alignItems: "center", gap: space.lg, padding: space.lg, paddingBottom: space.sm },
-  hero: { width: 90, alignItems: "center" },
+  // Tinted, so a cream or white vehicle stands out.
+  hero: { width: 150, height: 96, borderRadius: radius.lg, backgroundColor: color.brandSoft, alignItems: "center", justifyContent: "center" },
+  rowPicture: { width: 68, height: 48, borderRadius: radius.md, backgroundColor: color.brandSoft, alignItems: "center", justifyContent: "center" },
   groupTop: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },
   groupPanel: { marginTop: space.md, gap: space.sm },
   counter: { flexDirection: "row", alignItems: "center", gap: space.md },

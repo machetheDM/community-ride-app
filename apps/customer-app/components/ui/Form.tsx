@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   optionGrouped: { borderWidth: 0, borderRadius: 0, backgroundColor: "transparent" },
   optionDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
   optionGroupedSelected: { backgroundColor: color.sunken },
-  optionLeading: { width: 48, alignItems: "center", justifyContent: "center" },
+  optionLeading: { minWidth: 48, alignItems: "center", justifyContent: "center" },
   optionIcon: {
     width: 48,
     height: 48,
