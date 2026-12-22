@@ -152,6 +152,7 @@ export default function ShopScreen() {
   return (
     <ShopPage
       name={SHOPPER_SERVICE}
+      picture="basket"
       about="One list across a complex's shops. An Errand Agent buys it at the till price, and a rider brings it."
       facts={config ? (
           <>

@@ -60,6 +60,7 @@ export default function PharmacyScreen() {
   return (
     <ShopPage
       name={PHARMACY_SERVICE}
+      picture="pharmacyBag"
       about={pharmacy ? `${pharmacy.name} prices your order and seals it with the slip inside. A rider brings it; you give them your code at the door.` : null}
       facts={config && pharmacy ? (
           <>

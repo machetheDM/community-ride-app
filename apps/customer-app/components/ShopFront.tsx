@@ -3,8 +3,10 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { Awning } from "@/components/brand/Awning";
+import { Picture } from "@/components/Picture";
 import { useStay } from "@/components/ui";
 import { headline } from "@/constants/fonts";
+import type { PictureName } from "@/constants/pictures";
 import { color, radius, shadow, space, type } from "@/constants/theme";
 
 /** The awning under the clock: a straight part and its scallops. */
@@ -22,9 +24,10 @@ export function useShopFront() {
 /**
  * The top of a place that sells (the owner's choice, 22 December 2026): the name is the sign,
  * painted on the green front under the awning, with a few facts in white. A store, the Errand
- * Agent and the pharmacy share it. `ShopRoof`, drawn last, is the awning and the way back.
+ * Agent and the pharmacy share it; the last two have an object of their own (`picture`) beside the
+ * facts, never on a store, which shows its own photos. `ShopRoof`, drawn last, is the awning and the way back.
  */
-export function ShopFront({ name, about, children }: { name: string; about?: string | null; children?: React.ReactNode }) {
+export function ShopFront({ name, about, picture, children }: { name: string; about?: string | null; picture?: PictureName; children?: React.ReactNode }) {
   const { back } = useShopFront();
   return (
     <View style={[styles.front, { paddingTop: back }]}>
@@ -34,7 +37,12 @@ export function ShopFront({ name, about, children }: { name: string; about?: str
         </Text>
         {about ? <Text style={styles.about}>{about}</Text> : null}
       </View>
-      {children ? <View style={styles.facts}>{children}</View> : null}
+      {picture ? (
+        <View style={styles.pictured}>
+          <View style={[styles.facts, styles.beside]}>{children}</View>
+          <Picture name={picture} width={116} height={87}>{null}</Picture>
+        </View>
+      ) : children ? <View style={styles.facts}>{children}</View> : null}
     </View>
   );
 }
@@ -43,7 +51,7 @@ export function ShopFront({ name, about, children }: { name: string; about?: str
  * A form behind a shop front (the Errand Agent, the pharmacy). Once the green front has scrolled away
  * a plain strip stands behind the back button, so the button never covers the form's own words.
  */
-export function ShopPage({ name, about, facts, onBack, children }: { name: string; about?: string | null; facts?: React.ReactNode; onBack: () => void; children: React.ReactNode }) {
+export function ShopPage({ name, about, picture, facts, onBack, children }: { name: string; about?: string | null; picture?: PictureName; facts?: React.ReactNode; onBack: () => void; children: React.ReactNode }) {
   const { back } = useShopFront();
   const strip = back + BACK + space.sm;
   const [front, setFront] = useState(0);
@@ -58,7 +66,7 @@ export function ShopPage({ name, about, facts, onBack, children }: { name: strin
         automaticallyAdjustKeyboardInsets
       >
         <View onLayout={(e) => setFront(e.nativeEvent.layout.height)}>
-          <ShopFront name={name} about={about}>{facts}</ShopFront>
+          <ShopFront name={name} about={about} picture={picture}>{facts}</ShopFront>
         </View>
         {children}
       </Animated.ScrollView>
@@ -113,6 +121,8 @@ const styles = StyleSheet.create({
   name: { ...headline, fontSize: 42, lineHeight: 41, letterSpacing: -1.9, color: color.canvas },
   about: { ...type.body, color: color.canvas, marginTop: 10 },
   facts: { flexDirection: "row", flexWrap: "wrap", gap: 7, paddingHorizontal: space.xl, marginTop: space.lg },
+  pictured: { flexDirection: "row", alignItems: "flex-end", gap: space.sm, paddingHorizontal: space.xl, marginTop: space.md },
+  beside: { flex: 1, paddingHorizontal: 0, marginTop: 0 },
   fact: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: color.canvas, borderRadius: radius.pill, paddingVertical: 7, paddingLeft: 9, paddingRight: 11 },
-  factText: { fontSize: 12.5, lineHeight: 17, fontWeight: "600", color: color.ink },
+  factText: { flexShrink: 1, fontSize: 12.5, lineHeight: 17, fontWeight: "600", color: color.ink },
 });

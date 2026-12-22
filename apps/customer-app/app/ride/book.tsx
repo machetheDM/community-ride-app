@@ -13,7 +13,7 @@ import { authFetch } from "@/lib/session";
 import { color, radius, space, type, rands } from "@/constants/theme";
 import { BRAND } from "@/constants/brand";
 import { VEHICLE_PICTURE } from "@/constants/pictures";
-import { Picture } from "@/components/Picture";
+import { Picture, RowPicture } from "@/components/Picture";
 import { Banner, BottomBar, Button, FadeIn, FrostPanel, IconButton, MapCanvas, OptionRow, RollNumber, RouteRunner, ScreenHeader, SlideIn, TextField, Alert, Rise, StepSwap, VehicleArt } from "@/components/ui";
 
 /* Seats are the server's (each quote's maxPassengers), shown once a quote arrives. */
@@ -525,9 +525,7 @@ export default function BookRideScreen() {
 
           <FrostPanel style={styles.block}>
             <View style={styles.cashRow}>
-              <View style={styles.cashIcon}>
-                <Ionicons name="cash-outline" size={20} color={color.brand} />
-              </View>
+              <RowPicture name="cash" />
               <View style={{ flex: 1 }}>
                 <Text style={type.bodyStrong}>Cash</Text>
                 <Text style={type.caption}>You pay the driver at the end of the trip.</Text>
@@ -583,8 +581,4 @@ const styles = StyleSheet.create({
   count: { minWidth: 28, alignItems: "center" },
   vehicleList: { marginTop: space.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   cashRow: { flexDirection: "row", alignItems: "center", gap: space.md },
-  cashIcon: {
-    width: 40, height: 40, borderRadius: radius.pill, backgroundColor: color.brandSoft,
-    alignItems: "center", justifyContent: "center",
-  },
 });

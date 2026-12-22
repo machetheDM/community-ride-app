@@ -13,6 +13,7 @@ them: `docs/store-release.md`.
 | `new-look/with-3d-objects.png` | Six more 3D objects in place: the Stores rows, the empty Orders, Events and Your errands screens, and the cash line on an order | The same, 22 December 2026 |
 | `new-look/pharmacy-and-place.webp` | Booking with a red cross on each end; the exact spot on the map; the phone's position with its accuracy; the store checkout; the pharmacist's answer (22 December 2026) | The same, on a private copy with TEST places; the map is the browser's stand-in |
 | `pharmacist-desk.webp` | The portal's pharmacy page: who waits, the conversation and its reply box beside the next step | A local portal at 1280 × 900 |
+| `new-look/objects-on-forms.webp` | The sealed bag and the basket on their shop fronts, the cash on booking and checkout, and the rider's delivery with the customer's note | The same browser previews, on a private copy with TEST places, 22 December 2026 |
 | `driver-sign-in.png`, `driver-home.png` | The driver app's sign-in ("Kasi Move Driver · Leeuwfontein & surrounds") and home (a greeting and the vehicle; it never showed the brand) | The same |
 | `driver-profile.png` | "what you owe Kasi Move" and the footer with the area | The same |
 
