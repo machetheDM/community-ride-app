@@ -22,6 +22,7 @@ database of demo data only.
 | `round2-before-ride.webp`, `round2-after-ride.webp` | Round 2: the booking, ride and driver home screens (R1, R2), with a demo ride in progress |
 | `round3-before-apps.webp`, `round3-after-apps.webp` | Round 3 (19 December): every app screen, layered and pictorial (map first, frosted panels, drawn vehicles) |
 | `round3-before-portal.webp`, `round3-after-portal.webp` | Round 3: the portal's layered shell, drawn data and the orders board, at 768 and 1180 |
+| `round4-desktop-before-after.webp` | Round 4 (22 December): the store owner's four screens on a desktop, 1440 by 900, before and after |
 | `round3-booking-motion.gif`, `round3-portal-motion.gif` | Round 3 motion: booking and a live ride; the portal overview and board |
 
 ## How the screens were checked

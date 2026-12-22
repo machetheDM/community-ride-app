@@ -190,10 +190,10 @@ real personal data.
 |---|---|---|---|
 | API | `apps/api` | 3000 | Next.js 16 route handlers. Request hook is `src/proxy.ts` (Next 16 renamed middleware), `/api` only |
 | Public event pages | `apps/api/src/app/e` | 3000 | Server-rendered, headers in `apps/api/next.config.ts` (ADR 0005) |
-| Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions. Request hook `src/proxy.ts` sets the nonce CSP (`src/lib/csp.ts`); installable from the browser (`src/app/manifest.ts`, icons by `scripts/make-portal-icons.py`) |
+| Merchant and admin portal | `apps/merchant-portal` | 3001 | Next.js 16, server actions. Request hook `src/proxy.ts` sets the nonce CSP (`src/lib/csp.ts`); installable from the browser (`src/app/manifest.ts`, icons by `scripts/make-app-icons.mjs`) |
 | Customer app | `apps/customer-app` | — | Expo SDK 58, React Native 0.88, React 19.3.0 (exact). Named "Kasi Move", package `za.co.businessesblackbox.kasimove` (proposed, owner to confirm before the first Play upload) |
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK. Named "Kasi Move Driver", package `za.co.businessesblackbox.kasimove.driver` (proposed) |
-| Brand on screens | `apps/*/constants/brand.ts` | — | `BRAND`, `DRIVER_APP_NAME`, `AREA` ("Leeuwfontein & surrounds"); identical in both apps, kept so by `check-app-look.mjs`. The next township is a change to `AREA` |
+| Brand on screens | `apps/*/constants/brand.ts` | — | `BRAND`, `DRIVER_APP_NAME`, `AREA` ("Leeuwfontein & surrounds"); identical in both apps, kept so by `check-app-look.mjs`, which also holds the portal's copy (`apps/merchant-portal/src/lib/brand.ts`) to them. The next township is a change to `AREA` |
 | App artwork | `marketing/brand/kasi-move/*.svg`, `scripts/make-app-icons.mjs`, `apps/*/assets/images/` | — | Icon, adaptive and themed icon, splash, favicon, notification icon and the Play listing icon, drawn from the pamphlets' mark; the driver app has a yellow wheel badge. PNGs rendered with sharp (from Next.js) and committed. Mock-up: `docs/ui/kasi-move/` |
 | Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | CONFIGURED, never built: `development`, `preview` (APK) and `production` (AAB) profiles; no Expo project, keystore or Play account exists. A production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api`, `ride_portal` and `ride_prune` with per-table grants (`8_db_roles`, ADR 0012) |
@@ -342,6 +342,9 @@ real personal data.
   the same change, or every pull request waits for a check that never reports. Since 19 December
   2026 CI's lint job fails on it (`scripts/check-required-checks.mjs`, against the recorded
   protection); refresh `docs/security/branch-protection.json` in the same change.
+- Green checks go stale: `main` does not require a branch to be up to date, so two pull requests that
+  each pass can break `main` together (22 December 2026: #72's phone-number test and #75's store page).
+  When `main` has moved since a pull request's checks ran, `gh pr update-branch` it and wait for them again.
 - PowerShell 5.1 appends a newline to text piped into a native command, so
   `"x" | gcloud secrets versions add` stores `x` plus a newline. `docs/deploy.md` writes the value
   to a temporary file without one.
@@ -533,6 +536,12 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   blur-and-focus step motion; the portal floats its page as a sheet with a title capsule, draws the
   merchant's figures (rings, hour bars) from server counts, shows orders as a board and makes the
   dark panel the overview's hero with an approved product photo. Seen in the browser previews only.
+- UI round 4 (22 December 2026, `docs/ui/round-2-direction.md` "Round 4"): the store owner's four
+  screens laid out for a desktop: a work queue with its buttons on the overview, 14 days of goods sold,
+  best sellers, a longest-waiting-first board with a store filter, a photo grid of products, and My Store
+  redrawn. "Today" is South Africa's day, not the server's (`src/lib/store-figures.ts`, tested), sales
+  are goods without the rider's delivery fee, and every store query reads through `ownOrders`
+  (`src/lib/store-orders.ts`): change what counts as a store's order there. Seen in a browser only.
 - Kasi Move apps ready to build (19 December 2026): the apps are named "Kasi Move" and "Kasi Move
   Driver" on screen and under the icon, with the area from `constants/brand.ts`; proposed package ids
   `za.co.businessesblackbox.kasimove(.driver)`, permanent once on Play and the owner's to confirm;
