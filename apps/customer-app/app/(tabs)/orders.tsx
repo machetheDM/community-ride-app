@@ -9,6 +9,7 @@ import { authFetch } from "@/lib/session";
 import { color, radius, size, space, type, rands, shadow } from "@/constants/theme";
 import { useTabBarSpace } from "@/components/TabBar";
 import { headline } from "@/constants/fonts";
+import { EmptyPicture } from "@/components/Picture";
 import { Badge, EmptyState, PageTitle, Rise, SkeletonList } from "@/components/ui";
 
 const STATUS_TABS = [
@@ -179,6 +180,7 @@ export default function OrdersScreen() {
           ListEmptyComponent={
             <EmptyState
               icon="bag-handle-outline"
+              art={filtered ? undefined : <EmptyPicture name="parcel" />}
               title={filtered ? `No ${STATUS_TABS[activeTab].label.toLowerCase()} orders` : "No orders yet"}
               body={filtered ? "Orders in this state show here." : "Order from a store near you and follow it here, from the kitchen to your door."}
               action={filtered ? undefined : { title: "Browse stores", onPress: () => router.push("/(tabs)/stores" as never) }}

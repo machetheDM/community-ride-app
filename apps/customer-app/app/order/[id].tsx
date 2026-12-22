@@ -9,6 +9,7 @@ import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { orderFeeSum } from "@/lib/delivery-fee";
 import { color, radius, shadow, space, type, rands } from "@/constants/theme";
+import { RowPicture } from "@/components/Picture";
 import { Button, EmptyState, KeyValue, Skeleton, Alert, Rise, RouteCard } from "@/components/ui";
 import { CodeCard, StatusPanel, StepRail } from "@/components/Tracking";
 
@@ -253,9 +254,14 @@ export default function OrderScreen() {
           <View style={styles.totalRow}>
             <KeyValue label="Total" value={rands(order.total)} strong />
           </View>
-          <Text style={styles.muted}>
-            {order.paymentMethod === "CASH" ? "Pay the rider in cash" : `Paid by ${order.paymentMethod.toLowerCase()}`}
-          </Text>
+          {order.paymentMethod === "CASH" ? (
+            <View style={styles.cash}>
+              <RowPicture name="cash" />
+              <Text style={[styles.muted, { flex: 1 }]}>Pay the rider in cash</Text>
+            </View>
+          ) : (
+            <Text style={styles.muted}>{`Paid by ${order.paymentMethod.toLowerCase()}`}</Text>
+          )}
         </Rise>
 
         {order.status === "PENDING" ? (
@@ -273,6 +279,7 @@ const styles = StyleSheet.create({
   label: { ...type.overline },
   cardTitle: { ...type.heading },
   muted: { ...type.body, fontSize: 14, color: color.muted },
+  cash: { flexDirection: "row", alignItems: "center", gap: space.md, marginTop: space.xs },
   // A map must clip, and iOS drops the shadow of a clipping view: a hairline edge instead.
   mapCard: { borderRadius: radius.xl, overflow: "hidden", backgroundColor: color.canvas, borderWidth: 1, borderColor: color.line },
   map: { height: 200 },

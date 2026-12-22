@@ -1,6 +1,6 @@
 # Pictures for the customer app's new look
 
-Written by `src/build.mjs` from `src/images.mjs`. Generated pictures are for the welcome screen, banners, tiles and vehicle types only; a product shows the store's own approved photo or "No photo yet". The weights are limits, not measurements. To place one, save it under its name in `apps/customer-app/assets/images/look/`: the app picks it up, with no code change.
+Written by `src/build.mjs` from `src/images.mjs`. Generated pictures are for the welcome screen, banners, tiles, vehicle types and the six objects at the end only; a product shows the store's own approved photo or "No photo yet". The weights are limits, not measurements. To place one, save it under its name in `apps/customer-app/assets/images/look/`: the app picks it up, with no code change.
 
 ## 1. Delivery rider
 
@@ -127,3 +127,57 @@ Written by `src/build.mjs` from `src/images.mjs`. Generated pictures are for the
 - Save as `14-vehicle-bicycle.png`
 
 > A sturdy dark green bicycle with a rear carrier rack, no rider, no badges, side view facing left, both wheels on one level line. Photorealistic commercial product photograph, sharp and appetising, natural true-to-life colours. Warm late-afternoon South African sunlight from the upper left, soft fill from the right, a clean bright edge on the subject, because it will stand on a very dark green background. 50 mm lens, eye level, the whole subject in frame with a little space on every side. Subject only, cut out on a fully transparent background (PNG with alpha); if transparency is not possible, use a plain flat white background with no shadow on it. No text, no letters, no numbers, no logos, no brand names, no number plates, no watermark, no border, no illustration or 3D-render look.
+
+## 15. The Errand Agent's basket
+
+- Where: Stores: the Errand Agent row
+- Shown at 168 × 126 pt; file 504 × 378 px, under 36 KB
+- Transparent background: yes
+- Save as `15-object-basket.png`
+
+> A green shopping basket with our mark, full of bread, milk, maize meal, spinach, tomatoes and an orange. Our own 3D render, in the light and colours of the rest.
+
+## 16. Sealed pharmacy bag
+
+- Where: Stores: the Pharmacy delivery row
+- Shown at 168 × 126 pt; file 504 × 378 px, under 30 KB
+- Transparent background: yes
+- Save as `16-object-pharmacy-bag.png`
+
+> A folded white bag with a green cross, our seal over the fold and a slip beside it. No medicine is shown. Our own 3D render, in the light and colours of the rest.
+
+## 17. Two parcels
+
+- Where: Orders, when there are none yet
+- Shown at 168 × 126 pt; file 504 × 378 px, under 36 KB
+- Transparent background: yes
+- Save as `17-object-parcel.png`
+
+> A brown box with green tape, our mark and a label of blank lines, and a smaller tied box on top. Our own 3D render, in the light and colours of the rest.
+
+## 18. A stage
+
+- Where: Events, when none are listed
+- Shown at 168 × 126 pt; file 504 × 378 px, under 40 KB
+- Transparent background: yes
+- Save as `18-object-stage.png`
+
+> A small stage with a green curtain, two speakers, a microphone, four lights and a string of flags. No people and no venue's name. Our own 3D render, in the light and colours of the rest.
+
+## 19. Notes and coins
+
+- Where: An order's page: paying the rider in cash
+- Shown at 84 × 60 pt; file 252 × 180 px, under 12 KB
+- Transparent background: yes
+- Save as `19-object-cash.png`
+
+> Five notes and five coins of no country: no figures, faces or animals. Our own 3D render, in the light and colours of the rest.
+
+## 20. Shopping list
+
+- Where: Stores: the Your errands row; Your errands, when there are none
+- Shown at 168 × 126 pt; file 504 × 378 px, under 30 KB
+- Transparent background: yes
+- Save as `20-object-shopping-list.png`
+
+> A green clipboard with four blank lines, three of them ticked, and a yellow pencil. Our own 3D render, in the light and colours of the rest.

@@ -10,6 +10,8 @@ import { easeOut, nativeDriver as native, useReduceMotion } from "./Motion";
 
 interface EmptyStateProps {
   icon: React.ComponentProps<typeof Ionicons>["name"];
+  /** A picture in place of the icon. */
+  art?: React.ReactNode;
   title: string;
   body?: string;
   /** One next step, so an empty screen is never a dead end. */
@@ -19,13 +21,15 @@ interface EmptyStateProps {
 }
 
 /** What a screen shows when it has nothing yet: why, and what to do next. */
-export function EmptyState({ icon, title, body, action, tone = "neutral", compact }: EmptyStateProps) {
+export function EmptyState({ icon, art, title, body, action, tone = "neutral", compact }: EmptyStateProps) {
   const danger = tone === "danger";
   return (
     <View style={[styles.empty, compact && styles.emptyCompact]} accessibilityRole={danger ? "alert" : undefined}>
-      <View style={[styles.emptyIcon, danger && { backgroundColor: color.dangerSoft }]}>
-        <Ionicons name={icon} size={28} color={danger ? color.danger : color.ink} />
-      </View>
+      {art ?? (
+        <View style={[styles.emptyIcon, danger && { backgroundColor: color.dangerSoft }]}>
+          <Ionicons name={icon} size={28} color={danger ? color.danger : color.ink} />
+        </View>
+      )}
       <Text style={[type.heading, styles.center]}>{title}</Text>
       {body ? <Text style={[type.body, styles.center, styles.emptyBody]}>{body}</Text> : null}
       {action ? (

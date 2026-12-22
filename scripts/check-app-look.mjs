@@ -114,7 +114,7 @@ const LOOK = "apps/customer-app/assets/images/look";
 const slots = [...read(join(root, "apps/customer-app/constants/pictures.ts")).matchAll(/"(\d\d-[a-z-]+\.png)"/g)].map((m) => m[1]);
 const prompts = read(join(root, "docs/ui/kasi-move/new-look/image-prompts.md"));
 const limits = new Map([...prompts.matchAll(/under (\d+) KB\n[^\n]*\n- Save as `([^`]+)`/g)].map((m) => [m[2], Number(m[1])]));
-if (slots.length !== 14 || slots.some((name) => !limits.has(name)) || limits.size !== slots.length) {
+if (slots.length !== 20 || slots.some((name) => !limits.has(name)) || limits.size !== slots.length) {
   problems.push(`apps/customer-app/constants/pictures.ts: its ${slots.length} picture files are not the ${limits.size} in image-prompts.md`);
 }
 for (const file of files(join(root, LOOK))) {
