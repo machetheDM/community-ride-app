@@ -1,3 +1,5 @@
+// expo-env.d.ts has this too, but it is generated and not committed, so CI has only this line.
+/// <reference types="expo/types/metro-require" />
 import type { ImageSourcePropType } from "react-native";
 
 /**
