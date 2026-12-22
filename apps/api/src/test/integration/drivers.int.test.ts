@@ -2,6 +2,7 @@ import { afterAll, afterEach, describe, expect, it } from "@jest/globals";
 import { GET as listDrivers } from "@/app/api/drivers/route";
 import { GET as getMe, PATCH as patchMe } from "@/app/api/drivers/me/route";
 import { GET as getRide } from "@/app/api/rides/[id]/route";
+import { GET as listRides } from "@/app/api/rides/route";
 import { __resetArrivalNotifications } from "@/lib/arrival";
 // The modules the routes get for `@ride/maps-service` and `@/lib/notifications`.
 import { etaCalls } from "./fakes/maps-service";
@@ -83,6 +84,14 @@ describe("threat model finding 6: drivers' live locations", () => {
     expect((data(during).driver as { location: unknown }).location).toEqual({ lat: -26.111111, lng: 28.222222 });
     expect(during.text).not.toContain("currentLat");
     expect(during.text).toContain(driver.phone);
+
+    // The list has no call button, so neither side's list carries a number (R11 interim).
+    for (const user of [customer, driver]) {
+      const list = await call(listRides, request("GET", "/api/rides?active=true", { user }));
+      expect(list.text).toContain(ride.id);
+      expect(list.text).not.toContain(driver.phone);
+      expect(list.text).not.toContain(customer.phone);
+    }
 
     await prisma.ride.update({ where: { id: ride.id }, data: { status: "COMPLETED" } });
     const after = await view();

@@ -127,6 +127,13 @@ real personal data.
 - The pamphlets in this public repository never carry a real phone number or a WhatsApp QR code:
   they are placeholders, filled from the git-ignored `marketing/pamphlets/contacts.local.json` into
   the ignored `print/` (the owner's decision, 19 December 2026).
+- No app screen shows anyone's full phone number, the person's own included: the last four digits at most
+  (`maskPhone`, `apps/*/lib/phone.ts`); the owner's decision, 21 December 2026 (R11). Only the portal's
+  admin-only pages show one. The API sends the other side's number only from `GET /api/rides/:id` and
+  `GET /api/orders/:id`, while the job is active, for the call button (`{ dial: true }` in `views.ts`,
+  off by default): do not add it to a list, an accept or a status change. `phone-on-screen.test.ts`
+  reads every screen and fails the build. Do not add a voice provider before the owner accepts ADR 0018:
+  ADR 0016's exception covers sign-in codes only.
 - No screen shows a number the server did not send: the driver earnings screen once showed
   hardcoded zeros and a weekly payout, and profile menus listed items that did nothing. A feature
   that is not built is left off the screen, not mocked.
@@ -447,8 +454,8 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
   5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0016). Threat model: 99 rows DONE, 6 OPEN, 1
-  PLANNED.
+- Decisions are in `docs/adr/` (0001 to 0018; 0017 is the errands pull request's). Threat model: 101
+  rows DONE, 5 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Nothing deployed. No GCP project. No real users or data.
@@ -543,8 +550,16 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   change, which adds these fees. Seen in a local portal
   (`docs/ui/r6/`); not on a phone. Converting a customer account into a member is not built.
 
+- Calls, R11 (21 December 2026, the owner's decision): PLANNED, a call over data first, then a masked
+  number that the platform pays for (ADR 0018, Proposed; threat model CA-1 to CA-7). Built now: the
+  interim fix, no full phone number on any app screen, and the API sends one only to the two screens that
+  dial it. The dialler itself still shows the number. Not yet seen on a phone.
+
 ## Open
 
+- R11 (ADR 0018, backlog questions 26 to 30), all the owner's: the relay on GCP, the voice provider with its
+  account and money (a new exception to non-negotiable 5), who pays each leg, the limits, and how long
+  call records are kept. It needs a development build: Expo Go has no WebRTC.
 - The apps' package ids (`za.co.businessesblackbox.kasimove`, `….driver`) are proposed: the owner
   confirms them, and the Expo and Play accounts, before the first store upload. Play also needs a
   privacy policy page and account deletion, neither built (`docs/store-release.md`).

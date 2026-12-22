@@ -218,24 +218,34 @@ describe("presentRide", () => {
 
   it("shows the customer the driver's phone and plate during the trip and not after it", () => {
     for (const status of ["ACCEPTED", "DRIVER_ARRIVED", "IN_PROGRESS"] as const) {
-      const text = namesIn(presentRide(ride(status), "CUSTOMER"));
+      const text = namesIn(presentRide(ride(status), "CUSTOMER", { dial: true }));
       expect(text).toContain(DRIVER_PHONE);
       expect(text).toContain("TEST 123 GP");
     }
     for (const status of ["COMPLETED", "CANCELLED"] as const) {
-      const text = namesIn(presentRide(ride(status), "CUSTOMER"));
+      const text = namesIn(presentRide(ride(status), "CUSTOMER", { dial: true }));
       expect(text).not.toContain(DRIVER_PHONE);
       expect(text).not.toContain("TEST 123 GP");
     }
   });
 
   it("shows the driver the customer's first name always and phone only during the trip", () => {
-    const during = presentRide(ride("IN_PROGRESS"), "DRIVER");
+    const during = presentRide(ride("IN_PROGRESS"), "DRIVER", { dial: true });
     expect(during.customer).toEqual({ name: "Thandi", phone: CUSTOMER_PHONE });
-    const after = presentRide(ride("COMPLETED"), "DRIVER");
+    const after = presentRide(ride("COMPLETED"), "DRIVER", { dial: true });
     expect(after.customer).toEqual({ name: "Thandi" });
     expect(namesIn(after)).not.toContain("Thandi Test");
     expect(namesIn(after)).not.toContain(CUSTOMER_PHONE);
+  });
+
+  it("sends no number to either side unless the route asks for one to dial", () => {
+    for (const status of ["ACCEPTED", "DRIVER_ARRIVED", "IN_PROGRESS"] as const) {
+      for (const relation of ["CUSTOMER", "DRIVER"] as const) {
+        const text = namesIn(presentRide(ride(status), relation));
+        expect(text).not.toContain(DRIVER_PHONE);
+        expect(text).not.toContain(CUSTOMER_PHONE);
+      }
+    }
   });
 
   it("does not hand a customer their own ride's internal ids beyond their own", () => {
@@ -284,13 +294,15 @@ describe("presentOrder", () => {
 
   it("shows the customer's phone to an admin, and to the rider only while the delivery is theirs and active", () => {
     for (const relation of ["CUSTOMER", "MERCHANT"] as const) {
-      expect(namesIn(presentOrder(orderWithDelivery("EN_ROUTE"), relation))).not.toContain(CUSTOMER_PHONE);
+      expect(namesIn(presentOrder(orderWithDelivery("EN_ROUTE"), relation, { dial: true }))).not.toContain(CUSTOMER_PHONE);
     }
     for (const status of ["ASSIGNED", "PICKED_UP", "EN_ROUTE"]) {
-      expect(namesIn(presentOrder(orderWithDelivery(status), "RIDER"))).toContain(CUSTOMER_PHONE);
+      expect(namesIn(presentOrder(orderWithDelivery(status), "RIDER", { dial: true }))).toContain(CUSTOMER_PHONE);
+      // Lists, accepts and status changes do not ask, so they carry no number.
+      expect(namesIn(presentOrder(orderWithDelivery(status), "RIDER"))).not.toContain(CUSTOMER_PHONE);
     }
     for (const status of ["PENDING", "DELIVERED", "FAILED"]) {
-      expect(namesIn(presentOrder(orderWithDelivery(status), "RIDER"))).not.toContain(CUSTOMER_PHONE);
+      expect(namesIn(presentOrder(orderWithDelivery(status), "RIDER", { dial: true }))).not.toContain(CUSTOMER_PHONE);
     }
     expect(namesIn(presentOrder(order, "ADMIN"))).toContain(CUSTOMER_PHONE);
   });

@@ -26,7 +26,8 @@ import { pauseRefusal } from "@/lib/group-trips";
  * - The order must still be one a store has accepted and not cancelled.
  *
  * Only now does the rider see the customer: the response is the order as its
- * assigned rider sees it (first name, phone while the job is active, address).
+ * assigned rider sees it (first name and address; the number to call comes with
+ * `GET /api/orders/{id}`, whose screen has the call button).
  */
 export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
   const viewer = await requireViewer(req);

@@ -7,13 +7,8 @@ import { color, radius, space, type } from "@/constants/theme";
 import { BRAND_WITH_AREA } from "@/constants/brand";
 import { Alert, ListRow, PageTitle, ListGroup } from "@/components/ui";
 import { api } from "@/lib/request";
+import { maskPhone } from "@/lib/phone";
 
-/** "+27830000004" as people write it: "083 000 0004". */
-function localNumber(phone?: string | null): string {
-  if (!phone) return "";
-  const d = phone.replace(/^\+27/, "0");
-  return d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : phone;
-}
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -78,7 +73,7 @@ export default function ProfileScreen() {
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={type.title}>{user?.name ?? "Signed out"}</Text>
-            <Text style={[type.body, { color: color.muted }]}>{localNumber(user?.phone)}</Text>
+            <Text style={[type.body, { color: color.muted }]}>{maskPhone(user?.phone)}</Text>
           </View>
         </View>
 

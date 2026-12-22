@@ -8,6 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 
+import { maskPhone } from "@/lib/phone";
 import { color, radius } from "@/constants/theme";
 const OTP_LENGTH = 6;
 
@@ -87,7 +88,8 @@ export default function VerifyScreen() {
     });
   };
 
-  const maskedPhone = phone ? phone.replace(/(\+27|0)(\d{2})(\d{3})(\d{4})/, "+27 $2 $3 $4") : "";
+  // The last four digits only, like every screen (R11 interim).
+  const maskedPhone = maskPhone(phone);
 
   return (
     <SafeAreaView style={styles.container}>
