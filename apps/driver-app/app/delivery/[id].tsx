@@ -67,6 +67,8 @@ export default function RiderDeliveryScreen() {
   const [reason, setReason] = useState("");
 
   const load = useCallback(async () => {
+    // The saved sign-in is still being read: asking now answers 401 and reads as "not found".
+    if (!token) return;
     const res = await api<RiderOrder>(token, `/api/orders/${id}`);
     if (res.ok && res.data) setOrder(res.data);
     // The API answers 404 for an order that is not this rider's, the same as for

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Animated, View, Text, StyleSheet, Pressable, RefreshControl, ScrollView, useWindowDimensions, type FlatList, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { RowPicture } from "@/components/Picture";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
@@ -307,7 +308,7 @@ export default function StoreDetailScreen() {
 
             {/* Card needs a licensed provider that splits the payout; none is chosen yet. */}
             <View style={styles.cashRow}>
-              <Ionicons name="cash-outline" size={20} color={color.brand} />
+              <RowPicture name="cash" />
               <View style={{ flex: 1 }}>
                 <Text style={type.bodyStrong}>Cash on delivery</Text>
                 <Text style={type.caption}>You pay the rider when your order arrives.</Text>
@@ -396,7 +397,7 @@ const styles = StyleSheet.create({
   cartLinePrice: { ...type.body, color: color.ink, fontVariant: ["tabular-nums"] },
   cashRow: {
     flexDirection: "row", alignItems: "center", gap: space.md, marginTop: space.lg,
-    padding: space.lg, borderRadius: radius.lg, backgroundColor: color.brandSoft,
+    paddingVertical: space.md, paddingHorizontal: space.lg, borderRadius: radius.lg, backgroundColor: color.brandSoft,
   },
   successBox: { alignItems: "center", paddingVertical: space.xxxl, gap: space.md },
   successIcon: {
