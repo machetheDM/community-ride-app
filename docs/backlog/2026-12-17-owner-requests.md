@@ -366,8 +366,9 @@ The owner's answers, 20 December 2026 (each may change later):
 19. The name is **Errand Agent**.
 20. The fee is **R10 for one or two stores and R14 for three or more**; our 30% is R3 or R4.20.
 21. Errand Agents are **a new team**, not the scooter riders.
-22. Errand Agent orders are open only to **customers with at least one completed job** (a ride,
-    event trip or delivery).
+22. Errand Agent orders are open only to **customers with at least one completed ride or delivery**.
+    Event trips do not count. The number is a setting, 1 to start. (An earlier version of this line
+    listed event trips; that was a mistake in recording the answer, not the owner's.)
 
 ## R10. Pharmacy delivery
 
