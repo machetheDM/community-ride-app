@@ -35,11 +35,19 @@ terraform {
 provider "google" {
   project = var.project_id
   region  = var.region
+
+  # Some APIs (Cloud Billing budgets) refuse a person's own login unless the call
+  # names a project to count against. Found on the first apply, 22 December 2026.
+  user_project_override = true
+  billing_project       = var.project_id
 }
 
 provider "google-beta" {
   project = var.project_id
   region  = var.region
+
+  user_project_override = true
+  billing_project       = var.project_id
 }
 
 # ─── APIs ─────────────────────────────────────────────────────
@@ -60,6 +68,8 @@ resource "google_project_service" "required" {
     "secretmanager.googleapis.com",
     "cloudbilling.googleapis.com",
     "billingbudgets.googleapis.com",
+    # Service accounts and the GitHub identity pool are read through this one.
+    "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "sts.googleapis.com",
     # Private Cloud SQL (ADR 0009) and the network Cloud Run reaches it on.
