@@ -198,6 +198,28 @@ Still open, for the owner:
 - The estimate is only as good as the last prices recorded; the first lists in a store have none.
 - A pharmacist must answer every question; slow answers are a staffing problem, not a model one.
 
+## Addendum, 22 December 2026: the pharmacist's desk and the exact spot
+
+After the owner's first test on a phone:
+
+- **The pharmacist's page is a desk.** Orders where a customer waits come first, longest waiting on
+  top; each shows its conversation with the reply box beside the next step. What waits is decided by
+  one pure function (`pharmacyTasks`), which the menu's count and the overview share. Money to look for
+  is listed but not counted: that is not a customer waiting. Counting never decrypts a message.
+- **Two steps now refuse.** An order cannot be priced before the pharmacy has saved a bank account
+  (the customer would be told to pay into nothing), and a finished order takes no reply.
+- **The rider gets the landmark.** It was asked for and never shown to anyone. The assigned rider now
+  sees it, and nobody sees it in the list of waiting jobs. It is free text, so a customer could still
+  write a medicine in it; the form asks them not to.
+- **Where to is a point a person chose:** the phone's position, or a place searched by name and then
+  pointed to on the map. The map itself is free; naming a moved pin is a counted Maps call.
+- **No retrieval and no model in the pharmacy (no RAG).** A question goes to the pharmacist as written
+  (ER-6). The Help chat retrieves approved articles, word for word (ADR 0013). If the same everyday
+  questions keep coming (hours, how to send a script), the safe next step is answers the pharmacist
+  has written and approved, shown word for word, never about a medicine: the owner's and the
+  pharmacist's decision.
+- **Left open:** the portal has no push, so the pharmacist must have it open to see a question.
+
 ## How we know it holds
 
 - `errands.test.ts` (the deposit rounding, the R10 and R14 fees, the limit, who sees the account,

@@ -16,7 +16,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const settings = await loadErrandSettings(prisma);
   const pharmacy = await prisma.store.findFirst({
     where: { isPharmacy: true, isApproved: true },
-    select: { id: true, name: true, isOpen: true, address: true },
+    select: { id: true, name: true, isOpen: true, address: true, lat: true, lng: true },
     orderBy: { createdAt: "asc" },
   });
   return ok({

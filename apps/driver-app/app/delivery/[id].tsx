@@ -22,6 +22,8 @@ interface RiderOrder {
   total: string | number;
   paymentMethod: string;
   notes: string | null;
+  /** An errand's landmark for the door; a store's order carries it in `notes`. */
+  addressNote: string | null;
   store: { name: string; address: string; complex: string | null; lat?: number; lng?: number };
   /** The phone is present only while the delivery is this rider's and active. */
   customer: { name: string; phone?: string };
@@ -172,6 +174,7 @@ export default function RiderDeliveryScreen() {
                 </Text>
               ) : null}
               {order.notes ? <Text style={styles.notes}>Note: {order.notes}</Text> : null}
+              {order.addressNote ? <Text style={styles.notes}>At the door: {order.addressNote}</Text> : null}
               <View style={styles.routeActions}>
                 {toStore ? (
                   <Button

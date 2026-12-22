@@ -66,10 +66,21 @@ const icons: Record<NavIcon, React.ElementType> = {
   errands: ShoppingBasket,
 };
 
-type NavLinkProps = { href: string; label: string; icon: NavIcon; active: boolean };
+type NavLinkProps = { href: string; label: string; icon: NavIcon; active: boolean; waiting?: number };
+
+/** How many wait behind a link: a number on amber, and in words for a screen reader. */
+function Waiting({ count, className = "" }: { count?: number; className?: string }) {
+  if (!count) return null;
+  return (
+    <span className={`min-w-5 h-5 px-1.5 rounded-pill bg-warn text-on-ink text-[11px] leading-5 font-semibold text-center tabular-nums ${className}`}>
+      {count}
+      <span className="sr-only"> waiting for you</span>
+    </span>
+  );
+}
 
 /** A row in the sidebar and the menu sheet: 44 px high, the current page marked in brand green. */
-function NavLink({ href, label, icon, active }: NavLinkProps) {
+function NavLink({ href, label, icon, active, waiting }: NavLinkProps) {
   const Icon = icons[icon];
   return (
     <Link
@@ -81,6 +92,7 @@ function NavLink({ href, label, icon, active }: NavLinkProps) {
     >
       <Icon size={18} strokeWidth={active ? 2.25 : 1.75} aria-hidden />
       {label}
+      <Waiting count={waiting} className="ml-auto" />
     </Link>
   );
 }
@@ -89,7 +101,7 @@ function NavLink({ href, label, icon, active }: NavLinkProps) {
  * A button on the tablet rail: an icon in a circle with its name under it. A tablet has no
  * hover, so a name in a tooltip would never be seen; the label is always there.
  */
-function RailLink({ href, label, icon, active }: NavLinkProps) {
+function RailLink({ href, label, icon, active, waiting }: NavLinkProps) {
   const Icon = icons[icon];
   return (
     <Link
@@ -100,11 +112,12 @@ function RailLink({ href, label, icon, active }: NavLinkProps) {
       }`}
     >
       <span
-        className={`w-10 h-8 rounded-pill flex items-center justify-center transition-colors duration-200 ${
+        className={`relative w-10 h-8 rounded-pill flex items-center justify-center transition-colors duration-200 ${
           active ? "bg-brand-soft" : "group-hover:bg-surface"
         }`}
       >
         <Icon size={19} strokeWidth={active ? 2.25 : 1.75} aria-hidden />
+        <Waiting count={waiting} className="absolute -top-1.5 -right-1.5" />
       </span>
       {label}
     </Link>
@@ -122,7 +135,13 @@ function RailLink({ href, label, icon, active }: NavLinkProps) {
  * - `xl` and over: the full sidebar, as a floating panel.
  * The sheet closes when a link is followed, on Escape, or on a tap outside it.
  */
-export function Sidebar({ name, roleLabel, nav }: { name: string; roleLabel: string; nav: NavSections }) {
+export function Sidebar({ name, roleLabel, nav, waiting = {} }: {
+  name: string;
+  roleLabel: string;
+  nav: NavSections;
+  /** Work waiting behind a link, by its icon's name. */
+  waiting?: Partial<Record<NavIcon, number>>;
+}) {
   const pathname = usePathname();
   // Open "at" a path: following a link changes the path, which closes the menu with no effect.
   const [openAt, setOpenAt] = useState<string | null>(null);
@@ -158,7 +177,7 @@ export function Sidebar({ name, roleLabel, nav }: { name: string; roleLabel: str
     <>
       <nav aria-label="Portal" className="flex-1 p-3 space-y-1 overflow-auto">
         {nav.main.map(({ href, label, icon }) => (
-          <NavLink key={href} href={href} label={label} icon={icon} active={isActive(href)} />
+          <NavLink key={href} href={href} label={label} icon={icon} active={isActive(href)} waiting={waiting[icon]} />
         ))}
 
         {nav.admin.length > 0 && (
@@ -166,7 +185,7 @@ export function Sidebar({ name, roleLabel, nav }: { name: string; roleLabel: str
             <p className="px-3 pb-2 text-[11px] font-semibold text-muted uppercase tracking-wider">Administration</p>
             <div className="space-y-1">
               {nav.admin.map(({ href, label, icon }) => (
-                <NavLink key={href} href={href} label={label} icon={icon} active={isActive(href)} />
+                <NavLink key={href} href={href} label={label} icon={icon} active={isActive(href)} waiting={waiting[icon]} />
               ))}
             </div>
           </div>
@@ -252,7 +271,7 @@ export function Sidebar({ name, roleLabel, nav }: { name: string; roleLabel: str
           {menuButton("")}
           <nav aria-label="Portal" className="flex-1 w-full overflow-y-auto overflow-x-hidden [scrollbar-width:thin] flex flex-col items-center gap-1 py-1">
             {[...nav.main, ...nav.admin].map(({ href, label, icon }) => (
-              <RailLink key={href} href={href} label={label} icon={icon} active={isActive(href)} />
+              <RailLink key={href} href={href} label={label} icon={icon} active={isActive(href)} waiting={waiting[icon]} />
             ))}
           </nav>
           <button

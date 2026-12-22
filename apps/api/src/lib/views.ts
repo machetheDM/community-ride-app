@@ -352,6 +352,8 @@ export const orderSelect = {
   deliveryLat: true,
   deliveryLng: true,
   notes: true,
+  // An errand's landmark for the door, and nothing else of it (ADR 0017, ER-5).
+  errand: { select: { addressNote: true } },
   paymentMethod: true,
   confirmedAt: true,
   preparedAt: true,
@@ -506,6 +508,7 @@ function presentOrderBase(order: OrderRecord) {
     deliveryLat: order.deliveryLat,
     deliveryLng: order.deliveryLng,
     notes: order.notes,
+    addressNote: order.errand?.addressNote ?? null,
     paymentMethod: order.paymentMethod,
     confirmedAt: order.confirmedAt,
     preparedAt: order.preparedAt,

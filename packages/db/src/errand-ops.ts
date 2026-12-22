@@ -138,6 +138,9 @@ export async function quotePharmacyErrand(
     if (!errand) return fail("No such order");
     if (errand.needsPrescription && !errand.scriptCheckedAt) return fail("Check the prescription before pricing");
     if (errand.callRequiredAt && !errand.callDoneAt) return fail("Record the call with the customer before approving");
+    // Pricing tells the customer to pay the deposit: there must be an account to pay it into.
+    const account = await tx.payeeAccount.findUnique({ where: { userId: actor.userId }, select: { userId: true } });
+    if (!account) return fail("Save your bank account first, so the customer can pay the deposit");
     const goods = Math.round(goodsRands * 100);
     const over = limitRefusal(goods, { orderLimitCents: toCents(errand.orderLimit) });
     if (over) return fail(over);
@@ -258,8 +261,10 @@ export async function pharmacistReply(db: Db, actor: Actor, errandId: string, me
   const text = message.trim();
   if (text.length < 1 || text.length > 1000) return fail("Write a reply of up to 1000 characters");
   return db.$transaction(async (tx) => {
-    const errand = await tx.errand.findFirst({ where: { id: errandId, kind: "PHARMACY", payeeUserId: actor.userId }, select: { id: true } });
+    const errand = await tx.errand.findFirst({ where: { id: errandId, kind: "PHARMACY", payeeUserId: actor.userId }, select: { status: true } });
     if (!errand) return fail("No such order");
+    // The customer cannot write on a finished order either: a reply there would go nowhere.
+    if (["DELIVERED", "CANCELLED", "DECLINED"].includes(errand.status)) return fail("This order is finished, so its conversation is closed");
     await tx.errandMessage.create({ data: { errandId, author: "PHARMACY", authorUserId: actor.userId, bodyEnc: encryptField(text) } });
     await recordAuditStrict(tx, { actorUserId: actor.userId, actorRole: actor.role, action: "errand.message.pharmacy", entityType: "Errand", entityId: errandId });
     return { ok: true, value: null };

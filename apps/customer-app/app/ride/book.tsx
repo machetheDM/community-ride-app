@@ -96,6 +96,8 @@ export default function BookRideScreen() {
   const [locating, setLocating] = useState(false);
 
   const quoteAbort = useRef<AbortController | null>(null);
+  // Goes up when the pickup is typed or erased: a position still being named must not come back.
+  const pickupEntry = useRef(0);
 
   const vehicle = VEHICLES[selectedVehicle];
   const passengers = group ? people : 1;
@@ -158,7 +160,13 @@ export default function BookRideScreen() {
   );
 
   useEffect(() => {
-    if (pickup && dropoff) fetchQuote(pickup, dropoff);
+    if (pickup && dropoff) return void fetchQuote(pickup, dropoff);
+    // One end was typed over or erased: the old price and road belong to another trip.
+    quoteAbort.current?.abort();
+    setQuote(null);
+    setQuoting(false);
+    setQuoteError(null);
+    setRoutePolyline(null);
   }, [pickup, dropoff, fetchQuote]);
 
   useEffect(() => () => quoteAbort.current?.abort(), []);
@@ -171,15 +179,18 @@ export default function BookRideScreen() {
   /** Names a point after the nearest place; with no name, keeps the point (the server never refuses one). */
   const nameAndSetPickup = useCallback(
     async (point: { lat: number; lng: number }) => {
+      const mine = ++pickupEntry.current;
       setPickupSource("gps");
       // The point is the pickup at once; the name follows when the server answers.
       setPickup({ ...point, formatted: pickupText || "Your location" });
       try {
         const named = await mapsClient.reverseGeocode(point);
+        if (pickupEntry.current !== mine) return;
         setPickup({ lat: named.lat, lng: named.lng, formatted: named.formatted });
         setPickupText(named.formatted);
         setPickupNamed(named.named);
       } catch {
+        if (pickupEntry.current !== mine) return;
         // Maps unreachable or over the limit: still a pickup, as the point itself.
         const label = `Pinned point ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
         setPickup({ ...point, formatted: label });
@@ -192,6 +203,7 @@ export default function BookRideScreen() {
 
   const useCurrentLocation = async () => {
     setLocating(true);
+    const mine = pickupEntry.current;
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== "granted") {
@@ -199,6 +211,7 @@ export default function BookRideScreen() {
         return;
       }
       const here = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      if (pickupEntry.current !== mine) return; // they typed or erased while the phone was looking
       await nameAndSetPickup({ lat: here.coords.latitude, lng: here.coords.longitude });
     } catch {
       Alert.alert("Could not find you", "Try again in the open, or type the pickup instead.");
@@ -302,7 +315,9 @@ export default function BookRideScreen() {
                   client={mapsClient}
                   placeholder={locating ? "Finding you…" : "Pickup: where are you?"}
                   value={pickupText}
-                  onChangeText={(t) => { setPickupText(t); setPickup(null); setPickupSource("search"); setPickupNamed(true); }}
+                  onChangeText={(t) => { pickupEntry.current += 1; setPickupText(t); setPickup(null); setPickupSource("search"); setPickupNamed(true); }}
+                  clearLabel="Clear your location"
+                  onClear={() => setPickupNote("")}
                   onSelect={(addr) => { setPickup(addr); setPickupText(addr.formatted); setPickupSource("search"); setPickupNamed(true); }}
                   topAction={{
                     label: "Use my current location",
@@ -321,6 +336,7 @@ export default function BookRideScreen() {
                   placeholder="Drop-off: where to?"
                   value={dropoffText}
                   onChangeText={(t) => { setDropoffText(t); setDropoff(null); }}
+                  clearLabel="Clear your destination"
                   onSelect={(addr) => { setDropoff(addr); setDropoffText(addr.formatted); }}
                   bias={pickup ? { center: { lat: pickup.lat, lng: pickup.lng }, radiusMeters: 30000 } : undefined}
                 />

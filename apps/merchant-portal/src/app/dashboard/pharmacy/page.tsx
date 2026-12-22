@@ -1,8 +1,19 @@
-import { Lock, MessageSquare, Pill } from "lucide-react";
+import { CheckCircle2, Lock, Pill } from "lucide-react";
+import type { Prisma } from "@ride/db";
 import { readSealed } from "@ride/db/errand-ops";
-import { ERRAND_CLOSE_REASONS, PHARMACY_DECLINE_REASONS, depositReference, isErrandCloseReason } from "@ride/db/errands";
+import {
+  ERRAND_CLOSE_REASONS,
+  PHARMACY_DECLINE_REASONS,
+  customerWaits,
+  depositReference,
+  isErrandCloseReason,
+  pharmacyTasks,
+  type PharmacyTask,
+} from "@ride/db/errands";
 import { prisma } from "@/lib/prisma";
 import { requireMerchant } from "@/lib/session";
+import { deskFacts, deskSelect } from "@/lib/pharmacy-desk";
+import { waited } from "@/lib/store-figures";
 import {
   checkScriptAction,
   confirmBalanceAction,
@@ -27,17 +38,51 @@ export const metadata = { title: "Pharmacy orders" };
 export const dynamic = "force-dynamic";
 
 const STATE: Record<string, { label: string; variant: "default" | "success" | "warning" | "danger" | "info" }> = {
-  REQUESTED: { label: "To price", variant: "warning" },
+  REQUESTED: { label: "New order", variant: "info" },
   ACCEPTED: { label: "Waiting for deposit", variant: "info" },
-  DEPOSIT_CONFIRMED: { label: "Prepare and seal", variant: "warning" },
+  DEPOSIT_CONFIRMED: { label: "Deposit paid", variant: "info" },
   PACKED: { label: "Sealed, with a rider", variant: "info" },
   DELIVERED: { label: "Delivered", variant: "success" },
   CANCELLED: { label: "Cancelled", variant: "default" },
   DECLINED: { label: "Declined", variant: "default" },
 };
 
+/** The pharmacist's next step, as a button's worth of words. */
+const TASK: Record<PharmacyTask, { badge: string; todo: string }> = {
+  REPLY: { badge: "Reply needed", todo: "Answer the customer's question." },
+  CALL: { badge: "Call the customer", todo: "Speak to the customer, then record that you have." },
+  CHECK_SCRIPT: { badge: "Check the prescription", todo: "Open the prescription and check it." },
+  PRICE: { badge: "To price", todo: "Approve the order and send your price, or decline it." },
+  FIND_DEPOSIT: { badge: "Look for the deposit", todo: "Once the deposit is in your account, confirm it. Do not prepare the order before that." },
+  SEAL: { badge: "Prepare and seal", todo: "Pack the medicine, put the slip inside, seal it, then call a rider." },
+  FIND_REST: { badge: "Look for the rest", todo: "Once the rest is in your account, confirm it." },
+};
+
+const orderSelect = {
+  ...deskSelect,
+  id: true,
+  requestEnc: true,
+  goodsEstimate: true,
+  depositDue: true,
+  serviceFee: true,
+  deliveryFee: true,
+  deliveryAddress: true,
+  declineReason: true,
+  closeReason: true,
+  depositReturnDue: true,
+  createdAt: true,
+  customer: { select: { name: true } },
+  messages: { orderBy: { createdAt: "asc" }, select: { id: true, author: true, bodyEnc: true, createdAt: true } },
+} satisfies Prisma.ErrandSelect;
+type PharmacyOrder = Prisma.ErrandGetPayload<{ select: typeof orderSelect }>;
+
+const FINISHED = ["DELIVERED", "CANCELLED", "DECLINED"] as const;
+const isFinished = (status: string) => (FINISHED as readonly string[]).includes(status);
+const clock = (at: Date) => at.toLocaleString("en-ZA", { timeZone: "Africa/Johannesburg", weekday: "short", hour: "2-digit", minute: "2-digit" });
+
 /**
- * The partner pharmacy's orders (backlog R10, ADR 0017). Each order's text and messages are
+ * The partner pharmacy's desk (backlog R10, ADR 0017): the customers waiting first, each order
+ * with its conversation and reply box beside the next step. Each order's text and messages are
  * health data (POPIA s26): decrypted here for this pharmacy alone, never shown to an admin or
  * a rider. Every question is answered by the pharmacist; no model writes a reply.
  */
@@ -53,36 +98,50 @@ export default async function PharmacyPage() {
     );
   }
 
-  const [account, errands] = await Promise.all([
+  const mine = { kind: "PHARMACY" as const, payeeUserId: session.userId };
+  const [account, open, finished] = await Promise.all([
     prisma.payeeAccount.findUnique({ where: { userId: session.userId }, select: { last4: true } }),
-    prisma.errand.findMany({
-      where: { kind: "PHARMACY", payeeUserId: session.userId },
-      orderBy: { createdAt: "desc" },
-      take: 30,
-      select: {
-        id: true,
-        status: true,
-        requestEnc: true,
-        needsPrescription: true,
-        scriptKey: true,
-        scriptCheckedAt: true,
-        callRequiredAt: true,
-        callDoneAt: true,
-        goodsEstimate: true,
-        depositDue: true,
-        serviceFee: true,
-        deliveryFee: true,
-        deliveryAddress: true,
-        balanceConfirmedAt: true,
-        declineReason: true,
-        closeReason: true,
-        depositReturnDue: true,
-        createdAt: true,
-        customer: { select: { name: true } },
-        messages: { orderBy: { createdAt: "asc" }, select: { id: true, author: true, bodyEnc: true, createdAt: true } },
-      },
-    }),
+    // Every open order: one still waiting must never fall off the end of a list.
+    prisma.errand.findMany({ where: { ...mine, status: { notIn: [...FINISHED] } }, orderBy: { createdAt: "asc" }, select: orderSelect }),
+    prisma.errand.findMany({ where: { ...mine, status: { in: [...FINISHED] } }, orderBy: { createdAt: "desc" }, take: 15, select: orderSelect }),
   ]);
+
+  const now = new Date();
+  const desk = [...open, ...finished].map((e) => {
+    const last = e.messages.at(-1);
+    const tasks = pharmacyTasks(deskFacts(e, last?.author ?? null));
+    return { e, tasks, since: last?.author === "CUSTOMER" ? last.createdAt : e.createdAt };
+  });
+  const byWait = (a: { since: Date }, b: { since: Date }) => a.since.getTime() - b.since.getTime();
+  const waiting = desk.filter((d) => customerWaits(d.tasks)).sort(byWait);
+  const groups = [
+    { key: "waiting", title: "Waiting for you", orders: waiting },
+    { key: "others", title: "Waiting for the customer or the rider", orders: desk.filter((d) => !customerWaits(d.tasks) && !isFinished(d.e.status)) },
+    { key: "finished", title: "Finished", orders: desk.filter((d) => isFinished(d.e.status)) },
+  ].filter((g) => g.orders.length > 0);
+
+  const bank = (
+    <Card key="account">
+      <h2 className="text-base font-semibold text-ink mb-1 flex items-center gap-2">
+        <Lock size={18} aria-hidden /> Your bank account
+      </h2>
+      <p className="text-sm text-muted mb-4">
+        {account ? `Saved, ending ${account.last4}. ` : "Not saved yet: you cannot price an order until it is. "}
+        Shown only to a customer whose order you have priced, until you record the rest as paid. Kept encrypted.
+      </p>
+      <ActionForm
+        action={savePharmacyAccountAction}
+        submitLabel={account ? "Replace account" : "Save account"}
+        submitVariant={account ? "quiet" : "primary"}
+        fields={[
+          { name: "bank", label: "Bank", required: true },
+          { name: "accountHolder", label: "Account holder", required: true },
+          { name: "accountNumber", label: "Account number", required: true },
+          { name: "branchCode", label: "Branch code", required: true },
+        ]}
+      />
+    </Card>
+  );
 
   return (
     <div className="px-4 py-6 sm:px-6 lg:p-8 space-y-6 page-enter">
@@ -92,152 +151,173 @@ export default async function PharmacyPage() {
       />
 
       {/* The portal has no push: this page fetches new orders and messages itself. */}
-      <AutoRefresh intervalMs={20_000} />
+      <AutoRefresh intervalMs={15_000} />
 
-      <Card>
-        <h2 className="text-base font-semibold text-ink mb-1 flex items-center gap-2">
-          <Lock size={18} aria-hidden /> Your bank account
-        </h2>
-        <p className="text-sm text-muted mb-4">
-          {account ? `Saved, ending ${account.last4}. ` : "Not saved yet: customers cannot pay a deposit until it is. "}
-          Shown only to a customer whose order you have priced, until you record the rest as paid. Kept encrypted.
-        </p>
-        <ActionForm
-          action={savePharmacyAccountAction}
-          submitLabel={account ? "Replace account" : "Save account"}
-          fields={[
-            { name: "bank", label: "Bank", required: true },
-            { name: "accountHolder", label: "Account holder", required: true },
-            { name: "accountNumber", label: "Account number", required: true },
-            { name: "branchCode", label: "Branch code", required: true },
-          ]}
-        />
-      </Card>
+      {account ? null : bank}
 
-      {errands.length === 0 ? (
+      {desk.length === 0 ? (
         <EmptyState title="No orders yet" description="Medicine orders from the app appear here." icon={<Pill size={28} className="text-subtle" />} />
-      ) : (
-        errands.map((e) => {
-          const state = STATE[e.status] ?? STATE.REQUESTED;
-          const hidden = { errandId: e.id };
-          return (
-            <Card key={e.id}>
-              <div className="flex flex-wrap items-center gap-3 mb-3">
-                <h2 className="text-base font-semibold text-ink">{e.customer.name.split(" ")[0]}</h2>
-                <Badge variant={state.variant} dot>{state.label}</Badge>
-                {e.needsPrescription && <Badge variant="warning">Prescription</Badge>}
-                <span className="text-sm text-muted">Ref {depositReference(e.id)}</span>
-              </div>
-              <p className="text-sm text-ink whitespace-pre-wrap mb-2">
-                {e.requestEnc ? readSealed(e.requestEnc) : "Not kept after sealing or closing: your own system holds the record."}
-              </p>
-              {e.callRequiredAt && !e.callDoneAt && (
-                <div className="mb-3 space-y-2">
-                  <p className="text-sm text-ink">Speak to the customer before approving.</p>
-                  <CallCustomer errandId={e.id} />
-                </div>
-              )}
-              <p className="text-sm text-muted mb-4">
-                To {e.deliveryAddress}. Service fee R{e.serviceFee.toFixed(2)}, delivery R{e.deliveryFee.toFixed(2)} (paid to the rider).
-                {e.goodsEstimate && ` Medicine R${e.goodsEstimate.toFixed(2)}, deposit R${e.depositDue?.toFixed(2)}.`}
-                {isErrandCloseReason(e.closeReason) &&
-                  ` Closed by Kasi Move: ${ERRAND_CLOSE_REASONS[e.closeReason]}.${e.depositReturnDue ? ` Return the customer's R${e.depositDue?.toFixed(2)} deposit.` : ""}`}
-                {e.declineReason && ` Declined: ${PHARMACY_DECLINE_REASONS[e.declineReason as keyof typeof PHARMACY_DECLINE_REASONS] ?? e.declineReason}`}
-              </p>
+      ) : waiting.length === 0 ? (
+        <p key="caught-up" className="flex items-center gap-2 text-sm text-ink-2">
+          <CheckCircle2 size={18} className="text-ok" aria-hidden /> No customer is waiting for you. New orders and questions appear here by themselves.
+        </p>
+      ) : null}
 
-              {e.scriptKey && (
-                <p className="text-sm mb-4">
-                  <a className="underline text-ink" href={`/dashboard/pharmacy/script/${e.id}`} target="_blank" rel="noopener noreferrer">
-                    Open the prescription photo
-                  </a>
-                  {e.scriptCheckedAt ? " (checked)" : " (not checked yet)"}
-                </p>
-              )}
+      {/* One flat list with keys: an order that moves to another group keeps what is typed in it. */}
+      {groups.flatMap((group) => [
+        <h2 key={group.key} className="text-lg font-semibold text-ink pt-2">
+          {group.title} <span className="text-muted font-normal tabular-nums">{group.orders.length}</span>
+        </h2>,
+        ...group.orders.map(({ e, tasks, since }) => <OrderCard key={e.id} e={e} tasks={tasks} since={since} now={now} />),
+      ])}
 
-              {e.messages.length > 0 && (
-                <ol className="space-y-2 mb-4" aria-label="Conversation">
-                  {e.messages.map((m) => (
-                    <li key={m.id} className={`text-sm rounded-lg px-3 py-2 ${m.author === "PHARMACY" ? "bg-surface border border-line" : "bg-line"}`}>
-                      <span className="font-semibold">{m.author === "PHARMACY" ? "You" : "Customer"}: </span>
-                      {readSealed(m.bodyEnc)}
-                    </li>
-                  ))}
-                </ol>
-              )}
+      {account ? bank : null}
+    </div>
+  );
+}
 
-              <div className="grid gap-4 xl:grid-cols-2">
-                {e.status === "REQUESTED" && e.scriptKey && !e.scriptCheckedAt && (
-                  <ActionForm action={checkScriptAction} hidden={hidden} fields={[]} submitLabel="I have checked the prescription" />
-                )}
+function OrderCard({ e, tasks, since, now }: { e: PharmacyOrder; tasks: PharmacyTask[]; since: Date; now: Date }) {
+  const state = STATE[e.status] ?? STATE.REQUESTED;
+  const hidden = { errandId: e.id };
+  const done = isFinished(e.status);
+  const name = e.customer.name.split(" ")[0];
+  const steps = tasks.filter((t) => t !== "REPLY");
+  return (
+    <Card>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4">
+        <h3 className="text-base font-semibold text-ink">{name}</h3>
+        <Badge variant={state.variant}>{state.label}</Badge>
+        {tasks.map((t) => <Badge key={t} variant="warning" dot>{TASK[t].badge}</Badge>)}
+        <span className="text-sm text-muted sm:ml-auto">
+          {customerWaits(tasks) ? `${now.getTime() - since.getTime() < 60_000 ? "Just now" : `Waiting ${waited(since, now)}`} · ` : ""}Ref {depositReference(e.id)}
+        </span>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="space-y-4 min-w-0">
+          <div>
+            <p className="text-xs font-medium text-muted mb-1">The order</p>
+            <p className="text-sm text-ink whitespace-pre-wrap break-words">
+              {e.requestEnc ? readSealed(e.requestEnc) : "Not kept after sealing or closing: your own system holds the record."}
+            </p>
+          </div>
+          {e.scriptKey ? (
+            <p className="text-sm">
+              <a className="underline text-ink" href={`/dashboard/pharmacy/script/${e.id}`} target="_blank" rel="noopener noreferrer">
+                Open the prescription photo
+              </a>
+              {e.scriptCheckedAt ? " (checked)" : " (not checked yet)"}
+            </p>
+          ) : e.needsPrescription && e.status === "REQUESTED" ? (
+            <p className="text-sm text-muted">The customer has not sent the prescription photo yet. You can price the order once you have checked it.</p>
+          ) : null}
+          <p className="text-sm text-muted">
+            Deliver to: {e.deliveryAddress}. Service fee R{e.serviceFee.toFixed(2)}, delivery R{e.deliveryFee.toFixed(2)} (paid to the rider).
+            {e.goodsEstimate && ` Medicine R${e.goodsEstimate.toFixed(2)}, deposit R${e.depositDue?.toFixed(2)}.`}
+            {isErrandCloseReason(e.closeReason) &&
+              ` Closed by Kasi Move: ${ERRAND_CLOSE_REASONS[e.closeReason]}.${e.depositReturnDue ? ` Return the customer's R${e.depositDue?.toFixed(2)} deposit.` : ""}`}
+            {e.declineReason && ` Declined: ${PHARMACY_DECLINE_REASONS[e.declineReason as keyof typeof PHARMACY_DECLINE_REASONS] ?? e.declineReason}`}
+          </p>
+
+          {steps.length > 0 && (
+            <div className="border-t border-line pt-4 space-y-4">
+              <p className="text-sm font-semibold text-ink">Next: {TASK[steps[0]].todo}</p>
+              {steps.includes("CALL") && <CallCustomer errandId={e.id} />}
+              {steps.includes("CALL") && (
+                <ActionForm action={recordCallAction} hidden={hidden} fields={[]} submitLabel="I have spoken to the customer" />
+              )}
+              {steps.includes("CHECK_SCRIPT") && (
+                <ActionForm action={checkScriptAction} hidden={hidden} fields={[]} submitLabel="I have checked the prescription" />
+              )}
+              {steps.includes("PRICE") && (
+                <ActionForm
+                  action={quoteAction}
+                  hidden={hidden}
+                  submitLabel="Approve and send the price"
+                  successMessage="Approved and priced. The customer now sees your account and the deposit."
+                  fields={[
+                    { name: "goods", label: "Medicine total at your price (R)", type: "number", required: true, hint: "The slip goes in the sealed bag." },
+                    {
+                      name: "exclusionsApplied",
+                      label: "Before you approve",
+                      placeholder: "No Schedule 5, 6 or other controlled medicine, and nothing that must stay cold",
+                      type: "checkbox",
+                      required: true,
+                      wide: true,
+                    },
+                  ]}
+                />
+              )}
+              {steps.includes("FIND_DEPOSIT") && (
+                <ActionForm action={confirmDepositAction} hidden={hidden} fields={[]} submitLabel="The deposit is in our account" />
+              )}
+              {steps.includes("SEAL") && <ActionForm action={sealAction} hidden={hidden} fields={[]} submitLabel="Sealed, slip inside: call a rider" />}
+              {steps.includes("FIND_REST") && <ActionForm action={confirmBalanceAction} hidden={hidden} fields={[]} submitLabel="The rest is in our account" />}
+            </div>
+          )}
+
+          {(e.status === "REQUESTED" || e.status === "ACCEPTED") && (
+            <details className="border-t border-line pt-2">
+              <summary className="cursor-pointer text-sm text-ink-2 underline min-h-11 flex items-center">
+                {e.status === "REQUESTED" && !e.callRequiredAt ? "Speak to the customer first, or decline" : "Decline this order"}
+              </summary>
+              <div className="space-y-4 pt-2">
                 {e.status === "REQUESTED" && !e.callRequiredAt && (
                   <ActionForm action={requireCallAction} hidden={hidden} fields={[]} submitLabel="I need to speak to the customer first" submitVariant="quiet" />
                 )}
-                {e.status === "REQUESTED" && e.callRequiredAt && !e.callDoneAt && (
-                  <ActionForm action={recordCallAction} hidden={hidden} fields={[]} submitLabel="I have spoken to the customer" />
-                )}
-                {e.status === "REQUESTED" && (!e.callRequiredAt || e.callDoneAt) && (
-                  <ActionForm
-                    action={quoteAction}
-                    hidden={hidden}
-                    submitLabel="Approve and send the price"
-                    successMessage="Approved and priced. The customer now sees your account and the deposit."
-                    fields={[
-                      { name: "goods", label: "Medicine total at your price (R)", type: "number", required: true, hint: "The slip goes in the sealed bag." },
-                      {
-                        name: "exclusionsApplied",
-                        label: "No Schedule 5, 6 or other controlled medicine, and nothing that must stay cold",
-                        type: "checkbox",
-                        required: true,
-                        wide: true,
-                      },
-                    ]}
-                  />
-                )}
-                {(e.status === "REQUESTED" || e.status === "ACCEPTED") && (
-                  <ActionForm
-                    action={declineAction}
-                    hidden={hidden}
-                    submitLabel="Decline"
-                    submitVariant="quiet"
-                    fields={[
-                      {
-                        name: "reason",
-                        label: "Why",
-                        type: "select",
-                        required: true,
-                        options: Object.entries(PHARMACY_DECLINE_REASONS).map(([value, label]) => ({ value, label })),
-                      },
-                    ]}
-                  />
-                )}
-                {e.status === "ACCEPTED" && (
-                  <ActionForm action={confirmDepositAction} hidden={hidden} fields={[]} submitLabel="The deposit is in our account" />
-                )}
-                {e.status === "DEPOSIT_CONFIRMED" && (
-                  <ActionForm action={sealAction} hidden={hidden} fields={[]} submitLabel="Sealed, slip inside: call a rider" />
-                )}
-                {(e.status === "PACKED" || e.status === "DELIVERED") && !e.balanceConfirmedAt && (
-                  <ActionForm action={confirmBalanceAction} hidden={hidden} fields={[]} submitLabel="The rest is in our account" />
-                )}
-                {!["DELIVERED", "CANCELLED", "DECLINED"].includes(e.status) && (
-                  <ActionForm
-                    action={replyAction}
-                    hidden={hidden}
-                    submitLabel="Reply"
-                    submitVariant="quiet"
-                    fields={[{ name: "message", label: "Reply as the pharmacist", type: "textarea", required: true, wide: true }]}
-                  />
-                )}
+                <ActionForm
+                  action={declineAction}
+                  hidden={hidden}
+                  submitLabel="Decline"
+                  submitVariant="quiet"
+                  fields={[
+                    {
+                      name: "reason",
+                      label: "Why",
+                      type: "select",
+                      required: true,
+                      options: Object.entries(PHARMACY_DECLINE_REASONS).map(([value, label]) => ({ value, label })),
+                    },
+                  ]}
+                />
               </div>
-              {e.messages.length === 0 && (
-                <p className="text-xs text-subtle mt-3 flex items-center gap-1">
-                  <MessageSquare size={14} aria-hidden /> No messages yet.
-                </p>
-              )}
-            </Card>
-          );
-        })
-      )}
-    </div>
+            </details>
+          )}
+        </div>
+
+        <section aria-label={`Conversation with ${name}`} className="min-w-0 rounded-2xl bg-surface border border-line p-4 flex flex-col gap-4">
+          <h4 className="text-sm font-semibold text-ink">Conversation with {name}</h4>
+          {e.messages.length === 0 ? (
+            <p className="text-sm text-muted">{done ? "No messages." : "No questions yet. You can write first, such as to ask which strength they need."}</p>
+          ) : (
+            <ol className="flex flex-col gap-2 max-h-96 overflow-y-auto">
+              {e.messages.map((m) => (
+                <li
+                  key={m.id}
+                  className={`max-w-[88%] rounded-2xl px-4 py-2.5 text-sm text-ink whitespace-pre-wrap break-words ${
+                    m.author === "PHARMACY" ? "self-end bg-brand-soft" : "self-start bg-canvas border border-line"
+                  }`}
+                >
+                  <span className="block text-xs text-muted mb-0.5">{m.author === "PHARMACY" ? "You" : name} · {clock(m.createdAt)}</span>
+                  {readSealed(m.bodyEnc)}
+                </li>
+              ))}
+            </ol>
+          )}
+          {done ? (
+            <p className="text-xs text-muted">This order is finished, so its conversation is closed.</p>
+          ) : (
+            <ActionForm
+              action={replyAction}
+              hidden={hidden}
+              submitLabel="Send reply"
+              successMessage="Sent. The customer has been told."
+              submitVariant={tasks.includes("REPLY") ? "primary" : "quiet"}
+              fields={[{ name: "message", label: "Reply as the pharmacist", type: "textarea", required: true, wide: true, placeholder: "Only this customer reads it." }]}
+            />
+          )}
+        </section>
+      </div>
+    </Card>
   );
 }

@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, ImageOff } from "lucide-react";
+import { ArrowRight, CheckCircle2, ImageOff, Pill } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import type { PortalSession } from "@/lib/session";
 import { ACTIVE_STATUSES, ORDER_LABEL, WAITING_STATUSES, ownOrders } from "@/lib/store-orders";
 import { median, rand, saHour, salesByDay, startOfSaDay, todayAgainstYesterday, waited, windowStart } from "@/lib/store-figures";
+import { pharmacyDesk } from "@/lib/pharmacy-desk";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { OrderActions } from "@/components/OrderActions";
 import { StoreToggle } from "@/components/StoreToggle";
@@ -74,6 +75,7 @@ export async function MerchantOverview({ session, merchantId }: { session: Porta
     prisma.orderItem.groupBy({ by: ["productId"], where: { order: deliveredLately }, _sum: { quantity: true, totalPrice: true }, orderBy: { _sum: { quantity: "desc" } }, take: 5 }),
   ]);
 
+  const desk = await pharmacyDesk(session);
   const products = await prisma.product.findMany({
     where: { id: { in: best.map((b) => b.productId) }, store: { merchantId } },
     select: { id: true, name: true, store: { select: { name: true } }, photos: { where: { status: "APPROVED" }, orderBy: { position: "asc" }, take: 1, select: { id: true } } },
@@ -120,6 +122,21 @@ export async function MerchantOverview({ session, merchantId }: { session: Porta
     <div className="px-4 py-6 sm:px-6 lg:p-8">
       <AutoRefresh />
       <PageHeader title={`Hello, ${session.name}`} subtitle={day(now, { weekday: "long", day: "numeric", month: "long" })} />
+
+      {desk && desk.waiting > 0 ? (
+        <Link href="/dashboard/pharmacy" className="press mb-4 xl:mb-5 flex items-center gap-4 rounded-panel border border-line bg-canvas px-5 py-4 hover:bg-surface">
+          <span className="w-10 h-10 rounded-pill bg-warn-soft text-warn flex items-center justify-center shrink-0"><Pill size={18} aria-hidden /></span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-semibold text-ink">
+              {desk.waiting} pharmacy {desk.waiting === 1 ? "order waits" : "orders wait"} for the pharmacist
+            </span>
+            {desk.questions > 0 ? (
+              <span className="block text-sm text-muted">{desk.questions === 1 ? "One customer has asked a question." : `${desk.questions} customers have asked a question.`}</span>
+            ) : null}
+          </span>
+          <ArrowRight size={16} className="text-muted" aria-hidden />
+        </Link>
+      ) : null}
 
       <Card padding="none" className="mb-4 xl:mb-5 grid grid-cols-2 xl:grid-cols-4 xl:divide-x divide-line">
         <Figure label="Goods sold today" value={rand(sold.today)} note={`${rand(sold.yesterday)} by this time yesterday`} />
