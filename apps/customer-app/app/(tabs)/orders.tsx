@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { View, Text, StyleSheet, FlatList, Pressable, RefreshControl, ScrollView } from "react-native";
+import { View, Text, StyleSheet, SectionList, Pressable, RefreshControl, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -15,6 +15,9 @@ const STATUS_TABS = [
   { key: "DELIVERED", label: "Delivered" },
   { key: "CANCELLED", label: "Cancelled" },
 ];
+
+const ACTIVE_STATUSES = STATUS_TABS[1].key.split(",");
+const isActive = (status: string) => ACTIVE_STATUSES.includes(status);
 
 type Tone = "info" | "brand" | "warn" | "danger" | "neutral";
 const STATUS_META: Record<string, { label: string; tone: Tone }> = {
@@ -85,31 +88,35 @@ export default function OrdersScreen() {
     new Date(iso).toLocaleDateString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
   const renderOrder = ({ item, index }: { item: Order; index: number }) => {
-    const meta = STATUS_META[item.status] ?? { label: item.status, tone: "neutral" as const };
+    const found = STATUS_META[item.status] ?? { label: item.status, tone: "neutral" as const };
+    // Past orders (delivered, cancelled) are muted: a flat card, muted text and a
+    // neutral chip, so the eye goes to what is still on its way (owner, 21 Dec 2026).
+    const past = !isActive(item.status);
+    const meta = past ? { ...found, tone: "neutral" as const } : found;
     const itemSummary = item.items.slice(0, 2).map((i) => `${i.quantity}× ${i.product.name}`).join(", ");
     const extra = item.items.length > 2 ? ` +${item.items.length - 2} more` : "";
 
     return (
       <Rise index={Math.min(index, 6)}>
       <Pressable
-        style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.card, past && styles.cardPast, pressed && (past ? styles.pressedPast : styles.pressed)]}
         // Cast like the other pushes in this app: expo-router's generated route
         // types are a local, uncommitted file and go stale when a screen is added.
         onPress={() => router.push(`/order/${item.id}` as never)}
         accessibilityRole="button"
-        accessibilityLabel={`${item.store.name}, ${meta.label}, ${rands(item.total)}`}
+        accessibilityLabel={`${past ? "Past order, " : ""}${item.store.name}, ${meta.label}, ${rands(item.total)}`}
       >
         <View style={styles.cardTop}>
-          <View style={styles.storeLogoBox}>
-            <Text style={styles.storeLogoText}>{item.store.name.charAt(0).toUpperCase()}</Text>
+          <View style={[styles.storeLogoBox, past && styles.storeLogoBoxPast]}>
+            <Text style={[styles.storeLogoText, past && styles.mutedText]}>{item.store.name.charAt(0).toUpperCase()}</Text>
           </View>
           <View style={styles.cardMain}>
-            <Text style={type.bodyStrong} numberOfLines={1}>{item.store.name}</Text>
+            <Text style={[type.bodyStrong, past && styles.mutedText]} numberOfLines={1}>{item.store.name}</Text>
             <Text style={type.caption}>{formatDate(item.createdAt)}</Text>
           </View>
-          <Text style={type.amount}>{rands(item.total)}</Text>
+          <Text style={[type.amount, past && styles.mutedText]}>{rands(item.total)}</Text>
         </View>
-        <Text style={[type.caption, { color: color.ink2 }]} numberOfLines={1}>{itemSummary}{extra}</Text>
+        <Text style={[type.caption, { color: past ? color.muted : color.ink2 }]} numberOfLines={1}>{itemSummary}{extra}</Text>
         <View style={styles.cardFooter}>
           <Badge label={meta.label} tone={meta.tone} dot />
           <Ionicons name="chevron-forward" size={18} color={color.subtle} />
@@ -118,6 +125,13 @@ export default function OrdersScreen() {
       </Rise>
     );
   };
+
+  const active = orders.filter((o) => isActive(o.status));
+  const pastOrders = orders.filter((o) => !isActive(o.status));
+  const sections = [
+    ...(active.length ? [{ title: "Active", data: active }] : []),
+    ...(pastOrders.length ? [{ title: "Past orders", data: pastOrders }] : []),
+  ];
 
   const filtered = STATUS_TABS[activeTab].key !== "ALL";
 
@@ -148,8 +162,12 @@ export default function OrdersScreen() {
       {loading && !refreshing ? (
         <SkeletonList rows={4} />
       ) : (
-        <FlatList
-          data={orders}
+        <SectionList
+          sections={sections}
+          stickySectionHeadersEnabled={false}
+          renderSectionHeader={({ section }) => (
+            <Text style={[type.overline, styles.sectionHeader]} accessibilityRole="header">{section.title}</Text>
+          )}
           keyExtractor={(item) => item.id}
           renderItem={renderOrder}
           refreshControl={
@@ -186,7 +204,13 @@ const styles = StyleSheet.create({
     marginHorizontal: space.xl, marginTop: space.md, backgroundColor: color.canvas,
     borderRadius: radius.xl, padding: space.lg, gap: space.sm, ...shadow.card,
   },
+  // Past card: flat (no shadow) with a hairline; the page grey shows through. Text is `muted` on surface, 5.49:1; logo letter on sunken 5.07:1; neutral chip ink2 on sunken 9.4:1 (all AA, measured).
+  cardPast: { backgroundColor: color.surface, shadowOpacity: 0, elevation: 0, borderWidth: 1, borderColor: color.lineStrong },
+  storeLogoBoxPast: { backgroundColor: color.sunken },
+  mutedText: { color: color.muted },
+  sectionHeader: { marginHorizontal: space.xl, marginTop: space.lg },
   pressed: { backgroundColor: color.surface },
+  pressedPast: { backgroundColor: color.sunken },
   cardTop: { flexDirection: "row", alignItems: "center", gap: space.md },
   storeLogoBox: {
     width: size.avatar, height: size.avatar, borderRadius: radius.md, backgroundColor: color.brandSoft,
