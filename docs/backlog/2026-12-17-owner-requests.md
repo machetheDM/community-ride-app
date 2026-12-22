@@ -20,8 +20,8 @@ in code.
 | R6 | Owner | The owner's own web app: register drivers and riders, a joining fee, a small administration fee, a dashboard with analytics | BUILT (19 December 2026): the portal's Members, Fees and offer, and Owner dashboard pages; R300 to join and R150 a month as settings with history, the launch offer (R150, 3 months free); ledger events and the go-online gate (migration `9i_membership_fees`, ADR 0015, three points Proposed). Administration fees are raised from the portal; their schedule is PLANNED. Not yet seen on a phone |
 | R7 | Rides | A night rate: rides from 19:30 cost more, "around R23" | PLANNED: the exact rule is the owner's to confirm (below) |
 | R8 | Events | Venue deals: we promote venues' events free, they give a group entrance discount, we sell transport and entrance together and take a service fee of about 15% per person | PLANNED: the money flow must keep non-negotiable 2 (below) |
-| R9 | Shopping complex | A shopper: one list across several stores, bought live with the customer watching, then delivered by a scooter rider ("Errand Agent") | PLANNED (20 December 2026): name, fees (R10 for one or two stores, R14 for three or more) and money rules decided; question 22 open (below); needs a threat-model pass before any build |
-| R10 | Pharmacy | Delivery from the area's pharmacy, sealed, with medicine questions answered only by the pharmacist | PLANNED (20 December 2026): over-the-counter and prescriptions, R10 service fee; health data is POPIA special personal information (below); needs a threat-model pass before any build |
+| R9 | Shopping complex | A shopper: one list across several stores, bought live with the customer watching, then delivered by a scooter rider ("Errand Agent") | PLANNED (20 December 2026): name, fees (R10 for one or two stores, R14 for three or more) and money rules decided; questions 19 to 22 answered (below); needs a threat-model pass before any build |
+| R10 | Pharmacy | Delivery from the area's pharmacy, sealed, with medicine questions answered only by the pharmacist | PLANNED (20 December 2026): over-the-counter and prescriptions, R10 service fee, cautious defaults until the pharmacist confirms the law; health data is POPIA special personal information (below); needs a threat-model pass before any build |
 
 The event flow was not finished in the demo. Walk through it on the phone again before building
 anything that touches it.
@@ -361,12 +361,13 @@ launch offer as drivers and riders (R6), and a **R100** monthly administration f
 **Store managers:** no formal deal is needed to start. Ask first for small favours, such as an
 express till.
 
-Questions for the owner:
+The owner's answers, 20 December 2026 (each may change later):
 
-Answered on 20 December 2026: the name is **Errand Agent** (19); the fee is **R10 for one or two
-stores and R14 for three or more**, of which our 30% is R3 or R4.20 (20); Errand Agents are **a new team**, not the scooter riders (21).
-
-22. Should the first orders be limited to known customers, and how is "known" decided?
+19. The name is **Errand Agent**.
+20. The fee is **R10 for one or two stores and R14 for three or more**; our 30% is R3 or R4.20.
+21. Errand Agents are **a new team**, not the scooter riders.
+22. Errand Agent orders are open only to **customers with at least one completed job** (a ride,
+    event trip or delivery).
 
 ## R10. Pharmacy delivery
 
@@ -384,18 +385,23 @@ How it works:
 - **Prescription medicines only on a valid script,** which the customer photographs to the pharmacy
   and the pharmacist checks. We do not check scripts.
 - **Sealed delivery:** the rider never sees the contents. Handover is by code or ID at the door.
-  Cold-chain items are excluded at first, or need a cooler bag.
+  Cold-chain items are excluded (question 25).
 
 **Health data is special personal information** (POPIA s26): encrypted, visible to the pharmacy and
 that customer only, and kept for the shortest time. Its retention is the owner's decision, with the
 open question on trips and orders (AGENTS.md "Open").
 
-Questions for the owner:
+The owner's answers, 20 December 2026 (each may change later):
 
-Answered on 20 December 2026: **over-the-counter and prescription medicines from the start** (23);
-the service fee is **R10** (24).
+23. **Over-the-counter and prescription medicines from the start.**
+24. The service fee is **R10**.
+25. Until the pharmacist confirms what the law requires, **cautious defaults**:
+    - the pharmacist approves every order before it is dispatched;
+    - no controlled medicines (Schedule 5 and above) and no cold-chain items;
+    - the pharmacist may require a call with the customer first;
+    - the pharmacy, not Kasi Move, keeps the prescription records.
 
-25. What does the pharmacist say the law requires of the pharmacy for deliveries?
+    The pharmacist's answer replaces these defaults where it differs.
 
 **Before building either:** a threat-model pass for each (`docs/threat-model.md`): R9 for the
 deposit, the shopper's bank details and the slip photos; R10 for health data, scripts and the sealed
