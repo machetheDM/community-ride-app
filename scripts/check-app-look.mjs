@@ -10,10 +10,14 @@
  * 2. No screen writes its own colour: a hex or rgb() literal anywhere in an app outside
  *    constants/theme.ts fails, so every colour is a named token whose contrast was measured.
  * 3. No gradient anywhere in the apps or the portal (a gradient class, CSS gradient or
- *    LinearGradient), outside comments.
+ *    LinearGradient), outside comments. One exception, the owner's decision of 22 December 2026:
+ *    the soft light on the customer app's deep green ground, drawn once in
+ *    components/brand/DeepGround.tsx from `deepLight` to `deep`. `deepLight` is used nowhere else.
  * 4. The portal's dark feature panel (owner's decision, 19 December 2026): a portal file renders
  *    `<FeaturePanel` at most once, so a page has at most one dark panel.
  * 5. The portal's product name and area (src/lib/brand.ts) are the apps'.
+ * 6. Yellow (`spark`) stays a small mark (the owner's decision, 22 December 2026): only the logo's
+ *    light and the basket's count use it, so it can never become a field, a button or a word.
  *
  *   node scripts/check-app-look.mjs
  */
@@ -69,6 +73,10 @@ for (const app of apps) {
 }
 
 const GRADIENT = /gradient/i;
+/** The one gradient the look allows, and the only place its lighter green may be used. */
+const GROUND = "apps/customer-app/components/brand/DeepGround.tsx";
+/** The two small marks that may be yellow: the light in the logo's home and the basket's count. */
+const SPARK = ["apps/customer-app/components/brand/KMark.tsx", "apps/customer-app/components/brand/CountBadge.tsx"];
 const portal = "apps/merchant-portal/src";
 const scanned = [
   ...apps.flatMap((app) => ["app", "components", "lib", "hooks", "context", "constants"].map((d) => join(root, app, d))),
@@ -79,8 +87,20 @@ for (const file of scanned.flatMap((dir) => files(dir))) {
   const rel = relative(root, file).replace(/\\/g, "/");
   const lines = read(file).split("\n");
   lines.forEach((line, i) => {
-    if (GRADIENT.test(line) && !/^\s*(\*|\/\/|\/\*)/.test(line)) problems.push(`${rel}:${i + 1}: a gradient; the look has none`);
+    if (/^\s*(\*|\/\/|\/\*)/.test(line)) return;
+    if (GRADIENT.test(line) && rel !== GROUND) problems.push(`${rel}:${i + 1}: a gradient; the look has one, in ${GROUND}`);
+    if (rel.endsWith("constants/theme.ts")) return;
+    if (/\bdeepLight\b/.test(line) && rel !== GROUND) problems.push(`${rel}:${i + 1}: deepLight is the soft light on the green ground and nothing else`);
+    if (/\bcolor\.spark\b/.test(line) && !SPARK.includes(rel)) problems.push(`${rel}:${i + 1}: yellow is a small mark in the logo and the basket count, never a field, a button or a word`);
   });
+  if (rel === GROUND) {
+    const text = lines.join("\n");
+    const stops = [...text.matchAll(/stopColor=\{([^}]+)\}/g)].map((m) => m[1]);
+    if ((text.match(/<RadialGradient\b/g) ?? []).length !== 1 || /LinearGradient/.test(text) || stops.join() !== "color.deepLight,color.deep") {
+      problems.push(`${rel}: one soft light, from color.deepLight to color.deep, and no other gradient`);
+    }
+  }
+  if (SPARK.includes(rel) && /(?<!backgroundC|[a-z]C)\bcolor:\s*color\.spark\b/.test(lines.join("\n"))) problems.push(`${rel}: a word in yellow; put ink on it instead`);
   if (rel.startsWith(portal)) {
     const panels = (lines.join("\n").match(/<FeaturePanel\b/g) ?? []).length;
     if (panels > 1) problems.push(`${rel}: ${panels} FeaturePanels; a portal page has at most one dark panel`);
@@ -92,4 +112,4 @@ if (problems.length) {
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log(`Theme and components/ui are identical in ${apps.join(" and ")}, no screen writes its own colour, nothing uses a gradient, and no portal page has more than one dark panel.`);
+console.log(`Theme and components/ui are identical in ${apps.join(" and ")}, no screen writes its own colour, the green ground's soft light is the only gradient, yellow stays a small mark, and no portal page has more than one dark panel.`);

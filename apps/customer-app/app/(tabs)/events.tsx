@@ -8,6 +8,8 @@ import { API_URL } from "@/constants/api";
 import { api, sastDateTime } from "@/lib/request";
 import { TRIP_STATUS, type MyTrip } from "@/lib/trips";
 import { color, radius, space, type, rands, shadow } from "@/constants/theme";
+import { useTabBarSpace } from "@/components/TabBar";
+import { headline } from "@/constants/fonts";
 import { Badge, EmptyState, ErrorState, PageTitle, Rise, SectionHeader, Skeleton } from "@/components/ui";
 
 /** An upcoming event (GET /api/events). */
@@ -29,6 +31,7 @@ interface PublicEvent {
  */
 export default function EventsScreen() {
   const router = useRouter();
+  const bottom = useTabBarSpace();
   const { token } = useAuth();
   const [events, setEvents] = useState<PublicEvent[]>([]);
   const [trips, setTrips] = useState<MyTrip[]>([]);
@@ -61,11 +64,11 @@ export default function EventsScreen() {
       <FlatList
         data={loaded ? events : []}
         keyExtractor={(e) => e.id}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={{ paddingBottom: bottom }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.ink} />}
         ListHeaderComponent={
           <View>
-            <PageTitle title="Events" subtitle="Say what you can pay for a seat. Operators going your way take the trip." />
+            <PageTitle title="Events" subtitle="Say what you can pay for a seat. Operators going your way take the trip." titleStyle={headline} />
             {trips.length > 0 && (
               <>
                 <SectionHeader title="Your trips" style={styles.sectionTight} />
@@ -163,7 +166,6 @@ export default function EventsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.surface },
-  list: { paddingBottom: space.xxxl },
   sectionTight: { marginTop: space.xl },
   cards: { paddingHorizontal: space.xl, gap: space.md },
   cardsItem: { marginHorizontal: space.xl, marginBottom: space.md },

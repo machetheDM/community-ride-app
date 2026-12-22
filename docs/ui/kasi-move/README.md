@@ -13,12 +13,17 @@ them: `docs/store-release.md`.
 
 ## The artwork
 
-The mark is the pamphlets' (`marketing/pamphlets/delivery.html`): a charcoal square (`#1c2128`), a
-green start dot (`#3fd18f`), a dashed yellow route (`#f5c400`) and a white map pin. The driver app adds
-a yellow badge with a steering wheel at the end of the route, so the two icons tell apart at a glance
-on one home screen, in colour and in the themed (one-colour) version.
+The customer app's mark is **the K route** (the owner's choice, 22 December 2026, from
+`new-look/`): a K whose arm is a route that runs from a person to a home with its light on, on the deep
+green ground (`#06281d`), in white, live green (`#3fd18f`) and one yellow door (`#f5c400`). Its SVGs are
+written from the logo's own grid by `new-look/src/app-icons.mjs`, which also writes the wordmark's
+outlines for the app.
 
-- Sources: `marketing/brand/kasi-move/{customer,driver}/*.svg` and `notification.svg`.
+The driver app and the portal keep the pamphlets' mark (`marketing/pamphlets/delivery.html`): a charcoal
+square (`#1c2128`), a green start dot, a dashed yellow route and a white map pin. The driver app adds a
+yellow badge with a steering wheel, so the two icons tell apart at a glance on one home screen.
+
+- Sources: `marketing/brand/kasi-move/{customer,driver,portal}/*.svg` and `notification.svg`.
 - Render: `node scripts/make-app-icons.mjs` writes `apps/*/assets/images/*.png` and the Play listing
   icons in `marketing/brand/kasi-move/play/`.
 - The adaptive-icon foreground keeps everything inside Android's 66 dp safe circle, so a circle,

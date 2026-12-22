@@ -1,5 +1,5 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { color, radius, shadow, size, space, type } from "@/constants/theme";
@@ -29,11 +29,11 @@ export function ScreenHeader({ title, onBack, backIcon = "arrow-back", right }: 
 }
 
 /** A large title at the top of a tab, with an optional line under it. */
-export function PageTitle({ title, subtitle, right }: { title: string; subtitle?: string; right?: React.ReactNode }) {
+export function PageTitle({ title, subtitle, right, titleStyle }: { title: string; subtitle?: string; right?: React.ReactNode; titleStyle?: StyleProp<TextStyle> }) {
   return (
     <View style={styles.pageTitle}>
       <View style={{ flex: 1 }}>
-        <Text style={type.display} accessibilityRole="header">{title}</Text>
+        <Text style={[type.display, titleStyle]} accessibilityRole="header">{title}</Text>
         {subtitle ? <Text style={[type.body, styles.pageSub]}>{subtitle}</Text> : null}
       </View>
       {right}
@@ -43,11 +43,11 @@ export function PageTitle({ title, subtitle, right }: { title: string; subtitle?
 
 /** A section's heading, with an optional link on the right ("See all"). */
 export function SectionHeader({
-  title, action, onAction, style,
-}: { title: string; action?: string; onAction?: () => void; style?: StyleProp<ViewStyle> }) {
+  title, action, onAction, style, titleStyle,
+}: { title: string; action?: string; onAction?: () => void; style?: StyleProp<ViewStyle>; titleStyle?: StyleProp<TextStyle> }) {
   return (
     <View style={[styles.section, style]}>
-      <Text style={type.heading} accessibilityRole="header">{title}</Text>
+      <Text style={[type.heading, titleStyle]} accessibilityRole="header">{title}</Text>
       {action && onAction ? (
         <Pressable onPress={onAction} hitSlop={12} accessibilityRole="link" style={styles.sectionAction}>
           <Text style={styles.sectionActionText}>{action}</Text>

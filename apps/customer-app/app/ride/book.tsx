@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, KeyboardAvoidingView, Platform, Switch } from "react-native";
+import { View, Text, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, Switch } from "react-native";
 import * as Location from "expo-location";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -12,7 +12,9 @@ import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, space, type, rands } from "@/constants/theme";
 import { BRAND } from "@/constants/brand";
-import { Banner, BottomBar, Button, FadeIn, FrostPanel, IconButton, MapCanvas, OptionRow, ScreenHeader, SlideIn, TextField, Alert, Rise, StepSwap, VehicleArt } from "@/components/ui";
+import { VEHICLE_PICTURE } from "@/constants/pictures";
+import { Picture } from "@/components/Picture";
+import { Banner, BottomBar, Button, FadeIn, FrostPanel, IconButton, MapCanvas, OptionRow, RollNumber, RouteRunner, ScreenHeader, SlideIn, TextField, Alert, Rise, StepSwap, VehicleArt } from "@/components/ui";
 
 /* Seats are the server's (each quote's maxPassengers), shown once a quote arrives. */
 const VEHICLES = [
@@ -67,7 +69,7 @@ export default function BookRideScreen() {
   const router = useRouter();
   const { token } = useAuth();
   // A destination sent by another screen, such as R5's "Ride to work" card: filled in, still editable.
-  const params = useLocalSearchParams<{ dropoffAddress?: string; dropoffLat?: string; dropoffLng?: string }>();
+  const params = useLocalSearchParams<{ dropoffAddress?: string; dropoffLat?: string; dropoffLng?: string; here?: string }>();
   const mapsClient = useMapsClient();
 
   const [pickupText, setPickupText] = useState("");
@@ -204,6 +206,15 @@ export default function BookRideScreen() {
       setLocating(false);
     }
   };
+
+  // Home's location button: the pickup is where you are, found as the screen opens.
+  const askedHere = useRef(false);
+  useEffect(() => {
+    if (params.here !== "1" || askedHere.current) return;
+    askedHere.current = true;
+    void useCurrentLocation();
+  });
+
   const requestRide = async () => {
     if (!pickup) { Alert.alert("Choose a pickup address"); return; }
     if (!dropoff) { Alert.alert("Choose a dropoff address"); return; }
@@ -275,7 +286,7 @@ export default function BookRideScreen() {
         >
           {/* Where from and where to, on a frosted card above the map. Above what follows, so the
               suggestions list can hang over it. */}
-          <FrostPanel style={[styles.routePanel, { zIndex: 40 }]} padded={false}>
+          <FrostPanel overhang style={[styles.routePanel, { zIndex: 40 }]} padded={false}>
             <Text style={styles.headline} accessibilityRole="header">Where to?</Text>
             <View style={styles.routeCard}>
               <View style={styles.rail} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -386,7 +397,7 @@ export default function BookRideScreen() {
           <FrostPanel style={styles.choicePanel} padded={false}>
             <View style={styles.choiceTop}>
               <SlideIn value={vehicle.type} style={styles.hero}>
-                <VehicleArt type={vehicle.type} size={132} />
+                <Picture name={VEHICLE_PICTURE[vehicle.type]} width={104} height={132}><VehicleArt type={vehicle.type} size={132} /></Picture>
               </SlideIn>
               <View style={{ flex: 1, gap: space.xs }}>
                 <Text style={styles.caps}>Your ride</Text>
@@ -417,7 +428,8 @@ export default function BookRideScreen() {
                   title={v.label}
                   subtitle={tooSmall ? `Too small for ${passengers} people` : `${seats}${v.hint}`}
                   /* Only a real quote shows a price: a made-up fare is worse than none. */
-                  value={quoting || tooSmall ? undefined : price ? rands(price.total) : undefined}
+                  value={quoting || tooSmall || !price ? undefined : rands(price.total)}
+                  rolls={price?.total}
                   selected={selectedVehicle === idx}
                   disabled={tooSmall}
                   onPress={() => setSelectedVehicle(idx)}
@@ -428,7 +440,7 @@ export default function BookRideScreen() {
             </StepSwap>
           {quoting ? (
             <View style={[styles.inPanel, styles.quoting]} accessibilityLabel="Pricing your trip" accessibilityRole="progressbar">
-              <ActivityIndicator color={color.ink} />
+              <RouteRunner width={72} />
               <Text style={styles.hintText}>Pricing your trip…</Text>
             </View>
           ) : selectedQuote ? (
@@ -470,7 +482,7 @@ export default function BookRideScreen() {
                     onPress={() => setPeople((n) => Math.max(2, n - 1))}
                     disabled={people <= 2}
                   />
-                  <Text style={styles.count} accessibilityLiveRegion="polite" testID="people-count">{people}</Text>
+                  <View style={styles.count} accessibilityLiveRegion="polite" testID="people-count"><RollNumber value={people} style={type.title} /></View>
                   <IconButton
                     testID="people-plus"
                     icon="add"
@@ -532,7 +544,7 @@ const styles = StyleSheet.create({
   caps: { ...type.caps, paddingHorizontal: space.md, paddingTop: space.sm },
   routeCard: { flexDirection: "row", paddingLeft: space.lg, paddingBottom: space.sm },
   rail: { width: 12, alignItems: "center", paddingVertical: 30 },
-  railFrom: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.ink },
+  railFrom: { width: 10, height: 10, borderRadius: 5, backgroundColor: color.live, borderWidth: 2, borderColor: color.brand },
   railLine: { flex: 1, width: 2, backgroundColor: color.lineStrong, marginVertical: 4 },
   railTo: { width: 12, height: 12, borderRadius: 6, backgroundColor: color.pin },
   routeRow: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.md, minHeight: 48 },
@@ -550,7 +562,7 @@ const styles = StyleSheet.create({
   groupTop: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 44 },
   groupPanel: { marginTop: space.md, gap: space.sm },
   counter: { flexDirection: "row", alignItems: "center", gap: space.md },
-  count: { ...type.title, minWidth: 28, textAlign: "center" },
+  count: { minWidth: 28, alignItems: "center" },
   vehicleList: { marginTop: space.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   cashRow: { flexDirection: "row", alignItems: "center", gap: space.md },
   cashIcon: {

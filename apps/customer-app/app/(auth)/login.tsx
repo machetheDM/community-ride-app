@@ -1,19 +1,48 @@
-import React, { useState, useRef } from "react";
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from "react-native";
-import { Alert, MapCanvas, SlideIn, VehicleArt } from "@/components/ui";
-import { SafeAreaView } from "react-native-safe-area-context";
-import type { TextInputInstance } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator, Animated, Keyboard, Platform, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions,
+} from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { color, radius, space, type, shadow } from "@/constants/theme";
-import { BRAND_WITH_AREA } from "@/constants/brand";
+import { DeepGround } from "@/components/brand/DeepGround";
+import { KMark } from "@/components/brand/KMark";
+import { Wordmark } from "@/components/brand/Wordmark";
+import { welcomeLanding } from "@/components/brand/placement";
+import { Picture } from "@/components/Picture";
+import { Alert, Rise, SlideIn, VehicleArt } from "@/components/ui";
+import { easeOut, nativeDriver, useReduceMotion } from "@/components/ui/Motion";
 import { API_URL } from "@/constants/api";
+import { AREA } from "@/constants/brand";
+import { headline } from "@/constants/fonts";
+import { color, motion, radius, space, type } from "@/constants/theme";
+import { useSplashGone } from "@/context/SplashContext";
+import { useLightStatusBar } from "@/hooks/useStatusBar";
 import { toSaMobile } from "@/lib/phone";
 
+/**
+ * Welcome and sign-in (the owner's choice, 22 December 2026). The splash's green ground stays as
+ * the top of this screen, with the route running off its curve; the number and its button sit
+ * under it. Typing slides the page up so the button stays above the keyboard.
+ */
 export default function LoginScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const [height, setHeight] = useState(window.height);
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
-  const inputRef = useRef<TextInputInstance>(null);
+  const [focused, setFocused] = useState(false);
+  const shown = useSplashGone();
+  useLightStatusBar();
+
+  // Measured before the keyboard is ever up: a phone that shrinks the window for it must not
+  // move the ground as well.
+  const landing = welcomeLanding(height, insets.top, insets.bottom);
+  const formTop = landing.edge + 122;
+  const roomy = landing.edge >= 390;
+  const { lift, formBottom } = useKeyboardLift();
 
   const handleSubmit = async () => {
     // The screen shows +27; most people type the nine digits after it (lib/phone.ts).
@@ -42,85 +71,161 @@ export default function LoginScreen() {
     }
   };
 
+  const shift = landing.edge - 440;
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView style={styles.inner} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View>
-          {/* The intro leads with a picture (round 3): our own drawn vehicle over a drawn town. */}
-          <View style={styles.art}>
-            <MapCanvas />
-            <SlideIn value="intro">
-              <VehicleArt type="SEDAN" size={200} style={styles.car} />
+    <View
+      style={styles.page}
+      onLayout={(e) => {
+        const h = e.nativeEvent.layout.height;
+        if (!Keyboard.isVisible?.() && h > 0) setHeight(h);
+      }}
+    >
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: lift }] }]}>
+        <DeepGround width={window.width} edge={landing.edge} dip={landing.dip} road />
+
+        <View style={[styles.lockup, { left: landing.mark.x, top: landing.mark.y }]}>
+          <KMark size={landing.mark.size} />
+          <Wordmark height={21} />
+        </View>
+
+        {shown ? (
+          <>
+            {roomy ? (
+              <Rise index={5} style={[styles.artwork, { top: shift, left: (window.width - 390) / 2 }]}>
+                <Svg width={390} height={580}>
+                  <Path d="M322 232H350L376 258V372L352 396M60 262L14 308V392L42 420" fill="none" stroke={color.live} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
+                  <Circle cx={376} cy={314} r={6} fill={color.deep} stroke={color.live} strokeWidth={4} />
+                  <Circle cx={14} cy={350} r={6} fill={color.deep} stroke={color.live} strokeWidth={4} />
+                  <Circle cx={352} cy={396} r={7} fill={color.canvas} stroke={color.live} strokeWidth={4} />
+                  <Circle cx={60} cy={262} r={7} fill={color.canvas} stroke={color.live} strokeWidth={4} />
+                </Svg>
+              </Rise>
+            ) : null}
+
+            <SlideIn value="rider" style={[styles.rider, { top: roomy ? 214 + shift : insets.top + 96, height: landing.edge + 54 - (roomy ? 214 + shift : insets.top + 96) }]}>
+              <Picture name="welcomeRider" width="100%" height={landing.edge + 54 - (roomy ? 214 + shift : insets.top + 96)}>
+                <VehicleArt type="SCOOTER" size={Math.min(270, landing.edge * 0.6)} style={styles.scooter} />
+              </Picture>
             </SlideIn>
-          </View>
-          <Text style={styles.overline}>{BRAND_WITH_AREA}</Text>
-          <Text style={styles.title}>Rides, deliveries and event trips</Text>
-          <Text style={styles.subtitle}>Sign in with your mobile number.</Text>
 
-          <Text style={styles.label}>Mobile number</Text>
-          <View style={styles.field}>
-            <Text style={styles.prefix}>+27</Text>
-            <View style={styles.divider} />
-            <TextInput
-              ref={inputRef}
-              style={styles.input}
-              placeholder="Nine digits after +27"
-              placeholderTextColor={color.subtle}
-              keyboardType="phone-pad"
-              value={phone}
-              onChangeText={setPhone}
-              maxLength={15}
-              autoFocus
-              accessibilityLabel="Mobile number, the nine digits after plus 27"
-            />
-          </View>
-          <Text style={styles.hint}>We send a six-digit code to this number.</Text>
-        </View>
+            <Rise index={3} style={[styles.headBox, { top: insets.top + 50 }]}>
+              <Text style={[styles.head, roomy ? null : styles.headSmall]} accessibilityRole="header" maxFontSizeMultiplier={1.15}>
+                {"Kasi,\nlet’s move."}
+              </Text>
+            </Rise>
 
-        <View>
-          <TouchableOpacity
-            style={[styles.btn, loading && styles.btnDisabled]}
-            onPress={handleSubmit}
-            disabled={loading}
-            activeOpacity={0.85}
-          >
-            {loading ? <ActivityIndicator color={color.onInk} /> : <Text style={styles.btnText}>Continue</Text>}
-          </TouchableOpacity>
-          <Text style={styles.footer}>We use your number to sign you in and to reach you about your trips and orders.</Text>
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+            {roomy ? (
+              <>
+                <Rise index={6} style={[styles.pill, { right: space.lg, top: 214 + shift }]}>
+                  <Ionicons name="storefront-outline" size={16} color={color.ink} />
+                  <Text style={styles.pillText} maxFontSizeMultiplier={1.2}>From the shops</Text>
+                </Rise>
+                <Rise index={7} style={[styles.pill, { left: 14, top: 420 + shift }]}>
+                  <Ionicons name="location-outline" size={16} color={color.ink} />
+                  <Text style={styles.pillText} maxFontSizeMultiplier={1.2}>To your gate</Text>
+                </Rise>
+              </>
+            ) : null}
+
+            <Rise index={2} style={[styles.formBox, { top: formTop }]}>
+              <View style={styles.form} onLayout={(e) => { formBottom.current = formTop + e.nativeEvent.layout.height; }}>
+                <Text style={styles.title} maxFontSizeMultiplier={1.2}>Rides, food and shopping</Text>
+                <Text style={styles.area}>{AREA}</Text>
+                <View style={[styles.field, focused && styles.fieldOn]}>
+                  <Text style={styles.prefix}>+27</Text>
+                  <View style={styles.divider} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Nine digits after +27"
+                    placeholderTextColor={color.muted}
+                    keyboardType="phone-pad"
+                    value={phone}
+                    onChangeText={setPhone}
+                    onFocus={() => setFocused(true)}
+                    onBlur={() => setFocused(false)}
+                    onSubmitEditing={handleSubmit}
+                    maxLength={15}
+                    accessibilityLabel="Mobile number, the nine digits after plus 27"
+                    testID="phone-input"
+                  />
+                </View>
+                <Pressable
+                  style={({ pressed }) => [styles.button, pressed && styles.pressed, loading && { opacity: 0.6 }]}
+                  onPress={handleSubmit}
+                  disabled={loading}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: loading, busy: loading }}
+                  testID="send-code"
+                >
+                  {loading ? <ActivityIndicator color={color.onInk} /> : (
+                    <>
+                      <Text style={styles.buttonText}>Send me a code</Text>
+                      <View style={styles.go}><Ionicons name="arrow-forward" size={20} color={color.ink} /></View>
+                    </>
+                  )}
+                </Pressable>
+                <Text style={styles.small}>One six-digit code by SMS. No password.</Text>
+              </View>
+            </Rise>
+          </>
+        ) : null}
+      </Animated.View>
+    </View>
   );
 }
 
+/** Slides the page up by just enough to keep the form above the keyboard, whether or not the phone shrinks the window. */
+function useKeyboardLift() {
+  const reduce = useReduceMotion();
+  const lift = useRef(new Animated.Value(0)).current;
+  const formBottom = useRef(0);
+  useEffect(() => {
+    const to = (value: number) => {
+      if (reduce) { lift.setValue(value); return; }
+      Animated.timing(lift, { toValue: value, duration: motion.base, easing: easeOut, useNativeDriver: nativeDriver }).start();
+    };
+    const ios = Platform.OS === "ios";
+    const up = Keyboard.addListener(ios ? "keyboardWillShow" : "keyboardDidShow", (e) => {
+      to(Math.min(0, e.endCoordinates.screenY - formBottom.current - space.sm));
+    });
+    const down = Keyboard.addListener(ios ? "keyboardWillHide" : "keyboardDidHide", () => to(0));
+    return () => { up.remove(); down.remove(); };
+  }, [lift, reduce]);
+  return { lift, formBottom };
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
-  inner: { flex: 1, paddingHorizontal: space.xl, paddingTop: space.xxl, paddingBottom: space.xl, justifyContent: "space-between" },
-  overline: { ...type.overline, color: color.brand },
-  art: {
-    height: 230, marginHorizontal: -space.xl, marginTop: -space.xxl, marginBottom: space.xl,
-    alignItems: "center", justifyContent: "center", overflow: "hidden",
-    borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl,
+  page: { flex: 1, backgroundColor: color.canvas, overflow: "hidden" },
+  lockup: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 7 },
+  artwork: { position: "absolute", width: 390, height: 580, pointerEvents: "none" },
+  headBox: { position: "absolute", left: space.xl + 4 },
+  head: { ...headline, fontSize: 52, lineHeight: 52, letterSpacing: -2.2, color: color.canvas },
+  headSmall: { fontSize: 38, lineHeight: 39, letterSpacing: -1.5 },
+  rider: { position: "absolute", left: 0, right: 0, alignItems: "center", justifyContent: "center" },
+  scooter: { transform: [{ rotate: "62deg" }] },
+  pill: {
+    position: "absolute", flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: color.canvas,
+    borderRadius: radius.pill, paddingVertical: 7, paddingLeft: 10, paddingRight: 13,
   },
-  car: { transform: [{ rotate: "-14deg" }] },
-  carLeft: { transform: [{ rotate: "-14deg" }], marginRight: space.lg, marginTop: space.xxl },
-  pair: { flexDirection: "row", alignItems: "center" },
-  title: { ...type.hero, marginTop: space.sm },
-  subtitle: { ...type.body, color: color.muted, marginTop: space.sm },
-  label: { ...type.label, marginTop: space.xxl, marginBottom: space.sm },
+  pillText: { fontSize: 13.5, fontWeight: "700", color: color.ink },
+  formBox: { position: "absolute", left: space.xl + 4, right: space.xl + 4 },
+  form: { alignItems: "stretch" },
+  title: { ...headline, fontSize: 24, lineHeight: 29, letterSpacing: -0.7, color: color.ink, textAlign: "center" },
+  area: { ...type.body, color: color.muted, textAlign: "center", marginBottom: space.md },
   field: {
-    flexDirection: "row", alignItems: "center", height: 56,
-    backgroundColor: color.canvas, borderRadius: radius.pill, paddingHorizontal: space.xl, ...shadow.card,
+    flexDirection: "row", alignItems: "center", height: 58, borderRadius: radius.pill, backgroundColor: color.surface,
+    paddingHorizontal: 22, marginBottom: space.md, borderWidth: 2, borderColor: color.surface,
   },
+  fieldOn: { borderColor: color.ink },
   prefix: { fontSize: 17, fontWeight: "700", color: color.ink },
-  divider: { width: 1, height: 24, backgroundColor: color.line, marginHorizontal: space.md },
+  divider: { width: 1, height: 24, backgroundColor: color.lineStrong, marginHorizontal: 14 },
   input: { flex: 1, minWidth: 0, height: "100%", fontSize: 17, fontWeight: "500", color: color.ink, outlineWidth: 0 },
-  hint: { ...type.caption, marginTop: space.sm },
-  btn: {
-    backgroundColor: color.ink, borderRadius: radius.pill, height: 56,
-    alignItems: "center", justifyContent: "center",
+  button: {
+    height: 58, borderRadius: radius.pill, backgroundColor: color.ink, flexDirection: "row",
+    alignItems: "center", justifyContent: "center", gap: 10,
   },
-  btnDisabled: { opacity: 0.6 },
-  btnText: { fontSize: 17, fontWeight: "700", color: color.onInk },
-  footer: { ...type.caption, textAlign: "center", marginTop: space.md },
+  pressed: { transform: [{ scale: 0.98 }] },
+  buttonText: { fontSize: 17, fontWeight: "700", color: color.onInk },
+  go: { width: 36, height: 36, borderRadius: radius.pill, backgroundColor: color.live, alignItems: "center", justifyContent: "center" },
+  small: { ...type.caption, fontSize: 13, lineHeight: 18, textAlign: "center", marginTop: 10 },
 });

@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   FlatList, Image, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions,
-  type NativeScrollEvent, type NativeSyntheticEvent,
+  type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { Awning } from "@/components/brand/Awning";
 import { API_URL } from "@/constants/api";
-import { color, radius, size, space, type } from "@/constants/theme";
+import { color, size, space, type } from "@/constants/theme";
 
 /**
  * A product's photos on the store screen (backlog R3). The API lists approved photos only,
@@ -22,48 +23,28 @@ export function productPhotoUrl(photoId: string): string {
 }
 
 /**
- * The first photo, or a plain placeholder when there is none. Pressing it opens the gallery
- * (only when there is a photo to show).
+ * A product's first photo filling its box, or the shop's awning over "No photo yet" (the owner's
+ * decision, 22 December 2026: the shops' own food is photographed and uploaded through the portal,
+ * and until then nothing stands in for it). A photo that fails to load says the same.
  */
-export function ProductThumb({
-  name,
-  photos,
-  onOpen,
-  dimmed,
-}: {
-  name: string;
-  photos: ProductPhotoRef[] | undefined;
-  onOpen: () => void;
-  dimmed?: boolean;
+export function ProductPicture({ photo, stripes = 7, style }: {
+  photo: ProductPhotoRef | undefined;
+  stripes?: number;
+  style?: StyleProp<ViewStyle>;
 }) {
-  const first = photos?.[0];
-  const [failed, setFailed] = useState(false);
-
-  if (!first || failed) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (photo && failed !== photo.id) {
     return (
-      <View style={[styles.thumb, styles.placeholder, dimmed && styles.dimmed]} accessibilityLabel={`${name}: no photo yet`}>
-        <Ionicons name="restaurant-outline" size={26} color={color.subtle} />
+      <View style={[styles.picture, style]}>
+        <Image source={{ uri: productPhotoUrl(photo.id) }} style={styles.fill} resizeMode="cover" onError={() => setFailed(photo.id)} />
       </View>
     );
   }
-
-  const count = photos!.length;
   return (
-    <Pressable
-      onPress={onOpen}
-      style={({ pressed }) => [styles.thumb, dimmed && styles.dimmed, pressed && { opacity: 0.85 }]}
-      accessibilityRole="imagebutton"
-      accessibilityLabel={`${name}: see ${count === 1 ? "the photo" : `all ${count} photos`}`}
-      testID={`product-photo-${first.id}`}
-    >
-      <Image source={{ uri: productPhotoUrl(first.id) }} style={styles.thumbImage} resizeMode="cover" onError={() => setFailed(true)} />
-      {count > 1 ? (
-        <View style={styles.countBadge}>
-          <Ionicons name="images-outline" size={11} color={color.onInk} />
-          <Text style={styles.countText}>{count}</Text>
-        </View>
-      ) : null}
-    </Pressable>
+    <View style={[styles.picture, styles.noPhoto, style]}>
+      <Awning stripes={stripes} height={20} drop={9} style={{ alignSelf: "stretch" }} />
+      <View style={styles.noPhotoWords}><Text style={styles.noPhotoText}>No photo yet</Text></View>
+    </View>
   );
 }
 
@@ -163,18 +144,12 @@ export function PhotoGallery({
   );
 }
 
-const THUMB = 76;
-
 const styles = StyleSheet.create({
-  thumb: { width: THUMB, height: THUMB, borderRadius: radius.md, overflow: "hidden", backgroundColor: color.sunken },
-  thumbImage: { width: "100%", height: "100%" },
-  placeholder: { alignItems: "center", justifyContent: "center", backgroundColor: color.surface, borderWidth: 1, borderColor: color.line },
-  dimmed: { opacity: 0.5 },
-  countBadge: {
-    position: "absolute", right: space.xs, bottom: space.xs, flexDirection: "row", alignItems: "center", gap: 2,
-    backgroundColor: color.scrim, borderRadius: radius.pill, paddingHorizontal: 6, paddingVertical: 2,
-  },
-  countText: { fontSize: 11, fontWeight: "700", color: color.onInk },
+  picture: { overflow: "hidden", backgroundColor: color.sunken },
+  fill: { width: "100%", height: "100%" },
+  noPhoto: { backgroundColor: color.canvas, borderBottomWidth: 1, borderBottomColor: color.line },
+  noPhotoWords: { flex: 1, alignItems: "center", justifyContent: "center" },
+  noPhotoText: { ...type.label },
   galleryRoot: { flex: 1, backgroundColor: color.ink },
   galleryHeader: {
     flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.sm,

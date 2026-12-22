@@ -9,7 +9,7 @@ import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { orderFeeSum } from "@/lib/delivery-fee";
 import { color, radius, shadow, space, type, rands } from "@/constants/theme";
-import { Button, EmptyState, KeyValue, Skeleton, Alert, Rise, RouteCard, SlideUp } from "@/components/ui";
+import { Button, EmptyState, KeyValue, Skeleton, Alert, PulseDot, Rise, RouteCard, RouteFill, RouteRunner, SlideUp } from "@/components/ui";
 
 /** The order as its customer sees it (GET /api/orders/{id}). */
 interface CustomerOrder {
@@ -181,11 +181,14 @@ export default function OrderScreen() {
     <SafeAreaView style={styles.container} edges={["bottom"]}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <Rise index={0} style={[styles.statusBar, cancelled && styles.statusBarOff]}>
-          <Text style={[styles.statusTitle, cancelled && styles.statusTitleOff]}>{headline(order)}</Text>
+          <SlideUp key={headline(order)} distance={14}>
+            <Text style={[styles.statusTitle, cancelled && styles.statusTitleOff]} accessibilityRole="header" accessibilityLiveRegion="polite">{headline(order)}</Text>
+          </SlideUp>
           <Text style={styles.muted}>
             {order.store.name}
             {order.store.complex ? ` · ${order.store.complex}` : ""}
           </Text>
+          {order.status === "OUT_FOR_DELIVERY" && delivery?.status !== "FAILED" ? <RouteRunner width={180} style={{ marginTop: space.xs }} /> : null}
           {cancelled && order.cancelReason ? <Text style={styles.muted}>Reason: {order.cancelReason}</Text> : null}
         </Rise>
 
@@ -250,10 +253,12 @@ export default function OrderScreen() {
               return (
                 <View key={step} style={styles.stepRow} accessibilityLabel={`${STEP_LABEL[step]}${done ? ", done" : current ? ", now" : ""}`}>
                   <View style={styles.stepRail}>
-                    <View style={[styles.stepDot, done && styles.stepDotDone, current && styles.stepDotNow]}>
-                      {done ? <Ionicons name="checkmark" size={12} color={color.onInk} /> : null}
-                    </View>
-                    {!last ? <View style={[styles.stepLine, done && styles.stepLineDone]} /> : null}
+                    {current ? <View style={styles.stepNow}><PulseDot size={12} /></View> : (
+                      <View style={[styles.stepDot, done && styles.stepDotDone]}>
+                        {done ? <Ionicons name="checkmark" size={12} color={color.onInk} /> : null}
+                      </View>
+                    )}
+                    {!last ? <RouteFill vertical on={done} fill={color.brand} style={styles.stepLine} /> : null}
                   </View>
                   <Text style={[styles.stepText, (done || current) && styles.stepTextDone, current && styles.stepTextNow]}>
                     {STEP_LABEL[step]}
@@ -316,9 +321,8 @@ const styles = StyleSheet.create({
     alignItems: "center", justifyContent: "center",
   },
   stepDotDone: { backgroundColor: color.brand, borderColor: color.brand },
-  stepDotNow: { borderColor: color.ink, borderWidth: 6 },
+  stepNow: { width: 22, height: 22, alignItems: "center", justifyContent: "center" },
   stepLine: { width: 2, height: 18, backgroundColor: color.line },
-  stepLineDone: { backgroundColor: color.brand },
   stepText: { ...type.body, color: color.muted, paddingTop: 1 },
   stepTextDone: { color: color.ink },
   stepTextNow: { fontWeight: "700" },

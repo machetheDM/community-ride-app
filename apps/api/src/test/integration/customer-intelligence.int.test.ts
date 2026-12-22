@@ -180,6 +180,45 @@ describe("popular now", () => {
     expect(body.items.find((i) => i.productId === quiet.id)).toBeUndefined();
   });
 
+  it("carries a product's first approved photo, and never one that is waiting, refused or removed (R3)", async () => {
+    const user = await createUser("CUSTOMER");
+    const { storeId } = await createStore();
+    const [shown, waiting] = await Promise.all([createProduct(storeId), createProduct(storeId)]);
+    const uploader = await createUser("MERCHANT");
+    const photo = (productId: string, status: "PENDING" | "APPROVED" | "REJECTED" | "REMOVED", position: number) =>
+      prisma.productPhoto.create({
+        data: {
+          productId, status, position, uploadedById: uploader.userId,
+          storageKey: `test/${tag()}${tag()}`, contentType: "image/jpeg", byteSize: 3, sha256: "0".repeat(64),
+        },
+      });
+    await photo(shown.id, "REMOVED", 0);
+    const second = await photo(shown.id, "APPROVED", 2);
+    const first = await photo(shown.id, "APPROVED", 1);
+    await photo(waiting.id, "PENDING", 0);
+    await photo(waiting.id, "REJECTED", 1);
+    for (let i = 0; i < 3; i++) {
+      const buyer = await createUser("CUSTOMER");
+      await placeOrder(buyer.userId, storeId, [shown.id, waiting.id]);
+    }
+    // The same rule in "You might like".
+    await placeOrder(user.userId, storeId, [shown.id, waiting.id]);
+    await placeOrder(user.userId, storeId, [shown.id, waiting.id]);
+    await consent(user, true);
+
+    const popular = data(await call(getPopular, request("GET", "/api/suggestions/popular?lat=-26.2&lng=28.04", { user }))) as {
+      items: { productId: string; photoId: string | null }[];
+    };
+    const forYou = data(await call(getForYou, request("GET", "/api/suggestions/for-you", { user }))) as {
+      youMightLike: { favourites: { productId: string; photoId: string | null }[] };
+    };
+    for (const list of [popular.items, forYou.youMightLike.favourites]) {
+      expect(list.find((i) => i.productId === shown.id)?.photoId).toBe(first.id);
+      expect(list.find((i) => i.productId === waiting.id)?.photoId).toBeNull();
+    }
+    expect(second.id).not.toBe(first.id);
+  });
+
   it("does not count a store far away", async () => {
     const user = await createUser("CUSTOMER");
     const res = await call(getPopular, request("GET", "/api/suggestions/popular?lat=-33.9&lng=18.4", { user }));

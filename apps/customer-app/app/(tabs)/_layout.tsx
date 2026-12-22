@@ -1,71 +1,27 @@
 import { Tabs } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import { TabBar } from "@/components/TabBar";
+import { useReduceMotion } from "@/components/ui";
+import { easeOut } from "@/components/ui/Motion";
+import { color, motion } from "@/constants/theme";
 
-import { color, shadow } from "@/constants/theme";
+/** The page moves the way the tab bar's stop moves; under reduce motion it is simply there. */
 export default function TabLayout() {
+  const reduce = useReduceMotion();
   return (
     <Tabs
+      tabBar={(props) => <TabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarStyle: {
-          backgroundColor: color.canvas,
-          // Lifted off the grey page by a shadow, not a rule (round 2).
-          borderTopWidth: 0,
-          ...shadow.raised,
-          height: 64,
-          paddingTop: 4,
-          paddingBottom: 8,
-        },
-        tabBarActiveTintColor: color.ink,
-        tabBarInactiveTintColor: color.subtle,
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+        animation: reduce ? "none" : "shift",
+        transitionSpec: { animation: "timing", config: { duration: motion.base, easing: easeOut } },
+        sceneStyle: { backgroundColor: color.surface },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "Home",
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? "home" : "home-outline"} size={size - 2} color={color as string} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="stores"
-        options={{
-          title: "Stores",
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? "storefront" : "storefront-outline"} size={size - 2} color={color as string} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="events"
-        options={{
-          title: "Events",
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? "ticket" : "ticket-outline"} size={size - 2} color={color as string} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="orders"
-        options={{
-          title: "Orders",
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? "bag-handle" : "bag-handle-outline"} size={size - 2} color={color as string} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: "Profile",
-          tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? "person" : "person-outline"} size={size - 2} color={color as string} />
-          ),
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: "Home" }} />
+      <Tabs.Screen name="stores" options={{ title: "Stores" }} />
+      <Tabs.Screen name="events" options={{ title: "Events" }} />
+      <Tabs.Screen name="orders" options={{ title: "Orders" }} />
+      <Tabs.Screen name="profile" options={{ title: "Profile" }} />
     </Tabs>
   );
 }
