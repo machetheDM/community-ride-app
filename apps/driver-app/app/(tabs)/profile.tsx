@@ -6,13 +6,7 @@ import { useRouter } from "expo-router";
 import { color, radius, space, type } from "@/constants/theme";
 import { AREA, BRAND, DRIVER_APP_NAME } from "@/constants/brand";
 import { Alert, Badge, ListRow, PageTitle, ListGroup } from "@/components/ui";
-
-/** "+27820000002" as people write it: "082 000 0002". */
-function localNumber(phone?: string | null): string {
-  if (!phone) return "";
-  const d = phone.replace(/^\+27/, "0");
-  return d.length === 10 ? `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}` : phone;
-}
+import { maskPhone } from "@/lib/phone";
 
 export default function DriverProfileScreen() {
   const { user, signOut, signOutEverywhere } = useAuth();
@@ -53,7 +47,7 @@ export default function DriverProfileScreen() {
           </View>
           <View style={{ flex: 1, gap: space.xs }}>
             <Text style={type.title}>{user?.name ?? "Signed out"}</Text>
-            <Text style={[type.body, { color: color.muted }]}>{localNumber(user?.phone)}</Text>
+            <Text style={[type.body, { color: color.muted }]}>{maskPhone(user?.phone)}</Text>
             {/* The role the server gave this account; a rider was labelled "Driver Partner". */}
             <Badge label={isRider ? "Scooter rider" : "Driver"} tone="brand" dot />
           </View>

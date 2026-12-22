@@ -27,7 +27,7 @@ interface DriverProfile {
   isApproved: boolean;
   rating: number;
   totalRides: number;
-  user: { name: string; phone: string };
+  user: { name: string };
   vehicle: { make: string; model: string; color: string; licensePlate: string } | null;
 }
 
@@ -57,7 +57,7 @@ interface ActiveRide {
   status: string;
   dropoffAddress: string;
   fareEstimate: number | string;
-  customer: { name: string; phone?: string };
+  customer: { name: string };
 }
 
 /**

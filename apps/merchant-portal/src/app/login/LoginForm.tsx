@@ -66,7 +66,7 @@ export function LoginForm() {
         <input type="hidden" name="phone" value={state.phone} />
         <div>
           <label htmlFor="code" className="block text-xs font-medium text-muted mb-1.5">
-            Code sent to {state.phone}
+            Code sent to the number ending {state.phone.slice(-4)}
           </label>
           <input
             id="code"

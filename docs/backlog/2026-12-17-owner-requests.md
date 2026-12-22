@@ -22,6 +22,7 @@ in code.
 | R8 | Events | Venue deals: we promote venues' events free, they give a group entrance discount, we sell transport and entrance together and take a service fee of about 15% per person | PLANNED: the money flow must keep non-negotiable 2 (below) |
 | R9 | Shopping complex | A shopper: one list across several stores, bought live with the customer watching, then delivered by a scooter rider ("Errand Agent") | PLANNED (20 December 2026): name, fees (R10 for one or two stores, R14 for three or more) and money rules decided; questions 19 to 22 answered (below); needs a threat-model pass before any build |
 | R10 | Pharmacy | Delivery from the area's pharmacy, sealed, with medicine questions answered only by the pharmacist | PLANNED (20 December 2026): over-the-counter and prescriptions, R10 service fee, cautious defaults until the pharmacist confirms the law; health data is POPIA special personal information (below); needs a threat-model pass before any build |
+| R11 | Calls | Calls between a rider or driver and the customer: over data first, then a masked number, never showing anyone's number | PLANNED (21 December 2026), [ADR 0018](../adr/0018-calls-without-showing-numbers.md) Proposed: provider, account and limits are the owner's. The interim fix is WIRED: no app screen shows a full number (`maskPhone`, `apps/api/src/test/unit/phone-on-screen.test.ts`); not yet seen on a phone |
 
 The event flow was not finished in the demo. Walk through it on the phone again before building
 anything that touches it.
@@ -406,6 +407,43 @@ The owner's answers, 20 December 2026 (each may change later):
 **Before building either:** a threat-model pass for each (`docs/threat-model.md`): R9 for the
 deposit, the shopper's bank details and the slip photos; R10 for health data, scripts and the sealed
 handover.
+
+---
+
+## R11. Calls that use no airtime and show no number
+
+The owner's decision, 21 December 2026:
+
+- **First, an in-app call over data:** no airtime used, and no number shown.
+- **If the customer cannot be reached that way** (no answer, offline or no data), **a masked call:** both
+  sides dial or see one Kasi Move number, and the platform pays per minute.
+- **Until R11 is built,** keep today's calls, but never show the full number on screen: the last few
+  digits at most.
+
+**Built now (the interim fix).** App screens show at most the last four digits, and the call buttons
+still work. The API sends a number only to the two screens whose button dials it, only during an active
+job. The phone's own dialler and call log still show the number once a call is made; only R11 itself
+closes that.
+
+**The plan** is in [ADR 0018](../adr/0018-calls-without-showing-numbers.md) (Proposed), with the prices,
+their sources, the fallback rules, POPIA and the limits. In short:
+
+- **Data calls:** WebRTC through our own relay on GCP. It needs a development build of the apps, because
+  Expo Go has no WebRTC, and the owner's Expo account.
+- **Masked calls:** a voice provider, which is a new exception to GCP-only. Published prices read on
+  21 December 2026 come to R0.57 to R0.82 a minute at CM.com and $0.0998 at Twilio when we phone both
+  people.
+
+Questions for the owner:
+
+26. Accept our own relay on GCP for data calls, rather than a managed service? *Proposed: yes.*
+27. Which voice provider? *Proposed: ask CM.com and Infobip for quotes, with Twilio as the fallback.* The
+    account, the business documents and the money are the owner's.
+28. Should the platform phone both people, so that neither uses airtime? *Proposed: yes; dialling in uses
+    the caller's airtime and is only for a caller with no data.*
+29. The limits: 3 minutes a call, 6 minutes and 3 masked calls a job, 200 masked minutes a day in total?
+    *Proposed as written.*
+30. How long do we keep call records (never sound, never numbers)? *Proposed: 90 days.*
 
 ---
 

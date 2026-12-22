@@ -17,3 +17,17 @@ export function toSaMobile(input: string): string | null {
   if (!/^[6-8]\d{8}$/.test(digits)) return null;
   return `+27${digits}`;
 }
+
+/**
+ * A phone number as a screen may show it: the last four digits only ("••• ••• 4567").
+ *
+ * No screen shows anyone's full number (AGENTS.md, Refusals; R11). A call button
+ * may still dial the number the API sent while a job is active; the number is
+ * never printed. Pure, with a copy in the other app; tested from
+ * apps/api/src/test/unit/app-phone.test.ts.
+ */
+export function maskPhone(phone?: string | null): string {
+  const digits = (phone ?? "").replace(/\D/g, "");
+  if (digits.length < 4) return "";
+  return `••• ••• ${digits.slice(-4)}`;
+}
