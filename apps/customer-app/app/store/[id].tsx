@@ -377,7 +377,8 @@ function ProductCard({ product, width, qty, unavailable, onOpen, onAdd, onRemove
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
+  // Clipped: the row of kinds moves aside past the right edge, and in a browser that would widen the page.
+  container: { flex: 1, backgroundColor: color.surface, overflow: "hidden" },
   notice: { marginHorizontal: space.xl, marginTop: space.lg },
   chipGround: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: color.surface },
   chipRow: { position: "absolute", top: 0, left: 0, right: 0 },
