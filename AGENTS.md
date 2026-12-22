@@ -465,8 +465,10 @@ real personal data.
   the package altogether if its lock entry is deleted (the audit gate then passes on a broken tree).
   Resolve the override in a scratch folder, copy those lock entries in, run `npm install`, and check the
   package is in `node_modules`. The root `package.json` overrides `mysql2` (the Prisma CLI pins a vulnerable
-  one; GHSA-f763-mv98-7rv9) and `plist` (`simple-plist` asks for ^3; GHSA-rwwr-mcmf-whxp). `npm ls` calls
-  both "invalid", which is expected; `npm ci` accepts them. Remove each once its parent asks for a fixed version.
+  one; GHSA-f763-mv98-7rv9), `plist` (`simple-plist` asks for ^3; GHSA-rwwr-mcmf-whxp) and `domutils`
+  (`css-select` asks for ^3; GHSA-42h4-gpjh-8xhf; only `react-native-svg/css` loads it, which neither app
+  imports: test it before using that entry). `npm ls` calls them "invalid", which is expected; `npm ci`
+  accepts them. Remove each once its parent asks for a fixed version.
 - `npm audit --json` prints a JSON error object, not a report, when it cannot reach the registry, and exits 1
   as it does for a finding. Until 22 December 2026 `scripts/audit-gate.mjs` read that as "nothing found",
   passed, and called the accepted exceptions stale. It now judges only a complete report and fails otherwise.
