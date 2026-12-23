@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, Switch } from "react-native";
+import { Linking, View, Text, StyleSheet, ScrollView, Switch } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
+import { API_URL } from "@/constants/api";
 import { color, radius, space, type } from "@/constants/theme";
 import { BRAND_WITH_AREA } from "@/constants/brand";
 import { useTabBarSpace } from "@/components/TabBar";
@@ -125,7 +126,16 @@ export default function ProfileScreen() {
             subtitle="If your phone was lost or stolen"
             onPress={confirmSignOutEverywhere}
             destructive
+          />
+          <ListRow icon="shield-checkmark-outline" title="Privacy policy" subtitle="What we keep, and who sees it" onPress={() => void Linking.openURL(`${API_URL}/privacy`)} />
+          <ListRow
+            icon="trash-outline"
+            title="Delete my account"
+            subtitle="Your account and your information, for good"
+            onPress={() => router.push("/delete-account" as never)}
+            destructive
             last
+            testID="open-delete-account"
           />
         </ListGroup>
 

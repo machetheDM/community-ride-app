@@ -2,8 +2,8 @@
 
 **Date:** 4 November 2026 · **Commit audited:** `4fe55a7` (`main`) · **Owner:** the repository owner (`machetheDM`)
 
-**Status, updated 22 December 2026 for the shopper and pharmacy errands (ER-1 to ER-14, backlog R9 and R10, ADR 0017: done in code) and, 21 December 2026, for calls and phone numbers on screen (CA-1 to CA-7, backlog R11, ADR 0018); before that, 19 December 2026 for the SMS gateway (AU-9, gaps item 23: done in code) and the owner's console (OC-1 to OC-5, backlog R6, ADR 0015; OC-6, the first admin, added 23 December 2026); before that, 18 December 2026 for product photos (UP-1 to UP-6, backlog R3); before that, 9 December 2026 for the portal's CSP nonces (IN-11), one database identity per workload (IN-4), keyless FCM (PU-2), trip reports (PL-4), mobile token refresh (AU-4), the Facebook post draft (4.7) and Phase 5 (written, not applied):**
-116 rows DONE, 6 OPEN (RD-13 and OC-6 reduced but not closed; AI-5, AI-6,
+**Status, updated 23 December 2026 for deleting an account (AD-1 to AD-5, ADR 0019); before that, 22 December 2026 for the shopper and pharmacy errands (ER-1 to ER-14, backlog R9 and R10, ADR 0017: done in code) and, 21 December 2026, for calls and phone numbers on screen (CA-1 to CA-7, backlog R11, ADR 0018); before that, 19 December 2026 for the SMS gateway (AU-9, gaps item 23: done in code) and the owner's console (OC-1 to OC-5, backlog R6, ADR 0015; OC-6, the first admin, added 23 December 2026); before that, 18 December 2026 for product photos (UP-1 to UP-6, backlog R3); before that, 9 December 2026 for the portal's CSP nonces (IN-11), one database identity per workload (IN-4), keyless FCM (PU-2), trip reports (PL-4), mobile token refresh (AU-4), the Facebook post draft (4.7) and Phase 5 (written, not applied):**
+121 rows DONE, 6 OPEN (RD-13 and OC-6 reduced but not closed; AI-5, AI-6,
 AI-8 and SC-5), 7 PLANNED (PL-10, and CA-2 to CA-7 for calls that are not built). Row AU-9, SMS pumping across many numbers, was added on 19 December 2026
 with ADR 0016. Rows MK-1 to MK-4 were added on 18 December 2026 for reminders and
 suggestions (backlog R5), and SC-1 to SC-5 the same day for the support chat (ADR 0013). Rows IN-14 and IN-15 were added for Phase 5; GT-1, GT-2 and
@@ -398,6 +398,19 @@ each be mitigated and tested before R11 is switched on.
 | CA-6 | Calls | I | **The call leaks what the number no longer does**: the other phone's internet address, a recording, or call records kept too long at the provider | API3 | ADR 0018 | Relay-only connections; no recording, here or at the provider; our record holds no number and no sound and is pruned; the provider's retention is in its contract (POPIA s21, s72) | PLANNED (R11) |
 | CA-7 | Calls | E, D | **Our relay is used by strangers** to carry their traffic, or to reach our private network | API2, API4 | ADR 0018 | Relay passwords issued per call that last minutes; the relay refuses private addresses and has no route to the database; a bandwidth limit per call | PLANNED (R11) |
 
+## 6e. Deleting an account (added 23 December 2026)
+
+A person deletes their own account in either app or at `/delete-account` (ADR 0019). The database does
+it in one transaction, and what must stay for other people stays without them.
+
+| ID | Flow | STRIDE | Threat | API | Evidence | Mitigation | State |
+|---|---|---|---|---|---|---|---|
+| AD-1 | Deletion | T, D | **Someone else erases the account**, with a copied token, an unlocked phone or guessed codes; it cannot be undone | API2 | `POST /api/account/delete` | A session is never enough: a fresh code to the phone, with sign-in's lockout, address and number limits, and one message for every wrong code. The app asks once more. Residual: a SIM swap (section 7) | DONE (this branch): "refuses a wrong code", the proxy test |
+| AD-2 | Deletion | I | **What is left still names the person**, in a table nobody thought of or one added later | API3 | `ride.delete_account` | Names, numbers, addresses, notes, routes, messages, papers, bank account and photos go; places become an area of about 1 km. The test searches every table instead of a list of columns. A photo that cannot be removed leaves its key in an audit row | DONE (this branch): "leaves no trace of a customer who used everything" |
+| AD-3 | Deletion | R | **An operator deletes the account to escape** fees or a safety report | API6 | `ride.account_deletion_blocks` | Refused while fees are owed, a report is open or a hold stands. Ledger, reports and a reported ride's route stay. The database's sum is tested against `OWED_SIGN` for every kind | DONE (this branch): "counts what is owed as the ledger does", "does not tell a reported driver" |
+| AD-4 | Deletion | E | **The deletion function is used on somebody else**, an admin included, by a compromised service | API5 | Migration `9o_delete_account` | Only `ride_api` may execute it, and it refuses merchants, admins and suspended accounts itself. Residual: a compromised API could erase customers; every use of the route is an audit row and backups go back 14 days | DONE (this branch): "is not for the portal, the prune or the reminder job", "sends merchants, admins" |
+| AD-5 | Deletion | I | **The answers tell a stranger** who has an account, or a driver that somebody reported them | API3 | Both routes | Nothing about an account is said before a right code. An open report, a hold and a suspension share one sentence that names none of them | DONE (this branch): "does not tell a reported driver about the report" |
+
 ## 7. Residual risks and what is out of scope
 
 | Item | Decision | Reason |
@@ -427,6 +440,9 @@ each be mitigated and tested before R11 is switched on.
 - **Location.** An operator's live position is used for matching and for their active trip only.
   It is not kept as a trail, and it is never listed publicly (RD-6). Customers' coordinates are to
   be coarsened before analytics (AN-2).
+- **Deletion and retention (s14, s24; ADR 0019).** A person deletes their own account at once; ADR 0019
+  lists what stays, and its end dates are the owner's to set. `/privacy` is the s18 notice, a draft until
+  the responsible party is set.
 - **Phone numbers and calls (R11, ADR 0018).** During an active job each side's app receives the other's
   number to dial, and no screen prints it. When masked calls are built, the provider becomes an operator
   that holds both numbers (s21, and s72 if abroad); calls are never recorded; how long our call records are

@@ -165,6 +165,17 @@ variable "public_events_url" {
   default     = ""
 }
 
+variable "privacy_contact" {
+  description = "Who the public privacy policy (/privacy) names as responsible party under POPIA s18 (ADR 0019). All of it is printed on a public page. Any value left empty keeps the page marked as a draft."
+  type = object({
+    responsible_party   = optional(string, "")
+    address             = optional(string, "")
+    information_officer = optional(string, "")
+    email               = optional(string, "")
+  })
+  default = {}
+}
+
 variable "cors_allowed_origins" {
   description = "Comma-separated browser origins the API answers (the portal's URL). Empty leaves the setting out."
   type        = string

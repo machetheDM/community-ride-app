@@ -43,6 +43,12 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/e/:path*", headers: publicPageHeaders },
+      // The privacy policy and the page that deletes an account without the app (ADR 0019).
+      { source: "/privacy", headers: publicPageHeaders },
+      {
+        source: "/delete-account",
+        headers: [...publicPageHeaders, { key: "Cache-Control", value: "private, no-store" }],
+      },
       // The share-my-trip page: its token is in the path, so no referrer leaves it.
       {
         source: "/t/:path*",

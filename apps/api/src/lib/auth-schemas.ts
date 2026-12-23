@@ -40,3 +40,8 @@ export const otpVerifySchema = z.object({
   phone: saMobileSchema,
   code: z.string({ error: "Enter the 6-digit code" }).regex(/^\d{6}$/, "Enter the 6-digit code"),
 });
+
+/** Deleting an account: a fresh code to the phone is the proof (ADR 0019). */
+export const accountDeleteSchema = otpVerifySchema.extend({
+  from: z.enum(["app", "web"]).default("app"),
+});

@@ -44,19 +44,16 @@ The convention is a domain the business controls. If Businesses BlackBox's domai
 
 These are not configuration; each is work or a decision of its own.
 
-1. **No deployed API.** `eas.json` holds placeholders on the reserved `.invalid` domain, so a preview
+1. **The apps do not point at the live API yet.** The API is online since 23 December 2026, but `eas.json` holds placeholders on the reserved `.invalid` domain, so a preview
    build installs and opens but cannot sign in, and a production build refuses to start. The address
    comes from Phase 5 (`docs/deploy.md`).
-2. **No SMS transport yet.** Sign-in is by a code sent by SMS. The owner chose SMSPortal (ADR 0016),
-   but the transport is not built (`docs/architecture/gaps.md` items 23 and 24), so a deployment signs
-   nobody in, Google's reviewers included. The SMSPortal account is the owner's **[account] [money]**.
-3. **No privacy policy page.** Google Play requires a public URL (a web page, not a PDF). None exists.
-   It needs the owner's details as the responsible party under POPIA (the information officer, the
-   registration number) and should say what the data-safety table below says.
-4. **No account deletion.** Google Play requires apps where people create an account to let them
-   ask for the account and its data to be deleted, in the app and from a web page. Nothing does this
-   yet. What may be kept after a deletion request (fee records, audit rows) is the owner's decision
-   under POPIA s14, like the retention of trips (AGENTS.md, Open).
+2. **Google's reviewers cannot sign in.** Codes go out by SMS (WIRED, ADR 0016) to South African
+   numbers only, and a reviewer has none. Play's "App access" form needs a way in for them; none is built.
+3. **The privacy policy is a draft.** The page is built: `/privacy` on the API's address, and both apps
+   link to it. It stays marked as a draft until the owner sets `privacy_contact` in `terraform.tfvars`
+   (responsible party, address, information officer, email; all printed publicly) **[decision]**.
+4. **Account deletion waits for the owner's yes on what is kept.** Built in both apps and at
+   `/delete-account` (ADR 0019). The table of what stays, and for how long, is proposed **[decision]**.
 5. **Feature graphic.** Play's listing needs a 1024 × 500 banner; it is not drawn.
 
 ## Steps
@@ -206,7 +203,7 @@ changes. Data is encrypted in transit: the production build refuses an address t
 | Personal info, other info | Not collected | Collected: document numbers (licence, permit) | `OperatorDocument.referenceEnc`, encrypted, last four shown (`operator.tsx`) |
 | Financial info, purchase history | Collected: store orders | Collected: fees owed and paid | `Order`; `LedgerEntry` (events, ADR 0003). No card or bank details: cash only |
 | Messages, other in-app messages | Collected: support tickets, trip reports | Same | `SupportTicket` and `TripReport.noteEnc`, encrypted; a ticket exists only when the person presses Send (ADR 0011, 0013) |
-| App activity, app interactions | Not collected today | Not collected today | BigQuery analytics are CONFIGURED and off (`packages/analytics`). Declare it, for analytics, before turning it on |
+| App activity, app interactions | Collected: finished and cancelled trips and orders | Same | BigQuery, on since the API went online (`BIGQUERY_DATASET`, `cloudrun.tf`): salted ids, areas of about 1 km, 400 days (`packages/analytics`). Purpose: analytics |
 | App activity, in-app search history | Not stored | Not stored | Support chat questions are not stored (ADR 0013) |
 | Device or other IDs | Collected: the push token | Collected: the push token | `api/users/push-token`, for trip and order notifications |
 | Photos | Collected: a prescription photo, only if the order needs one | Collected: till slips | `expo-image-picker`, camera only (ADR 0017). Private store, no public address; a prescription is deleted once the order is sealed, declined or cancelled |
@@ -220,7 +217,8 @@ phone, **Fraud prevention, security and compliance** for trip reports and docume
 turns on with marketing consent (off by default, `User.marketingConsentAt`). Nothing is used for
 advertising, and nothing goes to Meta from the apps (non-negotiable 6).
 
-"Can people ask for their data to be deleted?": **not yet**, which Play requires (blocker 4).
+"Can people ask for their data to be deleted?": **yes**, once this is deployed. The deletion URL is
+`/delete-account` on the API's address, the privacy policy URL is `/privacy` (ADR 0019).
 
 ### 11. Release
 

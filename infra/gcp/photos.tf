@@ -24,11 +24,25 @@ resource "google_storage_bucket" "product_photos" {
   depends_on = [google_project_service.required]
 }
 
-# The API only reads approved photos.
+# The API reads approved product photos, never writes or deletes one.
 resource "google_storage_bucket_iam_member" "api_reads_photos" {
   bucket = google_storage_bucket.product_photos.name
   role   = "roles/storage.objectViewer"
   member = "serviceAccount:${google_service_account.api.email}"
+}
+
+# Till slips and prescription photos come in through the API (storeErrandPhoto in
+# apps/api/src/lib/errands.ts), which also deletes them when an order is cancelled or an
+# account is deleted (ADR 0019). Only under errands/: a product photo stays out of its reach.
+resource "google_storage_bucket_iam_member" "api_manages_errand_photos" {
+  bucket = google_storage_bucket.product_photos.name
+  role   = "roles/storage.objectUser"
+  member = "serviceAccount:${google_service_account.api.email}"
+
+  condition {
+    title      = "errand-photos-only"
+    expression = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.product_photos.name}/objects/errands/\")"
+  }
 }
 
 # The portal writes uploads, reads them for review, and deletes removed and rejected ones.

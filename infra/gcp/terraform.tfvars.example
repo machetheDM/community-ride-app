@@ -46,6 +46,14 @@ scheduler_region = "europe-west1"
 public_events_url    = "" # terraform output -raw api_url
 cors_allowed_origins = "" # terraform output -raw portal_url
 
+# Printed on the public privacy policy; a draft until all four are set (docs/deploy.md step 10).
+privacy_contact = {
+  responsible_party   = ""
+  address             = ""
+  information_officer = ""
+  email               = ""
+}
+
 # Where the uptime alert goes. Empty creates no uptime check.
 alert_email = ""
 

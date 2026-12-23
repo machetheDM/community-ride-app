@@ -88,6 +88,13 @@ locals {
     # Threat model AU-9: codes the whole platform may send in a South African day.
     # The portal is counted but never refused, so it does not read this.
     { SMS_DAILY_CEILING = tostring(var.sms_daily_ceiling) },
+    # The privacy policy's responsible party (ADR 0019), left out when empty.
+    { for name, value in {
+      PRIVACY_RESPONSIBLE_PARTY   = var.privacy_contact.responsible_party
+      PRIVACY_ADDRESS             = var.privacy_contact.address
+      PRIVACY_INFORMATION_OFFICER = var.privacy_contact.information_officer
+      PRIVACY_EMAIL               = var.privacy_contact.email
+    } : name => value if value != "" },
     # Threat model RD-13: one account's share of the project's daily Maps limits.
     {
       MAPS_CALLS_PER_DAY          = tostring(var.maps_account_daily_limits.calls)

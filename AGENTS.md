@@ -164,6 +164,11 @@ real personal data.
 - `/api/health` is liveness and never touches the database; the database check is
   `/api/health/ready`, cached per instance (IN-11). Cloud Run's liveness probe stays on the
   former: a database outage must not restart every instance.
+- Deleting an account needs a fresh SMS code, never only a session, and erases through
+  `ride.delete_account` alone (ADR 0019). A new column that holds something about a person is erased in
+  that function in the same change: `account-deletion.int.test.ts` searches every table for them. What a
+  person is told is deleted and kept lives only in `@ride/db/account-deletion`. `/privacy` names no
+  responsible party the owner has not set (`PRIVACY_*`) and says it is a draft until then.
 - The support chat only shows help articles a person approved, word for word, or hands over to a
   person (ADR 0013). No model writes a reply: generated answers (RAG) are the owner's decision under
   non-negotiable 4, not a fix. The ask route reads APPROVED only and `ride_api` cannot write an
@@ -242,6 +247,7 @@ real personal data.
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
 | Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no region chosen, never run); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
 | Support chat | `packages/help-desk`, `apps/api/src/lib/support.ts`, `apps/api/src/app/api/support`, `apps/*/app/help.tsx`, `apps/*/components/ui/HelpAvatar.tsx`, portal `/dashboard/help` and `/dashboard/support` | — | Shows an APPROVED `HelpArticle` word for word or hands over to a `SupportTicket` (ADR 0013, migration `9f_help_support`). BM25 WIRED; a Vertex AI embedding retriever CONFIGURED behind `Retriever`, off unless `HELP_RETRIEVER=vertex`. Evaluation `npm run eval -w @ride/help-desk` in CI, card `docs/ai/support-chat.md`. Seed articles `src/seed-articles.ts`, APPROVED in the demo seed only |
+| Account deletion and privacy policy | `packages/db/src/account-deletion.ts`, `apps/api/src/app/{privacy,delete-account}`, `apps/api/src/app/api/account`, `apps/*/app/delete-account.tsx`, `apps/api/src/lib/privacy.ts` | 3000 | ADR 0019, migration `9o_delete_account`, threat model AD-1 to AD-5. The two app screens are the same file. A changed policy needs a new `POLICY_UPDATED` (`privacy.test.ts`) |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
 | Infrastructure | `infra/gcp` | — | Terraform, **first apply 22 December 2026** (project `community-ride-prod`, state in `backend.tf`'s bucket): budget, services, accounts, WIF, network, secret containers, BigQuery, Artifact Registry, photo bucket. **Since 23 December 2026:** Cloud SQL (ADR 0009), Cloud Run (API, portal, migration and prune jobs), the uptime check and two alerts. The prune's timer is in `europe-west1` (`scheduler_region`): Cloud Scheduler is not offered in `africa-south1` |
 | Deploy | `.github/workflows/deploy.yml` | — | The variables and the `production` reviewer are set, WIRED: on 23 December 2026 it built, scanned and signed the images, migrated, tested the new versions without traffic and moved all traffic to them (run 51304539114, "deployed digest equals built digest" for both). A roll-back has not been exercised. Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`. Runbook: `docs/deploy.md` |
@@ -375,8 +381,8 @@ real personal data.
   fee by items is `9c_delivery_fee_by_items`, product photos are `9d_product_photos`, customer
   intelligence is `9e_customer_intelligence`, the support chat is `9f_help_support`, the shared rate
   counters are `9h_rate_counters`, membership fees are `9i_membership_fees`, the SMS ceiling is
-  `9j_sms_daily_ceiling`, errands are `9k_errands`, cancelling an order is `9l_cancel_order` (`9g_` is unused: it was held for the owner
-  console's branch, which landed after `9h` and so took `9i`); name the next `9m_…`, `9n_…`.
+  `9j_sms_daily_ceiling`, errands are `9k_errands`, cancelling an order is `9l_cancel_order`, deleting an account is `9o_delete_account` (`9m_` is held for registering stores) (`9g_` is unused: it was held for the owner
+  console's branch, which landed after `9h` and so took `9i`); name the next `9n_…`, `9p_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -536,7 +542,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   (run 51304539114). 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left:
   the first admin (step 8a), the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0018). Threat model: 116
+- Decisions are in `docs/adr/` (0001 to 0019). Threat model: 121
   rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -673,6 +679,12 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   no one saw before. No RAG in the pharmacy, by rule. Seen in the browser previews only: the real map's
   zoom, satellite view and GPS are not yet seen on a phone. The portal still has no push to the pharmacist.
 
+- Account deletion and the privacy policy (23 December 2026, ADR 0019, Google Play's rule): in both apps'
+  profiles and at `/delete-account`, by a fresh code; the person is erased in one transaction, the
+  records others need stay without them. Not deployed, and not seen on a phone. The same change lets the
+  live API store till slips and prescription photos, which its storage role refused, once the owner runs
+  `terraform apply`, and stops monthly fees for members who left.
+
 ## Open
 
 - The Maps daily limits (160 routes, 160 travel times, 300 suggestions) suit testing only: raise them,
@@ -689,8 +701,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   account and money (a new exception to non-negotiable 5), who pays each leg, the limits, and how long
   call records are kept. It needs a development build: Expo Go has no WebRTC.
 - The apps' package ids (`za.co.businessesblackbox.kasimove`, `….driver`) are proposed: the owner
-  confirms them, and the Expo and Play accounts, before the first store upload. Play also needs a
-  privacy policy page and account deletion, neither built (`docs/store-release.md`).
+  confirms them, and the Expo and Play accounts, before the first store upload. The privacy
+  policy page and account deletion are built (ADR 0019); left for the owner: the four `privacy_contact`
+  values, and a yes on what is kept and for how long (`docs/store-release.md`).
 - The owner's requests after the first phone demo (17 December 2026): all six are built
   (`docs/backlog/2026-12-17-owner-requests.md`). Left for the owner: the three Proposed points of
   ADR 0015 (grandfathering, the admin fee towards the R500 limit, and only months worked owing it),
