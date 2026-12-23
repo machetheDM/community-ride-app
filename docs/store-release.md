@@ -54,7 +54,15 @@ These are not configuration; each is work or a decision of its own.
    (responsible party, address, information officer, email; all printed publicly) **[decision]**.
 4. **Account deletion waits for the owner's yes on what is kept.** Built in both apps and at
    `/delete-account` (ADR 0019). The table of what stays, and for how long, is proposed **[decision]**.
-5. **Feature graphic.** Play's listing needs a 1024 × 500 banner; it is not drawn.
+5. **The listing words need the owner's yes [decision].** The words and both banners are ready in
+   `docs/store-listing.md`; the screenshots wait for a preview build on a phone.
+6. **Messages need a report and block button, and terms of use.** Google asks this of apps where one person
+   writes to another ([user content policy](https://support.google.com/googleplay/android-developer/answer/9876937)):
+   terms accepted before the first message, and reporting and blocking inside the app. A customer and the
+   partner pharmacy's pharmacist write to each other (`ErrandMessage`), an Errand Agent types a question
+   about a substitute, and a rider reads the customer's note. Pharmacy orders and shopping lists have no
+   report button (rides and event trips do), nothing has a block button, and the apps have no terms of use.
+   Google does not say whether writing to a business counts: that it does is our cautious reading. Not built.
 
 ## Steps
 
@@ -178,11 +186,13 @@ Free. Free cannot later become paid; that suits non-negotiable 2 (the apps take 
 
 ### 8. The store listing [account]
 
-- Short description (80 characters) and full description: plain words, what the pamphlets say. No
-  claim the apps do not make good on (card payments, areas not served).
+- Name, short description and full description: copy them from `docs/store-listing.md`. No claim the
+  apps do not make good on (card payments, areas not served).
 - App icon: `marketing/brand/kasi-move/play/customer-icon-512.png` or `driver-icon-512.png`.
-- Feature graphic 1024 × 500: to be made (blocker 5).
-- At least two phone screenshots, taken on the Redmi from the preview build with made-up names, like
+- Feature graphic 1024 × 500: `marketing/brand/kasi-move/play/customer-feature-1024x500.png` or
+  `driver-feature-1024x500.png`, drawn by `node scripts/make-play-banners.mjs`.
+- At least two phone screenshots, better four (the list is in `docs/store-listing.md`), taken on the Redmi
+  from the preview build with made-up names, like
   the pamphlets (`marketing/pamphlets/README.md`).
 - Category: Maps & Navigation or Travel & Local for Kasi Move; the same for the driver app.
 - Contact email and the privacy policy URL (blocker 3).
@@ -195,9 +205,12 @@ Free. Free cannot later become paid; that suits non-negotiable 2 (the apps take 
 - **Ads:** no.
 - **Target audience:** 18 and over (people book rides and work as drivers). Not for children.
 - **Content rating:** the IARC questionnaire. Honest answers today: no violence, sexual content,
-  gambling or drugs; no chat between users (the support chat is with our team); **the apps share a
+  gambling or drugs; **people can write to each other about an order** (a customer and the pharmacist, an
+  Errand Agent's question about a substitute, a note to the rider), so do not answer that they cannot; the
+  support chat is with our team; **the apps share a
   person's location with another user** (the driver sees the pickup, the passenger sees the driver);
-  no digital purchases. Expect the lowest age rating.
+  no digital purchases. Read each question as it is worded on the day. A wrong answer can get an app
+  removed ([content ratings](https://support.google.com/googleplay/android-developer/answer/9859655)).
 - **Location permissions:** both apps ask for location only while open (foreground). The driver app
   no longer asks Android for background location, which no code used and which Play reviews
   separately with a video. Add it back only with a feature that needs it and Play's declaration.
