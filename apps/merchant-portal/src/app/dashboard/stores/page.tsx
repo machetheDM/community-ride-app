@@ -21,7 +21,7 @@ const KIND_OPTIONS = STORE_KINDS.map((k) => ({ value: k, label: k }));
 function storeFields(complexes: { id: string; name: string }[]): FieldSpec[] {
   return [
     { name: "ownerName", label: "Owner's name", required: true, placeholder: "Name and surname" },
-    { name: "ownerPhone", label: "Owner's mobile number", type: "tel", required: true, placeholder: "082 123 4567", hint: "They sign in to this portal with it. Each business has its own login." },
+    { name: "ownerPhone", label: "Owner's mobile number", type: "tel", required: true, placeholder: "e.g. 082 123 4567", hint: "They sign in to this portal with it. Each business has its own login." },
     { name: "sameOwner", label: "Second shop", type: "checkbox", placeholder: "This owner already has a store with us", wide: true },
     { name: "name", label: "Store name", required: true, placeholder: "As customers will see it" },
     { name: "phone", label: "Store phone", type: "tel", hint: "Leave empty to use the owner's number." },
@@ -43,13 +43,13 @@ function storeFields(complexes: { id: string; name: string }[]): FieldSpec[] {
       options: [...complexes.map((c) => ({ value: c.id, label: c.name })), { value: STAND_ALONE, label: "A shop on its own" }],
       hint: "A complex sets the delivery fee and area for its stores.",
     },
-    { name: "address", label: "Address", required: true, placeholder: "Shop 4, 1 Main Road, Town" },
-    { name: "lat", label: "Latitude", placeholder: "-24.6", hint: "Needed for a shop on its own. In a complex, leave empty to use the complex's." },
-    { name: "lng", label: "Longitude", placeholder: "29.9" },
-    { name: "deliveryFee", label: "Delivery fee (R)", type: "number", placeholder: "20", hint: "Only for a shop on its own." },
-    { name: "minimumOrder", label: "Smallest order (R)", type: "number", placeholder: "0" },
-    { name: "openTime", label: "Opens", placeholder: "08:00" },
-    { name: "closeTime", label: "Closes", placeholder: "18:00" },
+    { name: "address", label: "Address", required: true, placeholder: "e.g. Shop 4, 1 Main Road, Town" },
+    { name: "lat", label: "Latitude", placeholder: "e.g. -24.6", hint: "Needed for a shop on its own. In a complex, leave empty to use the complex's." },
+    { name: "lng", label: "Longitude", placeholder: "e.g. 29.9" },
+    { name: "deliveryFee", label: "Delivery fee (R)", type: "number", placeholder: "e.g. 20", hint: "Only for a shop on its own." },
+    { name: "minimumOrder", label: "Smallest order (R)", type: "number", placeholder: "e.g. 0" },
+    { name: "openTime", label: "Opens", placeholder: "e.g. 08:00" },
+    { name: "closeTime", label: "Closes", placeholder: "e.g. 18:00" },
   ];
 }
 
