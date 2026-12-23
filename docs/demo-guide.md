@@ -66,7 +66,8 @@ database only.
 | Car driver (Sipho) | Driver app | `820000002` |
 | Scooter rider (Thandi) | Driver app | `820000003` |
 | Minibus operator (Bongani) | Driver app | `820000005` |
-| Merchant (all four demo stores) | Portal | `0810000001` |
+| Shop owner (Mama's Kitchen, TownSquare Grocery, Kasi Fashion Hub) | Portal | `0810000001` |
+| Pharmacist (Pharm24 only) | Portal | `0810000002` |
 | Admin | Portal | `0810000000` |
 
 In the browser, a step that asks you to confirm (sign out, cancel an order, complete a trip) uses
@@ -97,7 +98,7 @@ The portal asks for the number with its leading 0. Its code prints in the portal
    the bar says how much more is needed.
 2. Delivery address: type `Clinic` and choose **TEST Clinic**. Payment is cash. Tap
    **Place order**.
-3. **Portal** as the merchant (`0810000001`): open **Orders**. The new order is at the top. Click
+3. **Portal** as the shop owner (`0810000001`): open **Orders**. The new order is at the top. Click
    **Accept**, then **Start preparing**, then **Ready for pickup**.
 4. **Driver app** as Thandi (`820000003`): tap **Go online**. The order appears under "Deliveries
    near you"; tap **Take this delivery**.
