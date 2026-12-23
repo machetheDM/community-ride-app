@@ -221,6 +221,9 @@ real personal data.
 - An errand's push texts live only in `packages/db/src/errand-alerts.ts` and name no item, person, bank or
   pharmacy (ER-14). A new errand step adds its event there. No errand order goes to analytics. The pharmacy
   page prints no phone number: `CallCustomer` fetches it on the press, while the call is waiting.
+- Only the owner of `User` (the migration job, and the `SECURITY DEFINER` functions) creates anyone but a
+  customer or changes a role; `ride_api` updates five columns of it and never the phone (migration
+  `9p_api_cannot_set_role`, OC-6). A route that must change another column adds that column's grant alone.
 - `ride_portal` never gets INSERT on `User`: it adds a member only through
   `ride.register_member_user`, which refuses any role but DRIVER, RIDER and ERRAND_AGENT (ADR 0015, OC-1;
   ADR 0017), and a store's owner only through `ride.register_store_owner`, which writes the role itself (OC-7). It never gets INSERT on `Order` or `Delivery`: a sealed pharmacy order's delivery is made by
@@ -418,7 +421,7 @@ real personal data.
   counters are `9h_rate_counters`, membership fees are `9i_membership_fees`, the SMS ceiling is
   `9j_sms_daily_ceiling`, errands are `9k_errands`, cancelling an order is `9l_cancel_order` (`9g_` is unused: it was held for the owner
   console's branch, which landed after `9h` and so took `9i`); adding stores is `9m_register_stores`; deleting an account is `9o_delete_account`;
-  reports, blocks and terms are `9q_reports_blocks_terms` (`9p_` is pull request 101's);
+  the API's rights on `User` are `9p_api_cannot_set_role`; reports, blocks and terms are `9q_reports_blocks_terms`;
   name the next `9r_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
@@ -583,7 +586,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   (run 51304539114). 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left:
   the first admin (step 8a), the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0021). Threat model: 130
+- Decisions are in `docs/adr/` (0001 to 0021). Threat model: 131
   rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
