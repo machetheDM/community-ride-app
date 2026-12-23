@@ -401,6 +401,10 @@ real personal data.
   The main checkout is unaffected.
 - A Dockerfile base image held in an `ARG` is invisible to Checkov (CKV_DOCKER_7) and to
   Dependabot; write the pinned digest on each `FROM` line.
+- Next's standalone output leaves out `public/`, and `next dev` and `next start` hide it. The portal's
+  image answered 404 for its install icons until 23 December 2026. An app with a `public/` folder copies
+  it in its Dockerfile's last stage; `scripts/tests/image-public-folder.test.mjs` (CI's lint job) fails
+  otherwise.
 - `next build` rewrites `.next/types`, which the Next apps' type-check reads through
   `next-env.d.ts`. Run in parallel, the type-check failed on half-written route types
   (seen after `/admin` was removed). `turbo.json` makes each package's `build` wait for
