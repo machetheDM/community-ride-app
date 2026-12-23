@@ -1,12 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { registerStore, setStoreApproval } from "@ride/db/stores";
+import { registerStore, setStoreApproval, setStoreKind } from "@ride/db/stores";
 import { prisma } from "./prisma";
 import { sessionWith } from "./session";
 import { requestIp } from "./audit";
 import type { FormState } from "./event-actions";
-import { parseStoreApprovalForm, parseStoreForm } from "./store-form";
+import { parseStoreApprovalForm, parseStoreForm, parseStoreKindForm } from "./store-form";
 
 /**
  * Adding a store and its owner, and showing it to customers (threat model OC-7).
@@ -30,6 +30,17 @@ export async function registerStoreAction(_prev: FormState, formData: FormData):
   if (!result.ok) return { error: result.error };
   refresh();
   return { ok: true, id: result.value.storeId };
+}
+
+export async function setStoreKindAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const session = await sessionWith("stores.register");
+  if (!session) return NOT_ALLOWED;
+  const parsed = parseStoreKindForm(Object.fromEntries(formData));
+  if (!parsed.ok) return { errors: parsed.errors };
+  const result = await setStoreKind(prisma, parsed.value, { userId: session.userId, role: session.role }, await requestIp());
+  if (!result.ok) return { error: result.error };
+  refresh();
+  return { ok: true };
 }
 
 export async function setStoreApprovalAction(_prev: FormState, formData: FormData): Promise<FormState> {

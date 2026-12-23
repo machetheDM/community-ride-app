@@ -9,11 +9,14 @@ import { DataTable } from "@/components/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ActionForm, type FieldSpec } from "@/components/ActionForm";
 import { PhotoButton } from "@/components/PhotoButton";
-import { registerStoreAction, setStoreApprovalAction } from "@/lib/store-actions";
-import { STAND_ALONE } from "@/lib/store-form";
+import { SEEN_BY_CUSTOMERS, STORE_KINDS, storeKinds } from "@ride/db/stores";
+import { registerStoreAction, setStoreApprovalAction, setStoreKindAction } from "@/lib/store-actions";
+import { OTHER_KIND, STAND_ALONE } from "@/lib/store-form";
 
 export const metadata = { title: "Stores" };
 export const dynamic = "force-dynamic";
+
+const KIND_OPTIONS = STORE_KINDS.map((k) => ({ value: k, label: k }));
 
 function storeFields(complexes: { id: string; name: string }[]): FieldSpec[] {
   return [
@@ -22,6 +25,15 @@ function storeFields(complexes: { id: string; name: string }[]): FieldSpec[] {
     { name: "sameOwner", label: "Second shop", type: "checkbox", placeholder: "This owner already has a store with us", wide: true },
     { name: "name", label: "Store name", required: true, placeholder: "As customers will see it" },
     { name: "phone", label: "Store phone", type: "tel", hint: "Leave empty to use the owner's number." },
+    {
+      name: "kind",
+      label: "What kind of store is this?",
+      type: "select",
+      required: true,
+      options: [...KIND_OPTIONS, { value: OTHER_KIND, label: "Other (no tile in the app)" }],
+      hint: "Customers find it under this tile. A store marked Other shows only under All and in search. Medicines are ordered through the partner pharmacy, never from a store's shelf.",
+      wide: true,
+    },
     { name: "description", label: "What it sells", placeholder: "One short line for customers", wide: true },
     {
       name: "complexId",
@@ -54,11 +66,13 @@ export default async function StoresPage() {
     orderBy: { createdAt: "desc" },
     include: {
       merchant: { include: { user: { select: { name: true, phone: true } } } },
+      categories: { select: { name: true } },
       // A store's own sales: an errand only collects there (ADR 0017).
-      _count: { select: { products: { where: { isAvailable: true } }, orders: { where: { errandId: null } } } },
+      _count: { select: { products: { where: SEEN_BY_CUSTOMERS }, orders: { where: { errandId: null } } } },
     },
   });
   await auditAdminRead(session, "Store", stores.length);
+  const listed = stores.filter((s) => !s.isPharmacy);
 
   const columns = [
     {
@@ -73,6 +87,9 @@ export default async function StoresPage() {
             <p className="text-ink font-semibold">{store.name}</p>
             <p className="text-muted text-xs flex items-center gap-1 mt-0.5">
               <Phone size={11} /> {store.phone}
+            </p>
+            <p className="text-muted text-xs mt-0.5">
+              {store.isPharmacy ? "Partner pharmacy" : storeKinds(store.categories).join(", ") || "Under no tile"}
             </p>
           </div>
         </div>
@@ -169,6 +186,22 @@ export default async function StoresPage() {
         <p className="text-muted text-sm mt-1 mb-5">It starts closed and hidden. Customers see it once it has something on sale and you show it.</p>
         <ActionForm action={registerStoreAction} fields={storeFields(complexes)} submitLabel="Add store" successMessage="Store added. Its owner can sign in now." />
       </Card>
+
+      {listed.length > 0 && (
+        <Card className="mt-6">
+          <h2 className="text-lg font-semibold text-ink">Change what kind of store it is</h2>
+          <p className="text-muted text-sm mt-1 mb-5">Moves it to another tile in the customer app.</p>
+          <ActionForm
+            action={setStoreKindAction}
+            fields={[
+              { name: "storeId", label: "Store", type: "select", required: true, options: listed.map((s) => ({ value: s.id, label: s.name })) },
+              { name: "kind", label: "Kind", type: "select", required: true, options: KIND_OPTIONS },
+            ]}
+            submitLabel="Save kind"
+            submitVariant="quiet"
+          />
+        </Card>
+      )}
     </div>
   );
 }

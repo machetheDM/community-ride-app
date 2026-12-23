@@ -1,5 +1,8 @@
 import { describe, it, expect } from "@jest/globals";
-import { STAND_ALONE, parseStoreApprovalForm, parseStoreForm } from "../../../../merchant-portal/src/lib/store-form";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { STORE_KINDS, storeKinds } from "@ride/db/stores";
+import { STAND_ALONE, parseStoreApprovalForm, parseStoreForm, parseStoreKindForm } from "../../../../merchant-portal/src/lib/store-form";
 
 /**
  * The admin's "add a store" form, tested from the API suite because the portal
@@ -10,6 +13,7 @@ const inComplex = {
   ownerName: "Test Owner",
   ownerPhone: "060 000 1234",
   name: "Test Spaza",
+  kind: "Food",
   phone: "",
   description: "",
   complexId: "complex_1",
@@ -35,6 +39,7 @@ describe("parseStoreForm", () => {
       value: {
         owner: { name: "Test Owner", phone: "+27600001234", sameOwner: false },
         name: "Test Spaza",
+        kind: "Food",
         description: null,
         phone: null,
         address: "Shop 4, 1 Main Road, Testville",
@@ -75,7 +80,7 @@ describe("parseStoreForm", () => {
 
   it("refuses amounts that are not rands, and a form with nothing in it", () => {
     for (const minimumOrder of ["-5", "1e2", "abc", "10.555"]) expect(errorsOf({ ...inComplex, minimumOrder })).toEqual(["minimumOrder"]);
-    expect(errorsOf({})).toEqual(["address", "complexId", "name", "ownerName", "ownerPhone"]);
+    expect(errorsOf({})).toEqual(["address", "complexId", "kind", "name", "ownerName", "ownerPhone"]);
   });
 
   it("reads the second-shop box only when it is ticked", () => {
@@ -83,6 +88,29 @@ describe("parseStoreForm", () => {
     expect(ticked.ok && ticked.value.owner.sameOwner).toBe(true);
     const other = parseStoreForm({ ...inComplex, sameOwner: "true" });
     expect(other.ok && other.value.owner.sameOwner).toBe(false);
+  });
+});
+
+describe("a store's kind", () => {
+  it("offers exactly the tiles the customer app has", () => {
+    const screen = readFileSync(join(__dirname, "../../../../customer-app/app/(tabs)/stores.tsx"), "utf8");
+    const tiles = JSON.parse(/const CATEGORIES = (\[[^\]]*\])/.exec(screen)![1]) as string[];
+    expect(tiles).toEqual(["All", ...STORE_KINDS]);
+  });
+
+  it("takes a tile, or Other for none, and nothing else", () => {
+    const other = parseStoreForm({ ...inComplex, kind: "Other" });
+    expect(other.ok && other.value.kind).toBeNull();
+    for (const kind of ["", "food", "Toys"]) expect(errorsOf({ ...inComplex, kind })).toEqual(["kind"]);
+    expect(parseStoreKindForm({ storeId: "s1", kind: "Grocery" })).toEqual({ ok: true, value: { storeId: "s1", kind: "Grocery" } });
+    // Changing a store to "Other" would hide it from its tile by accident.
+    expect(parseStoreKindForm({ storeId: "s1", kind: "Other" }).ok).toBe(false);
+    expect(parseStoreKindForm({ storeId: "", kind: "Food" }).ok).toBe(false);
+  });
+
+  it("reads the tiles from the shelves as the API does: any shelf with the word in it", () => {
+    expect(storeKinds([{ name: "Fast food" }, { name: "Drinks" }])).toEqual(["Food"]);
+    expect(storeKinds([{ name: "Drinks" }])).toEqual([]);
   });
 });
 

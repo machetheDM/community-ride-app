@@ -95,6 +95,7 @@ describe("what the portal's role may not do", () => {
     ["change a member's terms", `UPDATE ride."Membership" SET "joiningFee" = 0`],
     ["rewrite the fee history", `UPDATE ride."FeeSchedule" SET "joiningFee" = 0`],
     ["add a user who is not a driver or rider", `SELECT ride.register_member_user('x', '+27001112222', 'x', 'MERCHANT')`],
+    ["move a store's shelf to another store", `UPDATE ride."StoreCategory" SET "storeId" = 'x'`],
     ["add a store owner's profile itself", `INSERT INTO ride."Merchant" (id, "userId", "updatedAt") VALUES ('x', 'x', now())`],
     ["read the migrations table", `SELECT 1 FROM public."_prisma_migrations" LIMIT 1`],
     ["create a table", `CREATE TABLE ride.it_should_not_exist (id int)`],

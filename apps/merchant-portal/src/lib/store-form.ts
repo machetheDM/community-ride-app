@@ -5,12 +5,19 @@
  */
 
 import { normaliseSaMobile } from "@ride/db/otp";
-import type { RegisterStoreInput } from "@ride/db/stores";
+import { STORE_KINDS, type RegisterStoreInput, type StoreKind } from "@ride/db/stores";
 import { SA_BOUNDS } from "./complex-form";
 import type { FormResult } from "./event-forms";
 
 /** The select's value for a shop that is in no complex. */
 export const STAND_ALONE = "none";
+
+/** A shop none of the app's tiles fits. */
+export const OTHER_KIND = "Other";
+
+function storeKind(raw: string): StoreKind | null {
+  return STORE_KINDS.find((k) => k === raw) ?? null;
+}
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -41,6 +48,9 @@ export function parseStoreForm(input: Record<string, unknown>): FormResult<Regis
 
   const name = text(input.name);
   if (name.length < 2 || name.length > 80) errors.name = "The store's name, 2 to 80 characters";
+  const kindRaw = text(input.kind);
+  const kind = storeKind(kindRaw);
+  if (!kind && kindRaw !== OTHER_KIND) errors.kind = "Choose what kind of store it is";
   const description = text(input.description);
   if (description.length > 200) errors.description = "At most 200 characters";
   const phoneRaw = text(input.phone);
@@ -83,6 +93,7 @@ export function parseStoreForm(input: Record<string, unknown>): FormResult<Regis
     value: {
       owner: { name: ownerName, phone: ownerPhone!, sameOwner: input.sameOwner === "on" },
       name,
+      kind,
       description: description || null,
       phone,
       address,
@@ -93,6 +104,15 @@ export function parseStoreForm(input: Record<string, unknown>): FormResult<Regis
       hours: open ? { open, close } : null,
     },
   };
+}
+
+export function parseStoreKindForm(input: Record<string, unknown>): FormResult<{ storeId: string; kind: StoreKind }> {
+  const errors: Record<string, string> = {};
+  const storeId = text(input.storeId);
+  if (!ID.test(storeId)) errors.storeId = "Choose the store";
+  const kind = storeKind(text(input.kind));
+  if (!kind) errors.kind = "Choose what kind of store it is";
+  return kind && !errors.storeId ? { ok: true, value: { storeId, kind } } : { ok: false, errors };
 }
 
 export function parseStoreApprovalForm(input: Record<string, unknown>): FormResult<{ storeId: string; approved: boolean }> {

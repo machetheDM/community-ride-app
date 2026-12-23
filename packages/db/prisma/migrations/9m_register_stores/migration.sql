@@ -4,6 +4,8 @@
 --    written here, never passed in, so it cannot make an admin (as OC-1 for
 --    members). ride_portal still has no INSERT on "User" or "Merchant".
 -- 2. ride_portal may insert a store. It could already update every column of one.
+-- 3. ride_portal may add a store's shelf (StoreCategory) and rename one, which is
+--    how a store's kind is set and corrected: customers find a store by it.
 --
 -- Safe for the code already running: nothing existing changes.
 
@@ -32,6 +34,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ride_portal') THEN
     GRANT EXECUTE ON FUNCTION "ride".register_store_owner(TEXT, TEXT, TEXT, TEXT) TO ride_portal;
     GRANT INSERT ON "ride"."Store" TO ride_portal;
+    GRANT INSERT, UPDATE ("name") ON "ride"."StoreCategory" TO ride_portal;
   END IF;
 END
 $grants$;

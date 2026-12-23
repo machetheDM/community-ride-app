@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 import { createPrismaClient } from "@ride/db";
-import { registerStore, setStoreApproval, type RegisterStoreInput } from "@ride/db/stores";
+import { registerStore, setStoreApproval, setStoreKind, type RegisterStoreInput } from "@ride/db/stores";
 import { GET as listStores } from "@/app/api/stores/route";
 import { auditRows, call, createDriver, createProduct, createStore, createUser, fakePhone, prisma, request, type TestUser } from "./helpers";
 import { throwawayDatabaseUrl } from "./guard";
@@ -22,6 +22,7 @@ function input(over: Partial<RegisterStoreInput> = {}, owner: Partial<RegisterSt
   return {
     owner: { name: "Test Owner", phone: fakePhone(), sameOwner: false, ...owner },
     name: `Test Shop ${randomUUID().slice(0, 6)}`,
+    kind: "Food",
     description: null,
     phone: null,
     address: "Shop 9, 1 Test Road, Fakecity",
@@ -111,6 +112,50 @@ describe("adding a store", () => {
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(await prisma.store.count({ where: { name: value.name } })).toBe(1);
     expect(await prisma.user.count({ where: { phone: value.owner.phone } })).toBe(1);
+  });
+});
+
+describe("a store's kind", () => {
+  const underTile = async (storeId: string, tile: string) => {
+    const { body } = await call(listStores, request("GET", `/api/stores?category=${tile}`));
+    return (body.data as { id: string }[]).some((s) => s.id === storeId);
+  };
+  const setKind = (storeId: string, kind: "Food" | "Grocery") => setStoreKind(portal, { storeId, kind }, actor());
+
+  it("puts a store under its tile, and moves it with its products when corrected", async () => {
+    const { storeId } = await add(input());
+    const shelf = await prisma.storeCategory.findFirstOrThrow({ where: { storeId } });
+    const product = await prisma.product.create({ data: { storeId, categoryId: shelf.id, name: "Test bread", price: "10.00" } });
+    expect(await underTile(storeId, "Food")).toBe(false);
+    expect(await setStoreApproval(portal, { storeId, approved: true }, actor())).toMatchObject({ ok: true });
+    // The list is capped and sorted by rating: put this store first.
+    await prisma.store.update({ where: { id: storeId }, data: { isOpen: true, rating: 5 } });
+    expect(await underTile(storeId, "Food")).toBe(true);
+    expect(await setKind(storeId, "Food")).toMatchObject({ ok: false });
+    expect(await setKind(storeId, "Grocery")).toMatchObject({ ok: true });
+    expect([await underTile(storeId, "Food"), await underTile(storeId, "Grocery")]).toEqual([false, true]);
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: product.id } })).categoryId).toBe(shelf.id);
+  });
+
+  it("gives a store marked Other no shelf until a kind is set, once, however often it is sent", async () => {
+    const { storeId } = await add(input({ kind: null }));
+    expect(await prisma.storeCategory.count({ where: { storeId } })).toBe(0);
+    const results = await Promise.all([1, 2, 3].map(() => setKind(storeId, "Grocery")));
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(await prisma.storeCategory.findMany({ where: { storeId }, select: { name: true } })).toEqual([{ name: "Grocery" }]);
+  });
+
+  it("never makes a partner pharmacy, and leaves one alone", async () => {
+    const { storeId } = await add(input({ kind: "Pharmacy" }));
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: storeId } })).isPharmacy).toBe(false);
+    await prisma.store.update({ where: { id: storeId }, data: { isPharmacy: true } });
+    expect(await setKind(storeId, "Food")).toMatchObject({ ok: false });
+  });
+
+  it("does not guess when a store is under two tiles", async () => {
+    const { storeId } = await add(input());
+    await prisma.storeCategory.create({ data: { storeId, name: "Fashion" } });
+    expect(await setKind(storeId, "Grocery")).toMatchObject({ ok: false });
   });
 });
 
