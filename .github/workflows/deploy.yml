@@ -1,7 +1,12 @@
 name: Deploy
 
 # Build, sign and deploy the API, the portal and the migration job to Cloud Run
-# (docs/PLAN.md 5.3, docs/deploy.md). CONFIGURED, never run.
+# (docs/PLAN.md 5.3, docs/deploy.md). WIRED since 23 December 2026.
+#
+# Two runs. "build" makes, scans and signs the images and stops. "go live" puts one
+# built commit live, and scripts/go-live-gate.mjs lets only the owner start it, with
+# the words typed. GitHub's reviewer button works only in a public repository on the
+# owner's plan; while this one is public, that button still applies as well.
 #
 # Does nothing until the owner sets the repository variables (docs/deploy.md
 # step 7). A push to main with them unset ends in a notice and a green run; a
@@ -10,12 +15,13 @@ name: Deploy
 # for a short-lived token (infra/gcp/iam.tf), and only main may make the exchange.
 #
 # Order, and what stops it:
-#   1. preflight  the variables are present and well formed, and the ref is main
+#   1. preflight  the variables are present and well formed, the ref is main, and
+#                 the go-live rule holds
 #   2. build      three images pushed by digest, an SBOM for each scanned by
 #                 Grype (a fixable critical stops the run), a keyless
 #                 signature and the SBOM attested (sigstore, DSO-7)
-#   3. deploy     (environment "production", so a required reviewer can gate it)
-#                 signatures verified; migrations run as a Cloud Run job; each
+#   3. deploy     ("go live" runs only) the commit's images found by digest and
+#                 their signatures verified, for that commit; migrations run as a Cloud Run job; each
 #                 service gets a no-traffic candidate revision, smoke-tested on
 #                 its own URL, its digest checked against the build; then all
 #                 traffic moves, the live URL is smoke-tested, and a failure
@@ -26,6 +32,19 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      action:
+        description: "build makes and signs the images. go live puts a built version in front of people (owner only)"
+        type: choice
+        options: [build, go live]
+        default: build
+      confirm:
+        description: 'To go live, type: go live'
+        type: string
+        default: ""
+      commit:
+        description: "To go live: the full commit that was built (empty means the newest on main)"
+        type: string
+        default: ""
       run_migrations:
         description: "Run prisma migrate deploy before the new revisions (leave on unless you know why not)"
         type: boolean
@@ -55,7 +74,23 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       ready: ${{ steps.check.outputs.ready }}
+      action: ${{ steps.gate.outputs.action }}
+      commit: ${{ steps.gate.outputs.commit }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: May this run build, or go live?
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          ACTION: ${{ inputs.action }}
+          CONFIRM: ${{ inputs.confirm }}
+          COMMIT: ${{ inputs.commit }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: node scripts/go-live-gate.mjs
       - name: Check the repository variables
         id: check
         # Every value reaches the script through env, never by ${{ }} inside it,
@@ -112,7 +147,7 @@ jobs:
   build:
     name: Build, push by digest, SBOM and sign
     needs: preflight
-    if: needs.preflight.outputs.ready == 'true'
+    if: needs.preflight.outputs.ready == 'true' && needs.preflight.outputs.action == 'build'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -122,10 +157,6 @@ jobs:
     env:
       # The repository Terraform creates (infra/gcp/cloudrun.tf).
       REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/community-ride
-    outputs:
-      api: ${{ steps.digests.outputs.api }}
-      portal: ${{ steps.digests.outputs.portal }}
-      migrate: ${{ steps.digests.outputs.migrate }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -274,27 +305,37 @@ jobs:
           path: sbom/
           retention-days: 90
 
+      - name: How to put this version live
+        run: |
+          {
+            echo "### Built, scanned and signed. Nothing is live yet."
+            echo
+            echo "To put it live, the owner runs this workflow again: action **go live**, the words \`go live\`, and this commit:"
+            echo
+            echo "\`$GITHUB_SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
     name: Migrate, deploy, smoke-test, roll back on failure
-    needs: [preflight, build]
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'true' && needs.preflight.outputs.action == 'live'
     runs-on: ubuntu-latest
-    # Create this environment with a required reviewer (docs/deploy.md step 7)
-    # and every deploy waits for a person.
+    # A second lock while the repository is public: this environment's required
+    # reviewer (docs/deploy.md step 7). A private one ignores it on the owner's plan.
     environment: production
     permissions:
       contents: read
       id-token: write
     env:
       GCP_REGION: ${{ vars.GCP_REGION }}
-      API_IMAGE: ${{ needs.build.outputs.api }}
-      PORTAL_IMAGE: ${{ needs.build.outputs.portal }}
-      MIGRATE_IMAGE: ${{ needs.build.outputs.migrate }}
-      RUN_MIGRATIONS: ${{ github.event_name == 'push' || inputs.run_migrations }}
+      REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/community-ride
+      COMMIT: ${{ needs.preflight.outputs.commit }}
+      RUN_MIGRATIONS: ${{ inputs.run_migrations }}
     steps:
       # A revision tag becomes part of a host name (tag---service-…run.app), so
       # it is short, and it must start with a letter.
       - name: Name the candidate tag
-        run: echo "CANDIDATE=c-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+        run: echo "CANDIDATE=c-${COMMIT::7}" >> "$GITHUB_ENV"
 
       - name: Authenticate to Google Cloud (Workload Identity Federation)
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
@@ -307,14 +348,28 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
 
-      - name: Verify each image was signed by this workflow on main
+      # The tag only finds the image. From here on it is its digest, and the next
+      # step proves which commit that digest was built from.
+      - name: Find the images built from this commit
+        run: |
+          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+          for name in api portal migrate; do
+            digest=$(docker buildx imagetools inspect "$REGISTRY/$name:$COMMIT" --format '{{json .Manifest}}' | jq -r .digest) || digest=""
+            if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error title=Not built::There is no $name image for commit $COMMIT. Run this workflow with the action \"build\" first."
+              exit 1
+            fi
+            echo "${name^^}_IMAGE=$REGISTRY/$name@$digest" >> "$GITHUB_ENV"
+          done
+
+      - name: Verify each image was signed by this workflow on main, for this commit
         env:
           IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/deploy.yml@refs/heads/main
         run: |
-          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
           for image in "$API_IMAGE" "$PORTAL_IMAGE" "$MIGRATE_IMAGE"; do
             cosign verify --certificate-identity "$IDENTITY" \
               --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+              --certificate-github-workflow-sha "$COMMIT" \
               "$image" > /dev/null
             echo "signed: $image"
           done
@@ -461,7 +516,7 @@ jobs:
         if: success() && steps.exists.outputs.services == 'true'
         run: |
           {
-            echo "### Deployed $GITHUB_SHA"
+            echo "### Deployed $COMMIT"
             echo
             echo "| Workload | Image (by digest) |"
             echo "|---|---|"
