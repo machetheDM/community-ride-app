@@ -1,5 +1,5 @@
-# Product photos (backlog R3; threat model UP-1 to UP-5). CONFIGURED, never applied:
-# no GCP project exists.
+# Product photos (backlog R3; threat model UP-1 to UP-5). The bucket exists
+# since 22 December 2026 and is empty: nothing has written to it.
 #
 # A private bucket. Nobody outside the project reads it: public access prevention is
 # enforced, and no member such as allUsers is ever granted. Customers get approved photos

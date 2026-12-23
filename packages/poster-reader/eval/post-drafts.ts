@@ -122,6 +122,6 @@ export function evaluatePostDrafts(out: (line?: string) => void): number {
   out();
   out("## 3. The model");
   out();
-  out(`Not measured. No live run has been recorded for ${POST_PROMPT_VERSION}: there is no GCP project, so no model has drafted a post. How often an admin approves a draft unchanged is the measure to collect once it runs.`);
+  out(`Not measured. No live run has been recorded for ${POST_PROMPT_VERSION}: no Vertex AI region is chosen, so no model has drafted a post. How often an admin approves a draft unchanged is the measure to collect once it runs.`);
   return failures;
 }

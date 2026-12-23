@@ -6,8 +6,8 @@ import { photoExtension, type PhotoType } from "./photos";
 /**
  * Where product photos' bytes live (backlog R3). Two implementations behind one interface:
  *
- * - **GcsPhotoStore**, Google Cloud Storage. CONFIGURED only: no GCP project exists, so it
- *   has never written to a real bucket. It signs with Application Default Credentials, never
+ * - **GcsPhotoStore**, Google Cloud Storage. CONFIGURED only: the bucket exists but no
+ *   service runs, so it has never written to it. It signs with Application Default Credentials, never
  *   a key file (as FCM does, threat model PU-2), and the bucket it expects is private, with
  *   public access prevention enforced (`infra/gcp/photos.tf`).
  * - **LocalDiskPhotoStore**, a folder on the developer's laptop. It refuses to start when

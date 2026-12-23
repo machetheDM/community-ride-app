@@ -27,7 +27,7 @@ export interface Ranked {
 /**
  * Anything that ranks articles for a question. The BM25 baseline is WIRED; a Vertex AI
  * embedding retriever is CONFIGURED behind the same interface (vertex.ts) and has never
- * run, because there is no GCP project.
+ * run, because no Vertex AI region is chosen.
  */
 export interface Retriever {
   readonly name: string;

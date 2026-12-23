@@ -40,7 +40,8 @@ evidence (a test that fails the build, a measured number, a written decision).
 
 1. **Honesty over impressiveness.** Never claim a technology that is not wired up. Tag claims
    WIRED, CONFIGURED, DOCS ONLY or PLANNED with a file that proves it (PRACTICES ALL-1).
-   Nothing is deployed and no GCP project exists; say so wherever it matters.
+   Nothing is deployed: the GCP project exists since 22 December 2026, with no database and no
+   running service. Say so wherever it matters.
 2. **We never hold customers' money.** Cash or EFT to the operator first, with our fee
    recorded as owed; later, a licensed provider that splits the payout.
 3. **Money is recorded as events.** Fee due, fee paid. Balances are derived, never stored as
@@ -237,10 +238,10 @@ real personal data.
 | Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention and rate counters whose window ended, one `maintenance.prune` audit row per run |
 | Shared rate limits | `packages/db/src/rate-counter.ts`, `apps/api/src/lib/shared-limit.ts` | — | `@ride/db/rate-counter`: a fixed-window counter in Postgres (`RateCounter`, migration `9h_rate_counters`, ADR 0012 addendum), one upsert per hit, so a limit holds across Cloud Run instances. Counts the Maps daily cap per account (`chargeMaps`) and the sign-in requests per address (`signInAddressLimit`). The in-memory limiters in `rate-limit.ts` stay as burst filters; that module must not import the database, because the proxy imports it |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
-| Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no GCP project); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
+| Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no region chosen, never run); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
 | Support chat | `packages/help-desk`, `apps/api/src/lib/support.ts`, `apps/api/src/app/api/support`, `apps/*/app/help.tsx`, `apps/*/components/ui/HelpAvatar.tsx`, portal `/dashboard/help` and `/dashboard/support` | — | Shows an APPROVED `HelpArticle` word for word or hands over to a `SupportTicket` (ADR 0013, migration `9f_help_support`). BM25 WIRED; a Vertex AI embedding retriever CONFIGURED behind `Retriever`, off unless `HELP_RETRIEVER=vertex`. Evaluation `npm run eval -w @ride/help-desk` in CI, card `docs/ai/support-chat.md`. Seed articles `src/seed-articles.ts`, APPROVED in the demo seed only |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
-| Infrastructure | `infra/gcp` | — | Terraform, **never applied**: Cloud Run (API, portal, migration job), Cloud SQL on a private network (ADR 0009), WIF, secrets, budget, uptime alert |
+| Infrastructure | `infra/gcp` | — | Terraform, **first apply 22 December 2026** (project `community-ride-prod`, state in `backend.tf`'s bucket): budget, services, accounts, WIF, network, empty secret containers, BigQuery, Artifact Registry, photo bucket. **Not created yet:** Cloud SQL (ADR 0009), Cloud Run (API, portal, jobs), the uptime alert |
 | Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED, never run; inert until the repository variables are set. Runbook: `docs/deploy.md` |
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last is the migration job (Prisma CLI and migrations only) |
 | ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
@@ -479,6 +480,9 @@ real personal data.
 - `useAuth()`'s `token` is null for a moment after a cold start, while the saved sign-in is read. A screen
   that loads at once asks without it, gets a 401, and shows "Authentication required" if that answer lands
   last. Return early while it is null (`if (!token) return;`): a push notification opens a screen this way.
+- Terraform run with a person's own login fails on the billing budget (403, "requires a quota project")
+  unless the provider sends one: `user_project_override` and `billing_project` in `infra/gcp/main.tf`.
+  With them, every API Terraform reads must be on in the project, `iam.googleapis.com` included.
 
 ## Verification
 
@@ -519,15 +523,16 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   from code. Left: the live run and the gaps the AICM and SP 800-218A tables name.
 - Phase 5 written (26 November 2026, #29): ADR 0009 (5.2),
   the deploy workflow (5.3), Terraform for the portal, migration job, Cloud SQL, tracing,
-  Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. None of it applied
-  or run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
-  48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the owner's 5.4 to
-  5.6 and Vertex AI region.
+  Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. First apply
+  on 22 December 2026 (runbook steps 1 to 4, gaps items 18 and 19): no database, no service, no secret
+  value; `deploy.yml` never run. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
+  48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: runbook
+  steps 5 to 8, the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region.
 - Decisions are in `docs/adr/` (0001 to 0018). Threat model: 116
   rows DONE, 5 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
-- Nothing deployed. No GCP project. No real users or data.
+- Nothing deployed. The GCP project holds no database, service or secret value. No real users or data.
 - Fee (15 December 2026, the owner's decision): 30% of every ride, event trip and delivery fee,
   from `PricingConfig.platformFeePercent` (seed, schema default and the `fare.ts` fallback agree).
   The owed limit stays R500 (`OWED_LIMIT_RANDS`). The pamphlets in `marketing/pamphlets/` state

@@ -14,8 +14,8 @@ row cites the commit that closed it. Line numbers in the Evidence column still r
 **Rules:** written for ALL-2. Every claim carries a state and a file (ALL-1). SEC-3, SEC-4, SEC-7 and
 ML-5 are applied where cited. All four are still drafts in `../PRACTICES.md`.
 
-Nothing is deployed, and there is no real user data. The GCP Terraform in `infra/gcp/` is written
-and validated but has never been applied. "Today" in this document means "in the code at
+Nothing is deployed, and there is no real user data. The first apply of `infra/gcp/`
+(22 December 2026) created the foundations only: no database, no service, no secret value. "Today" in this document means "in the code at
 `4fe55a7`", never "in production".
 
 ---
@@ -306,7 +306,7 @@ private Cloud Storage bucket in production (`infra/gcp/photos.tf`, CONFIGURED, n
 ## 6. The poster reader (Phase 4)
 
 Gemini on Vertex AI proposes a draft event's details from its poster, and an admin applies them
-(ADR 0008, `b438b4c`). Built, and CONFIGURED rather than WIRED: no GCP project exists, so the
+(ADR 0008, `b438b4c`). Built, and CONFIGURED rather than WIRED: no Vertex AI region is chosen, so the
 defences are tested in CI against hand-written compromised answers, not against a live model. The
 poster is untrusted input (ML-5), and SEC-7 asks for the ATLAS technique per threat. Every ATLAS ID
 below was checked on 26 November 2026 against the technique list at https://atlas.mitre.org/techniques

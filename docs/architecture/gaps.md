@@ -45,9 +45,9 @@ The owner's steps, in the order of `docs/deploy.md`. Each costs money from the s
 
 | # | Gap | Why it matters | Effort | The check that proves it is done | Skill | C\|CSE | Priority |
 |---|---|---|---|---|---|---|---|
-| 17 | Create the project with billing; the owner's account on a security key | Nothing can run without it | small | `gcloud projects describe` answers; the account shows 2-step verification | Cloud security | 2 | P1 |
-| 18 | Make the Terraform state bucket with versioning (`docs/deploy.md` step 3) | State holds the whole design | small | `gcloud storage buckets describe` shows versioning on | DevSecOps | 2 | P1 |
-| 19 | First apply, nothing billed by the hour; keep the plan (PLAN 5.4) | Budget, accounts, network, secrets containers | small | The saved plan and `terraform apply` output in a dated note | DevSecOps | 2 | P1 |
+| 17 | **Half done, 22 December 2026:** the project exists with billing on; the security key and 2-step verification are not confirmed. Create the project with billing; the owner's account on a security key | Nothing can run without it | small | `gcloud projects describe` answers; the account shows 2-step verification | Cloud security | 2 | P1 |
+| 18 | **Done, 22 December 2026:** in `africa-south1`, versioned and closed to the public. Make the Terraform state bucket with versioning (`docs/deploy.md` step 3) | State holds the whole design | small | `gcloud storage buckets describe` shows versioning on | DevSecOps | 2 | P1 |
+| 19 | **Done, 22 December 2026:** 86 resources, a plan straight after shows no changes; no database, service or public member. The first bill is still to be kept (PLAN 5.4). First apply, nothing billed by the hour; keep the plan (PLAN 5.4) | Budget, accounts, network, secrets containers | small | The saved plan and `terraform apply` output in a dated note | DevSecOps | 2 | P1 |
 | 20 | Add the secret values with the PowerShell steps (`docs/deploy.md` step 6) | The services refuse to start without them | small | `gcloud secrets versions list` shows one version each | Cloud security | 4 | P1 |
 | 21 | Turn on Cloud SQL; create the per-workload users from items 9 and 10 | Starts billing; the database exists | small | `gcloud sql instances describe` shows no public IP | Cloud security | 4 | P1 |
 | 22 | First deploy: images by digest, then Terraform creates the services | 5.3's check | small | The workflow's summary shows deployed digest equals built digest | DevSecOps | 2 | P1 |

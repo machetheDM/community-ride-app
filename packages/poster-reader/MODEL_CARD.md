@@ -11,7 +11,7 @@ title, start, end, venue name, ticket details and description. It is not trained
 this project. It is a hosted model given one fixed prompt (`src/prompt.ts`, version
 `poster-read-v1`) and a fixed output schema (`src/fields.ts`).
 
-**State: CONFIGURED, not WIRED.** No GCP project exists, so it has never answered a real request.
+**State: CONFIGURED, not WIRED.** No Vertex AI region is chosen, so it has never answered a real request.
 The code that calls it is tested against a stand-in. The model name and region are settings
 with no default (`.env.example`).
 

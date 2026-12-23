@@ -13,10 +13,14 @@ application, its configuration or its infrastructure was changed to produce this
 | DOCS ONLY | Mentioned in a document, with no code behind it |
 | PLANNED | Target state only ([target-state.md](target-state.md)) |
 
-**The one fact that frames everything else: nothing is deployed, no GCP project exists, and no
-real person's data is held anywhere.** The code runs on the owner's laptop and in GitHub Actions.
-Everything under `infra/gcp/` and every deploy step past the first check in
-`.github/workflows/deploy.yml` has never run (`AGENTS.md`, "State"; `infra/gcp/main.tf:4`).
+**Update, 22 December 2026:** the first Terraform apply created the GCP project's foundations (budget,
+network, accounts, empty secret containers, BigQuery, Artifact Registry, the photo bucket). There is no
+database and no running service. The pictures below were drawn before it.
+
+**The one fact that frames everything else: nothing is deployed, and no real person's data is held
+anywhere.** The code runs on the owner's laptop and in GitHub Actions.
+The services and the database in `infra/gcp/`, and every deploy step past the first check in
+`.github/workflows/deploy.yml`, have never run (`AGENTS.md`, "State"; `infra/gcp/main.tf:4`).
 "WIRED" in this file therefore always means a test or a CI run, never production.
 
 A second fact follows from reading the code: **a deployment made today could sign nobody in.**
@@ -157,7 +161,7 @@ flowchart TB
 | Dependabot | WIRED | `.github/dependabot.yml`; open pull requests #26 and #33 |
 | Deploy workflow, preflight job | WIRED: runs on every push to `main` and ends with "Deploy skipped" | `.github/workflows/deploy.yml:51-108`; the Deploy run on `57c9e92` (4 December 2026) passed |
 | Deploy workflow: build by digest, SBOM, keyless signature, verify, migrate, candidate revision, smoke test, roll-back | CONFIGURED, never run | `.github/workflows/deploy.yml:110-414` |
-| Terraform for GCP | CONFIGURED, never applied; `fmt` and `validate` in CI, Checkov in CI | `infra/gcp/*.tf`; `ci.yml` job `terraform`; `security.yml` job `iac` |
+| Terraform for GCP | Foundations applied 22 December 2026; the database and services CONFIGURED, never created; `fmt` and `validate` in CI, Checkov in CI | `infra/gcp/*.tf`; `ci.yml` job `terraform`; `security.yml` job `iac` |
 | Cloud Run: API, portal, migration job | CONFIGURED | `infra/gcp/cloudrun.tf` |
 | Cloud SQL on a private network | CONFIGURED, off by default (`cloud_sql_enabled = false`) | `infra/gcp/database.tf`, `infra/gcp/network.tf`; ADR 0009 |
 | Workload Identity Federation, main branch only | CONFIGURED | `infra/gcp/iam.tf` (`github_impersonation`) |

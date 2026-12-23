@@ -1,6 +1,7 @@
 # GCP infrastructure
 
-**Nothing here has been applied.** No GCP project exists. These are the ordered steps to bring it
+**First applied on 22 December 2026:** the foundations only, with no database and no running service
+([`docs/deploy.md`](../../docs/deploy.md) says which steps are done). These are the ordered steps to bring it
 up, written so each cost-incurring action is a deliberate decision rather than a side effect.
 
 Read [`docs/gcp-architecture.md`](../../docs/gcp-architecture.md) first.
@@ -12,9 +13,9 @@ keys) is still the place for those.
 
 ## Before you start
 
-You will need the `gcloud` CLI, Terraform ≥ 1.9, and a billing account. Every command below is run
-by **you** — none of these steps should be handed to an assistant, because they involve your billing
-account and your credentials.
+You will need the `gcloud` CLI, Terraform ≥ 1.9, and a billing account. Signing in, the
+billing account and the card are **yours** alone; an assistant runs a step only after your yes to that
+step, and never sees a credential.
 
 ## 1. Project and billing
 
