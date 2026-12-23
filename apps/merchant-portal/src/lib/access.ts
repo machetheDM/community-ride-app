@@ -97,6 +97,8 @@ export const PORTAL_PAGES: readonly PortalPage[] = [
 export const CAPABILITIES = [
   "members.register",
   "members.approve",
+  "stores.register",
+  "stores.approve",
   "fees.record",
   "fees.configure",
   "fees.raise",

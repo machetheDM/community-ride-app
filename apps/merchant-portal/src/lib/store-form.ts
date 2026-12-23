@@ -1,0 +1,103 @@
+/**
+ * Validation for the admin's "add a store" form (threat model OC-7). Pure, like
+ * complex-form.ts: the form posts to a public Server Action, so every field is
+ * parsed here rather than trusted from the browser.
+ */
+
+import { normaliseSaMobile } from "@ride/db/otp";
+import type { RegisterStoreInput } from "@ride/db/stores";
+import { SA_BOUNDS } from "./complex-form";
+import type { FormResult } from "./event-forms";
+
+/** The select's value for a shop that is in no complex. */
+export const STAND_ALONE = "none";
+
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const RANDS = /^\d{1,4}(\.\d{1,2})?$/;
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function degrees(raw: string, min: number, max: number): number | null {
+  const n = Number(raw);
+  return raw !== "" && Number.isFinite(n) && n >= min && n <= max ? n : null;
+}
+
+/** A shop may give a landline, so any South African number passes, not mobiles only. */
+function shopPhone(raw: string): string | null {
+  const digits = raw.replace(/[\s()-]/g, "").replace(/^(\+?27|0)/, "");
+  return /^[1-8]\d{8}$/.test(digits) ? `+27${digits}` : null;
+}
+
+export function parseStoreForm(input: Record<string, unknown>): FormResult<RegisterStoreInput> {
+  const errors: Record<string, string> = {};
+
+  const ownerName = text(input.ownerName);
+  if (ownerName.length < 2 || ownerName.length > 80) errors.ownerName = "The owner's name, 2 to 80 characters";
+  const ownerPhone = normaliseSaMobile(text(input.ownerPhone));
+  if (!ownerPhone) errors.ownerPhone = "A South African mobile number, such as 082 123 4567";
+
+  const name = text(input.name);
+  if (name.length < 2 || name.length > 80) errors.name = "The store's name, 2 to 80 characters";
+  const description = text(input.description);
+  if (description.length > 200) errors.description = "At most 200 characters";
+  const phoneRaw = text(input.phone);
+  const phone = phoneRaw ? shopPhone(phoneRaw) : null;
+  if (phoneRaw && !phone) errors.phone = "A South African number, or leave empty";
+  const address = text(input.address);
+  if (address.length < 5 || address.length > 200) errors.address = "Shop number and street address, 5 to 200 characters";
+
+  const complexRaw = text(input.complexId);
+  const standAlone = complexRaw === STAND_ALONE;
+  if (!standAlone && !ID.test(complexRaw)) errors.complexId = "Choose the complex, or a shop on its own";
+
+  const latRaw = text(input.lat);
+  const lngRaw = text(input.lng);
+  let position: RegisterStoreInput["position"] = null;
+  if (latRaw || lngRaw || standAlone) {
+    const lat = degrees(latRaw, SA_BOUNDS.minLat, SA_BOUNDS.maxLat);
+    const lng = degrees(lngRaw, SA_BOUNDS.minLng, SA_BOUNDS.maxLng);
+    if (lat === null) errors.lat = "Latitude in South Africa is between -35 and -22 (it is negative)";
+    if (lng === null) errors.lng = "Longitude in South Africa is between 16 and 33";
+    if (lat !== null && lng !== null) position = { lat, lng };
+  }
+
+  // Rands as a string, so they reach the decimal column without a float.
+  const feeRaw = text(input.deliveryFee);
+  if (standAlone && (!RANDS.test(feeRaw) || Number(feeRaw) > 500)) errors.deliveryFee = "In rands, 0 to 500, such as 20";
+  const minimumOrder = text(input.minimumOrder) || "0";
+  if (!RANDS.test(minimumOrder)) errors.minimumOrder = "In rands, such as 50, or leave empty";
+
+  const open = text(input.openTime);
+  const close = text(input.closeTime);
+  if (open || close) {
+    if (!TIME.test(open)) errors.openTime = "A time such as 08:00";
+    if (!TIME.test(close)) errors.closeTime = "A time such as 18:00";
+  }
+
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return {
+    ok: true,
+    value: {
+      owner: { name: ownerName, phone: ownerPhone!, sameOwner: input.sameOwner === "on" },
+      name,
+      description: description || null,
+      phone,
+      address,
+      complexId: standAlone ? null : complexRaw,
+      position,
+      deliveryFee: standAlone ? feeRaw : null,
+      minimumOrder,
+      hours: open ? { open, close } : null,
+    },
+  };
+}
+
+export function parseStoreApprovalForm(input: Record<string, unknown>): FormResult<{ storeId: string; approved: boolean }> {
+  const storeId = text(input.storeId);
+  const to = text(input.to);
+  if (!ID.test(storeId) || (to !== "show" && to !== "hide")) return { ok: false, errors: { storeId: "Store not found" } };
+  return { ok: true, value: { storeId, approved: to === "show" } };
+}
