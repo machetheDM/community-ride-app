@@ -50,8 +50,10 @@ export default async function LoginPage() {
 
         {process.env.NODE_ENV === "development" && (
           <p className="text-center text-on-deep-muted text-xs mt-6">
-            Development: the seeded merchant is <span className="text-canvas font-medium">+27 81 000 0001</span>, and
-            the code is printed in the portal&apos;s server console.
+            Development: the seeded shop owner is <span className="text-canvas font-medium">+27 81 000 0001</span>, the
+            pharmacist <span className="text-canvas font-medium">+27 81 000 0002</span> and the admin{" "}
+            <span className="text-canvas font-medium">+27 81 000 0000</span>. The code is printed in the portal&apos;s
+            server console.
           </p>
         )}
       </div>

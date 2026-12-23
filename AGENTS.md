@@ -267,6 +267,10 @@ real personal data.
   or adds it to `NO_APP_ACCESS` in `db-roles.int.test.ts` (ADR 0012). A new query on a table an
   app could not touch needs a grant too: the API's show up in the integration suite, which runs
   every route as `ride_api`; the portal's do not.
+- **Demo data, workflows and tests are realistic** (the owner's rule, 23 December 2026): before adding one,
+  ask whether it could happen in life. Each business has its own login, and the pharmacy's is never shared:
+  Pharm24 is the pharmacist's alone (`+27 81 000 0002`), because its orders are health data. One owner with
+  several shops is a real case and stays covered (`+27 81 000 0001`).
 - **Tests never reach the network.** `apps/api/src/test/setup.ts` stubs `fetch`; libraries
   with their own HTTP stack (the BigQuery client) are replaced by injected stand-ins.
 - **Tests that need Postgres use a throwaway Docker container on 127.0.0.1** and refuse any

@@ -18,6 +18,8 @@ async function main() {
   console.log("🌱 Seeding demo data...");
 
   // ── Merchant user ──────────────────────────────────────────────
+  // One owner with several shops: a real case (a kitchen and a grocery, say), kept so the
+  // portal's store filter is exercised. The pharmacy is never one of them; see below.
   const merchantUser =
     (await prisma.user.findUnique({ where: { phone: "+27810000001" } })) ??
     (await prisma.user.create({
@@ -27,6 +29,19 @@ async function main() {
   const merchant =
     (await prisma.merchant.findUnique({ where: { userId: merchantUser.id } })) ??
     (await prisma.merchant.create({ data: { userId: merchantUser.id, isApproved: true } }));
+
+  // ── Pharmacist ─────────────────────────────────────────────────
+  // The pharmacy has its own login, as it would in life: its orders are health data (POPIA s26,
+  // ADR 0017), so no other shop's owner may hold the login that reads them.
+  const pharmacistUser =
+    (await prisma.user.findUnique({ where: { phone: "+27810000002" } })) ??
+    (await prisma.user.create({
+      data: { phone: "+27810000002", name: "Demo Pharmacist", isVerified: true, role: "MERCHANT" },
+    }));
+
+  const pharmacist =
+    (await prisma.merchant.findUnique({ where: { userId: pharmacistUser.id } })) ??
+    (await prisma.merchant.create({ data: { userId: pharmacistUser.id, isApproved: true } }));
 
   // ── Shopping complex ───────────────────────────────────────────
   // A made-up name: the demo must not read as a partnership with a real mall.
@@ -158,13 +173,14 @@ async function main() {
     where: { id: "store-pharm24" },
     // The partner pharmacy (R10, ADR 0017): ordered from its own screen, never as a store,
     // so its products are no longer listed. Open, so the demo can send it an order.
-    update: { isApproved: true, isOpen: true, isPharmacy: true },
+    // A database seeded before 23 December 2026 has it under the shop owner: move it.
+    update: { isApproved: true, isOpen: true, isPharmacy: true, merchantId: pharmacist.id, phone: "+27810000002" },
     create: {
       id: "store-pharm24",
-      merchantId: merchant.id,
+      merchantId: pharmacist.id,
       name: "Pharm24",
       description: "Medicines, vitamins & health essentials. Open 24 hours.",
-      phone: "+27810000001",
+      phone: "+27810000002",
       address: "8 Demo Drive, Demo Township North",
       lat: -26.003,
       lng: 28.224,
@@ -337,7 +353,7 @@ async function main() {
 
   // ── Errands (R9, R10, ADR 0017) ────────────────────────────────
   // A demo Errand Agent, their own team (the owner's decision, 20 December 2026), approved as
-  // if through Members; the pharmacy's merchant has an obviously fake account for deposits.
+  // if through Members; the pharmacist has an obviously fake account for deposits.
   // No real bank detail.
   const agentUser =
     (await prisma.user.findUnique({ where: { phone: "+27820000007" } })) ??
@@ -348,10 +364,18 @@ async function main() {
     create: { userId: agentUser.id, isApproved: true, approvedAt: new Date() },
   });
   const demoAccount = { bank: "DEMO Bank", accountHolder: "Pharm24 (demo)", accountNumber: "000000000001", branchCode: "000000" };
+  // An older demo database holds the account and the pharmacy's orders under the shop owner.
+  if (!(await prisma.payeeAccount.findUnique({ where: { userId: pharmacistUser.id }, select: { userId: true } }))) {
+    await prisma.payeeAccount.updateMany({ where: { userId: merchantUser.id }, data: { userId: pharmacistUser.id } });
+  }
+  await prisma.errand.updateMany({
+    where: { kind: "PHARMACY", pickupStoreId: pharmacy.id, payeeUserId: merchantUser.id },
+    data: { payeeUserId: pharmacistUser.id },
+  });
   await prisma.payeeAccount.upsert({
-    where: { userId: merchantUser.id },
+    where: { userId: pharmacistUser.id },
     update: {},
-    create: { userId: merchantUser.id, detailsEnc: encryptField(JSON.stringify(demoAccount)), last4: "0001" },
+    create: { userId: pharmacistUser.id, detailsEnc: encryptField(JSON.stringify(demoAccount)), last4: "0001" },
   });
 
   // ── Demo Customer ──────────────────────────────────────────────
@@ -534,7 +558,8 @@ async function main() {
   }
 
   console.log("✅ Seeded:");
-  console.log(`   • 1 merchant`);
+  console.log(`   • 1 merchant with three shops (+27810000001)`);
+  console.log(`   • 1 pharmacist, for Pharm24 only (+27810000002)`);
   console.log(`   • 1 shopping complex (Demo Junction) holding 2 of the 4 stores`);
   console.log(`   • 4 stores (Mama's Kitchen, TownSquare Grocery, Pharm24, Kasi Fashion Hub)`);
   console.log(`   • 8 categories`);
