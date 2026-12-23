@@ -113,8 +113,8 @@ gcloud services api-keys list --project community-ride-prod --format="yaml(displ
 `docs/deploy.md` step 6 stores it. **Set the daily limits before the key**: which ones, and why each number,
 is in [`docs/maps-platform-cost-estimate.md`](../../docs/maps-platform-cost-estimate.md).
 
-Create the app keys in **APIs & Services → Credentials**, when the package ids are confirmed and the apps
-are signed:
+The app keys. **Android: done, 23 December 2026** (key id `maps-android`; Play's signing certificates are
+added after the first upload). iOS: not created.
 
 **Android key** — restrict to *Maps SDK for Android*. Application restriction: **Android apps**,
 with package names `za.co.businessesblackbox.kasimove` and `za.co.businessesblackbox.kasimove.driver`
