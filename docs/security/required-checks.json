@@ -1,0 +1,17 @@
+{
+  "note": "Every one of these must pass before a pull request is merged into main (docs/security/branch-protection.md). scripts/merge-ready.mjs reads this list before a merge; scripts/check-required-checks.mjs fails CI when a name matches no job.",
+  "checks": [
+    "Lint & Type Check",
+    "Unit Tests",
+    "Integration Tests (Postgres)",
+    "Build",
+    "Terraform",
+    "Images build (api, apps/api/Dockerfile)",
+    "Images build (migrate, packages/db/Dockerfile)",
+    "Images build (portal, apps/merchant-portal/Dockerfile)",
+    "Secrets: Gitleaks (full history)",
+    "Dependencies: npm audit gate",
+    "IaC: Checkov",
+    "SAST: Semgrep"
+  ]
+}

@@ -7,22 +7,9 @@ features, as that task's R1 asks.
 
 ## How to report a vulnerability
 
-Use GitHub's **private vulnerability reporting**: on this repository's **Security** tab, choose
-**Report a vulnerability**. The report reaches the owner and no one else, and the fix and its
-advisory can be worked on in private.
-
-**That feature was switched off on 6 December 2026** (checked with
-`gh api repos/machetheDM/community-ride-app/private-vulnerability-reporting`, which answered
-`{"enabled":false}`). The owner turns it on under **Settings → Code security → Private
-vulnerability reporting → Enable**, or with:
-
-```powershell
-gh api -X PUT repos/machetheDM/community-ride-app/private-vulnerability-reporting
-```
-
-Until it is on, open a public issue titled "Security report: private channel needed", with **no
-details** of the problem, and the owner will open a private advisory for you to write in. Please
-do not put a vulnerability's details in a public issue, a pull request or a discussion.
+This repository is private since 23 December 2026, so GitHub's reporting button is not open to outsiders.
+Write to the email address on the live system's privacy policy page (`/privacy`), with "Security report" in
+the subject. Do not post the details anywhere public.
 
 A useful report says what is affected (a file, a route or a workflow), how to reproduce it, and
 what an attacker gains. Use made-up data only: never real names, phone numbers or ID numbers.

@@ -288,7 +288,7 @@ EAS build of the apps issues native FCM tokens; Expo carries every push until th
    account the FCM role and sets `FCM_ENABLED=true` on the service. On the first FCM push the API
    logs `Firebase Admin initialised with Application Default Credentials`.
 
-## 7. GitHub: variables, not secrets, and a reviewer
+## 7. GitHub: variables, not secrets, and the go-live run
 
 Neither value below is a secret: the provider accepts tokens from this repository's `main` only.
 
@@ -301,10 +301,9 @@ gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --body $wif
 gh variable set GCP_SERVICE_ACCOUNT --body $sa
 ```
 
-Create the `production` environment with yourself as required reviewer. In the browser: **Settings →
-Environments → New environment → production → Required reviewers**, and under **Deployment branches**
-allow `main` only. **This lock works only while the repository is public:** on the Free, Pro and Team
-plans GitHub ignores it in a private one. The lock that stays is the "go live" run below.
+The `production` environment records each deployment. It asked for the owner's approval until the
+repository became private on 23 December 2026: on the Free, Pro and Team plans GitHub offers that button
+only in a public one. The lock now is the "go live" run below.
 
 ### Going live takes two runs
 

@@ -260,9 +260,9 @@ budget at 50%, 80% and 100% (CONFIGURED), a 5xx rate above 5% for 10 minutes, an
 | Pull request | Gitleaks over full history (WIRED, `security.yml`) | Any unlisted finding |
 | Pull request | npm audit gate (WIRED, `scripts/audit-gate.mjs`) | A high or critical advisory not excepted, or an exception past its date |
 | Pull request | Checkov on Terraform and Dockerfiles; Terraform fmt and validate (WIRED) | A failed check not skipped with a reason |
-| Pull request | CodeQL (WIRED) | A finding at error level |
+| Pull request | Semgrep (WIRED; CodeQL until 23 December 2026) | A finding at warning level or above |
 | Pull request | Three image builds (WIRED) | A build error |
-| Merge | Branch protection on `main`: the twelve checks above must pass (WIRED, repository settings, 6 December 2026); admins can override, no review is required | A required check failed or missing |
+| Merge | `scripts/merge-ready.mjs`, run by hand: the twelve checks must have passed (branch protection did this until the repository went private, ADR 0020) | A required check failed or missing, or a branch behind `main` |
 | Main | Preflight (WIRED) | Wrong branch; malformed variables on a manual run |
 | Main | Build by digest, SBOM, keyless signature and attestation (CONFIGURED, `deploy.yml`) | No digest; a signing error |
 | Main | Scan each SBOM for known vulnerabilities (Core, not yet written: Grype on the Syft output) | A fixable critical in an image |
@@ -298,7 +298,7 @@ exists first (CONFIGURED, `infra/gcp/main.tf`). Cloud SQL is off until the owner
 |---|---|---|---|---|
 | 1 Introduction to Cloud Security | A shared-responsibility table for this stack: what Google secures, what the owner does | Cloud Run, Cloud SQL, Secret Manager | Core | "On Cloud Run and Cloud SQL, which security tasks are still yours, and which did you hand to Google?" |
 | 2 Cloud Platform and Infrastructure Security | Private database, deny-all ingress, Direct VPC egress, no keys, per-workload accounts | VPC, Private Service Access, IAM, Workload Identity Federation | Core | "Why Direct VPC egress instead of a connector, and what can a compromised API instance still reach?" |
-| 3 Application Security in Cloud | Authorisation from the database per request, conditional writes, CSP, rate limits in Postgres | Cloud Run; CodeQL in CI | Core | "Why not trust the role in the JWT, and how do you stop two operators taking one trip?" |
+| 3 Application Security in Cloud | Authorisation from the database per request, conditional writes, CSP, rate limits in Postgres | Cloud Run; Semgrep in CI | Core | "Why not trust the role in the JWT, and how do you stop two operators taking one trip?" |
 | 4 Data Security in Cloud | Field encryption of ID numbers, codes and notes; pseudonymised analytics; data map | Cloud SQL, Secret Manager, BigQuery | Core | "Who can decrypt an ID number, and how would you prove the analytics dataset cannot be joined back to a person?" |
 | 5 Security Operations in Cloud | Audit logs with data access on secrets and SQL, log-based alerts to a phone | Cloud Logging, Cloud Monitoring | Core | "Which three alerts would wake you at night, and which would you never set?" |
 | 6 Penetration Testing in Cloud | A scoped test of the deployed API and portal against the threat model, by the owner; the red-team posters | Cloud Run | Practice | "What does Google's acceptable-use policy let you test without asking, and what is out of scope?" |

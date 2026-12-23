@@ -19,7 +19,7 @@ download, and answer "Can I get the app now?" with "Not yet".
 
 ## Phone numbers stay out of this repository
 
-The repository is public, so the contact numbers and the WhatsApp QR codes are placeholders here
+The repository was public until 23 December 2026 and its history may be copied, so the contact numbers and the WhatsApp QR codes are placeholders here
 (the owner's decision, 19 December 2026). The real ones live in `contacts.local.json` on the
 owner's laptop, which git ignores:
 

@@ -5,8 +5,8 @@ name: Deploy
 #
 # Two runs. "build" makes, scans and signs the images and stops. "go live" puts one
 # built commit live, and scripts/go-live-gate.mjs lets only the owner start it, with
-# the words typed. GitHub's reviewer button works only in a public repository on the
-# owner's plan; while this one is public, that button still applies as well.
+# the words typed. GitHub's reviewer button worked only while this repository was
+# public (ADR 0020).
 #
 # Does nothing until the owner sets the repository variables (docs/deploy.md
 # step 7). A push to main with them unset ends in a notice and a green run; a
@@ -320,8 +320,8 @@ jobs:
     needs: preflight
     if: needs.preflight.outputs.ready == 'true' && needs.preflight.outputs.action == 'live'
     runs-on: ubuntu-latest
-    # A second lock while the repository is public: this environment's required
-    # reviewer (docs/deploy.md step 7). A private one ignores it on the owner's plan.
+    # A record of deployments, not a lock: its required reviewer went when the
+    # repository became private (docs/deploy.md step 7).
     environment: production
     permissions:
       contents: read

@@ -6,8 +6,8 @@ owner's description of the business the same day. Nothing in the code was change
 Rule IDs in brackets (ALL-1, ML-4, DSO-3 and so on) come from `../PRACTICES.md`. Gap numbers
 (§5 item 2 and so on) come from `../CAREER-TARGET.md`.
 
-**This repository is public.** The owner decided on 5 November 2026 to commit this plan and
-the threat model once Phase 1 had closed the holes in section 2.
+**This repository was public until 23 December 2026** (ADR 0020). The owner decided on 5 November 2026 to
+commit this plan and the threat model once Phase 1 had closed the holes in section 2.
 
 ## Progress
 

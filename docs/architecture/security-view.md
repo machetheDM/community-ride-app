@@ -102,10 +102,10 @@ from its name and published in this repository; that is what lets tests run with
   (`infra/gcp/secrets.tf`).
 - The database is designed with no public address, and the deploy identity is limited to this
   repository's `main` by numeric id (`infra/gcp/iam.tf`).
-- `main` is protected: twelve CI and security checks must pass before a merge, no force pushes
-  (repository settings, 6 December 2026).
+- Twelve CI and security checks must pass before a merge into `main`. GitHub enforced it until the
+  repository went private on 23 December 2026; now `scripts/merge-ready.mjs`, run by hand (ADR 0020).
 - Every action pinned to a commit; Gitleaks over full history, an audit gate with dated
-  exceptions, Checkov and CodeQL on every push; SBOMs and keyless signatures designed into the
+  exceptions, Checkov and Semgrep on every push; SBOMs and keyless signatures designed into the
   deploy.
 - The language-model features cannot publish, price or post: a fixed schema, a checker tested by
   a red-team set in CI, a person approving every field and post, and written conditions for

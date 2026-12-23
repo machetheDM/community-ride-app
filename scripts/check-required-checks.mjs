@@ -1,21 +1,19 @@
 #!/usr/bin/env node
 /**
- * Fails when a check that `main`'s branch protection requires no longer matches
- * a job in the workflows (docs/architecture/gaps.md item 16, PRACTICES DSO-1).
+ * Fails when a check that a merge into `main` needs no longer matches a job in
+ * the workflows (docs/architecture/gaps.md item 16, PRACTICES DSO-1).
  *
- * GitHub matches required checks by job name. Rename a job in ci.yml or
- * security.yml, or change a matrix entry of "Images build", and every pull
- * request waits for a check that never reports, with nothing in the repository
- * saying why. This compares the recorded protection
- * (docs/security/branch-protection.json, the output of
- * `gh api repos/machetheDM/community-ride-app/branches/main/protection`) with
- * the names the workflows produce, and fails on any required name they do not.
+ * Checks are matched by job name. Rename a job in ci.yml or security.yml, or
+ * change a matrix entry of "Images build", and scripts/merge-ready.mjs refuses
+ * every pull request for a check that never reports. This compares the list
+ * (docs/security/required-checks.json) with the names the workflows produce, and
+ * fails on any required name they do not.
  *
  * No dependencies: the parser reads the subset of YAML these workflows use
  * (a job's `name:`, and a matrix of `include:` entries or plain lists), and
  * throws on any other matrix shape rather than guessing a name.
  *
- * Usage: node scripts/check-required-checks.mjs [record.json] [workflow.yml ...]
+ * Usage: node scripts/check-required-checks.mjs [required-checks.json] [workflow.yml ...]
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -133,11 +131,11 @@ export function jobCheckNames(yamlText) {
   return names;
 }
 
-/** Required checks (from the recorded protection) that no workflow job reports. */
-export function missingRequiredChecks(record, workflowTexts) {
-  const required = record?.response?.required_status_checks?.contexts;
+/** Required checks (from the list) that no workflow job reports. */
+export function missingRequiredChecks(list, workflowTexts) {
+  const required = list?.checks;
   if (!Array.isArray(required) || required.length === 0) {
-    throw new Error("the record has no response.required_status_checks.contexts");
+    throw new Error("the list has no checks");
   }
   const reported = new Set(workflowTexts.flatMap(jobCheckNames));
   return required.filter((name) => !reported.has(name));
@@ -145,22 +143,20 @@ export function missingRequiredChecks(record, workflowTexts) {
 
 function main(argv) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-  const recordPath = argv[0] ?? path.join(root, "docs/security/branch-protection.json");
+  const listPath = argv[0] ?? path.join(root, "docs/security/required-checks.json");
   const workflows = argv.length > 1 ? argv.slice(1) : [".github/workflows/ci.yml", ".github/workflows/security.yml"].map((p) => path.join(root, p));
 
-  const record = JSON.parse(readFileSync(recordPath, "utf8"));
-  const missing = missingRequiredChecks(record, workflows.map((p) => readFileSync(p, "utf8")));
-  const total = record.response.required_status_checks.contexts.length;
+  const list = JSON.parse(readFileSync(listPath, "utf8"));
+  const missing = missingRequiredChecks(list, workflows.map((p) => readFileSync(p, "utf8")));
   if (missing.length) {
-    console.error(`main requires ${missing.length} check(s) that no job in the workflows reports:`);
+    console.error(`a merge into main needs ${missing.length} check(s) that no job in the workflows reports:`);
     for (const name of missing) console.error(`  - ${name}`);
     console.error(
-      "Rename the job back, or change the branch protection and record it again " +
-        "(docs/security/branch-protection.md) in the same pull request."
+      "Rename the job back, or change docs/security/required-checks.json in the same pull request."
     );
     process.exit(1);
   }
-  console.log(`All ${total} required checks on main match a workflow job (record of ${record.recorded}).`);
+  console.log(`All ${list.checks.length} required checks match a workflow job.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
