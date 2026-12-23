@@ -3,14 +3,14 @@
 The owner's runbook for turning the two apps into installable Android apps: **Kasi Move** (customers,
 `apps/customer-app`) and **Kasi Move Driver** (drivers and scooter riders, `apps/driver-app`).
 
-**State (19 December 2026): CONFIGURED, never built.** The names, package ids, artwork, version numbers
-and build profiles are in the repository. No Expo account, EAS project, keystore, Google Play account or
-build exists, and no app has been installed from a build. Until then the apps run in Expo Go only
+**State (23 December 2026): CONFIGURED, never built.** The names, package ids, artwork, version numbers
+and build profiles are in the repository, and the two Expo projects exist (step 2). No keystore, Google Play
+account or build exists, and no app has been installed from a build. Until then the apps run in Expo Go only
 (`docs/phone-testing.md`).
 
 Steps marked **[account]** need the owner to sign in or create an account; **[money]** costs money;
-**[decision]** is the owner's to make. Nothing here has been run by an agent: agents never create these
-accounts or start a cloud build.
+**[decision]** is the owner's to make. Agents never create these accounts or start a cloud build. The
+one step an agent has run is `eas init` (step 2), with the owner signed in and after their yes.
 
 ## What is in the repository
 
@@ -78,18 +78,21 @@ eas --version
 
 `eas.json` asks for version 16 or later.
 
-### 2. Create the Expo account and the two projects [account]
+### 2. Create the Expo account and the two projects [account] (done, 23 December 2026)
+
+The organisation is `kasimove`, and the owner's account owns it. The projects are `@kasimove/kasi-move` and
+`@kasimove/kasi-move-driver`; `owner` and the project id are in each `app.json`. An id is not a secret. How it
+was done, should it ever be needed again:
 
 Create a free account at expo.dev with Businesses BlackBox's email (an organisation on Expo lets you
 add people later). Then, for each app:
 
 ```powershell
-cd "apps\customer-app"; eas login; eas init
+cd "apps\customer-app"; eas login; eas init --account kasimove
 ```
 
-`eas init` creates the project on expo.dev and prints a project id. Because the apps use
-`app.config.js`, it may ask you to add the id by hand: put it in `app.json` as
-`"extra": { "eas": { "projectId": "<the id>" } }` and send that change through a pull request. Push
+`eas init` creates the project on expo.dev and writes its id into `app.json`. It also copies in a `router`
+block that Expo Router generates itself: take that out, and send the rest through a pull request. Push
 notifications (`hooks/useNotifications.ts`) read this id. Repeat in `apps\driver-app`.
 
 ### 3. A preview APK on the Redmi, without a cable [account]

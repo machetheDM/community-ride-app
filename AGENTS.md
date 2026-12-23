@@ -233,7 +233,7 @@ real personal data.
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK. Named "Kasi Move Driver", package `za.co.businessesblackbox.kasimove.driver` (proposed) |
 | Brand on screens | `apps/*/constants/brand.ts` | — | `BRAND`, `DRIVER_APP_NAME`, `AREA` ("Leeuwfontein & surrounds"); identical in both apps, kept so by `check-app-look.mjs`, which also holds the portal's copy (`apps/merchant-portal/src/lib/brand.ts`) to them. The next township is a change to `AREA` |
 | App artwork | `marketing/brand/kasi-move/*.svg`, `scripts/make-app-icons.mjs`, `apps/*/assets/images/` | — | Icon, adaptive and themed icon, splash, favicon, notification icon and the Play listing icon, drawn from a mark; the customer app's is "the K route" (the owner's choice, 22 December 2026: `docs/ui/kasi-move/new-look/src/app-icons.mjs` writes its SVGs and the wordmark's outlines), the portal wears it too since round 5 (choice A, 23 December 2026; `marketing/brand/kasi-move/portal/` keeps its former icon, not rendered). The driver app keeps the pamphlets' mark with a yellow wheel badge. PNGs rendered with sharp (from Next.js) and committed. Google Play's words are in `docs/store-listing.md` and its banners come from `scripts/make-play-banners.mjs`. Mock-up: `docs/ui/kasi-move/` |
-| Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | CONFIGURED, never built: `development`, `preview` (APK) and `production` (AAB) profiles; no Expo project, keystore or Play account exists. A production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
+| Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | CONFIGURED, never built: `development`, `preview` (APK) and `production` (AAB) profiles. The Expo projects `@kasimove/kasi-move` and `@kasimove/kasi-move-driver` exist (23 December 2026; `owner` and `extra.eas.projectId` in each `app.json`); no keystore, build or Play account does. A production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api`, `ride_portal` and `ride_prune` with per-table grants (`8_db_roles`, ADR 0012) |
 | Database connection | `packages/db/src/connection.ts`, `packages/db/scripts/migrate-job.ts` | — | `@ride/db/connection`: verifies Cloud SQL's server CA, IAM sign-in for the services; the migration job's entry point, with a verifying tunnel for Prisma's engine |
 | Shared crypto and audit | `packages/db/src/{crypto,audit}.ts` | — | `@ride/db/crypto`, `recordAudit` |
@@ -653,8 +653,8 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   Driver" on screen and under the icon, with the area from `constants/brand.ts`; proposed package ids
   `za.co.businessesblackbox.kasimove(.driver)`, permanent once on Play and the owner's to confirm;
   icons, splash and favicon from the pamphlets' mark; `eas.json` profiles; version 0.1.0, versionCode 1;
-  the owner's runbook with the data-safety mapping, `docs/store-release.md`. All CONFIGURED: no Expo
-  or Play account, no build. Before Play: a deployed https API, the SMS transport (ADR 0016), a privacy policy page
+  the owner's runbook with the data-safety mapping, `docs/store-release.md`. All CONFIGURED: the
+  Expo projects exist since 23 December 2026, no Play account and no build. Before Play: a deployed https API, the SMS transport (ADR 0016), a privacy policy page
   and account deletion (that file, "What still blocks"). Screens and the launcher mock-up:
   `docs/ui/kasi-move/`.
 - Sign-in SMS (19 December 2026, gaps item 23): codes go out through BulkSMS.com when
