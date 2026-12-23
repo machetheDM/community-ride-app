@@ -20,13 +20,13 @@ export interface FieldSpec {
 }
 
 const inputClass =
-  "w-full bg-surface border border-line focus:border-ink rounded-lg px-3 py-2.5 text-sm text-ink placeholder-subtle outline-none transition-colors";
+  "w-full bg-canvas border border-line-strong focus:border-ink rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder-muted outline-none transition-colors";
 
 const SUBMIT_CLASS = {
   /** The one main action on a card. */
-  primary: "bg-ink hover:bg-ink-2 text-on-ink",
+  primary: "btn-main",
   /** A second action beside it, such as closing without a reply. */
-  quiet: "bg-surface hover:bg-line text-ink border border-line",
+  quiet: "btn-soft",
 } as const;
 
 function Submit({ label, variant }: { label: string; variant: keyof typeof SUBMIT_CLASS }) {
@@ -35,7 +35,7 @@ function Submit({ label, variant }: { label: string; variant: keyof typeof SUBMI
     <button
       type="submit"
       disabled={pending}
-      className={`inline-flex items-center gap-2 ${SUBMIT_CLASS[variant]} disabled:opacity-60 font-semibold text-sm rounded-lg px-4 py-2.5 transition-colors`}
+      className={`inline-flex items-center gap-2 ${SUBMIT_CLASS[variant]} disabled:opacity-60 font-semibold text-sm rounded-pill px-5 min-h-11 press`}
     >
       {pending ? "Saving…" : label}
     </button>
@@ -67,7 +67,7 @@ function Field({ field, error }: { field: FieldSpec; error?: string }) {
   } else if (field.type === "checkbox") {
     control = (
       <span className="flex items-center gap-2 text-sm text-ink-2">
-        <input {...common} type="checkbox" defaultChecked={field.defaultValue === "on"} className="accent-brand" /> {field.placeholder}
+        <input {...common} type="checkbox" defaultChecked={field.defaultValue === "on"} className="accent-brand shrink-0" /> {field.placeholder}
       </span>
     );
   } else {
@@ -125,12 +125,25 @@ export function ActionForm({
   const formRef = useRef<HTMLFormElement>(null);
   const errors = state.errors ?? {};
 
+  // React clears a form after every action, a refused one included, which wiped
+  // everything typed for one wrong field. Only a success clears it.
+  const clearing = useRef(false);
   useEffect(() => {
-    if (state.ok) formRef.current?.reset();
+    if (!state.ok) return;
+    clearing.current = true;
+    formRef.current?.reset();
+    clearing.current = false;
   }, [state]);
 
   return (
-    <form ref={formRef} action={formAction} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <form
+      ref={formRef}
+      action={formAction}
+      onReset={(e) => {
+        if (!clearing.current) e.preventDefault();
+      }}
+      className="grid grid-cols-1 md:grid-cols-2 gap-4"
+    >
       {Object.entries(hidden ?? {}).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}

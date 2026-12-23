@@ -1,6 +1,4 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { eventFunnel } from "@ride/db/trips";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
@@ -215,10 +213,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
   return (
     <div className="px-4 py-6 sm:px-6 lg:p-8 space-y-6">
-      <Link href="/dashboard/events" className="inline-flex items-center gap-1 text-sm text-muted hover:text-brand">
-        <ArrowLeft size={14} /> Events
-      </Link>
       <PageHeader
+        back={{ href: "/dashboard/events", label: "Events" }}
         title={event.title}
         subtitle={`${event.venue.name} · ${sast(event.startsAt)}${event.endsAt ? ` to ${sast(event.endsAt)}` : ""}`}
         action={<EventStatusButtons eventId={event.id} status={event.status} />}

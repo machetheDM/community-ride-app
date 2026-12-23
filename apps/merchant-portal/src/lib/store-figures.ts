@@ -64,6 +64,51 @@ export function todayAgainstYesterday<T>(rows: T[], at: (row: T) => Date, value:
   return { today: Math.round(today * 100) / 100, yesterday: Math.round(yesterday * 100) / 100 };
 }
 
+export interface SoFar {
+  at: Date;
+  today: number;
+  /** Yesterday up to the same time of day. */
+  yesterday: number;
+}
+
+/**
+ * Goods sold so far, added up hour by hour, today beside yesterday, for the overview's line. From
+ * 06:00, or the hour of the first sale on either day if that was earlier, to now. Its last point
+ * is the two figures `todayAgainstYesterday` gives.
+ */
+export function soldSoFar(sales: Sale[], now: Date): SoFar[] {
+  const start = startOfSaDay(now).getTime();
+  const end = now.getTime();
+  // Each sale as a moment of today: yesterday's moved on a day, and only up to now.
+  const moved = sales.flatMap((s) => {
+    const t = s.at.getTime();
+    if (t >= start && t <= end) return [{ t, goods: s.goods, today: true }];
+    if (t >= start - DAY_MS && t <= end - DAY_MS) return [{ t: t + DAY_MS, goods: s.goods, today: false }];
+    return [];
+  });
+  const hourOf = (t: number) => Math.floor((t - start) / HOUR_MS);
+  const first = Math.min(6, Math.max(0, hourOf(end) - 1), ...moved.map((m) => hourOf(m.t)));
+  const times: number[] = [];
+  for (let t = start + first * HOUR_MS; t < end; t += HOUR_MS) times.push(t);
+  times.push(end);
+  const upTo = (t: number, today: boolean) => Math.round(moved.reduce((sum, m) => sum + (m.today === today && m.t <= t ? m.goods : 0), 0) * 100) / 100;
+  return times.map((t) => ({ at: new Date(t), today: upTo(t, true), yesterday: upTo(t, false) }));
+}
+
+/** Fewer finished orders than this say nothing about a store's usual time, so nothing is marked slow. */
+export const USUAL_FROM_ORDERS = 5;
+
+/** The store's usual minutes from placed to ready, the middle of `orders`, or null with too few to say. */
+export function usualMinutes(orders: { createdAt: Date; readyAt: Date | null }[]): number | null {
+  const minutes = orders.flatMap((o) => (o.readyAt ? [(o.readyAt.getTime() - o.createdAt.getTime()) / 60_000] : []));
+  return minutes.length < USUAL_FROM_ORDERS ? null : median(minutes);
+}
+
+/** Waiting more than twice the store's own usual time. We promise no time, so this is never called late. */
+export function waitsLong(createdAt: Date, now: Date, usual: number | null): boolean {
+  return usual !== null && (now.getTime() - createdAt.getTime()) / 60_000 > usual * 2;
+}
+
 /** The middle value, or null with nothing to measure. A median, so one forgotten order does not move it. */
 export function median(values: number[]): number | null {
   if (values.length === 0) return null;

@@ -27,3 +27,6 @@ export const WAITING_STATUSES = ["PENDING", "CONFIRMED", "PREPARING"] as const;
 export function ownOrders(merchantId: string, storeId?: string): Prisma.OrderWhereInput {
   return { errandId: null, store: { merchantId, ...(storeId ? { id: storeId } : {}) } };
 }
+
+/** A product's first approved photo, the one customers see on the menu. */
+export const firstPhoto = { where: { status: "APPROVED" }, orderBy: { position: "asc" }, take: 1, select: { id: true } } satisfies Prisma.Product$photosArgs;

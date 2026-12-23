@@ -25,7 +25,7 @@ export function EventStatusButtons({ eventId, status }: { eventId: string; statu
         <button
           onClick={() => run("PUBLISHED")}
           disabled={isPending}
-          className="bg-ok hover:bg-brand-strong disabled:opacity-60 text-on-ink font-semibold text-sm rounded-lg px-4 py-2.5"
+          className="press bg-canvas text-ink disabled:opacity-60 font-semibold text-sm rounded-pill min-h-11 px-5"
         >
           Publish
         </button>
@@ -34,13 +34,13 @@ export function EventStatusButtons({ eventId, status }: { eventId: string; statu
         <button
           onClick={() => run("CANCELLED")}
           disabled={isPending}
-          className="border border-danger/25 text-danger hover:bg-danger-soft disabled:opacity-60 text-sm font-semibold rounded-lg px-4 py-2.5"
+          className="press bg-danger-soft text-danger disabled:opacity-60 text-sm font-semibold rounded-pill min-h-11 px-5"
         >
           Cancel event
         </button>
       )}
       {error && (
-        <span role="alert" className="text-sm text-danger">
+        <span role="alert" className="text-sm bg-danger-soft text-danger rounded-lg px-3 py-2">
           {error}
         </span>
       )}

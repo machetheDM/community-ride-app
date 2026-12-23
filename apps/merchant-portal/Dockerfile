@@ -64,6 +64,9 @@ RUN addgroup --system --gid 1001 nodejs  && adduser --system --uid 1001 nextjs
 
 COPY --from=builder --chown=nextjs:nodejs /repo/apps/merchant-portal/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /repo/apps/merchant-portal/.next/static ./apps/merchant-portal/.next/static
+# Next leaves public/ out of the standalone output, so without this line the install
+# icons that src/app/manifest.ts names answer 404 (scripts/tests/image-public-folder.test.mjs).
+COPY --from=builder --chown=nextjs:nodejs /repo/apps/merchant-portal/public ./apps/merchant-portal/public
 
 USER nextjs
 

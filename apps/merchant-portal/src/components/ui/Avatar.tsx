@@ -31,8 +31,8 @@ export function Avatar({ name, src, size = "md", className = "" }: AvatarProps) 
   return (
     <div
       className={`
-        rounded-full flex items-center justify-center font-semibold text-ink
-        bg-sunken
+        rounded-full flex items-center justify-center font-semibold
+        ${/\bbg-/.test(className) ? "" : "bg-sunken text-ink"}
         ${sizeMap[size]} ${className}
       `}
     >
