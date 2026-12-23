@@ -56,8 +56,9 @@ export interface RiderFinder {
 export async function pushTokensOfRidersNear(
   db: RiderFinder,
   store: { lat: number; lng: number },
-  options: { excludeUserId?: string } = {}
+  options: { excludeUserIds?: string[] } = {}
 ): Promise<string[]> {
+  const excluded = options.excludeUserIds ?? [];
   const dLat = DISPATCH_RADIUS_KM / 111;
   const dLng = DISPATCH_RADIUS_KM / (111 * Math.max(0.1, Math.cos((store.lat * Math.PI) / 180)));
 
@@ -68,7 +69,7 @@ export async function pushTokensOfRidersNear(
       vehicle: { isApproved: true },
       currentLat: { gte: store.lat - dLat, lte: store.lat + dLat },
       currentLng: { gte: store.lng - dLng, lte: store.lng + dLng },
-      user: { pushToken: { not: null }, ...(options.excludeUserId ? { id: { not: options.excludeUserId } } : {}) },
+      user: { pushToken: { not: null }, ...(excluded.length ? { id: { notIn: excluded } } : {}) },
       deliveries: { none: { status: { in: ["ASSIGNED", "PICKED_UP", "EN_ROUTE"] } } },
     },
     select: { currentLat: true, currentLng: true, user: { select: { pushToken: true } } },

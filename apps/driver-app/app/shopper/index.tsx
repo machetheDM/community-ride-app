@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text } from "react-native";
+import { Linking, RefreshControl, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
+import { API_URL } from "@/constants/api";
 import { SHOPPER_SERVICE } from "@/constants/brand";
 import { color, rands, space, type } from "@/constants/theme";
 import { Alert, Badge, Banner, Button, Card, EmptyState, ErrorState, ListGroup, ListRow, ScreenHeader, SectionHeader, SkeletonList, TextField } from "@/components/ui";
@@ -145,6 +146,8 @@ export default function ShopperHome() {
           <>
             <Button title="What you owe" variant="ghost" icon="document-text-outline" onPress={() => router.push("/operator" as never)} />
             <Button title="Help" variant="ghost" icon="chatbubble-ellipses-outline" onPress={() => router.push("/help" as never)} />
+            <Button title="Blocked people" variant="ghost" icon="ban-outline" onPress={() => router.push("/blocked" as never)} />
+            <Button title="Terms of use" variant="ghost" icon="document-text-outline" onPress={() => void Linking.openURL(`${API_URL}/terms`)} />
             <Button title="Sign out" variant="ghost" icon="log-out-outline" onPress={() => signOut()} />
           </>
         ) : null}

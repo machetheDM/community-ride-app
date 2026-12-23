@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useEffect } from "react";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { TermsGate } from "@/components/TermsGate";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -106,6 +107,7 @@ export default function RootLayout() {
           <NavigationGuard />
           <StatusBar style="dark" />
           <AppStack />
+          <TermsGate app="driver" />
         </AuthProvider>
       </ErrorBoundary>
     </GestureHandlerRootView>

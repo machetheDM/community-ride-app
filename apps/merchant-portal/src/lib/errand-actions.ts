@@ -18,9 +18,12 @@ import {
   type StepResult,
 } from "@ride/db/errand-ops";
 import { errandAlert, type ErrandEvent } from "@ride/db/errand-alerts";
+import { reportPharmacyCustomer } from "@ride/db/report-ops";
+import { TERMS_VERSION, acceptTerms } from "@ride/db/terms";
 import { sendPushToMany, sendPushToUser } from "./notifications";
 import { prisma } from "./prisma";
 import { photoStore } from "./photo-store";
+import { requestIp } from "./audit";
 import { sessionFor, sessionWith } from "./session";
 import type { FormState } from "./event-actions";
 
@@ -128,6 +131,31 @@ export async function confirmBalanceAction(prev: FormState, form: FormData): Pro
 const replyActionStep = pharmacyStep((a, id, f) => pharmacistReply(prisma, a, id, field(f, "message")), "REPLY");
 export async function replyAction(prev: FormState, form: FormData): Promise<FormState> {
   return replyActionStep(prev, form);
+}
+
+/** The pharmacist reports this order's customer to our team. It blocks nobody and changes nothing (ADR 0021). */
+export async function reportCustomerAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const actor = await pharmacySession();
+  if (!actor) return NOT_ALLOWED;
+  const result = await reportPharmacyCustomer(
+    prisma,
+    actor,
+    field(form, "errandId"),
+    { category: field(form, "category"), note: field(form, "note") },
+    { ip: await requestIp() }
+  );
+  return result.ok ? { ok: true } : { error: result.error };
+}
+
+/** Records that the pharmacist accepted the terms the page showed, before a first reply (MS-8). */
+export async function acceptTermsAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const actor = await pharmacySession();
+  if (!actor) return NOT_ALLOWED;
+  if (form.get("agree") !== "on") return { errors: { agree: "Tick this first" } };
+  const result = await acceptTerms(prisma, actor, field(form, "version") || TERMS_VERSION, "portal");
+  if (!result.ok) return { error: result.error };
+  revalidatePath("/dashboard/pharmacy");
+  return { ok: true };
 }
 
 export async function savePharmacyAccountAction(_prev: FormState, form: FormData): Promise<FormState> {

@@ -11,6 +11,7 @@ import { orderFeeSum } from "@/lib/delivery-fee";
 import { color, radius, shadow, space, type, rands } from "@/constants/theme";
 import { RowPicture } from "@/components/Picture";
 import { Button, EmptyState, KeyValue, Skeleton, Alert, Rise, RouteCard } from "@/components/ui";
+import { PersonActions } from "@/components/PersonActions";
 import { CodeCard, StatusPanel, StepRail } from "@/components/Tracking";
 
 /** The order as its customer sees it (GET /api/orders/{id}). */
@@ -263,6 +264,10 @@ export default function OrderScreen() {
             <Text style={styles.muted}>{`Paid by ${order.paymentMethod.toLowerCase()}`}</Text>
           )}
         </Rise>
+
+        {/* A rider first: they come to the door. A shop can be reported, not blocked. */}
+        {rider ? <PersonActions job="order" id={order.id} person="RIDER" about="RIDER" name={rider.name.split(" ")[0]} onBlocked={load} /> : null}
+        <PersonActions job="order" id={order.id} person="STORE" about="STORE" name={order.store.name} />
 
         {order.status === "PENDING" ? (
           <Button title="Cancel order" variant="danger" onPress={cancel} loading={cancelling} />

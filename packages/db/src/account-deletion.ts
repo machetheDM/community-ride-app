@@ -41,6 +41,7 @@ export const DELETED_ITEMS = [
   "Your addresses, the notes you typed, and the routes of your rides and deliveries",
   "Your shopping lists, pharmacy orders, their messages, till slips and prescription photos",
   "Your messages to our help team, your notifications, and your reminders and suggestions",
+  "The list of people you blocked, and what you wrote in a report about a pharmacy order",
   "If you drive, deliver or shop for others: your ID number, licence, papers, number plate and bank account",
 ] as const;
 
@@ -50,6 +51,7 @@ export const KEPT_ITEMS = [
   "Fees owed and paid by drivers, riders and Errand Agents, as financial records, without a name",
   "Reports about safety, and the route of a ride that was reported, because they protect other people",
   "Usage statistics for up to 400 days, under a code in place of your identity: the time, the price and the area to about a kilometre",
+  "Which version of our terms you accepted, and when, without your name or number",
   "Our security log of what was done and when, which holds internet addresses but no name or full phone number",
 ] as const;
 

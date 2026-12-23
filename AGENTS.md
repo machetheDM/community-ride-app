@@ -326,7 +326,7 @@ real personal data.
   local database (`ride_phone` in the `community-ride-db` container), seeds the demo around the
   testers (`packages/db/prisma/seed-near-center.ts`) and prints each window's command; the apps run
   in Expo Go on the laptop's Wi-Fi. `node scripts/rehearse-phone-flows.mjs <api>` runs all three
-  lanes through the API first and must end 49 of 49 (38 before the errands, R9 and R10).
+  lanes through the API first and must end 51 of 51.
 - Next.js 16 differs from older versions: read `node_modules/next/dist/docs/` before using
   an unfamiliar API.
 - **The look:** colours come from `constants/theme.ts` (apps) or the `@theme` tokens in the

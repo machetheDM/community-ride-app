@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { recordAuditStrict } from "@ride/db";
 import { prisma } from "@/lib/prisma";
+import { requireTerms } from "@/lib/start-job";
 import { auditRefusals, requireViewer } from "@/lib/actor";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
@@ -35,6 +36,7 @@ const OVERLAP_HOURS = 3;
 export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
   const viewer = await requireViewer(req);
   const { id } = await ctx.params;
+  await requireTerms(viewer.userId);
   const { platformFeePercent } = await loadPricingPolicy();
 
   const trip = await auditRefusals(viewer, { action: "group_trip.accept", entityType: "GroupTrip", entityId: id }, async () => {

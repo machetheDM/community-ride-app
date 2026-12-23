@@ -55,6 +55,17 @@ export class ConcealedRecordError extends NotFoundError {
   }
 }
 
+/**
+ * The current terms are not accepted yet (ADR 0021). The code is what the apps look for to show
+ * the terms, so it is not a plain 403.
+ */
+export class TermsRequiredError extends AppError {
+  constructor() {
+    super("Read and accept our terms of use first", 403, "TERMS_REQUIRED");
+    this.name = "TermsRequiredError";
+  }
+}
+
 export class ConflictError extends AppError {
   constructor(message: string) {
     super(message, 409, "CONFLICT");

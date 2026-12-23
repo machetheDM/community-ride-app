@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { recordAuditStrict } from "@ride/db";
 import { departureFor, priceRefusal, seatPrice, visitChannel } from "@ride/db/trips";
 import { prisma } from "@/lib/prisma";
+import { requireMayStart } from "@/lib/start-job";
 import { assertRole, auditRefusals, requireViewer } from "@/lib/actor";
 import { created } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
@@ -36,6 +37,7 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
   const viewer = await requireViewer(req);
   const { slug } = await ctx.params;
   const body = await parseBody(req, tripRequestCreateSchema);
+  await requireMayStart(viewer.userId);
 
   const request = await auditRefusals(
     viewer,

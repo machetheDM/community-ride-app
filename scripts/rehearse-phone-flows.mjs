@@ -141,6 +141,20 @@ async function signIn(role) {
 // ── Sign everyone in ─────────────────────────────────────────────
 for (const role of Object.keys(PHONES)) await step(`sign in: ${role}`, () => signIn(role));
 
+// Everyone but the store owner uses an app, and an app asks for the terms before anything else (ADR 0021).
+await step("everyone in an app: read the terms and agree", async () => {
+  let version;
+  for (const role of Object.keys(PHONES).filter((r) => r !== "merchant")) {
+    const terms = expectOk(await call("GET", "/api/terms", tokens[role]), `terms for ${role}`);
+    version = terms.version;
+    if (terms.accepted) continue;
+    const app = role === "customer" ? "customer" : "driver";
+    const now = expectOk(await call("POST", "/api/terms", tokens[role], { version, app }), `agree as ${role}`);
+    if (!now.accepted) throw new Error(`${role} agreed, and is still asked`);
+  }
+  return `version ${version}`;
+});
+
 // ── 1. Delivery ──────────────────────────────────────────────────
 let order;
 let store;
@@ -291,6 +305,17 @@ await step("customer: sees the ride completed, with a fare", async () => {
 });
 await step("driver: go offline", async () => {
   expectOk(await call("PATCH", "/api/drivers/me", tokens.driver, { isOnline: false }), "driver offline");
+});
+
+await step("customer: report the driver, block them, and undo it", async () => {
+  const sent = await call("POST", `/api/rides/${ride.id}/report`, tokens.customer, { category: "OTHER", note: "TEST report from the rehearsal" });
+  const mine = expectOk(await call("GET", "/api/reports/mine", tokens.customer), "my reports");
+  if (!sent.ok || !mine.some((r) => r.rideId === ride.id && r.status === "RECEIVED")) throw new Error(sent.error ?? "the report is not in my reports");
+  expectOk(await call("POST", "/api/blocks", tokens.customer, { job: "RIDE", id: ride.id }), "block");
+  const people = expectOk(await call("GET", "/api/blocks", tokens.customer), "blocked people");
+  if (people.length === 0) throw new Error("the block is not in Blocked people");
+  for (const p of people) expectOk(await call("POST", `/api/blocks/${p.id}/end`, tokens.customer), "unblock");
+  return `"${people[0].name}" blocked and unblocked`;
 });
 
 // ── 2b. A ride for two, from the phone's position (R1, R2) ───────

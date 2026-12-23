@@ -44,7 +44,10 @@
     "./step-alerts": "./src/step-alerts.ts",
     "./order-moves": "./src/order-moves.ts",
     "./event-alerts": "./src/event-alerts.ts",
-    "./account-deletion": "./src/account-deletion.ts"
+    "./account-deletion": "./src/account-deletion.ts",
+    "./terms": "./src/terms.ts",
+    "./blocks": "./src/blocks.ts",
+    "./report-ops": "./src/report-ops.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
