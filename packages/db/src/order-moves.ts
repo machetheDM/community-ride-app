@@ -1,3 +1,4 @@
+import { blockedWith } from "./blocks";
 import { deliveryJobPush, pushTokensOfRidersNear, type RiderFinder } from "./dispatch";
 import type { PushSender } from "./errand-alerts";
 import type { Prisma, PrismaClient } from "./generated/prisma/index";
@@ -34,7 +35,7 @@ const ALERTED: readonly string[] = ["CONFIRMED", "PREPARING", "READY_FOR_PICKUP"
  * a push that fails must not undo, or report as failed, a step that has happened.
  */
 export async function alertOrderStep(
-  db: Pick<PrismaClient, "order"> & RiderFinder,
+  db: Pick<PrismaClient, "order" | "userBlock"> & RiderFinder,
   push: PushSender,
   orderId: string,
   step: OrderStatus,
@@ -69,7 +70,9 @@ export async function alertOrderStep(
     if (step === "CONFIRMED" && delivery?.status === "PENDING") {
       // The job is now on the riders' list: tell the nearby ones who could take it, store and
       // fee only (threat model DL-7).
-      const tokens = await pushTokensOfRidersNear(db, order.store, { excludeUserId: order.customerId });
+      const tokens = await pushTokensOfRidersNear(db, order.store, {
+        excludeUserIds: [order.customerId, ...(await blockedWith(db, order.customerId))],
+      });
       if (tokens.length > 0) {
         const job = deliveryJobPush({ storeName: order.store.name, deliveryFee: order.deliveryFee });
         await push.toMany(tokens, job.title, job.body, { deliveryId: delivery.id, screen: "deliveries" });

@@ -46,7 +46,8 @@ export const POLICY_SECTIONS: PolicySection[] = [
       "If you drive or deliver: your position while you work with the app open. We never read it when the app is closed",
       "Your rides, event trips, orders, delivery addresses and any note you type for the driver, the shop or the rider",
       "If you send a shopping list or a pharmacy order: the list, your messages about it, till slips, and a photo of your prescription if one is needed",
-      "What you write to our help team, and reports about safety",
+      "What you write to our help team, reports about other people, and the people you block",
+      "Which version of our terms of use you accepted, and when",
       "A code from your phone that lets us send you notifications",
       "If you drive, deliver or shop for others: your ID number, licence and permit numbers, your vehicle and its number plate, the fees you owe and paid, and an Errand Agent's bank account",
       "Your internet address, in our server logs and when you sign in or something important changes on your account",
@@ -68,7 +69,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
     id: "health",
     title: "Pharmacy orders",
     text: [
-      "What you ask a pharmacy for is health information. We store it encrypted, and only you and the pharmacy can read it. We never use it for statistics or suggestions. The order's text and the photo of your prescription are deleted when the order is sealed, declined or cancelled. The messages stay until you delete your account.",
+      "What you ask a pharmacy for is health information. We store it encrypted, and only you and the pharmacy can read it. We never use it for statistics or suggestions. The order's text and the photo of your prescription are deleted when the order is sealed, declined or cancelled. The messages stay until you delete your account. If you report a message from the pharmacist, our team sees its words only if you choose to send them.",
     ],
   },
   {
@@ -78,6 +79,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
       "The driver, rider or Errand Agent on your job sees your first name and what they need to do it. They can call you while the job is active, and the phone then shows your number",
       "You see the first name and vehicle of the person on your job",
       "The shop or pharmacy sees the order you placed with it",
+      "If you report someone on a ride, delivery or shopping list for an offensive message, our team also gets what they wrote to you on that job. They are not told who reported them",
       "Google Cloud runs our servers and database in Johannesburg. Google Maps receives the places you search for and the points of a trip, to find addresses and routes",
       "BulkSMS.com receives your phone number and the sign-in code, and nothing else",
       "Expo and Google deliver notifications to your phone. A notification never holds a name, an address or a phone number",

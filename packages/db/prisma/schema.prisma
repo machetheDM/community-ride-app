@@ -147,6 +147,9 @@ model User {
   ledgerEntries     LedgerEntry[]
   reportsFiled      TripReport[]         @relation("ReportsFiled")
   reportsAgainst    TripReport[]         @relation("ReportsAgainst")
+  blocksMade        UserBlock[]          @relation("BlocksMade")
+  blocksReceived    UserBlock[]          @relation("BlocksReceived")
+  termsAccepted     TermsAcceptance[]
   supportTickets    SupportTicket[]
   refreshFamilies   RefreshTokenFamily[]
   orderReminders    OrderReminder[]
@@ -453,6 +456,8 @@ model Order {
   payment  Payment?
   rating   Rating?
   earning  RiderEarning?
+
+  reports TripReport[]
 
   @@schema("ride")
 }
@@ -1151,6 +1156,18 @@ enum ReportSide {
   @@schema("ride")
 }
 
+/// Which kind of person a report or a block is about, as the reporter knew them (ADR 0021).
+enum ReportAbout {
+  CUSTOMER
+  DRIVER
+  RIDER
+  AGENT
+  PHARMACY
+  STORE
+
+  @@schema("ride")
+}
+
 enum ReportCategory {
   UNSAFE_DRIVING
   /// The vehicle or plate did not match what the app showed.
@@ -1161,6 +1178,8 @@ enum ReportCategory {
   PAYMENT_DISPUTE
   /// The operator did not come.
   NO_SHOW
+  /// Words written to the reporter (ADR 0021).
+  OFFENSIVE_MESSAGE
   OTHER
 
   @@schema("ride")
@@ -1186,16 +1205,30 @@ model TripReport {
   reportedUserId String
   reported       User           @relation("ReportsAgainst", fields: [reportedUserId], references: [id])
   side           ReportSide
-  /// Exactly one of rideId and tripRequestId is set (a check constraint in the migration).
+  /// Null on reports from before ADR 0021.
+  about          ReportAbout?
+  /// Exactly one of rideId, tripRequestId, errandId and orderId is set (a check constraint in the migration).
   rideId         String?
   ride           Ride?          @relation(fields: [rideId], references: [id], onDelete: Restrict)
   tripRequestId  String?
   tripRequest    TripRequest?   @relation(fields: [tripRequestId], references: [id], onDelete: Restrict)
   groupTripId    String?
   groupTrip      GroupTrip?     @relation(fields: [groupTripId], references: [id])
+  /// A list or a pharmacy order: the agent, the pharmacy, the rider or the customer (ADR 0021).
+  errandId       String?
+  errand         Errand?        @relation(fields: [errandId], references: [id], onDelete: Restrict)
+  /// A store's order, or the order a rider carried.
+  orderId        String?
+  order          Order?         @relation(fields: [orderId], references: [id], onDelete: Restrict)
   category       ReportCategory
-  /// The reporter's words, encrypted (packages/db/src/crypto.ts).
-  noteEnc        String
+  /// The reporter's words, encrypted (packages/db/src/crypto.ts). Null once a pharmacy order's
+  /// customer has deleted their account (ADR 0019).
+  noteEnc        String?
+  /// What the reported person wrote, encrypted. A pharmacist's message is copied only when the
+  /// customer chose to send it (MS-1).
+  contentEnc     String?
+  /// When the reported message was written, whether or not its words were sent.
+  contentAt      DateTime?
   status         ReportStatus   @default(OPEN)
   /// Set by an admin: while true the reported operator takes no new work.
   holdsOperator  Boolean        @default(false)
@@ -1210,9 +1243,43 @@ model TripReport {
   /// One report per reporter per trip: more to say goes to the admin reviewing it.
   @@unique([reporterUserId, rideId])
   @@unique([reporterUserId, tripRequestId])
+  @@unique([reporterUserId, errandId, reportedUserId])
+  @@unique([reporterUserId, orderId, reportedUserId])
   @@index([status, createdAt])
   @@index([reportedUserId, holdsOperator])
   @@index([reporterUserId, createdAt])
+  @@schema("ride")
+}
+
+/// One person has blocked another they had a job with (ADR 0021). Private to the blocker. Undone
+/// by a date, never deleted by an app role; one open block per pair is a partial unique index in
+/// the migration.
+model UserBlock {
+  id            String      @id @default(cuid())
+  blockerUserId String
+  blocker       User        @relation("BlocksMade", fields: [blockerUserId], references: [id])
+  blockedUserId String
+  blocked       User        @relation("BlocksReceived", fields: [blockedUserId], references: [id])
+  about         ReportAbout
+  createdAt     DateTime    @default(now())
+  endedAt       DateTime?
+
+  @@index([blockerUserId, endedAt])
+  @@index([blockedUserId, endedAt])
+  @@schema("ride")
+}
+
+/// That a person accepted one version of the terms (ADR 0021). Only ever added to.
+model TermsAcceptance {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  version    String
+  /// customer, driver or portal.
+  app        String
+  acceptedAt DateTime @default(now())
+
+  @@unique([userId, version])
   @@schema("ride")
 }
 
@@ -1610,6 +1677,7 @@ model Errand {
   slips    ErrandSlip[]
   messages ErrandMessage[]
   order    Order?
+  reports  TripReport[]
 
   @@index([status, kind])
   @@index([customerId, createdAt])

@@ -72,6 +72,12 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "4b9b75db-7931-4d8a-b906-0cc7ad70f76f"
+      }
+    },
+    "owner": "kasimove"
   }
 }

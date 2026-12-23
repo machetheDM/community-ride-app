@@ -3,7 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireActiveUser } from "@/lib/auth";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
-import { presentReport, reportSelect } from "@/lib/reports";
+import { reportSelect } from "@ride/db/report-ops";
+import { presentReport } from "@/lib/reports";
 
 /**
  * The caller's own reports, newest first: received or reviewed, never the

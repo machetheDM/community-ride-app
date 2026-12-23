@@ -16,18 +16,20 @@
  * apps/api/src/lib/maps.ts.
  */
 /**
- * A build for the store must talk to a real API over HTTPS. eas.json holds placeholders on
- * the reserved .invalid domain until the API is deployed (docs/store-release.md), so a
- * production build fails here instead of shipping an app that reaches nothing. EAS sets
- * EAS_BUILD_PROFILE during a build; Expo Go and the web preview never set it.
+ * A build for a phone or the store must talk to a real API over HTTPS. The preview build's
+ * address is a variable in the Expo project's "preview" environment, not in this public
+ * repository; the production one is still a placeholder on the reserved .invalid domain
+ * (docs/store-release.md). A build without a real address fails here instead of shipping an
+ * app that reaches nothing. EAS sets EAS_BUILD_PROFILE during a build; Expo Go and the web
+ * preview never set it.
  */
 function checkApiUrl() {
   const profile = process.env.EAS_BUILD_PROFILE;
   const url = process.env.EXPO_PUBLIC_API_URL ?? "";
-  if (profile !== "production") return;
+  if (profile !== "production" && profile !== "preview") return;
   if (!/^https:\/\//.test(url) || /\.invalid(\/|:|$)|REPLACE-WITH/.test(url)) {
     throw new Error(
-      `EXPO_PUBLIC_API_URL is "${url}": a production build needs the deployed API's https address in eas.json (docs/store-release.md).`
+      `EXPO_PUBLIC_API_URL is "${url}": a ${profile} build needs the deployed API's https address (docs/store-release.md).`
     );
   }
 }

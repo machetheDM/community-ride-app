@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import { recordAuditStrict } from "./audit";
+import { isBlockedPair } from "./blocks";
 import { decryptField, encryptField } from "./crypto";
 import {
   PHARMACY_DECLINE_REASONS,
@@ -15,6 +16,7 @@ import {
   type PharmacyDeclineReason,
 } from "./errands";
 import type { PrismaClient } from "./generated/prisma/index";
+import { hasAcceptedTerms } from "./terms";
 
 /**
  * The errand steps the API and the portal share (ADR 0017). Each is one transaction with a
@@ -25,6 +27,12 @@ import type { PrismaClient } from "./generated/prisma/index";
 
 type Db = Pick<PrismaClient, "$transaction">;
 export type StepResult<T = null> = { ok: true; value: T } | { ok: false; error: string };
+
+/**
+ * What the pharmacist hears when this customer has blocked them (MS-4). The order goes on by its
+ * buttons; if they have to speak first, they decline it.
+ */
+export const MESSAGES_CLOSED = "Messages and calls are closed on this order. You can still price it or decline it.";
 
 const fail = (error: string): StepResult<never> => ({ ok: false, error });
 
@@ -174,6 +182,8 @@ export async function quotePharmacyErrand(
 /** The pharmacist asks to speak to the customer before approving (question 25). */
 export async function requireCall(db: Db, actor: Actor, errandId: string): Promise<StepResult> {
   return db.$transaction(async (tx) => {
+    const errand = await tx.errand.findFirst({ where: { id: errandId, kind: "PHARMACY", payeeUserId: actor.userId }, select: { customerId: true } });
+    if (errand && (await isBlockedPair(tx, actor.userId, errand.customerId))) return fail(MESSAGES_CLOSED);
     const moved = await tx.errand.updateMany({
       where: { id: errandId, kind: "PHARMACY", payeeUserId: actor.userId, status: "REQUESTED", callRequiredAt: null },
       data: { callRequiredAt: new Date() },
@@ -192,9 +202,10 @@ export async function customerNumberForCall(db: Db, actor: Actor, errandId: stri
   return db.$transaction(async (tx) => {
     const errand = await tx.errand.findFirst({
       where: { id: errandId, kind: "PHARMACY", payeeUserId: actor.userId, status: "REQUESTED", callRequiredAt: { not: null }, callDoneAt: null },
-      select: { customer: { select: { phone: true } } },
+      select: { customerId: true, customer: { select: { phone: true } } },
     });
     if (!errand) return fail("No call is waiting on this order");
+    if (await isBlockedPair(tx, actor.userId, errand.customerId)) return fail(MESSAGES_CLOSED);
     await recordAuditStrict(tx, { actorUserId: actor.userId, actorRole: actor.role, action: "errand.pharmacy.call_dial", entityType: "Errand", entityId: errandId });
     return { ok: true, value: { phone: errand.customer.phone } };
   });
@@ -261,8 +272,13 @@ export async function pharmacistReply(db: Db, actor: Actor, errandId: string, me
   const text = message.trim();
   if (text.length < 1 || text.length > 1000) return fail("Write a reply of up to 1000 characters");
   return db.$transaction(async (tx) => {
-    const errand = await tx.errand.findFirst({ where: { id: errandId, kind: "PHARMACY", payeeUserId: actor.userId }, select: { status: true } });
+    const errand = await tx.errand.findFirst({
+      where: { id: errandId, kind: "PHARMACY", payeeUserId: actor.userId },
+      select: { status: true, customerId: true },
+    });
     if (!errand) return fail("No such order");
+    if (!(await hasAcceptedTerms(tx, actor.userId))) return fail("Accept the terms of use first: they are at the top of this page");
+    if (await isBlockedPair(tx, actor.userId, errand.customerId)) return fail(MESSAGES_CLOSED);
     // The customer cannot write on a finished order either: a reply there would go nowhere.
     if (["DELIVERED", "CANCELLED", "DECLINED"].includes(errand.status)) return fail("This order is finished, so its conversation is closed");
     await tx.errandMessage.create({ data: { errandId, author: "PHARMACY", authorUserId: actor.userId, bodyEnc: encryptField(text) } });

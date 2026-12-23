@@ -1,6 +1,7 @@
 import { CheckCircle2, Lock, Pill } from "lucide-react";
 import type { Prisma } from "@ride/db";
-import { readSealed } from "@ride/db/errand-ops";
+import { blockedWith } from "@ride/db/blocks";
+import { MESSAGES_CLOSED, readSealed } from "@ride/db/errand-ops";
 import {
   ERRAND_CLOSE_REASONS,
   PHARMACY_DECLINE_REASONS,
@@ -10,11 +11,15 @@ import {
   pharmacyTasks,
   type PharmacyTask,
 } from "@ride/db/errands";
+import { CATEGORIES_BY_ABOUT, type ReportCategoryName } from "@ride/db/reports";
+import { TERMS_DRAFT, TERMS_VERSION, hasAcceptedTerms } from "@ride/db/terms";
 import { prisma } from "@/lib/prisma";
 import { requireMerchant } from "@/lib/session";
 import { deskFacts, deskSelect } from "@/lib/pharmacy-desk";
+import { publicBase } from "@/lib/post-drafts";
 import { waited } from "@/lib/store-figures";
 import {
+  acceptTermsAction,
   checkScriptAction,
   confirmBalanceAction,
   confirmDepositAction,
@@ -23,6 +28,7 @@ import {
   recordCallAction,
   requireCallAction,
   replyAction,
+  reportCustomerAction,
   savePharmacyAccountAction,
   sealAction,
 } from "@/lib/errand-actions";
@@ -57,6 +63,15 @@ const TASK: Record<PharmacyTask, { badge: string; todo: string }> = {
   FIND_DEPOSIT: { badge: "Look for the deposit", todo: "Once the deposit is in your account, confirm it. Do not prepare the order before that." },
   SEAL: { badge: "Prepare and seal", todo: "Pack the medicine, put the slip inside, seal it, then call a rider." },
   FIND_REST: { badge: "Look for the rest", todo: "Once the rest is in your account, confirm it." },
+};
+
+/** What a pharmacist may report a customer for, in their words. */
+const REPORT_REASONS: Partial<Record<ReportCategoryName, string>> = {
+  THREAT_OR_VIOLENCE: "Threat or violence",
+  HARASSMENT: "Harassment",
+  OFFENSIVE_MESSAGE: "Offensive or unwanted message",
+  PAYMENT_DISPUTE: "Payment",
+  OTHER: "Something else",
 };
 
 const orderSelect = {
@@ -100,7 +115,9 @@ export default async function PharmacyPage() {
   }
 
   const mine = { kind: "PHARMACY" as const, payeeUserId: session.userId };
-  const [account, open, finished] = await Promise.all([
+  const [agreed, closed, account, open, finished] = await Promise.all([
+    hasAcceptedTerms(prisma, session.userId),
+    blockedWith(prisma, session.userId),
     prisma.payeeAccount.findUnique({ where: { userId: session.userId }, select: { last4: true } }),
     // Every open order: one still waiting must never fall off the end of a list.
     prisma.errand.findMany({ where: { ...mine, status: { notIn: [...FINISHED] } }, orderBy: { createdAt: "asc" }, select: orderSelect }),
@@ -110,7 +127,7 @@ export default async function PharmacyPage() {
   const now = new Date();
   const desk = [...open, ...finished].map((e) => {
     const last = e.messages.at(-1);
-    const tasks = pharmacyTasks(deskFacts(e, last?.author ?? null));
+    const tasks = pharmacyTasks(deskFacts(e, last?.author ?? null, closed));
     return { e, tasks, since: last?.author === "CUSTOMER" ? last.createdAt : e.createdAt };
   });
   const byWait = (a: { since: Date }, b: { since: Date }) => a.since.getTime() - b.since.getTime();
@@ -154,6 +171,23 @@ export default async function PharmacyPage() {
       {/* The portal has no push: this page fetches new orders and messages itself. */}
       <AutoRefresh intervalMs={15_000} />
 
+      {agreed ? null : (
+        <Card key="terms" surface="warm">
+          <h2 className="text-base font-semibold text-ink mb-1">Agree to the terms of use before you reply</h2>
+          <p className="text-sm text-muted mb-4">
+            They say how everyone on Kasi Move treats each other, customers and pharmacists alike. Read the{" "}
+            <a className="underline text-ink" href={`${publicBase()}/terms`} target="_blank" rel="noopener noreferrer">terms of use</a>
+            {TERMS_DRAFT ? " (still a draft)" : ""}. You can price and seal orders without them.
+          </p>
+          <ActionForm
+            action={acceptTermsAction}
+            hidden={{ version: TERMS_VERSION }}
+            submitLabel="Agree"
+            fields={[{ name: "agree", label: "Your agreement", placeholder: "I have read the terms of use and agree to them", type: "checkbox", required: true, wide: true }]}
+          />
+        </Card>
+      )}
+
       {account ? null : bank}
 
       {desk.length === 0 ? (
@@ -169,7 +203,9 @@ export default async function PharmacyPage() {
         <h2 key={group.key} className="font-display font-extrabold text-[19px] tracking-[-0.025em] text-ink pt-2 flex flex-wrap items-baseline gap-x-2">
           {group.title} <span className="font-sans font-normal text-[13px] tracking-normal text-muted tabular-nums">{group.orders.length} {group.orders.length === 1 ? "order" : "orders"}</span>
         </h2>,
-        ...group.orders.map(({ e, tasks, since }) => <OrderCard key={e.id} e={e} tasks={tasks} since={since} now={now} />),
+        ...group.orders.map(({ e, tasks, since }) => (
+          <OrderCard key={e.id} e={e} tasks={tasks} since={since} now={now} agreed={agreed} closed={closed.includes(e.customerId)} />
+        )),
       ])}
 
       {account ? bank : null}
@@ -177,7 +213,18 @@ export default async function PharmacyPage() {
   );
 }
 
-function OrderCard({ e, tasks, since, now }: { e: PharmacyOrder; tasks: PharmacyTask[]; since: Date; now: Date }) {
+interface OrderCardProps {
+  e: PharmacyOrder;
+  tasks: PharmacyTask[];
+  since: Date;
+  now: Date;
+  /** The pharmacist has accepted the terms, so they may write. */
+  agreed: boolean;
+  /** No more messages or calls with this customer. The order itself goes on. */
+  closed: boolean;
+}
+
+function OrderCard({ e, tasks, since, now, agreed, closed }: OrderCardProps) {
   const state = STATE[e.status] ?? STATE.REQUESTED;
   const hidden = { errandId: e.id };
   const done = isFinished(e.status);
@@ -224,8 +271,9 @@ function OrderCard({ e, tasks, since, now }: { e: PharmacyOrder; tasks: Pharmacy
           {steps.length > 0 && (
             <div className="border-t border-line pt-4 space-y-4">
               <p className="text-sm font-semibold text-ink">Next: {TASK[steps[0]].todo}</p>
-              {steps.includes("CALL") && <CallCustomer errandId={e.id} />}
-              {steps.includes("CALL") && (
+              {steps.includes("CALL") && closed && <p className="text-sm text-ink-2">Messages and calls are closed on this order. If you cannot price it without speaking to {name}, decline it.</p>}
+              {steps.includes("CALL") && !closed && <CallCustomer errandId={e.id} />}
+              {steps.includes("CALL") && !closed && (
                 <ActionForm action={recordCallAction} hidden={hidden} fields={[]} submitLabel="I have spoken to the customer" />
               )}
               {steps.includes("CHECK_SCRIPT") && (
@@ -261,10 +309,10 @@ function OrderCard({ e, tasks, since, now }: { e: PharmacyOrder; tasks: Pharmacy
           {(e.status === "REQUESTED" || e.status === "ACCEPTED") && (
             <details className="border-t border-line pt-2">
               <summary className="cursor-pointer text-sm text-ink-2 underline min-h-11 flex items-center">
-                {e.status === "REQUESTED" && !e.callRequiredAt ? "Speak to the customer first, or decline" : "Decline this order"}
+                {e.status === "REQUESTED" && !e.callRequiredAt && !closed ? "Speak to the customer first, or decline" : "Decline this order"}
               </summary>
               <div className="space-y-4 pt-2">
-                {e.status === "REQUESTED" && !e.callRequiredAt && (
+                {e.status === "REQUESTED" && !e.callRequiredAt && !closed && (
                   <ActionForm action={requireCallAction} hidden={hidden} fields={[]} submitLabel="I need to speak to the customer first" submitVariant="quiet" />
                 )}
                 <ActionForm
@@ -308,6 +356,10 @@ function OrderCard({ e, tasks, since, now }: { e: PharmacyOrder; tasks: Pharmacy
           )}
           {done ? (
             <p className="text-xs text-muted">This order is finished, so its conversation is closed.</p>
+          ) : closed ? (
+            <p className="text-sm text-ink-2">{MESSAGES_CLOSED}</p>
+          ) : !agreed ? (
+            <p className="text-sm text-ink-2">Agree to the terms of use, at the top of this page, to reply.</p>
           ) : (
             <ActionForm
               action={replyAction}
@@ -318,6 +370,31 @@ function OrderCard({ e, tasks, since, now }: { e: PharmacyOrder; tasks: Pharmacy
               fields={[{ name: "message", label: "Reply as the pharmacist", type: "textarea", required: true, wide: true, placeholder: "Only this customer reads it." }]}
             />
           )}
+          <details className="border-t border-line pt-2">
+            <summary className="cursor-pointer text-sm text-ink-2 underline min-h-11 flex items-center">Report {name} to our team</summary>
+            <div className="space-y-4 pt-2">
+              <p className="text-sm text-muted">
+                Our team reads it, not the customer. Do not write about their medicine.{done ? "" : " The order goes on, and you can still decline it."}
+              </p>
+              <ActionForm
+                action={reportCustomerAction}
+                hidden={hidden}
+                submitLabel="Send report"
+                submitVariant="quiet"
+                successMessage="Sent. Our team will read it."
+                fields={[
+                  {
+                    name: "category",
+                    label: "What happened",
+                    type: "select",
+                    required: true,
+                    options: CATEGORIES_BY_ABOUT.CUSTOMER.map((value) => ({ value, label: REPORT_REASONS[value] ?? value })),
+                  },
+                  { name: "note", label: "In your own words", type: "textarea", required: true, wide: true },
+                ]}
+              />
+            </div>
+          </details>
         </section>
       </div>
     </Card>

@@ -3,14 +3,14 @@
 The owner's runbook for turning the two apps into installable Android apps: **Kasi Move** (customers,
 `apps/customer-app`) and **Kasi Move Driver** (drivers and scooter riders, `apps/driver-app`).
 
-**State (19 December 2026): CONFIGURED, never built.** The names, package ids, artwork, version numbers
-and build profiles are in the repository. No Expo account, EAS project, keystore, Google Play account or
-build exists, and no app has been installed from a build. Until then the apps run in Expo Go only
+**State (23 December 2026): CONFIGURED, never built.** The names, package ids, artwork, version numbers
+and build profiles are in the repository, and the two Expo projects exist (step 2). No keystore, Google Play
+account or build exists, and no app has been installed from a build. Until then the apps run in Expo Go only
 (`docs/phone-testing.md`).
 
 Steps marked **[account]** need the owner to sign in or create an account; **[money]** costs money;
-**[decision]** is the owner's to make. Nothing here has been run by an agent: agents never create these
-accounts or start a cloud build.
+**[decision]** is the owner's to make. Agents never create these accounts or start a cloud build. The
+one step an agent has run is `eas init` (step 2), with the owner signed in and after their yes.
 
 ## What is in the repository
 
@@ -23,7 +23,7 @@ accounts or start a cloud build.
 | Icon, adaptive icon, themed icon, splash, favicon, notification icon | `apps/*/assets/images/`, from `marketing/brand/kasi-move/*.svg` by `node scripts/make-app-icons.mjs` | CONFIGURED, seen on a mock-up only (`docs/ui/kasi-move/launcher.png`) |
 | Google Play listing icon, 512 px | `marketing/brand/kasi-move/play/` | Drawn, not uploaded |
 | Build profiles | `apps/*/eas.json`: `development`, `preview` (APK), `production` (AAB) | CONFIGURED, never run |
-| Production address check | `apps/*/app.config.js` fails a production build whose `EXPO_PUBLIC_API_URL` is not https or is still a placeholder | WIRED, tested with `npx expo config` |
+| Production address check | `apps/*/app.config.js` fails a preview or production build whose `EXPO_PUBLIC_API_URL` is not https or is still a placeholder | WIRED, tested with `npx expo config` |
 
 ## Before the first upload: confirm the package ids [decision]
 
@@ -44,9 +44,12 @@ The convention is a domain the business controls. If Businesses BlackBox's domai
 
 These are not configuration; each is work or a decision of its own.
 
-1. **The apps do not point at the live API yet.** The API is online since 23 December 2026, but `eas.json` holds placeholders on the reserved `.invalid` domain, so a preview
-   build installs and opens but cannot sign in, and a production build refuses to start. The address
-   comes from Phase 5 (`docs/deploy.md`).
+1. **The store version has no live address yet.** The API is online since 23 December 2026, and the `preview`
+   profile points at it (CONFIGURED, no build made): the address is the variable `EXPO_PUBLIC_API_URL` in
+   each Expo project's "preview" environment, kept out of this public repository until launch. The
+   `production` profile still holds a placeholder on the reserved `.invalid` domain, so a production build
+   refuses to start: give it the final address, a domain of our own if there is to be one, before the first
+   upload **[decision]**.
 2. **Google's reviewers cannot sign in.** Codes go out by SMS (WIRED, ADR 0016) to South African
    numbers only, and a reviewer has none. Play's "App access" form needs a way in for them; none is built.
 3. **The privacy policy is a draft.** The page is built: `/privacy` on the API's address, and both apps
@@ -54,7 +57,16 @@ These are not configuration; each is work or a decision of its own.
    (responsible party, address, information officer, email; all printed publicly) **[decision]**.
 4. **Account deletion waits for the owner's yes on what is kept.** Built in both apps and at
    `/delete-account` (ADR 0019). The table of what stays, and for how long, is proposed **[decision]**.
-5. **Feature graphic.** Play's listing needs a 1024 × 500 banner; it is not drawn.
+5. **Screenshots.** The words and both banners are ready in `docs/store-listing.md` (approved by the owner,
+   23 December 2026); the screenshots wait for a preview build on a phone.
+6. **The terms of use are a draft, and nobody is named to read reports.** The rest of what Google asks of apps
+   where people write to each other ([user content policy](https://support.google.com/googleplay/android-developer/answer/9876937))
+   is built (23 December 2026, ADR 0021; not deployed, not seen on a phone): the terms are accepted straight
+   after sign-in and the server refuses a new job or message without them, and Report and Block are on every
+   ride, order, list and pharmacy order. Google does not say whether writing to a business counts: that it does
+   is our cautious reading. Left **[decision]**: the owner and an attorney approve the words of `/terms`
+   (then `TERMS_DRAFT` goes off with a new `TERMS_VERSION`, and everyone is asked again), and the owner names
+   who reads reports and how fast. Google says "timely" and gives no number.
 
 ## Steps
 
@@ -70,18 +82,21 @@ eas --version
 
 `eas.json` asks for version 16 or later.
 
-### 2. Create the Expo account and the two projects [account]
+### 2. Create the Expo account and the two projects [account] (done, 23 December 2026)
+
+The organisation is `kasimove`, and the owner's account owns it. The projects are `@kasimove/kasi-move` and
+`@kasimove/kasi-move-driver`; `owner` and the project id are in each `app.json`. An id is not a secret. How it
+was done, should it ever be needed again:
 
 Create a free account at expo.dev with Businesses BlackBox's email (an organisation on Expo lets you
 add people later). Then, for each app:
 
 ```powershell
-cd "apps\customer-app"; eas login; eas init
+cd "apps\customer-app"; eas login; eas init --account kasimove
 ```
 
-`eas init` creates the project on expo.dev and prints a project id. Because the apps use
-`app.config.js`, it may ask you to add the id by hand: put it in `app.json` as
-`"extra": { "eas": { "projectId": "<the id>" } }` and send that change through a pull request. Push
+`eas init` creates the project on expo.dev and writes its id into `app.json`. It also copies in a `router`
+block that Expo Router generates itself: take that out, and send the rest through a pull request. Push
 notifications (`hooks/useNotifications.ts`) read this id. Repeat in `apps\driver-app`.
 
 ### 3. A preview APK on the Redmi, without a cable [account]
@@ -101,9 +116,13 @@ eas build --profile preview --platform android
   unknown apps" when MIUI asks. MIUI may warn about an unknown app; that is expected for an app that
   is not from a store.
 
-What you will see: the Kasi Move icon on the home screen, the splash and the sign-in screen. Signing in
-fails until step 1 of "What still blocks" is done and `EXPO_PUBLIC_API_URL` under `preview` in
-`eas.json` is the deployed API's https address. A preview build is a release build, and Android
+**Set the Maps key first (step 4).** Without it the build leaves the key out of the app, and Google's map
+normally crashes an Android app that opens one without a key: the delivery place, booking, ride and order
+screens all do. It is set for both apps since 23 December 2026.
+
+What you will see: the Kasi Move icon on the home screen, the splash and the sign-in screen. The build
+talks to the live API, so signing in sends a real SMS (counted against the platform's daily limit), and every list is
+empty until stores and operators are added. A preview build is a release build, and Android
 release builds refuse plain `http://`, so the laptop's API (`http://192.168.…:3000`) does not work
 from it. To test against the laptop, keep using Expo Go (`docs/phone-testing.md`).
 
@@ -112,7 +131,12 @@ Metro, so the laptop's `EXPO_PUBLIC_API_URL` applies, not the one in `eas.json`)
 `expo-dev-client` package, which is not installed; `eas build --profile development` offers to add
 it. Expo Go covers the same ground today.
 
-### 4. Restrict the Maps key to the apps [account]
+### 4. Restrict the Maps key to the apps [account] (done for direct installs, 23 December 2026)
+
+The key is `maps-android` in the live Google Cloud project, limited to the Maps SDK for Android and to both
+package ids with their keystores' SHA-1. It is in both Expo projects (`preview` and `production`). **Left:**
+Play's own signing certificates after the first upload, and both entries again if a package id changes. How it
+was done:
 
 The map inside the apps needs `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY` at build time
 (`app.config.js`). In the Google Cloud console, restrict that key to the Maps SDK for Android and to
@@ -128,15 +152,32 @@ release, App integrity). Add the key to the project on expo.dev (Environment var
 
 ### 5. The Google Play developer account [account] [money]
 
-At play.google.com/console: a one-off registration fee of US$25, paid by card, and identity checks
-that can take days.
+At play.google.com/console: a one-off registration fee of US$25, paid by card (no prepaid cards), and
+identity checks that can take days. One account holds every app the business publishes. Google does not
+refund the fee if the identity information is invalid ([getting started](https://support.google.com/googleplay/android-developer/answer/6112435)).
+Google's pages were read on 22 and 23 December 2026: read them again before paying.
 
-- **Organisation or personal [decision].** An organisation account in Businesses BlackBox's name shows
-  the business as the developer and needs a D-U-N-S number (free from Dun & Bradstreet, but it takes
-  time). A personal account shows the owner's own name and address.
-- Google's rule at the time of writing: a new **personal** account must run a closed test with a set
-  number of testers for two weeks before it can publish to production. Check the current numbers in
-  the Play Console when you sign up.
+- **Organisation or personal [decision].** Take an organisation account. Google requires one for health
+  apps "such as medical apps" ([account types](https://support.google.com/googleplay/android-developer/answer/13634885)),
+  and its health declaration lists pharmacy services and prescription management under a medical category
+  ([categories](https://support.google.com/googleplay/android-developer/answer/14738291)). Google does not
+  say outright that an app delivering pharmacy orders (R10) needs one: that is our reading.
+- **What an organisation account needs:** a registered company; a D-U-N-S number (free from Dun &
+  Bradstreet, up to 30 days; pay no third party); a website; a phone and email for contact
+  ([required information](https://support.google.com/googleplay/android-developer/answer/13628312)). The checks
+  for South Africa ask for the CIPC extract or VAT certificate, and an authorised representative's photo
+  ID ([documents](https://support.google.com/googleplay/android-developer/answer/15633622)).
+- **Names and addresses must match exactly** across the D-U-N-S record, the Google payments profile and
+  the company's papers. Correct a difference before paying.
+- **What Google Play shows publicly:** for an organisation, its legal name, address, D-U-N-S number,
+  developer email and developer phone. For a person, the legal name, country and developer email, and
+  the full address if the account earns money through Play.
+- **If it has to be a personal account:** a closed test with at least 12 testers, opted in for 14 days in
+  a row, comes before production ([testing rule](https://support.google.com/googleplay/android-developer/answer/14151465)),
+  and pharmacy orders would probably have to stay out of the Play version. Apps can move to another
+  account later, which pays its own US$25 ([transfers](https://support.google.com/googleplay/android-developer/answer/6230247)).
+- **Which Google account:** one kept for the business, with 2-step verification and printed backup codes,
+  not anyone's personal one. It costs nothing and needs no Google Cloud billing.
 
 ### 6. Create the two apps in the Play Console [account]
 
@@ -161,11 +202,13 @@ Free. Free cannot later become paid; that suits non-negotiable 2 (the apps take 
 
 ### 8. The store listing [account]
 
-- Short description (80 characters) and full description: plain words, what the pamphlets say. No
-  claim the apps do not make good on (card payments, areas not served).
+- Name, short description and full description: copy them from `docs/store-listing.md`. No claim the
+  apps do not make good on (card payments, areas not served).
 - App icon: `marketing/brand/kasi-move/play/customer-icon-512.png` or `driver-icon-512.png`.
-- Feature graphic 1024 × 500: to be made (blocker 5).
-- At least two phone screenshots, taken on the Redmi from the preview build with made-up names, like
+- Feature graphic 1024 × 500: `marketing/brand/kasi-move/play/customer-feature-1024x500.png` or
+  `driver-feature-1024x500.png`, drawn by `node scripts/make-play-banners.mjs`.
+- At least two phone screenshots, better four (the list is in `docs/store-listing.md`), taken on the Redmi
+  from the preview build with made-up names, like
   the pamphlets (`marketing/pamphlets/README.md`).
 - Category: Maps & Navigation or Travel & Local for Kasi Move; the same for the driver app.
 - Contact email and the privacy policy URL (blocker 3).
@@ -178,12 +221,21 @@ Free. Free cannot later become paid; that suits non-negotiable 2 (the apps take 
 - **Ads:** no.
 - **Target audience:** 18 and over (people book rides and work as drivers). Not for children.
 - **Content rating:** the IARC questionnaire. Honest answers today: no violence, sexual content,
-  gambling or drugs; no chat between users (the support chat is with our team); **the apps share a
+  gambling or drugs; **people can write to each other about an order** (a customer and the pharmacist, an
+  Errand Agent's question about a substitute, a note to the rider), so do not answer that they cannot; the
+  support chat is with our team. Where it asks: people can report and block each other, and accept terms of
+  use first (ADR 0021); no filter reads messages; **the apps share a
   person's location with another user** (the driver sees the pickup, the passenger sees the driver);
-  no digital purchases. Expect the lowest age rating.
+  no digital purchases. Read each question as it is worded on the day. A wrong answer can get an app
+  removed ([content ratings](https://support.google.com/googleplay/android-developer/answer/9859655)).
 - **Location permissions:** both apps ask for location only while open (foreground). The driver app
   no longer asks Android for background location, which no code used and which Play reviews
   separately with a video. Add it back only with a feature that needs it and Play's declaration.
+- **Health apps declaration:** every developer fills it in, even for an app with no health features
+  ([declaration](https://support.google.com/googleplay/android-developer/answer/14738291)). For Kasi Move,
+  "Medication and Treatment Management" is the category that names pharmacy services. Google does not allow
+  apps that help sell prescription drugs without a prescription
+  ([health policy](https://support.google.com/googleplay/android-developer/answer/12261419)).
 - **Data safety:** the next section.
 
 ### 10. Data safety form [account]
@@ -202,17 +254,18 @@ changes. Data is encrypted in transit: the production build refuses an address t
 | Personal info, address | Collected, for deliveries | Not collected | The delivery address at checkout (`store/[id].tsx`) |
 | Personal info, other info | Not collected | Collected: document numbers (licence, permit) | `OperatorDocument.referenceEnc`, encrypted, last four shown (`operator.tsx`) |
 | Financial info, purchase history | Collected: store orders | Collected: fees owed and paid | `Order`; `LedgerEntry` (events, ADR 0003). No card or bank details: cash only |
-| Messages, other in-app messages | Collected: support tickets, trip reports | Same | `SupportTicket` and `TripReport.noteEnc`, encrypted; a ticket exists only when the person presses Send (ADR 0011, 0013) |
+| Messages, other in-app messages | Collected: support tickets, reports about people, a shopping list's questions and answers | Same | `SupportTicket`, `TripReport.noteEnc` and `contentEnc`, encrypted; `ErrandItem.question` and `answer` (ADR 0011, 0013, 0017, 0021) |
+| App activity, other actions | Collected: who a person blocked, and which terms they accepted | Same | `UserBlock`, `TermsAcceptance` (ADR 0021) |
 | App activity, app interactions | Collected: finished and cancelled trips and orders | Same | BigQuery, on since the API went online (`BIGQUERY_DATASET`, `cloudrun.tf`): salted ids, areas of about 1 km, 400 days (`packages/analytics`). Purpose: analytics |
 | App activity, in-app search history | Not stored | Not stored | Support chat questions are not stored (ADR 0013) |
 | Device or other IDs | Collected: the push token | Collected: the push token | `api/users/push-token`, for trip and order notifications |
 | Photos | Collected: a prescription photo, only if the order needs one | Collected: till slips | `expo-image-picker`, camera only (ADR 0017). Private store, no public address; a prescription is deleted once the order is sealed, declined or cancelled |
-| Health info | Collected: a pharmacy order's text and messages | Not collected | `Errand.requestEnc`, `ErrandMessage.bodyEnc`, encrypted, read by the customer and the pharmacy only (POPIA s26) |
+| Health info | Collected: a pharmacy order's text and messages | Not collected | `Errand.requestEnc`, `ErrandMessage.bodyEnc`, encrypted, read by the customer and the pharmacy only (POPIA s26). Our team sees one message of the pharmacist's only if the customer sends it with a report (ADR 0021) |
 | Financial info, payment info | Shown, not collected: the payee's account | Collected: an Errand Agent's bank account | `PayeeAccount`, encrypted (ADR 0017) |
 | Files, contacts, calendar, audio | Not collected | Not collected | No such permission |
 
 Purposes to tick: **App functionality** for all of the above, **Account management** for name and
-phone, **Fraud prevention, security and compliance** for trip reports and document numbers, and
+phone, **Fraud prevention, security and compliance** for reports, blocks and document numbers, and
 **Personalisation** for order history only because of the suggestions and reminders that a customer
 turns on with marketing consent (off by default, `User.marketingConsentAt`). Nothing is used for
 advertising, and nothing goes to Meta from the apps (non-negotiable 6).
@@ -223,7 +276,7 @@ advertising, and nothing goes to Meta from the apps (non-negotiable 6).
 ### 11. Release
 
 Internal testing first (up to 100 testers by email, no review wait), then closed testing (and the
-two-week rule for a personal account), then production, each after Google's review. Kasi Move Driver
+12 testers for 14 days, for a personal account), then production, each after Google's review. Kasi Move Driver
 can stay on closed testing for the operators the owner signs up.
 
 ## iOS

@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { ACTIVE_RIDE_STATUSES } from "@ride/db/lifecycle";
+import { blockedWith } from "@ride/db/blocks";
 import { prisma } from "@/lib/prisma";
+import { requireMayStart } from "@/lib/start-job";
 import { requireViewer } from "@/lib/actor";
 import { parseBody, rideCreateSchema } from "@/lib/validate";
 import { ok, created } from "@/lib/response";
@@ -82,6 +84,8 @@ async function resolveEndpoint(
 export const POST = withErrorHandler(async (req: NextRequest) => {
   const viewer = await requireViewer(req);
   const body = await parseBody(req, rideCreateSchema);
+  // Before any billed call: accepted terms, and no hold by our team (ADR 0021).
+  await requireMayStart(viewer.userId);
 
   // How many people (R1), checked against the seats of the vehicle type asked
   // for, before any billed call. The driver's own vehicle is checked again when
@@ -188,8 +192,8 @@ async function notifyAvailableDrivers(
         isOnline: true,
         isApproved: true,
         vehicle: { isApproved: true },
-        // A driver who booked the ride is not alerted to their own request.
-        userId: { not: customerId },
+        // Not a driver who booked it themselves, nor one with a block between them and the customer.
+        userId: { notIn: [customerId, ...(await blockedWith(prisma, customerId))] },
         user: { pushToken: { not: null }, isActive: true },
       },
       select: { user: { select: { pushToken: true } } },

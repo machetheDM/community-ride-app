@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
+import { PersonActions } from "@/components/PersonActions";
 import { SHOPPER_SERVICE } from "@/constants/brand";
 import { color, rands, space, type } from "@/constants/theme";
 import { Alert, Badge, Banner, Button, Card, ErrorState, KeyValue, ScreenHeader, SectionHeader, SkeletonList, TextField } from "@/components/ui";
@@ -164,8 +165,11 @@ export default function ShopList() {
                       />
                       <Button title="Found" size="md" icon="checkmark" loading={busy === item.id} onPress={() => found(item)} />
                       <Button title="Not found" size="md" variant="outline" onPress={() => step(item.id, itemPath(item), { method: "PATCH", body: { action: "NOT_FOUND" } })} />
-                      <TextField label="Ask about a substitute" value={questions[item.id] ?? ""} onChangeText={(t) => setQuestions((q) => ({ ...q, [item.id]: t }))} maxLength={300} />
-                      <Button title="Ask the customer" size="md" variant="ghost" onPress={() => ask(item)} />
+                      {errand.contactClosed ? (
+                        <Text style={[type.caption, styles.muted]}>You cannot send this customer a question. Mark the item found or not found.</Text>
+                      ) : null}
+                      {errand.contactClosed ? null : <TextField label="Ask about a substitute" value={questions[item.id] ?? ""} onChangeText={(t) => setQuestions((q) => ({ ...q, [item.id]: t }))} maxLength={300} />}
+                      {errand.contactClosed ? null : <Button title="Ask the customer" size="md" variant="ghost" onPress={() => ask(item)} />}
                     </>
                   ) : null}
                 </Card>
@@ -189,6 +193,9 @@ export default function ShopList() {
         ) : null}
         {(errand.status === "PACKED" || errand.status === "DELIVERED") && !errand.balanceConfirmedAt ? (
           <Button title="The rest is in my account" variant="secondary" loading={busy === "balance"} onPress={() => step("balance", `/api/errands/${id}/balance`, { method: "POST" })} />
+        ) : null}
+        {errand.acceptedAt ? (
+          <PersonActions job="errand" id={errand.id} person="CUSTOMER" about="CUSTOMER" name={errand.customer?.name ?? "the customer"} onBlocked={load} />
         ) : null}
       </ScrollView>
     </SafeAreaView>

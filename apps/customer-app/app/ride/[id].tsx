@@ -8,7 +8,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
-import { color, radius, shadow, size, space, type, rands } from "@/constants/theme";
+import { color, radius, shadow, space, type, rands } from "@/constants/theme";
+import { PersonActions } from "@/components/PersonActions";
 import { Badge, Button, Card, EmptyState, FrostPanel, IconButton, KeyValue, MapCanvas, PulseDot, Rise, RollNumber, RouteCard, RouteFill, RouteRunner, Skeleton, SlideUp, Alert } from "@/components/ui";
 
 const STAGES = ["REQUESTED", "ACCEPTED", "DRIVER_ARRIVED", "IN_PROGRESS", "COMPLETED"];
@@ -266,20 +267,6 @@ export default function RideDetailScreen() {
                 <Text style={styles.plateText}>{ride.driver.vehicle.licensePlate}</Text>
               </View>
             ) : null}
-            <Button
-              title="Report the driver"
-              icon="flag-outline"
-              variant="ghost"
-              size="md"
-              fullWidth={false}
-              style={styles.report}
-              onPress={() =>
-                router.push({
-                  pathname: "/report",
-                  params: { kind: "ride", id: ride.id, side: "PASSENGER", about: ride.driver?.user.name.split(" ")[0] ?? "" },
-                } as never)
-              }
-            />
           </FrostPanel>
           </Rise>
         ) : null}
@@ -331,6 +318,10 @@ export default function RideDetailScreen() {
         </FrostPanel>
         </Rise>
 
+        {ride.driver ? (
+          <PersonActions job="ride" id={ride.id} about="DRIVER" name={ride.driver.user.name.split(" ")[0]} onBlocked={fetchRide} />
+        ) : null}
+
         {canCancel && <Button title="Cancel ride" variant="danger" onPress={cancelRide} loading={cancelling} />}
         {!live && <Button title="Back to home" onPress={() => router.replace("/(tabs)")} />}
       </ScrollView>
@@ -366,7 +357,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm, borderWidth: 1.5, borderColor: color.ink,
   },
   plateText: { fontSize: 16, fontWeight: "800", letterSpacing: 1.5, color: color.ink },
-  report: { marginTop: space.sm, marginLeft: -space.md, minHeight: size.touch },
   fareTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   fareMeta: { flexDirection: "row", gap: space.sm, marginTop: space.sm, marginBottom: space.xs },
 });

@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useMapsClient } from "@/hooks/useMapsClient";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
+import { PersonActions } from "@/components/PersonActions";
 import { maskPhone } from "@/lib/phone";
 import { color, radius, shadow, space, type, rands } from "@/constants/theme";
 import { Alert, Badge, BottomBar, Button, Card, EmptyState, FrostPanel, IconButton, KeyValue, MapCanvas, PulseDot, Rise, RouteCard, Skeleton, SlideUp } from "@/components/ui";
@@ -249,20 +250,6 @@ export default function DriverRideScreen() {
               <IconButton icon="call" label={`Call ${ride.customer.name}`} variant="filled" onPress={() => Linking.openURL(`tel:${ride.customer.phone}`)} />
             ) : null}
           </View>
-          <Button
-            title="Report the customer"
-            icon="flag-outline"
-            variant="ghost"
-            size="md"
-            fullWidth={false}
-            style={styles.report}
-            onPress={() =>
-              router.push({
-                pathname: "/report",
-                params: { kind: "ride", id: ride.id, side: "OPERATOR", about: ride.customer.name.split(" ")[0] },
-              } as never)
-            }
-          />
         </FrostPanel>
         </Rise>
 
@@ -292,6 +279,8 @@ export default function DriverRideScreen() {
         </FrostPanel>
         </Rise>
 
+        <PersonActions job="ride" id={ride.id} about="CUSTOMER" name={ride.customer.name.split(" ")[0]} onBlocked={fetchRide} />
+
         {isDone ? <Button title="Back to the dashboard" onPress={() => router.replace("/(tabs)")} /> : null}
       </ScrollView>
 
@@ -319,6 +308,5 @@ const styles = StyleSheet.create({
     alignItems: "center", justifyContent: "center",
   },
   custAvatarText: { fontSize: 18, fontWeight: "800", color: color.ink },
-  report: { marginTop: space.sm, marginLeft: -space.md },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.sm },
 });

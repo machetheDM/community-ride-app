@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import type { RideStatus, OrderStatus, DeliveryStatus } from "@ride/db/lifecycle";
 import { encryptField } from "@ride/db/crypto";
 import { createPrismaClient } from "@ride/db";
+import { TERMS_VERSION } from "@ride/db/terms";
 import { signAuthToken, type UserRoleName } from "@/lib/auth";
 import { throwawayDatabaseUrl } from "./guard";
 
@@ -38,9 +39,18 @@ export function fakePhone(): string {
   return `+2700${String(randomInt(0, 10_000_000)).padStart(7, "0")}`;
 }
 
-export async function createUser(role: UserRoleName = "CUSTOMER", name = `Test ${role.toLowerCase()} ${tag()}`): Promise<TestUser> {
+/** Someone who has signed in and, unless `terms` is false, accepted the terms of use (ADR 0021). */
+export async function createUser(
+  role: UserRoleName = "CUSTOMER",
+  name = `Test ${role.toLowerCase()} ${tag()}`,
+  { terms = true }: { terms?: boolean } = {}
+): Promise<TestUser> {
   const phone = fakePhone();
-  const user = await prisma.user.create({ data: { phone, name, role, isVerified: true } });
+  const user = await prisma.user.create({ data: {
+      phone, name, role, isVerified: true,
+      ...(terms ? { termsAccepted: { create: { version: TERMS_VERSION, app: "customer" } } } : {}),
+    },
+  });
   return { userId: user.id, phone, role, name };
 }
 

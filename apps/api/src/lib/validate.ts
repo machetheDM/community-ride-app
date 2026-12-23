@@ -339,6 +339,31 @@ export const reportSchema = z.object({
     .max(REPORT_NOTE_MAX, `At most ${REPORT_NOTE_MAX} characters; the team reviewing it will ask for more`),
 });
 
+/** The other person on a job, as the caller knows them. Never a user id: the server looks them up (MS-2). */
+const personSchema = z.enum(["RIDER", "STORE", "PAYEE", "CUSTOMER"]);
+
+/**
+ * A report from an order, a list or a pharmacy order (ADR 0021). `messageId` points at one of the
+ * pharmacist's messages; its words go to our team only with `shareMessage` (MS-1).
+ */
+export const jobReportSchema = reportSchema.extend({
+  about: personSchema,
+  messageId: z.string().min(1).max(64).optional(),
+  shareMessage: z.boolean().default(false),
+});
+
+export const blockSchema = z.object({
+  job: z.enum(["RIDE", "ORDER", "ERRAND"]),
+  id: z.string().min(1).max(64),
+  /** Not needed for a ride, which has one other person. */
+  about: personSchema.optional(),
+});
+
+export const termsAcceptSchema = z.object({
+  version: z.string().min(1).max(40),
+  app: z.enum(["customer", "driver"]),
+});
+
 // ─── Support chat (ADR 0013) ──────────────────────────────────
 
 /** A question for the chat. Longer than the chat reads is refused, not cut, so nothing is silently dropped. */

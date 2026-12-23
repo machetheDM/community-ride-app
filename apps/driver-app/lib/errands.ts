@@ -36,6 +36,12 @@ export interface Errand {
   balanceConfirmedAt: string | null;
   payee?: { name: string; bank: string; accountHolder: string; accountNumber: string; branchCode: string; reference: string } | null;
   delivery?: { status: string; rider: { name: string } | null; handoverCode: string | null } | null;
+  /** When an Errand Agent took the list; the pharmacy approved the order. */
+  acceptedAt: string | null;
+  /** One of the two has blocked the other: no more questions or messages. The job goes on. */
+  contactClosed: boolean;
+  /** The customer's first name. */
+  customer?: { name: string };
   createdAt: string;
 }
 

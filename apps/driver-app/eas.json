@@ -15,9 +15,7 @@
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": {
-        "EXPO_PUBLIC_API_URL": "https://api-preview.kasimove.invalid"
-      }
+      "environment": "preview"
     },
     "production": {
       "distribution": "store",
