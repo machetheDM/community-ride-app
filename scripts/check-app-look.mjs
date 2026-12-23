@@ -10,17 +10,25 @@
  * 2. No screen writes its own colour: a hex or rgb() literal anywhere in an app outside
  *    constants/theme.ts fails, so every colour is a named token whose contrast was measured.
  * 3. No gradient anywhere in the apps or the portal (a gradient class, CSS gradient or
- *    LinearGradient), outside comments. One exception, the owner's decision of 22 December 2026:
- *    the soft light on the customer app's deep green ground, drawn once in
- *    components/brand/DeepGround.tsx from `deepLight` to `deep`. `deepLight` is used nowhere else.
- * 4. The portal's dark feature panel (owner's decision, 19 December 2026): a portal file renders
- *    `<FeaturePanel` at most once, so a page has at most one dark panel.
+ *    LinearGradient), outside comments. One exception, the owner's decisions of 22 December 2026
+ *    (customer app) and 23 December 2026 (portal): the soft light on the deep green ground, drawn
+ *    once in each one's components/brand/DeepGround.tsx from `deepLight` to `deep`. `deepLight` is
+ *    used nowhere else. In the portal the owner then asked for blended cards and panes (23 December
+ *    2026): its approved blends are named tokens in globals.css, listed in BLENDS below with the
+ *    text that sits on each, which must hold 4.5:1 (3:1 for an icon) at every stop. The shop
+ *    awning's shading is the one drawn in SVG. Any other gradient, or an unlisted name, fails.
+ * 4. The portal's one dark field is that green ground at the top of a page (the owner's choice A,
+ *    23 December 2026; it replaced the black feature panel of 19 December): only the page header and
+ *    the sign-in page draw it, and a page has one header at a time.
  * 5. The portal's product name and area (src/lib/brand.ts) are the apps'.
  * 6. Yellow (`spark`) stays a small mark (the owner's decision, 22 December 2026): only the logo's
- *    light and the basket's count use it, so it can never become a field, a button or a word.
+ *    light and the basket's count use it, and in the portal the count of what waits in the menu, so
+ *    it can never become a field, a button or a word.
  * 7. Each generated picture in the customer app sits in its named slot (constants/pictures.ts) and
  *    under its weight (docs/ui/kasi-move/new-look/image-prompts.md): a misspelled name would never
  *    show, and a heavy file costs customers data.
+ * 8. The portal's logo outlines, heading font and 3D renders are the customer app's own files, but for three
+ *    larger renders of its tiles; no other picture may sit beside them.
  *
  *   node scripts/check-app-look.mjs
  */
@@ -78,8 +86,35 @@ for (const app of apps) {
 const GRADIENT = /gradient/i;
 /** The one gradient the look allows, and the only place its lighter green may be used. */
 const GROUND = "apps/customer-app/components/brand/DeepGround.tsx";
+/** The same ground in the portal, and the two files that may lay it down. */
+const PORTAL_GROUND = "apps/merchant-portal/src/components/brand/DeepGround.tsx";
+const PORTAL_GROUND_USERS = ["apps/merchant-portal/src/components/ui/PageHeader.tsx", "apps/merchant-portal/src/app/login/page.tsx"];
+const PORTAL_TOKENS = "apps/merchant-portal/src/app/globals.css";
+/** The portal's approved blends, and on each the colours of what sits on it with the contrast each needs. */
+const BLENDS = {
+  sheet: { ink: 4.5, muted: 4.5 },
+  plain: { ink: 4.5, "ink-2": 4.5, muted: 4.5, brand: 4.5, warn: 4.5, danger: 4.5 },
+  lead: { ink: 4.5, "ink-2": 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5, brand: 4.5 },
+  mint: { ink: 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5 },
+  teal: { ink: 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5 },
+  sand: { ink: 4.5, "ink-2": 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5 },
+  warm: { ink: 4.5, "ink-2": 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5 },
+  open: { ink: 4.5, "ink-2": 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5, brand: 4.5 },
+  closed: { ink: 4.5, "ink-2": 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5 },
+  green: { "on-ink": 4.5 },
+  live: { ink: 4.5 },
+  amber: { ink: 3 },
+  main: { "on-ink": 4.5 },
+  soft: { "brand-strong": 4.5 },
+  // Bars: their length is read against the figure printed beside or over them.
+  today: {},
+  earlier: {},
+  progress: {},
+};
+const AWNING = "apps/merchant-portal/src/components/brand/Awning.tsx";
 /** The two small marks that may be yellow: the light in the logo's home and the basket's count. */
 const SPARK = ["apps/customer-app/components/brand/KMark.tsx", "apps/customer-app/components/brand/CountBadge.tsx"];
+const PORTAL_SPARK = ["apps/merchant-portal/src/components/brand/KMark.tsx", "apps/merchant-portal/src/components/ui/CountBadge.tsx"];
 const portal = "apps/merchant-portal/src";
 const scanned = [
   ...apps.flatMap((app) => ["app", "components", "lib", "hooks", "context", "constants"].map((d) => join(root, app, d))),
@@ -91,7 +126,9 @@ for (const file of scanned.flatMap((dir) => files(dir))) {
   const lines = read(file).split("\n");
   lines.forEach((line, i) => {
     if (/^\s*(\*|\/\/|\/\*)/.test(line)) return;
-    if (GRADIENT.test(line) && rel !== GROUND) problems.push(`${rel}:${i + 1}: a gradient; the look has one, in ${GROUND}`);
+    if (GRADIENT.test(line) && ![GROUND, PORTAL_GROUND, AWNING].includes(rel) && !(rel === PORTAL_TOKENS && BLENDS[line.match(/^  --blend-([a-z]+): /)?.[1]])) {
+      problems.push(`${rel}:${i + 1}: a gradient; ${rel.startsWith(portal) ? `the portal's are the approved blends, tokens in ${PORTAL_TOKENS}` : `the look has one, in ${GROUND}`}`);
+    }
     if (rel.endsWith("constants/theme.ts")) return;
     if (/\bdeepLight\b/.test(line) && rel !== GROUND) problems.push(`${rel}:${i + 1}: deepLight is the soft light on the green ground and nothing else`);
     if (/\bcolor\.spark\b/.test(line) && !SPARK.includes(rel)) problems.push(`${rel}:${i + 1}: yellow is a small mark in the logo and the basket count, never a field, a button or a word`);
@@ -104,10 +141,74 @@ for (const file of scanned.flatMap((dir) => files(dir))) {
     }
   }
   if (SPARK.includes(rel) && /(?<!backgroundC|[a-z]C)\bcolor:\s*color\.spark\b/.test(lines.join("\n"))) problems.push(`${rel}: a word in yellow; put ink on it instead`);
-  if (rel.startsWith(portal)) {
-    const panels = (lines.join("\n").match(/<FeaturePanel\b/g) ?? []).length;
-    if (panels > 1) problems.push(`${rel}: ${panels} FeaturePanels; a portal page has at most one dark panel`);
+  if (rel.startsWith(`${portal}/`)) {
+    lines.forEach((line, i) => {
+      if (rel === PORTAL_TOKENS || /^\s*(\*|\/\/|\/\*)/.test(line)) return;
+      if (/\bdeep-light\b/.test(line) && rel !== PORTAL_GROUND) problems.push(`${rel}:${i + 1}: deep-light is the soft light on the green ground and nothing else`);
+      if (/-spark\b/.test(line) && !PORTAL_SPARK.includes(rel)) problems.push(`${rel}:${i + 1}: yellow is a small mark in the logo and the menu's counts, never a field, a button or a word`);
+      if (/\btext-spark\b/.test(line)) problems.push(`${rel}:${i + 1}: a word in yellow; put ink on it instead`);
+      if (/<(DeepGround|FeaturePanel)\b/.test(line) && !PORTAL_GROUND_USERS.includes(rel)) problems.push(`${rel}:${i + 1}: a second dark field; the green top (PageHeader) is the only one a page has`);
+    });
+    const headers = (lines.join("\n").match(/<DeepGround\b/g) ?? []).length;
+    if (headers > 1) problems.push(`${rel}: ${headers} green grounds; a page has one`);
   }
+  if (rel === AWNING) {
+    const text = lines.join("\n");
+    if ((text.match(/<linearGradient\b/g) ?? []).length !== 1 || /radialGradient|-gradient\(/.test(text)) problems.push(`${rel}: one shading for the stripes and no other gradient`);
+  }
+  if (rel === PORTAL_GROUND) {
+    const text = lines.join("\n");
+    const stops = [...text.matchAll(/stop-color:var\(--color-([a-z-]+)\)/g)].map((m) => m[1]);
+    if ((text.match(/<radialGradient\b/g) ?? []).length !== 1 || /linearGradient|linear-gradient/.test(text) || stops.join() !== "deep-light,deep") {
+      problems.push(`${rel}: one soft light, from deep-light to deep, and no other gradient`);
+    }
+  }
+}
+
+const css = read(join(root, PORTAL_TOKENS));
+const luminance = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+};
+for (const [name, texts] of Object.entries(BLENDS)) {
+  const stops = css.match(new RegExp(`^  --blend-${name}: (.+);$`, "m"))?.[1].match(/#[0-9a-f]{6}\b/g) ?? [];
+  if (stops.length < 2) problems.push(`${PORTAL_TOKENS}: --blend-${name} is missing, or its stops are not six-digit hex colours`);
+  for (const [text, floor] of Object.entries(texts)) {
+    const colour = css.match(new RegExp(`--color-${text}: (#[0-9a-f]{6});`))?.[1];
+    for (const stop of stops) {
+      const ratio = colour ? contrast(colour, stop) : 0;
+      if (ratio < floor) problems.push(`${PORTAL_TOKENS}: ${text} on --blend-${name} is ${ratio.toFixed(2)}:1 at ${stop}, under ${floor}:1`);
+    }
+  }
+}
+
+/** What the portal copied from the customer app: Next.js cannot import a file from outside its own app. */
+const COPIES = [
+  ["apps/customer-app/components/brand/k-route.ts", "apps/merchant-portal/src/components/brand/k-route.ts"],
+  ["apps/customer-app/assets/fonts/Geist-ExtraBold.ttf", "apps/merchant-portal/src/fonts/Geist-ExtraBold.ttf"],
+  ["apps/customer-app/assets/images/look/13-vehicle-scooter.png", "apps/merchant-portal/src/images/scooter.png"],
+  ["apps/customer-app/assets/images/look/15-object-basket.png", "apps/merchant-portal/src/images/basket.png"],
+  ["apps/customer-app/assets/images/look/16-object-pharmacy-bag.png", "apps/merchant-portal/src/images/pharmacy-bag.png"],
+  ["apps/customer-app/assets/images/look/17-object-parcel.png", "apps/merchant-portal/src/images/parcel.png"],
+];
+for (const [from, to] of COPIES) {
+  const same = existsSync(join(root, to)) && (from.endsWith(".ts") ? read(join(root, from)) === read(join(root, to)) : readFileSync(join(root, from)).equals(readFileSync(join(root, to))));
+  if (!same) problems.push(`${to}: not the same as ${from}; copy it again`);
+}
+
+/** The portal's own larger renders of three of the app's tiles (marketing/brand/kasi-move/3d/render.sh), and nothing else. */
+const PORTAL_IMAGES = `${portal}/images`;
+const PORTAL_RENDERS = ["kota.png", "fashion.png", "hardware.png"];
+const allowed = [...PORTAL_RENDERS, ...COPIES.map(([, to]) => to).filter((to) => to.startsWith(PORTAL_IMAGES)).map((to) => to.slice(PORTAL_IMAGES.length + 1))];
+const present = files(join(root, PORTAL_IMAGES)).map((f) => relative(join(root, PORTAL_IMAGES), f).replace(/\\/g, "/"));
+for (const name of present.filter((n) => !allowed.includes(n))) problems.push(`${PORTAL_IMAGES}/${name}: not one of the portal's pictures, which are our own renders`);
+for (const name of PORTAL_RENDERS) {
+  if (!present.includes(name)) problems.push(`${PORTAL_IMAGES}/${name}: missing; render it again`);
+  else if (statSync(join(root, PORTAL_IMAGES, name)).size > 36 * 1024) problems.push(`${PORTAL_IMAGES}/${name}: over its 36 KB limit`);
 }
 
 const LOOK = "apps/customer-app/assets/images/look";
@@ -129,4 +230,4 @@ if (problems.length) {
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log(`Theme and components/ui are identical in ${apps.join(" and ")}, no screen writes its own colour, the green ground's soft light is the only gradient, yellow stays a small mark, no portal page has more than one dark panel, and every picture is in its slot and under its weight.`);
+console.log(`Theme and components/ui are identical in ${apps.join(" and ")}, no screen writes its own colour, the green ground's soft light is the apps' only gradient, the portal's others are its approved blends with readable text at every stop, yellow stays a small mark, the green top is the portal's only dark field, its logo, font and pictures are the customer app's or our own renders, and every picture is in its slot and under its weight.`);

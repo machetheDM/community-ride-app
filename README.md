@@ -506,7 +506,8 @@ against a real one.
 | Role | Phone | Signs in to |
 |---|---|---|
 | Admin | +27 81 000 0000 | Merchant portal (platform pages) |
-| Merchant | +27 81 000 0001 | Merchant portal (own stores) |
+| Merchant | +27 81 000 0001 | Merchant portal (own stores: one owner, three shops) |
+| Pharmacist | +27 81 000 0002 | Merchant portal (the pharmacy only) |
 | Driver | +27 82 000 0002 | Driver app |
 | Scooter rider | +27 82 000 0003 | Driver app |
 | Customer | +27 83 000 0004 | Customer app |

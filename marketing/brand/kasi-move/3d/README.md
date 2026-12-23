@@ -12,4 +12,7 @@ the sizes and weight limits are in `docs/ui/kasi-move/new-look/image-prompts.md`
 | `pack.cjs` | Trims each render, fits it into its slot and keeps it under its weight (needs the repository's `npm ci`) |
 | `render.sh` | All of it, in Git Bash: `BLENDER="/c/path/to/blender.exe" ./render.sh` |
 
+The portal has larger renders of the kota, the fashion bag and the paint tin (`apps/merchant-portal/src/images`),
+because the app's tiles are too small for its page tops; its other pictures are copies of the app's.
+
 Run `node scripts/check-app-look.mjs` afterwards. It refuses a wrong name or a file over its weight.

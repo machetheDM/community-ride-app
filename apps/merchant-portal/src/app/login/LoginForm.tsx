@@ -6,7 +6,7 @@ import { LogIn, MessageSquare } from "lucide-react";
 import { signIn, type SignInState } from "@/lib/actions";
 
 const inputClass =
-  "w-full bg-surface border border-line focus:border-ink rounded-lg px-3 py-3 text-sm text-ink placeholder-subtle outline-none transition-colors";
+  "w-full bg-canvas border border-line-strong focus:border-ink rounded-xl px-4 h-12 text-base text-ink placeholder-muted outline-none transition-colors";
 
 function SubmitButton({
   intent,
@@ -26,7 +26,7 @@ function SubmitButton({
       name="intent"
       value={intent}
       disabled={pending}
-      className="w-full flex items-center justify-center gap-2 bg-ink hover:bg-ink-2 disabled:opacity-60 text-on-ink font-semibold text-sm rounded-lg py-3 transition-colors"
+      className="w-full flex items-center justify-center gap-2 btn-main disabled:opacity-60 font-semibold text-sm rounded-pill h-12 press"
     >
       <Icon size={16} />
       {pending ? busy : idle}
@@ -37,14 +37,14 @@ function SubmitButton({
 function Message({ state }: { state: SignInState }) {
   if (state.error) {
     return (
-      <p role="alert" className="text-danger text-xs bg-danger-soft border border-danger/25 rounded-lg px-3 py-2">
+      <p role="alert" className="text-danger text-sm bg-danger-soft rounded-xl px-3.5 py-2.5">
         {state.error}
       </p>
     );
   }
   if (state.notice) {
     return (
-      <p className="text-ink-2 text-xs bg-sunken border border-line rounded-lg px-3 py-2">
+      <p className="text-ink-2 text-sm bg-brand-soft rounded-xl px-3.5 py-2.5">
         {state.notice}
       </p>
     );
@@ -65,7 +65,7 @@ export function LoginForm() {
       <form action={formAction} className="space-y-4">
         <input type="hidden" name="phone" value={state.phone} />
         <div>
-          <label htmlFor="code" className="block text-xs font-medium text-muted mb-1.5">
+          <label htmlFor="code" className="block text-sm font-medium text-ink-2 mb-2">
             Code sent to the number ending {state.phone.slice(-4)}
           </label>
           <input
@@ -86,11 +86,11 @@ export function LoginForm() {
 
         <SubmitButton intent="verify" idle="Sign in" busy="Checking…" icon={LogIn} />
 
-        <div className="flex items-center justify-between text-xs">
-          <button type="submit" name="intent" value="send" formNoValidate className="text-brand hover:text-brand">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm">
+          <button type="submit" name="intent" value="send" formNoValidate className="min-h-11 font-semibold text-brand hover:text-brand-strong">
             Send a new code
           </button>
-          <button type="submit" name="intent" value="restart" formNoValidate className="text-muted hover:text-ink">
+          <button type="submit" name="intent" value="restart" formNoValidate className="min-h-11 text-muted hover:text-ink">
             Use a different number
           </button>
         </div>
@@ -101,7 +101,7 @@ export function LoginForm() {
   return (
     <form action={formAction} className="space-y-4">
       <div>
-        <label htmlFor="phone" className="block text-xs font-medium text-muted mb-1.5">
+        <label htmlFor="phone" className="block text-sm font-medium text-ink-2 mb-2">
           Mobile number
         </label>
         <input

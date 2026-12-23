@@ -20,10 +20,10 @@ export function DataTable<T>({ columns, rows, keyExtractor, empty, className = "
   }
 
   return (
-    <div className={`overflow-x-auto rounded-panel border border-line bg-canvas ${className}`}>
+    <div className={`overflow-x-auto rounded-panel surface s-plain ${className}`}>
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-line bg-sunken">
+          <tr className="border-b border-line bg-ink/[0.03]">
             {columns.map((col) => (
               <th
                 key={col.key}
@@ -42,7 +42,7 @@ export function DataTable<T>({ columns, rows, keyExtractor, empty, className = "
           {rows.map((row) => (
             <tr
               key={keyExtractor(row)}
-              className="hover:bg-sunken transition-colors"
+              className="hover:bg-ink/[0.03] transition-colors"
             >
               {columns.map((col) => (
                 <td

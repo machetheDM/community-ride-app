@@ -75,7 +75,8 @@ address, and sign-in is limited to ten requests a minute per address.
 | Car driver | `82 000 0002` (Sipho Driver) | Driver app | White Toyota Corolla, DEMO 001; documents verified |
 | Minibus operator (event trips) | `82 000 0005` (Bongani Minibus) | Driver app | 15-seat Toyota Quantum, DEMO 003; documents verified |
 | Scooter rider (deliveries) | `82 000 0003` (Thandi Rider) | Driver app | Red Honda Wave, DEMO 002 |
-| Merchant (all four demo stores) | `081 000 0001` (Demo Merchant) | Portal, http://localhost:3001 on the laptop | The portal's sign-in code prints in the portal window |
+| Shop owner (Mama's Kitchen, TownSquare Grocery, Kasi Fashion Hub) | `081 000 0001` (Demo Merchant) | Portal, http://localhost:3001 on the laptop | The portal's sign-in code prints in the portal window |
+| Pharmacist (Pharm24 only) | `081 000 0002` (Demo Pharmacist) | Portal | Sees pharmacy orders, and no other shop's |
 | Admin | `081 000 0000` (Admin User) | Portal | Documents, reports, events |
 
 The portal takes the whole number, with its leading 0. One phone per role is easiest. With fewer phones, sign out (Profile) and sign in with another number.
