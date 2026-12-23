@@ -519,6 +519,11 @@ real personal data.
   (`STANDIN_NAME_RADIUS_KM`); farther away, "Use my current location" answers an unnamed point,
   which is what an unlabelled street looks like.
 
+- The first installed build crashed as it opened (23 December 2026), though Expo Go and the bundle were fine.
+  Expo SDK 58 shrinks release builds with R8, which removed the constructor of a database that WorkManager
+  (from `react-native-maps`) makes by reflection at startup. `extraProguardRules` in both `app.json` files
+  (`expo-build-properties`) keep it: do not remove them while a package brings in `androidx.work`. Only an
+  installed release build shows this kind of fault, so open one on an emulator before a person gets it.
 - `useAuth()`'s `token` is null for a moment after a cold start, while the saved sign-in is read. A screen
   that loads at once asks without it, gets a 401, and shows "Authentication required" if that answer lands
   last. Return early while it is null (`if (!token) return;`): a push notification opens a screen this way.
