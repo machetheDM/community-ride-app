@@ -443,6 +443,21 @@ Set `public_events_url = $api` and `cors_allowed_origins = $portal` in `terrafor
 `terraform apply`. Check that the trusted-proxy setting is right (AGENTS.md, Open): send one
 request and read the logged `X-Forwarded-For` once.
 
+Set who the public privacy policy names, in `terraform.tfvars`. All four are printed on `/privacy`, so
+use only what may be public; until all four are there the page says it is a draft (ADR 0019):
+
+```hcl
+privacy_contact = {
+  responsible_party   = "..."
+  address             = "..."
+  information_officer = "..."
+  email               = "..."
+}
+```
+
+The same `terraform apply` gives the API the right to store till slips and prescription photos, which it
+did not have before 23 December 2026 (`photos.tf`): run it before the first Errand Agent works.
+
 ## 11. Deploy on every push to main
 
 Only once a manual deploy has worked:
@@ -492,6 +507,10 @@ gcloud sql instances delete community-ride-pg-drill
 The clone bills by the hour while it exists: delete it when the drill ends.
 
 ---
+
+**After any restore, delete again whoever left since that backup** (ADR 0019): a restored
+database does not know them, so take the user ids from the API's logs ("Account … deleted by its
+owner", kept 30 days, longer than the backups). `SELECT ride.delete_account('<id>')` erases each.
 
 ## Roll back
 

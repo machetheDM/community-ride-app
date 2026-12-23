@@ -1,8 +1,9 @@
 import React from "react";
-import { View, Text, StyleSheet, ScrollView } from "react-native";
+import { Linking, View, Text, StyleSheet, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "expo-router";
+import { API_URL } from "@/constants/api";
 import { color, radius, space, type } from "@/constants/theme";
 import { AREA, BRAND, DRIVER_APP_NAME, SHOPPER_SERVICE } from "@/constants/brand";
 import { Alert, Badge, ListRow, PageTitle, ListGroup } from "@/components/ui";
@@ -82,7 +83,16 @@ export default function DriverProfileScreen() {
             subtitle="If your phone was lost or stolen"
             onPress={confirmSignOutEverywhere}
             destructive
+          />
+          <ListRow icon="shield-checkmark-outline" title="Privacy policy" subtitle="What we keep, and who sees it" onPress={() => void Linking.openURL(`${API_URL}/privacy`)} />
+          <ListRow
+            icon="trash-outline"
+            title="Delete my account"
+            subtitle="Your account and your information, for good"
+            onPress={() => router.push("/delete-account" as never)}
+            destructive
             last
+            testID="open-delete-account"
           />
         </ListGroup>
         <Text style={styles.version}>{`${DRIVER_APP_NAME} · ${AREA}\nIn development`}</Text>

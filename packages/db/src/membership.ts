@@ -319,7 +319,8 @@ export async function raiseAdminFees(
   for (const plan of FEE_PLANS) feeByPlan.set(plan, (await feeScheduleAt(db, start, plan))?.adminFeeMonthly ?? 0);
   const adminFeeMonthly = feeByPlan.get("STANDARD") ?? 0;
   const members = await db.membership.findMany({
-    where: { joinedAt: { lt: end } },
+    // A deleted account owes nothing more (ADR 0019).
+    where: { joinedAt: { lt: end }, user: { deletedAt: null } },
     select: { userId: true, adminFeeFromMonth: true, kind: true },
   });
   const active = await activeMemberIds(db, start, end);

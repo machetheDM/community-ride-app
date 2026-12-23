@@ -43,7 +43,8 @@
     "./errand-alerts": "./src/errand-alerts.ts",
     "./step-alerts": "./src/step-alerts.ts",
     "./order-moves": "./src/order-moves.ts",
-    "./event-alerts": "./src/event-alerts.ts"
+    "./event-alerts": "./src/event-alerts.ts",
+    "./account-deletion": "./src/account-deletion.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

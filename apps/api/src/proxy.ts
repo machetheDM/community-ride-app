@@ -14,7 +14,7 @@ import { logger } from "@/lib/logger";
  * otherwise silently remove the check.
  */
 
-const OTP_ROUTES = new Set(["/api/auth/request-otp", "/api/auth/verify-otp"]);
+const OTP_ROUTES = new Set(["/api/auth/request-otp", "/api/auth/verify-otp", "/api/account/delete"]);
 const SESSION_ROUTES = new Set(["/api/auth/refresh", "/api/auth/logout"]);
 
 // Read once per process: an origin list does not change without a redeploy.
