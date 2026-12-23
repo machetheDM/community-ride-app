@@ -17,7 +17,7 @@ planted cases.
 1. The deep green ground, with its one soft light, is used in the portal as well as the customer app.
 2. That green top replaces the black panel on the overview. It is the one dark field a page may have.
 3. Yellow may also mark how many orders are waiting: the counts in the menu, and nothing else.
-4. The 3D scooter and the bold heading letters (Geist ExtraBold) are used in the portal.
+4. Our 3D renders and the bold heading letters (Geist ExtraBold) are used in the portal.
 
 ## What was built
 
@@ -28,6 +28,12 @@ planted cases.
 - **Orders.** The four stages as a route, each over its own column. A wait turns amber at more than twice the
   store's own usual time to ready, from five finished orders up. Before that nothing is called late.
 - **My Store, Products, Pharmacy orders, Sign in** in the same language. Admin pages take the shell; their content is unchanged.
+- **A picture for the business** (the owner's decision, later the same day; the pictures above were taken before it).
+  Overview and Orders show what the merchant sells: a kota, a grocery basket, a pharmacy bag, a fashion bag or a
+  paint tin, and a parcel for several kinds. The kind comes from the pharmacy mark, then the same category words the
+  customer app's home tiles use (`src/lib/business-kind.ts`, tested). On Orders the picture follows the store filter.
+  The scooter stays only where it means delivery: over "With a rider", while an order is ready or on the road.
+  Sign-in shows the goods with the scooter small behind them: your shop sells, we deliver.
 - **The install name** on a tablet is now "Kasi Move store" (it was "CR Dashboard").
 
 Every figure is counted by the server (`src/lib/store-figures.ts`). None counts up on screen: that would show

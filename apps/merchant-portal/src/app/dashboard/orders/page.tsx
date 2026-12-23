@@ -7,8 +7,10 @@ import { requireMerchant } from "@/lib/session";
 import { orderFeeSum } from "@/lib/delivery-fee";
 import { ACTIVE_STATUSES, ORDER_LABEL, WAITING_STATUSES, firstPhoto, ownOrders } from "@/lib/store-orders";
 import { rand, usualMinutes, waited, waitsLong, windowStart } from "@/lib/store-figures";
+import { businessKind, kindSelect } from "@/lib/business-kind";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { OrderActions } from "@/components/OrderActions";
+import { BusinessPicture } from "@/components/brand/BusinessPicture";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -45,9 +47,10 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   // these lists are always the signed-in merchant's own. `?store=` only narrows them.
   const session = await requireMerchant();
   const { store: asked } = await searchParams;
-  const stores = await prisma.store.findMany({ where: { merchantId: session.merchantId }, orderBy: { createdAt: "asc" }, select: { id: true, name: true } });
+  const stores = await prisma.store.findMany({ where: { merchantId: session.merchantId }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, ...kindSelect } });
   const storeId = stores.find((s) => s.id === asked)?.id;
   const mine = ownOrders(session.merchantId, storeId);
+  const kind = businessKind(storeId ? stores.filter((s) => s.id === storeId) : stores);
   const now = new Date();
 
   // Read apart, so a busy day of finished orders can never push a waiting one off the board.
@@ -70,6 +73,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <AutoRefresh />
       <PageHeader
         title="Orders"
+        picture={<BusinessPicture kind={kind} className="shrink-0 w-20 md:w-24 h-auto -my-2 -ml-2" />}
         subtitle={active.length === 0 ? "New orders appear here by themselves." : `${active.length} on the go, longest waiting first.${active.some(long) ? ` Amber: more than twice your usual ${Math.round(usual ?? 0)} min.` : " The board updates by itself."}`}
         action={<StoreFilter stores={stores} selected={storeId ?? null} path="/dashboard/orders" />}
       >
@@ -79,7 +83,8 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             ground="deep"
             stages={columns.map((c) => ({ key: c.key, title: c.title, count: c.cards.length, note: c.cards.length > 0 ? `${rand(c.goods)} in goods` : c.empty, href: active.length > 0 ? `#stage-${c.key}` : undefined }))}
           />
-          <Image src={scooter} alt="" unoptimized loading="eager" className="hidden min-[1440px]:block absolute z-10 right-0 -bottom-[74px] w-28 2xl:w-36 h-auto" />
+          {/* A scooter means delivery: only while an order waits for a rider or is on the road. */}
+          {columns.some((c) => (c.key === "ready" || c.key === "rider") && c.cards.length > 0) ? <Image src={scooter} alt="" unoptimized loading="eager" className="hidden min-[1440px]:block absolute z-10 right-0 -bottom-[74px] w-28 2xl:w-36 h-auto" /> : null}
         </div>
       </PageHeader>
 

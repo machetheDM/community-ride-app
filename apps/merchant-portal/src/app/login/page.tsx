@@ -1,4 +1,8 @@
 import Image from "next/image";
+import basket from "@/images/basket.png";
+import kota from "@/images/kota.png";
+import parcel from "@/images/parcel.png";
+import pharmacyBag from "@/images/pharmacy-bag.png";
 import scooter from "@/images/scooter.png";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
@@ -10,6 +14,15 @@ import { LoginForm } from "./LoginForm";
 export const metadata = { title: "Sign In" };
 export const dynamic = "force-dynamic";
 
+/** "Your shop sells, we deliver": the goods in front, the scooter small behind them. Back to front; our own renders. */
+const GROUP = [
+  { picture: scooter, at: "left-[26.6%] top-0 w-[46.9%]" },
+  { picture: parcel, at: "left-[51.6%] top-[16.7%] w-[46.9%]" },
+  { picture: pharmacyBag, at: "left-0 top-[14.8%] w-[46.9%]" },
+  { picture: basket, at: "left-[42.2%] top-[42.4%] w-1/2" },
+  { picture: kota, at: "left-[11%] top-[47.6%] w-[45.3%]" },
+];
+
 export default async function LoginPage() {
   const session = await getSession();
   if (session) redirect("/dashboard");
@@ -17,8 +30,9 @@ export default async function LoginPage() {
   return (
     <div className="on-deep relative isolate min-h-screen flex items-center justify-center gap-20 xl:gap-32 px-5 py-10">
       <div className="absolute inset-0 -z-10"><DeepGround /></div>
-      {/* The same scooter that stands on the overview, a render of our own. */}
-      <Image src={scooter} alt="" unoptimized loading="eager" className="hidden lg:block w-[42%] max-w-[560px] h-auto" />
+      <div className="hidden lg:block relative w-[46%] max-w-[640px] aspect-[32/21]" aria-hidden>
+        {GROUP.map(({ picture, at }) => <Image key={at} src={picture} alt="" unoptimized loading="eager" className={`absolute h-auto ${at}`} />)}
+      </div>
       <div className="w-full max-w-sm">
         <div className="mb-7 flex items-center gap-3">
           <KMark size={56} />

@@ -1,17 +1,17 @@
 import { ViewTransition } from "react";
-import Image from "next/image";
-import scooter from "@/images/scooter.png";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Equal, Pill, ReceiptText, Timer, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import type { PortalSession } from "@/lib/session";
 import { ACTIVE_STATUSES, ORDER_LABEL, WAITING_STATUSES, firstPhoto, ownOrders } from "@/lib/store-orders";
 import { median, rand, saHour, salesByDay, soldSoFar, startOfSaDay, todayAgainstYesterday, usualMinutes, waited, waitsLong, windowStart } from "@/lib/store-figures";
+import { businessKind, kindSelect } from "@/lib/business-kind";
 import { pharmacyDesk } from "@/lib/pharmacy-desk";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { OrderActions } from "@/components/OrderActions";
 import { StoreToggle } from "@/components/StoreToggle";
 import { Awning } from "@/components/brand/Awning";
+import { BusinessPicture } from "@/components/brand/BusinessPicture";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { ColumnChart } from "@/components/ui/ColumnChart";
@@ -85,7 +85,7 @@ export async function MerchantOverview({ session, merchantId }: { session: Porta
     prisma.store.findMany({
       where: { merchantId },
       orderBy: { createdAt: "asc" },
-      select: { id: true, name: true, isOpen: true, isApproved: true, openTime: true, closeTime: true, _count: { select: { orders: { where: { ...mine, status: { in: [...WAITING_STATUSES] } } } } } },
+      select: { id: true, name: true, isOpen: true, isApproved: true, openTime: true, closeTime: true, ...kindSelect, _count: { select: { orders: { where: { ...mine, status: { in: [...WAITING_STATUSES] } } } } } },
     }),
     // Longest waiting first: the order they should be dealt with.
     prisma.order.findMany({
@@ -162,8 +162,8 @@ export async function MerchantOverview({ session, merchantId }: { session: Porta
             <Against {...sold} />
           </div>
           {sold.today + sold.yesterday > 0 ? <SoldSoFarChart points={soldSoFar(sales, now)} /> : <p className="hidden md:block text-sm text-on-deep-muted max-w-xs justify-self-center">A line of today&apos;s sales draws here from your first delivery.</p>}
-          {/* The rider our stores wait for, a render of our own; it stands on the sheet's edge. */}
-          <Image src={scooter} alt="" unoptimized loading="eager" className="hidden xl:block relative z-10 self-end w-full h-auto -mb-14 2xl:-mb-16" />
+          {/* What this business sells, standing on the sheet's edge. */}
+          <BusinessPicture kind={businessKind(stores)} className="hidden xl:block relative z-10 self-end w-full h-auto -mb-14 2xl:-mb-16" />
         </div>
       </PageHeader>
 

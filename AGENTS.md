@@ -317,9 +317,13 @@ real personal data.
   The portal's look since round 5 (the owner chose "A, Green counter", 23 December 2026; four rules changed
   with it, all held by `check-app-look.mjs`): the `deep` green ground with its one soft light is the menu and
   the top of every page, drawn only by `PageHeader` and the sign-in page, and it replaces the black feature
-  panel; `spark` also marks how many wait (`CountBadge`); the 3D scooter and Geist ExtraBold are used there
-  (headings and large figures only). Its logo outlines, font and scooter are byte-for-byte copies of the
-  customer app's. Accept on the board and one button on the overview stay `ink`.
+  panel; `spark` also marks how many wait (`CountBadge`); our 3D renders and Geist ExtraBold are used there
+  (headings and large figures only). Overview and Orders show what the business sells
+  (`lib/business-kind.ts`: the pharmacy mark, then the customer app's five category words; a parcel for several
+  kinds or none), a scooter only where it means delivery, and sign-in the goods with the scooter small behind
+  them (the owner's decision, 23 December 2026). They are decoration, never a product's picture. Its logo
+  outlines, font and renders are byte-for-byte copies of the customer app's, but for the larger kota, fashion
+  and hardware. Accept on the board and one button on the overview stay `ink`.
   The customer app's new look (the owner's five decisions, 22 December 2026; `check-app-look.mjs` holds
   the ones it can): `deep` is the ground of the splash, the welcome screen, the top of home, the tab bar
   and the basket bar, and on green a button is white. `live` marks three things, the route, the tab you

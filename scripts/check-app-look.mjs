@@ -24,7 +24,8 @@
  * 7. Each generated picture in the customer app sits in its named slot (constants/pictures.ts) and
  *    under its weight (docs/ui/kasi-move/new-look/image-prompts.md): a misspelled name would never
  *    show, and a heavy file costs customers data.
- * 8. The portal's logo outlines, heading font and scooter are the customer app's own files.
+ * 8. The portal's logo outlines, heading font and 3D renders are the customer app's own files, but for three
+ *    larger renders of its tiles; no other picture may sit beside them.
  *
  *   node scripts/check-app-look.mjs
  */
@@ -138,10 +139,24 @@ const COPIES = [
   ["apps/customer-app/components/brand/k-route.ts", "apps/merchant-portal/src/components/brand/k-route.ts"],
   ["apps/customer-app/assets/fonts/Geist-ExtraBold.ttf", "apps/merchant-portal/src/fonts/Geist-ExtraBold.ttf"],
   ["apps/customer-app/assets/images/look/13-vehicle-scooter.png", "apps/merchant-portal/src/images/scooter.png"],
+  ["apps/customer-app/assets/images/look/15-object-basket.png", "apps/merchant-portal/src/images/basket.png"],
+  ["apps/customer-app/assets/images/look/16-object-pharmacy-bag.png", "apps/merchant-portal/src/images/pharmacy-bag.png"],
+  ["apps/customer-app/assets/images/look/17-object-parcel.png", "apps/merchant-portal/src/images/parcel.png"],
 ];
 for (const [from, to] of COPIES) {
   const same = existsSync(join(root, to)) && (from.endsWith(".ts") ? read(join(root, from)) === read(join(root, to)) : readFileSync(join(root, from)).equals(readFileSync(join(root, to))));
   if (!same) problems.push(`${to}: not the same as ${from}; copy it again`);
+}
+
+/** The portal's own larger renders of three of the app's tiles (marketing/brand/kasi-move/3d/render.sh), and nothing else. */
+const PORTAL_IMAGES = `${portal}/images`;
+const PORTAL_RENDERS = ["kota.png", "fashion.png", "hardware.png"];
+const allowed = [...PORTAL_RENDERS, ...COPIES.map(([, to]) => to).filter((to) => to.startsWith(PORTAL_IMAGES)).map((to) => to.slice(PORTAL_IMAGES.length + 1))];
+const present = files(join(root, PORTAL_IMAGES)).map((f) => relative(join(root, PORTAL_IMAGES), f).replace(/\\/g, "/"));
+for (const name of present.filter((n) => !allowed.includes(n))) problems.push(`${PORTAL_IMAGES}/${name}: not one of the portal's pictures, which are our own renders`);
+for (const name of PORTAL_RENDERS) {
+  if (!present.includes(name)) problems.push(`${PORTAL_IMAGES}/${name}: missing; render it again`);
+  else if (statSync(join(root, PORTAL_IMAGES, name)).size > 36 * 1024) problems.push(`${PORTAL_IMAGES}/${name}: over its 36 KB limit`);
 }
 
 const LOOK = "apps/customer-app/assets/images/look";
@@ -163,4 +178,4 @@ if (problems.length) {
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log(`Theme and components/ui are identical in ${apps.join(" and ")}, no screen writes its own colour, the green ground's soft light is the only gradient, yellow stays a small mark, the green top is the portal's only dark field, its logo, font and scooter are the customer app's, and every picture is in its slot and under its weight.`);
+console.log(`Theme and components/ui are identical in ${apps.join(" and ")}, no screen writes its own colour, the green ground's soft light is the only gradient, yellow stays a small mark, the green top is the portal's only dark field, its logo, font and pictures are the customer app's or our own renders, and every picture is in its slot and under its weight.`);
