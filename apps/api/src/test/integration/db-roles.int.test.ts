@@ -157,9 +157,51 @@ describe("what the API's role may not do", () => {
     ["change a support message", `UPDATE ride."SupportMessage" SET "bodyEnc" = 'x'`],
     ["delete a support ticket", `DELETE FROM ride."SupportTicket"`],
     ["delete a rate counter", `DELETE FROM ride."RateCounter"`],
+    // Taking over an admin's account from a hijacked API (migration 9p, threat model OC-6).
+    ["make a user an admin", `UPDATE ride."User" SET role = 'ADMIN'`],
+    ["give an admin's account another phone", `UPDATE ride."User" SET phone = '+27000000000'`],
+    ["lift a suspension", `UPDATE ride."User" SET "isActive" = true`],
+    ["bring a deleted account back", `UPDATE ride."User" SET "deletedAt" = NULL`],
+    ["change a wallet balance", `UPDATE ride."User" SET "walletBalance" = 1000`],
   ])("cannot %s", async (_what, sql) => {
     const result = await asRole("ride_api", sql);
     expect(result).toMatchObject({ ok: false, code: DENIED });
+  });
+
+  const insertUser = (role: string) =>
+    `INSERT INTO ride."User" (id, phone, name, role, "updatedAt") VALUES ('it-role', '+27009998888', 'x', '${role}', now())`;
+
+  it.each(["ADMIN", "MERCHANT", "DRIVER", "RIDER", "ERRAND_AGENT"])("cannot create a user who is %s", async (role) => {
+    expect(await asRole("ride_api", insertUser(role))).toMatchObject({ ok: false, code: DENIED });
+  });
+
+  it("can create a customer, which is all that a first sign-in needs", async () => {
+    expect(await asRole("ride_api", insertUser("CUSTOMER"))).toEqual({ ok: true });
+  });
+
+  it("can change the four things about a user that its routes change", async () => {
+    const sql = `UPDATE ride."User" SET "fcmToken" = 'x', "pushProvider" = 'expo', "marketingConsentAt" = now(),
+                 "tokenVersion" = "tokenVersion" + 1, "updatedAt" = now()`;
+    expect(await asRole("ride_api", sql)).toEqual({ ok: true });
+  });
+
+  it("holds for a role nobody has thought of yet: only the table's owner makes anyone but a customer", async () => {
+    const role = `it_new_${randomBytes(4).toString("hex")}`;
+    const db = new Client({ connectionString: ownerUrl });
+    await db.connect();
+    try {
+      await db.query(`CREATE ROLE ${role} NOLOGIN`);
+      await db.query(`GRANT USAGE ON SCHEMA ride TO ${role}`);
+      await db.query(`GRANT SELECT, INSERT, UPDATE ON ride."User" TO ${role}`);
+      const user = await createUser();
+      expect(await asRole(role, insertUser("ADMIN"))).toMatchObject({ ok: false, code: DENIED });
+      expect(await asRole(role, `UPDATE ride."User" SET role = 'ADMIN' WHERE id = '${user.userId}'`)).toMatchObject({ ok: false, code: DENIED });
+      expect(await asRole(role, insertUser("CUSTOMER"))).toEqual({ ok: true });
+    } finally {
+      await db.query(`DROP OWNED BY ${role}`).catch(() => undefined);
+      await db.query(`DROP ROLE IF EXISTS ${role}`);
+      await db.end();
+    }
   });
 });
 
