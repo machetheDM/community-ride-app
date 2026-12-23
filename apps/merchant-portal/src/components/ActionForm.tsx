@@ -125,12 +125,25 @@ export function ActionForm({
   const formRef = useRef<HTMLFormElement>(null);
   const errors = state.errors ?? {};
 
+  // React clears a form after every action, a refused one included, which wiped
+  // everything typed for one wrong field. Only a success clears it.
+  const clearing = useRef(false);
   useEffect(() => {
-    if (state.ok) formRef.current?.reset();
+    if (!state.ok) return;
+    clearing.current = true;
+    formRef.current?.reset();
+    clearing.current = false;
   }, [state]);
 
   return (
-    <form ref={formRef} action={formAction} className="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <form
+      ref={formRef}
+      action={formAction}
+      onReset={(e) => {
+        if (!clearing.current) e.preventDefault();
+      }}
+      className="grid grid-cols-1 md:grid-cols-2 gap-4"
+    >
       {Object.entries(hidden ?? {}).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}

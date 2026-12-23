@@ -23,7 +23,7 @@ export type ComplexFormResult = { ok: true; value: ComplexInput } | { ok: false;
  * flipped on the latitude puts Soweto in the Indian Ocean north of the equator),
  * and a delivery zone drawn around a typo would refuse every order.
  */
-const SA_BOUNDS = { minLat: -35, maxLat: -22, minLng: 16, maxLng: 33 };
+export const SA_BOUNDS = { minLat: -35, maxLat: -22, minLng: 16, maxLng: 33 };
 
 /** "Demo Junction Mall" becomes "demo-junction-mall": lower case, letters and digits, single hyphens. */
 export function slugify(name: string): string {
