@@ -63,6 +63,8 @@ Written 6 December 2026. This is the check Phases 2 and 3 of `docs/PLAN.md` stil
 4. Allow location when asked. Drivers and riders are matched by where their phone is.
 5. Sign in with the number for your role (below): the screen shows `+27`, so type the nine digits
    after it. The code is filled in for you.
+6. The first time each number signs in, the app asks you to agree to the terms of use (ADR 0021).
+   Tick the box and press "Agree and continue". The pharmacist agrees once in the portal, before a first reply.
 
 If a phone says "Too many requests" at sign-in, wait one minute: phones on one Wi-Fi share an
 address, and sign-in is limited to ten requests a minute per address.

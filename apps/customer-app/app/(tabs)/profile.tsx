@@ -127,6 +127,8 @@ export default function ProfileScreen() {
             onPress={confirmSignOutEverywhere}
             destructive
           />
+          <ListRow icon="ban-outline" title="Blocked people" subtitle="See who you blocked, and undo it" onPress={() => router.push("/blocked" as never)} testID="open-blocked" />
+          <ListRow icon="document-text-outline" title="Terms of use" subtitle="What you agreed to, and what is not allowed" onPress={() => void Linking.openURL(`${API_URL}/terms`)} />
           <ListRow icon="shield-checkmark-outline" title="Privacy policy" subtitle="What we keep, and who sees it" onPress={() => void Linking.openURL(`${API_URL}/privacy`)} />
           <ListRow
             icon="trash-outline"

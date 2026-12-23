@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { recordAuditStrict } from "@ride/db";
 import { ACTIVE_TRIP_STATUSES, checkRideTransition, type RideStatus } from "@ride/db/lifecycle";
+import { isBlockedPair } from "@ride/db/blocks";
 import { prisma } from "@/lib/prisma";
 import { auditRefusals, requireViewer } from "@/lib/actor";
 import { parseBody, rideTransitionSchema } from "@/lib/validate";
@@ -20,6 +21,8 @@ import { emitTripEvent } from "@/lib/analytics";
 import { logger } from "@/lib/logger";
 import { amountDue, loadPricingPolicy, passengersRefusal } from "@/lib/fare";
 import { pauseRefusal } from "@/lib/group-trips";
+import { mayContact } from "@/lib/blocks";
+import { requireTerms } from "@/lib/start-job";
 import { RIDE_LOST, rideAlert } from "@ride/db/step-alerts";
 import { feeOn, seatsOf } from "@ride/db/trips";
 
@@ -49,8 +52,10 @@ export const GET = withErrorHandler(async (req: NextRequest, ctx) => {
     if (!ride) throw new NotFoundError("Ride");
     const relation = rideRelation(viewer, ride);
     if (!relation) throw new ConcealedRecordError("Ride");
-    // The one ride response with the number its call button dials (R11 interim).
-    return ok(presentRide(ride, relation, { dial: true }));
+    // The one ride response with the number its call button dials (R11 interim), unless one of
+    // the two has blocked the other (ADR 0021).
+    const driver = ride.driverId ? await prisma.driver.findUnique({ where: { id: ride.driverId }, select: { userId: true } }) : null;
+    return ok(presentRide(ride, relation, { dial: await mayContact(ride.customerId, driver?.userId) }));
   });
 });
 
@@ -171,6 +176,9 @@ async function transition(
       if (tooMany) throw new ConflictError(`This ride is for ${current.passengers} people. ${tooMany}`);
       const paused = await pauseRefusal(tx, viewer.userId);
       if (paused) throw new AuthorizationError(paused);
+      await requireTerms(viewer.userId, tx);
+      // The words of a lost race: a block is never told to the person blocked (MS-5).
+      if (await isBlockedPair(tx, current.customerId, viewer.userId)) throw new ConflictError("This ride is no longer available");
     }
 
     const check = checkRideTransition(current.status, to, actor, { hasReason: Boolean(cancelReason) });

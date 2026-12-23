@@ -1,3 +1,4 @@
+import { blockedWith } from "./blocks";
 import { DISPATCH_PUSH_LIMIT, deliveryJobPush, pushTokensOfRidersNear, type RiderFinder } from "./dispatch";
 import type { Prisma, PrismaClient } from "./generated/prisma/index";
 
@@ -120,14 +121,15 @@ export interface PushSender {
 /** What `ride.close_errand_delivery` writes on a delivery it ends (migration 9k_errands). */
 const CLOSED_DELIVERY_REASON = "Closed by our team";
 
-type AlertDb = Pick<PrismaClient, "errand" | "store" | "user"> & RiderFinder;
+type AlertDb = Pick<PrismaClient, "errand" | "store" | "user" | "userBlock"> & RiderFinder;
 
 /** Approved Errand Agents who can take a list: an account to be paid into, and a phone to push to. */
 async function agentTokens(db: AlertDb, customerId: string): Promise<string[]> {
   const where: Prisma.UserWhereInput = {
     role: "ERRAND_AGENT",
     isActive: true,
-    id: { not: customerId },
+    // Nobody the customer has a block with either way (ADR 0021).
+    id: { notIn: [customerId, ...(await blockedWith(db, customerId))] },
     pushToken: { not: null },
     shopperProfile: { isApproved: true },
     payeeAccount: { isNot: null },
@@ -186,7 +188,9 @@ export async function errandAlert(
         const tokens = await agentTokens(db, errand.customerId);
         if (tokens.length > 0) await push.toMany(tokens, alert.title, alert.body, { screen: "errands" });
       } else if (store && errand.order?.delivery) {
-        const tokens = await pushTokensOfRidersNear(db, store, { excludeUserId: errand.customerId });
+        const tokens = await pushTokensOfRidersNear(db, store, {
+          excludeUserIds: [errand.customerId, ...(await blockedWith(db, errand.customerId))],
+        });
         if (tokens.length > 0) await push.toMany(tokens, alert.title, alert.body, { deliveryId: errand.order.delivery.id, screen: "deliveries" });
       }
     }

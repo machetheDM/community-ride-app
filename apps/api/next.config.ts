@@ -45,6 +45,8 @@ const nextConfig: NextConfig = {
       { source: "/e/:path*", headers: publicPageHeaders },
       // The privacy policy and the page that deletes an account without the app (ADR 0019).
       { source: "/privacy", headers: publicPageHeaders },
+      // The terms of use the apps ask for after sign-in (ADR 0021).
+      { source: "/terms", headers: publicPageHeaders },
       {
         source: "/delete-account",
         headers: [...publicPageHeaders, { key: "Cache-Control", value: "private, no-store" }],

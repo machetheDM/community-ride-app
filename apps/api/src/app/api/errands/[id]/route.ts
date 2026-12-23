@@ -12,5 +12,5 @@ export const GET = withErrorHandler(async (req: NextRequest, ctx) => {
   const { id } = await ctx.params;
   const found = await loadErrandFor(prisma, viewer, id);
   if (!found) throw new ConcealedRecordError("Errand");
-  return ok(presentErrand(found.errand, found.relation, await storeNamesFor(prisma, [found.errand])));
+  return ok(presentErrand(found.errand, found.relation, await storeNamesFor(prisma, [found.errand]), found));
 });

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { recordAuditStrict } from "@ride/db";
 import { checkDeliveryTransition } from "@ride/db/lifecycle";
+import { isBlockedPair } from "@ride/db/blocks";
 import { prisma } from "@/lib/prisma";
 import { assertRole, auditRefusals, requireViewer } from "@/lib/actor";
 import { ok } from "@/lib/response";
@@ -13,6 +14,7 @@ import { sendPushToUser } from "@/lib/notifications";
 import { deliveryAlert } from "@ride/db/step-alerts";
 import { logger } from "@/lib/logger";
 import { pauseRefusal } from "@/lib/group-trips";
+import { requireTerms } from "@/lib/start-job";
 
 /**
  * A rider takes a waiting delivery (PLAN.md Phase 2.3).
@@ -64,9 +66,11 @@ export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
         if (refusal) throw new AuthorizationError(refusal);
         const paused = await pauseRefusal(tx, viewer.userId);
         if (paused) throw new AuthorizationError(paused);
+        await requireTerms(viewer.userId, tx);
 
         const check = checkDeliveryTransition(delivery.status, "ASSIGNED", "RIDER");
-        if (!check.allowed || delivery.riderId !== null) {
+        // A block answers as a lost race does: it is never told to the person blocked (MS-5).
+        if (!check.allowed || delivery.riderId !== null || (await isBlockedPair(tx, delivery.order.customerId, viewer.userId))) {
           throw new ConflictError("Another rider has already taken this delivery");
         }
         if (!(DISPATCHABLE_ORDER_STATUSES as readonly string[]).includes(delivery.order.status)) {

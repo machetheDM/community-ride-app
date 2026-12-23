@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { recordAuditStrict } from "@ride/db";
+import { holdable } from "@ride/db/reports";
 import { prisma } from "./prisma";
 import { sessionFor } from "./session";
 import { requestIp } from "./audit";
@@ -72,9 +73,9 @@ export async function resolveReport(_prev: FormState, formData: FormData): Promi
 }
 
 /**
- * Holds the reported operator (they take no new ride, delivery or group trip:
- * `pauseRefusal` in the API) or releases the hold. Only an operator can be
- * held, and only over an OPEN report; a hold can be released at any time.
+ * Holds the reported person or releases the hold. A driver, rider or Errand Agent takes no new work
+ * (`pauseRefusal` in the API); a customer starts nothing new (`requireMayStart`, ADR 0021). Only
+ * over an OPEN report; a hold can be released at any time.
  */
 export async function setOperatorHold(_prev: FormState, formData: FormData): Promise<FormState> {
   const session = await sessionFor("admin");
@@ -86,7 +87,7 @@ export async function setOperatorHold(_prev: FormState, formData: FormData): Pro
   const loaded = await loadForAdmin(reportId, session.userId);
   if ("error" in loaded) return { error: loaded.error };
   const role = loaded.report.reported.role;
-  if (hold && role !== "DRIVER" && role !== "RIDER") return { error: "Only an operator can be held" };
+  if (hold && !holdable(role)) return { error: "A shop, the pharmacy or an admin cannot be held here" };
 
   const ip = await requestIp();
   const done = await prisma.$transaction(async (tx) => {
@@ -106,7 +107,7 @@ export async function setOperatorHold(_prev: FormState, formData: FormData): Pro
     });
     return true;
   });
-  if (!done) return { error: hold ? "This report is closed or already holds the operator" : "This report holds no one" };
+  if (!done) return { error: hold ? "This report is closed or already holds them" : "This report holds no one" };
   revalidatePath("/dashboard/reports");
   return { ok: true, id: reportId };
 }

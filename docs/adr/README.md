@@ -30,6 +30,7 @@ decision gets a new record at the time it is made.
 | [0018](0018-calls-without-showing-numbers.md) | Calls between an operator and a customer go over data first, then through a masked number | Proposed; the interim fix is built, 21 Dec 2026 | — |
 | [0019](0019-deleting-an-account.md) | Deleting an account erases the person and keeps the records without them | Accepted, 23 Dec 2026; what is kept, and how long, proposed | — |
 | [0020](0020-private-before-the-first-customers.md) | The repository goes private before the first real customers, with a separate showcase | Accepted; not carried out yet | 23 Dec 2026 |
+| [0021](0021-reporting-blocking-and-terms.md) | People can report and block wherever they write to each other, and accept the terms of use first | Accepted; the words of the terms are a draft | 23 Dec 2026 |
 
 ## Template
 

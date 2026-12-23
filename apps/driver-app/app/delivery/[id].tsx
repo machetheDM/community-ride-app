@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api, openNavigation } from "@/lib/request";
+import { PersonActions } from "@/components/PersonActions";
 import { orderFeeSum } from "@/lib/delivery-fee";
 import { color, radius, space, type, rands, shadow } from "@/constants/theme";
 /** The order as its assigned rider sees it (GET /api/orders/{id}). */
@@ -309,6 +310,8 @@ export default function RiderDeliveryScreen() {
               <Button title="I could not deliver this order" icon="alert-circle-outline" variant="ghost" size="md" onPress={() => setReporting(true)} />
             )
           ) : null}
+
+          <PersonActions job="order" id={order.id} person="CUSTOMER" about="CUSTOMER" name={order.customer.name.split(" ")[0]} onBlocked={load} />
 
           {!isActive ? (
             <Button title="Back to deliveries" onPress={() => router.replace("/(tabs)")} />

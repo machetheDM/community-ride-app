@@ -1,9 +1,9 @@
-import { recordAuditStrict, type Prisma } from "@ride/db";
-import { encryptField } from "@ride/db/crypto";
+import { readSealed } from "@ride/db/errand-ops";
+import { writeReport, type ReportRecord, type ReportRow } from "@ride/db/report-ops";
 import {
   REPORT_WINDOW_DAYS,
-  REPORTS_PER_DAY,
   categoryAllowed,
+  categoryAllowedAbout,
   withinReportWindow,
   type ReportCategoryName,
   type ReportSideName,
@@ -11,6 +11,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { auditRefusals } from "@/lib/actor";
 import { ConcealedRecordError, ConflictError, NotFoundError, RateLimitError, ValidationError } from "@/lib/errors";
+import { otherPerson, type JobKind, type PersonOnJob } from "@/lib/job-people";
 import type { Viewer } from "@/lib/policy";
 
 /**
@@ -26,6 +27,9 @@ import type { Viewer } from "@/lib/policy";
  * the adversary in PL-4 is exactly someone who books a seat to reach an
  * operator; an automatic pause would hand them a switch. An admin may hold the
  * operator from the portal.
+ *
+ * Since ADR 0021 the same reports cover every job where people write to each other. Who the other
+ * person is on those comes from `lib/job-people.ts`.
  */
 
 /** A passenger's request in these states was on a booked trip, so its operator is known to them. */
@@ -34,10 +38,9 @@ export const REPORTABLE_REQUEST_STATUSES = ["BOOKED", "BOARDED", "COMPLETED", "N
 interface ReportTarget {
   reportedUserId: string;
   side: ReportSideName;
-  rideId: string | null;
   tripRequestId: string | null;
   groupTripId: string | null;
-  /** When the trip left, or the ride was taken: the report window counts from here. */
+  /** When the trip left: the report window counts from here. */
   at: Date;
 }
 
@@ -56,7 +59,7 @@ async function tripRequestTarget(viewer: Viewer, id: string): Promise<ReportTarg
   });
   if (!request) throw new NotFoundError("Trip request");
   const trip = request.groupTrip;
-  const base = { rideId: null, tripRequestId: id, groupTripId: request.groupTripId };
+  const base = { tripRequestId: id, groupTripId: request.groupTripId };
 
   if (request.customerId === viewer.userId) {
     if (!reportable(request.status) || !trip?.driver) throw new ConflictError("You can report the operator once your trip is booked");
@@ -69,37 +72,6 @@ async function tripRequestTarget(viewer: Viewer, id: string): Promise<ReportTarg
   throw new ConcealedRecordError("Trip request");
 }
 
-/** The other party to a ride, as the caller stands to it. */
-async function rideTarget(viewer: Viewer, id: string): Promise<ReportTarget> {
-  const ride = await prisma.ride.findUnique({
-    where: { id },
-    select: { customerId: true, driverId: true, createdAt: true, acceptedAt: true, driver: { select: { userId: true } } },
-  });
-  if (!ride) throw new NotFoundError("Ride");
-  const base = { rideId: id, tripRequestId: null, groupTripId: null, at: ride.acceptedAt ?? ride.createdAt };
-
-  if (ride.customerId === viewer.userId) {
-    if (!ride.driver) throw new ConflictError("You can report a driver once one has accepted your ride");
-    return { ...base, reportedUserId: ride.driver.userId, side: "PASSENGER" };
-  }
-  if (viewer.driverId && ride.driverId === viewer.driverId) {
-    return { ...base, reportedUserId: ride.customerId, side: "OPERATOR" };
-  }
-  throw new ConcealedRecordError("Ride");
-}
-
-export const reportSelect = {
-  id: true,
-  category: true,
-  status: true,
-  rideId: true,
-  tripRequestId: true,
-  createdAt: true,
-  resolvedAt: true,
-} satisfies Prisma.TripReportSelect;
-
-type ReportRecord = Prisma.TripReportGetPayload<{ select: typeof reportSelect }>;
-
 /**
  * A report as its reporter sees it: that it was received and whether it has
  * been reviewed. Not the outcome, not the admin's note, not whether the other
@@ -111,19 +83,36 @@ export function presentReport(r: ReportRecord) {
     id: r.id,
     category: r.category,
     status: r.status === "OPEN" ? ("RECEIVED" as const) : ("REVIEWED" as const),
+    about: r.about,
     rideId: r.rideId,
     tripRequestId: r.tripRequestId,
+    errandId: r.errandId,
+    orderId: r.orderId,
     createdAt: r.createdAt,
     reviewedAt: r.resolvedAt,
   };
 }
 
+/** Files the report, or says why not. The note and any copied words are encrypted, and never audited. */
+async function file(viewer: Viewer, row: ReportRow, now: Date) {
+  const written = await writeReport(prisma, viewer, row, {}, now);
+  if (written.ok) return written.report;
+  throw written.reason === "DAILY_LIMIT" ? new RateLimitError(written.error) : new ConflictError(written.error);
+}
+
+function refuseUnlessReportable(viewer: Viewer, reportedUserId: string, at: Date, now: Date): void {
+  if (reportedUserId === viewer.userId) throw new ConflictError("You cannot report yourself");
+  if (!withinReportWindow(at, now)) {
+    throw new ConflictError(`Anything older than ${REPORT_WINDOW_DAYS} days is reported to our team in Help, not here`);
+  }
+}
+
+const wrongCategory = () => new ValidationError("That is not something you can report here", { category: ["Choose another category"] });
+
 /**
- * Files one report. Refused, and audited as refused, when the caller is not a
- * participant, the trip is not one they can report yet or any more, or they
- * have reported it already. At most REPORTS_PER_DAY a day per account, counted
- * in the database. The note is encrypted before it is written and never goes
- * into the audit log.
+ * Files one report about a ride or a group-trip seat. Refused, and audited as refused, when the
+ * caller is not a participant, the trip is not one they can report yet or any more, or they
+ * have reported it already. At most REPORTS_PER_DAY a day per account, counted in the database.
  */
 export async function fileReport(
   viewer: Viewer,
@@ -132,62 +121,67 @@ export async function fileReport(
   input: { category: ReportCategoryName; note: string },
   now: Date = new Date()
 ) {
-  const attempt = { action: "report.file", entityType: kind === "RIDE" ? "Ride" : "TripRequest", entityId: id };
-  const report = await auditRefusals(viewer, attempt, async () => {
-    const target = kind === "RIDE" ? await rideTarget(viewer, id) : await tripRequestTarget(viewer, id);
-    if (target.reportedUserId === viewer.userId) throw new ConflictError("You cannot report yourself");
-    if (!withinReportWindow(target.at, now)) {
-      throw new ConflictError(`Trips older than ${REPORT_WINDOW_DAYS} days are reported to support, not in the app`);
-    }
-    if (!categoryAllowed(target.side, input.category)) {
-      throw new ValidationError("That is not something you can report here", { category: ["Choose another category"] });
-    }
+  if (kind === "RIDE") return fileJobReport(viewer, "RIDE", id, input, now);
+  const report = await auditRefusals(viewer, { action: "report.file", entityType: "TripRequest", entityId: id }, async () => {
+    const target = await tripRequestTarget(viewer, id);
+    refuseUnlessReportable(viewer, target.reportedUserId, target.at, now);
+    if (!categoryAllowed(target.side, input.category)) throw wrongCategory();
+    return file(viewer, { ...target, about: target.side === "PASSENGER" ? "DRIVER" : "CUSTOMER", ...input }, now);
+  });
+  return presentReport(report);
+}
 
-    const lastDay = await prisma.tripReport.count({
-      where: { reporterUserId: viewer.userId, createdAt: { gte: new Date(now.getTime() - 86_400_000) } },
-    });
-    if (lastDay >= REPORTS_PER_DAY) {
-      throw new RateLimitError("You have sent as many reports as one day allows. If you are in danger, call 10111 or 112.");
-    }
+/**
+ * Files one report about the other person on a ride, an order, a list or a pharmacy order
+ * (ADR 0021). For "offensive or unwanted message" the server copies what that person wrote on the
+ * job, so the reporter has nothing to retype and nothing to forge.
+ *
+ * A pharmacist's message is the customer's own health information (POPIA s26). Its words are
+ * copied only when the customer ticked to send them (MS-1); otherwise the report says when it was
+ * written and nothing more.
+ */
+export async function fileJobReport(
+  viewer: Viewer,
+  job: JobKind,
+  id: string,
+  input: { category: ReportCategoryName; note: string; about?: PersonOnJob; messageId?: string; shareMessage?: boolean },
+  now: Date = new Date()
+) {
+  const entityType = { RIDE: "Ride", ORDER: "Order", ERRAND: "Errand" }[job];
+  const report = await auditRefusals(viewer, { action: "report.file", entityType, entityId: id }, async () => {
+    const other = await otherPerson(viewer, job, id, input.about);
+    refuseUnlessReportable(viewer, other.userId, other.at, now);
+    if (!categoryAllowedAbout(other.about, input.category)) throw wrongCategory();
 
-    try {
-      return await prisma.$transaction(async (tx) => {
-        const created = await tx.tripReport.create({
-          data: {
-            reporterUserId: viewer.userId,
-            reportedUserId: target.reportedUserId,
-            side: target.side,
-            rideId: target.rideId,
-            tripRequestId: target.tripRequestId,
-            groupTripId: target.groupTripId,
-            category: input.category,
-            noteEnc: encryptField(input.note),
-          },
-          select: reportSelect,
-        });
-        await recordAuditStrict(tx, {
-          actorUserId: viewer.userId,
-          actorRole: viewer.role,
-          action: "report.file",
-          entityType: "TripReport",
-          entityId: created.id,
-          detail: {
-            side: target.side,
-            category: input.category,
-            reportedUserId: target.reportedUserId,
-            rideId: target.rideId,
-            tripRequestId: target.tripRequestId,
-            groupTripId: target.groupTripId,
-          },
-        });
-        return created;
-      });
-    } catch (error) {
-      if ((error as { code?: string }).code === "P2002") {
-        throw new ConflictError("You have already reported this trip. The team reviewing it will contact you if they need more.");
-      }
-      throw error;
+    let content = input.category === "OFFENSIVE_MESSAGE" ? other.wrote : null;
+    let contentAt: Date | null = null;
+    if (input.messageId) {
+      const message = other.about === "PHARMACY"
+        ? await prisma.errandMessage.findFirst({
+            where: { id: input.messageId, errandId: id, author: "PHARMACY" },
+            select: { bodyEnc: true, createdAt: true },
+          })
+        : null;
+      if (!message) throw new ValidationError("That message is not on this order", { messageId: ["Not found"] });
+      contentAt = message.createdAt;
+      content = input.shareMessage === true ? readSealed(message.bodyEnc) : null;
     }
+    return file(
+      viewer,
+      {
+        reportedUserId: other.userId,
+        side: other.side,
+        about: other.about,
+        rideId: other.rideId,
+        orderId: other.orderId,
+        errandId: other.errandId,
+        category: input.category,
+        note: input.note,
+        content,
+        contentAt,
+      },
+      now
+    );
   });
   return presentReport(report);
 }

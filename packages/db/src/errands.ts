@@ -349,13 +349,15 @@ export interface PharmacyDeskFacts {
   balanceConfirmed: boolean;
   /** Who wrote the conversation's last message; null when nobody has. */
   lastAuthor: "CUSTOMER" | "PHARMACY" | null;
+  /** The customer can no longer be written to or called (ADR 0021). */
+  contactClosed?: boolean;
 }
 
 /** The pharmacist's next steps on one order, the most urgent first. Pure: the page and the menu's count share it. */
 export function pharmacyTasks(e: PharmacyDeskFacts): PharmacyTask[] {
   if (e.status === "CANCELLED" || e.status === "DECLINED") return [];
   if (e.status === "DELIVERED") return e.balanceConfirmed ? [] : ["FIND_REST"];
-  const tasks: PharmacyTask[] = e.lastAuthor === "CUSTOMER" ? ["REPLY"] : [];
+  const tasks: PharmacyTask[] = e.lastAuthor === "CUSTOMER" && !e.contactClosed ? ["REPLY"] : [];
   if (e.status === "REQUESTED") {
     if (e.callWaiting) tasks.push("CALL");
     if (e.needsPrescription && !e.scriptSent) return tasks; // the customer sends it first

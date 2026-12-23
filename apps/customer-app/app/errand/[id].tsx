@@ -12,6 +12,7 @@ import { color, radius, rands, space, type } from "@/constants/theme";
 import {
   Alert, Banner, Button, Card, ErrorState, KeyValue, ListGroup, ListRow, Rise, ScreenHeader, SectionHeader, Skeleton, SlideUp, TextField,
 } from "@/components/ui";
+import { PersonActions } from "@/components/PersonActions";
 import { CodeCard, StatusPanel, StepRail } from "@/components/Tracking";
 import { headline } from "@/constants/fonts";
 import { ERRAND_ORDER, ERRAND_STATUS, ERRAND_STEPS, isOver, ITEM_STATUS, type Errand, type ErrandItem } from "@/lib/errands";
@@ -251,12 +252,30 @@ export default function ErrandScreen() {
                 <SlideUp key={m.id} distance={16} style={[styles.bubble, m.author === "PHARMACY" ? styles.bubbleThem : styles.bubbleYou]}>
                   <Text style={type.caps}>{m.author === "PHARMACY" ? "Pharmacist" : "You"} · {sastDateTime(m.createdAt)}</Text>
                   <Text style={[type.body, { color: color.ink }]}>{m.body}</Text>
+                  {m.author === "PHARMACY" ? (
+                    <Button
+                      title="Report"
+                      icon="flag-outline"
+                      variant="ghost"
+                      size="md"
+                      fullWidth={false}
+                      style={styles.reportMessage}
+                      accessibilityLabel={`Report this message of ${sastDateTime(m.createdAt)}`}
+                      testID="report-message"
+                      onPress={() =>
+                        router.push({ pathname: "/report", params: { kind: "errand", id: errand.id, of: "PHARMACY", person: "PAYEE", about: "this message", messageId: m.id } } as never)
+                      }
+                    />
+                  ) : null}
                 </SlideUp>
               ))}
-              {open && chat?.messages.at(-1)?.author === "CUSTOMER" ? (
+              {open && errand.contactClosed ? (
+                <Banner tone="info" title="You blocked the pharmacy" body="Messages and calls are closed. Your order goes on. To write again, unblock it in Profile, under Blocked people." />
+              ) : null}
+              {open && !errand.contactClosed && chat?.messages.at(-1)?.author === "CUSTOMER" ? (
                 <Text style={[type.caption, styles.muted]} accessibilityLiveRegion="polite">Waiting for the pharmacist to answer. The reply shows here, and we will tell you when it comes.</Text>
               ) : null}
-              {open ? (
+              {open && !errand.contactClosed ? (
                 <>
                   <TextField label="Your question" value={message} onChangeText={setMessage} multiline maxLength={1000} hint="Only the pharmacist reads and answers it." />
                   <Button title="Send to the pharmacist" variant="secondary" size="md" onPress={send} loading={sending === "question"} disabled={!message.trim()} />
@@ -298,6 +317,15 @@ export default function ErrandScreen() {
           </>
         )}
 
+        {errand.delivery?.rider ? (
+          <PersonActions job="errand" id={errand.id} person="RIDER" about="RIDER" name={errand.delivery.rider.name} onBlocked={load} />
+        ) : null}
+        {errand.kind === "PHARMACY" ? (
+          <PersonActions job="errand" id={errand.id} person="PAYEE" about="PHARMACY" name="the pharmacy" blocked={errand.contactClosed} onBlocked={load} />
+        ) : errand.acceptedAt ? (
+          <PersonActions job="errand" id={errand.id} person="PAYEE" about="AGENT" name={errand.payee?.name ?? "your Errand Agent"} onBlocked={load} />
+        ) : null}
+
         {errand.declineReason ? <Banner tone="danger" title="The pharmacy could not take this order." /> : null}
         {open && (errand.status === "REQUESTED" || errand.status === "ACCEPTED") ? (
           <Button title="Cancel errand" variant="ghost" onPress={cancel} />
@@ -328,5 +356,6 @@ const styles = StyleSheet.create({
   // Yours on the right, the pharmacist's on the left, as in any chat on the phone.
   bubble: { padding: space.md, borderRadius: radius.lg, gap: space.xs, maxWidth: "88%" },
   bubbleYou: { backgroundColor: color.sunken, alignSelf: "flex-end", borderBottomRightRadius: radius.sm },
+  reportMessage: { alignSelf: "flex-start", marginLeft: -space.md, marginBottom: -space.sm },
   bubbleThem: { backgroundColor: color.brandSoft, alignSelf: "flex-start", borderBottomLeftRadius: radius.sm },
 });

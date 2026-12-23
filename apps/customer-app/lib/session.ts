@@ -147,6 +147,25 @@ export async function endSessionEverywhere(): Promise<boolean> {
   return true;
 }
 
+const termsListeners = new Set<() => void>();
+
+/** Called when the server refuses a request because the terms are not accepted yet (ADR 0021). */
+export function onTermsRequired(listener: () => void): () => void {
+  termsListeners.add(listener);
+  return () => {
+    termsListeners.delete(listener);
+  };
+}
+
+/** Every signed-in request passes here, so no screen has to know about the terms. */
+async function watchTerms(res: Response): Promise<Response> {
+  if (res.status === 403) {
+    const body = (await res.clone().json().catch(() => null)) as { code?: string } | null;
+    if (body?.code === "TERMS_REQUIRED") for (const listener of termsListeners) listener();
+  }
+  return res;
+}
+
 export type RefreshOutcome = "refreshed" | "refused" | "unavailable";
 
 async function exchange(presented: string): Promise<RefreshOutcome> {
@@ -217,9 +236,9 @@ function withToken(init: RequestInit, token: string | null): RequestInit {
 export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const sent = current?.token ?? null;
   const res = await fetch(input, withToken(init, sent));
-  if (res.status !== 401 || !sent) return res;
+  if (res.status !== 401 || !sent) return watchTerms(res);
 
   const outcome = await refreshSession(sent);
   if (outcome !== "refreshed" || !current) return res;
-  return fetch(input, withToken(init, current.token));
+  return watchTerms(await fetch(input, withToken(init, current.token)));
 }

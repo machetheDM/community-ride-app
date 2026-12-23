@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { blockedWith } from "@ride/db/blocks";
 import { prisma } from "@/lib/prisma";
 import { requireViewer } from "@/lib/actor";
 import { ok } from "@/lib/response";
@@ -11,7 +12,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const viewer = await requireViewer(req, "ERRAND_AGENT");
   if (!(await isApprovedShopper(prisma, viewer))) throw new AuthorizationError("Only approved shoppers see shopping lists");
   const errands = await prisma.errand.findMany({
-    where: { kind: "SHOPPER", status: "REQUESTED", payeeUserId: null },
+    where: { kind: "SHOPPER", status: "REQUESTED", payeeUserId: null, customerId: { notIn: await blockedWith(prisma, viewer.userId) } },
     select: errandSelect,
     orderBy: { createdAt: "asc" },
     take: 20,

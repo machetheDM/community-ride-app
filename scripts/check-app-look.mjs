@@ -3,8 +3,8 @@
  * Keeps the apps' look in one place (AGENTS.md, Conventions, "The look"). Two checks:
  *
  * 1. The customer app and the operator app keep identical copies of the theme
- *    (constants/theme.ts), the brand and area (constants/brand.ts) and the shared
- *    components (components/ui/). Two copies, not a package, because Metro and the Expo
+ *    (constants/theme.ts), the brand and area (constants/brand.ts), the shared
+ *    components (components/ui/) and the screens for reports, blocks and the terms. Two copies, not a package, because Metro and the Expo
  *    web preview resolve app-local files without any workspace configuration. It fails
  *    when a file differs or exists in one app only.
  * 2. No screen writes its own colour: a hex or rgb() literal anywhere in an app outside
@@ -37,7 +37,11 @@ import { join, relative } from "node:path";
 
 const root = join(import.meta.dirname, "..");
 const apps = ["apps/customer-app", "apps/driver-app"];
-const shared = ["constants/theme.ts", "constants/brand.ts", "components/ui"];
+const shared = [
+  "constants/theme.ts", "constants/brand.ts", "components/ui",
+  // Reporting, blocking and the terms (ADR 0021): one behaviour, so one wording, in both apps.
+  "components/TermsGate.tsx", "components/PersonActions.tsx", "lib/reports.ts", "app/report.tsx", "app/blocked.tsx",
+];
 
 function files(dir) {
   if (!existsSync(dir)) return [];
