@@ -21,7 +21,7 @@
 # pin invisible to the scanner (CKV_DOCKER_7) and to the bot that keeps it current.
 
 # ─── deps ─────────────────────────────────────────────────────
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS deps
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS deps
 WORKDIR /repo
 
 # Only the manifests, so this layer is cached until a dependency actually
@@ -46,7 +46,7 @@ COPY packages/help-desk/package.json ./packages/help-desk/
 RUN npm ci
 
 # ─── build ────────────────────────────────────────────────────
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS builder
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 WORKDIR /repo
 
 COPY --from=deps /repo/node_modules ./node_modules
@@ -67,7 +67,7 @@ ENV JWT_SECRET="build-time-only-never-used-at-runtime"
 RUN npm run build --workspace @ride/api
 
 # ─── runtime ──────────────────────────────────────────────────
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS runner
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
