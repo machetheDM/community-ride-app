@@ -8,7 +8,7 @@ function Inner({ label, pendingLabel, tone, disabled }: { label: string; pending
   const { pending } = useFormStatus();
   const toneClass =
     tone === "primary"
-      ? "bg-ink hover:bg-ink-2 text-on-ink"
+      ? "btn-main"
       : tone === "danger"
         ? "bg-canvas border border-line text-danger hover:bg-danger-soft"
         : "bg-canvas border border-line text-ink-2 hover:bg-surface";
@@ -16,7 +16,7 @@ function Inner({ label, pendingLabel, tone, disabled }: { label: string; pending
     <button
       type="submit"
       disabled={pending || disabled}
-      className={`inline-flex items-center justify-center min-h-11 px-3 rounded-lg text-sm font-semibold transition-colors disabled:opacity-40 ${toneClass}`}
+      className={`inline-flex items-center justify-center min-h-11 px-4 rounded-pill text-sm font-semibold press disabled:opacity-40 ${toneClass}`}
     >
       {pending ? pendingLabel : label}
     </button>

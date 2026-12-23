@@ -46,7 +46,7 @@ export default async function AnalyticsPage() {
 
   if (!isQueryable()) {
     return (
-      <div className="space-y-6">
+      <div className="px-4 py-6 sm:px-6 lg:p-8 space-y-6">
         <PageHeader title="Analytics" subtitle="Trip and delivery trends" />
         <Card>
           <EmptyState
@@ -73,7 +73,7 @@ export default async function AnalyticsPage() {
     data = { stats, areas, hours, daily, eta };
   } catch (error) {
     return (
-      <div className="space-y-6">
+      <div className="px-4 py-6 sm:px-6 lg:p-8 space-y-6">
         <PageHeader title="Analytics" subtitle="Trip and delivery trends" />
         <Card>
           <EmptyState
@@ -93,7 +93,7 @@ export default async function AnalyticsPage() {
 
   if (totalTrips === 0) {
     return (
-      <div className="space-y-6">
+      <div className="px-4 py-6 sm:px-6 lg:p-8 space-y-6">
         <PageHeader title="Analytics" subtitle={`Last ${WINDOW_DAYS} days`} />
         <Card>
           <EmptyState
@@ -113,7 +113,7 @@ export default async function AnalyticsPage() {
   const completed = stats?.completed_trips ?? 0;
 
   return (
-    <div className="space-y-6">
+    <div className="px-4 py-6 sm:px-6 lg:p-8 space-y-6">
       <PageHeader title="Analytics" subtitle={`Last ${WINDOW_DAYS} days · BigQuery`} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">

@@ -59,6 +59,10 @@ no gradients or emoji. Both references fit inside those rules almost entirely:
 
 ### P1: approved by the owner on 19 December 2026
 
+**Replaced on 23 December 2026.** The owner chose round 5's direction A, whose green page top takes the
+dark panel's place (`portal-round-5/README.md`). `FeaturePanel` is gone, and the check now holds the green top
+to one per page. What follows is kept as the record of the earlier decision.
+
 **P1. One dark feature panel per portal page.** The dashboard reel's strongest move is one dark
 panel among white ones (a live timer, a highlighted item). Our rule reserves `ink` for the one main
 action, so a dark panel would compete with the main button. The apps already have an ink surface

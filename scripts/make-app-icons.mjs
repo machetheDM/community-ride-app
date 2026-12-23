@@ -3,8 +3,9 @@
  * Renders the Kasi Move apps' launcher icons, splash and favicon from their SVG sources
  * (marketing/brand/kasi-move). The customer app wears the K route (the owner's choice, 22
  * December 2026; its SVGs are written by docs/ui/kasi-move/new-look/src/app-icons.mjs); the
- * driver app and the store dashboard keep the pamphlets' mark (driver/, portal/). The SVGs are
- * the source; the PNGs are committed so a build needs no rendering step. Run from the
+ * store dashboard wears it too (the owner's choice A, 23 December 2026), from the same SVGs; the
+ * driver app keeps the pamphlets' mark (driver/). portal/ holds the dashboard's former icon, not
+ * rendered any more, for going back to it. The SVGs are the source; the PNGs are committed so a build needs no rendering step. Run from the
  * repository root after changing a source:
  *
  *   node scripts/make-app-icons.mjs
@@ -72,19 +73,19 @@ for (const [name, dir] of Object.entries(apps)) {
   console.log(`marketing/brand/kasi-move/play/${name}-icon-512.png  512x512`);
 }
 
-// The store dashboard, installed from the browser (src/app/manifest.ts).
+// The store dashboard, installed from the browser (src/app/manifest.ts): the customer app's K route.
 const portal = join(root, "apps", "merchant-portal");
-const tile = readFileSync(join(source, "portal", "icon.svg"));
+const tile = readFileSync(join(source, "customer", "icon.svg"));
 const render = (svg, size) => sharp(svg, { density: (72 * size) / 1024 }).resize(size, size);
 for (const size of [192, 512]) {
   const corners = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${size * 0.22}"/></svg>`);
   const square = await render(tile, size).png().toBuffer();
   await sharp(square).composite([{ input: corners, blend: "dest-in" }]).png({ compressionLevel: 9 }).toFile(join(portal, "public", "icons", `icon-${size}.png`));
 }
-const foreground = await render(readFileSync(join(source, "portal", "adaptive-foreground.svg")), 512).png().toBuffer();
-await render(readFileSync(join(source, "portal", "adaptive-background.svg")), 512)
+const foreground = await render(readFileSync(join(source, "customer", "adaptive-foreground.svg")), 512).png().toBuffer();
+await render(readFileSync(join(source, "customer", "adaptive-background.svg")), 512)
   .composite([{ input: foreground }])
-  .flatten({ background: CHARCOAL }).removeAlpha().png({ compressionLevel: 9 })
+  .flatten({ background: GROUND.customer }).removeAlpha().png({ compressionLevel: 9 })
   .toFile(join(portal, "public", "icons", "icon-maskable-512.png"));
-await render(tile, 180).flatten({ background: CHARCOAL }).removeAlpha().png({ compressionLevel: 9 }).toFile(join(portal, "src", "app", "apple-icon.png"));
+await render(tile, 180).flatten({ background: GROUND.customer }).removeAlpha().png({ compressionLevel: 9 }).toFile(join(portal, "src", "app", "apple-icon.png"));
 console.log("apps/merchant-portal: icon-192, icon-512, icon-maskable-512, apple-icon");
