@@ -1,7 +1,6 @@
 # Deploying to Google Cloud: the owner's runbook
 
-**State: steps 1 to 8 done on 22 and 23 December 2026, except the workflow's own update of a running
-service.** The project `community-ride-prod` has billing on (a paid account, no free credit), the
+**State: steps 1 to 8 done on 22 and 23 December 2026.** The project `community-ride-prod` has billing on (a paid account, no free credit), the
 database, the API, the portal and the two jobs. The database is empty, no bill has been paid, and
 step 8a (the first admin) and steps 9 onwards have not been run.
 
@@ -364,7 +363,7 @@ gh run watch
 ```
 
 The workflow's summary says "deployed digest equals built digest" for each service: that is PLAN
-5.3's check. Keep the run link.
+5.3's check. Keep the run link. **Seen on 23 December 2026:** run 51304539114, both services.
 
 If the plan stops on the nightly timer with "Location 'africa-south1' is not a valid location", set
 `scheduler_region = "europe-west1"` in `terraform.tfvars`: Cloud Scheduler is not offered in

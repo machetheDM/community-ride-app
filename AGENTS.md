@@ -244,7 +244,7 @@ real personal data.
 | Support chat | `packages/help-desk`, `apps/api/src/lib/support.ts`, `apps/api/src/app/api/support`, `apps/*/app/help.tsx`, `apps/*/components/ui/HelpAvatar.tsx`, portal `/dashboard/help` and `/dashboard/support` | — | Shows an APPROVED `HelpArticle` word for word or hands over to a `SupportTicket` (ADR 0013, migration `9f_help_support`). BM25 WIRED; a Vertex AI embedding retriever CONFIGURED behind `Retriever`, off unless `HELP_RETRIEVER=vertex`. Evaluation `npm run eval -w @ride/help-desk` in CI, card `docs/ai/support-chat.md`. Seed articles `src/seed-articles.ts`, APPROVED in the demo seed only |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
 | Infrastructure | `infra/gcp` | — | Terraform, **first apply 22 December 2026** (project `community-ride-prod`, state in `backend.tf`'s bucket): budget, services, accounts, WIF, network, secret containers, BigQuery, Artifact Registry, photo bucket. **Since 23 December 2026:** Cloud SQL (ADR 0009), Cloud Run (API, portal, migration and prune jobs), the uptime check and two alerts. The prune's timer is in `europe-west1` (`scheduler_region`): Cloud Scheduler is not offered in `africa-south1` |
-| Deploy | `.github/workflows/deploy.yml` | — | The variables and the `production` reviewer are set, and a run built, scanned and signed the images Terraform then started (23 December 2026). Its own deploy steps have not updated a live service yet: CONFIGURED. Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`. Runbook: `docs/deploy.md` |
+| Deploy | `.github/workflows/deploy.yml` | — | The variables and the `production` reviewer are set, WIRED: on 23 December 2026 it built, scanned and signed the images, migrated, tested the new versions without traffic and moved all traffic to them (run 51304539114, "deployed digest equals built digest" for both). A roll-back has not been exercised. Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`. Runbook: `docs/deploy.md` |
 | First admin | `packages/db/src/first-admin.ts`, `packages/db/scripts/first-admin.ts` | — | `@ride/db/first-admin`: the only way an admin is made, run once by the owner on a new database with the migration job's image (`docs/deploy.md` step 8a, threat model OC-6). Refuses while an admin exists; corrects a mistyped number only until that admin has signed in |
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last runs the migration job, the prune and the first admin |
 | ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
@@ -528,10 +528,10 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   the deploy workflow (5.3), Terraform for the portal, migration job, Cloud SQL, tracing,
   Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. First apply
   on 22 December 2026 (runbook steps 1 to 4, gaps items 18 and 19); steps 5 to 8 on 23 December 2026: the database, the
-  secret values, the signed images, both services and the jobs. `deploy.yml`'s update of a running service is
-  the part of step 8 not seen yet. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
-  48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the end of
-  step 8, the first admin (step 8a), the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region.
+  secret values, the signed images, both services and the jobs. `deploy.yml` then updated both running services
+  (run 51304539114). 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
+  48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left:
+  the first admin (step 8a), the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region.
 - Decisions are in `docs/adr/` (0001 to 0018). Threat model: 116
   rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
