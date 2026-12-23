@@ -28,6 +28,7 @@ decision gets a new record at the time it is made.
 | [0016](0016-how-sign-in-codes-are-sent.md) | Sign-in codes go out through a South African SMS gateway, as a named exception to GCP-only (recommended; Identity Platform is the alternative) | Accepted, 19 December 2026: SMSPortal | — |
 | [0017](0017-errands-paid-to-the-payee-and-sealed-health-data.md) | Shopper and pharmacy errands are paid straight to the payee, and a pharmacy order's contents are sealed to the pharmacy and the customer | Accepted | 20 Dec 2026 |
 | [0018](0018-calls-without-showing-numbers.md) | Calls between an operator and a customer go over data first, then through a masked number | Proposed; the interim fix is built, 21 Dec 2026 | — |
+| [0019](0019-deleting-an-account.md) | Deleting an account erases the person and keeps the records without them | Accepted, 23 Dec 2026; what is kept, and how long, proposed | — |
 | [0020](0020-private-before-the-first-customers.md) | The repository goes private before the first real customers, with a separate showcase | Accepted; not carried out yet | 23 Dec 2026 |
 
 ## Template

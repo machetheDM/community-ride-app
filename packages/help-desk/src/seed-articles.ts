@@ -266,7 +266,7 @@ export const SEED_ARTICLES: SeedArticle[] = [
     title: "Your personal information",
     audience: "BOTH",
     body:
-      "We keep what the service needs: your name, your number, your trips and orders. Identity numbers are encrypted, and only the last four digits are ever shown. You may ask what we hold about you, ask us to correct it, or ask us to delete what we no longer need. Ask here for a person and start your message with \"Information request\": a person on our team answers it.",
+      "We keep what the service needs: your name, your number, your trips and orders. Identity numbers are encrypted, and only the last four digits are ever shown. To delete your account and your information, open Profile and tap Delete my account. You may also ask what we hold about you, or ask us to correct it. Ask here for a person and start your message with \"Information request\": a person on our team answers it.",
     examples: [
       "What information do you keep about me?",
       "How do I delete my account?",

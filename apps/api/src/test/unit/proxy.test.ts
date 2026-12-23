@@ -50,6 +50,11 @@ describe("proxy", () => {
     expect(res.headers.get("strict-transport-security")).toContain("max-age=");
   });
 
+  it("holds account deletion to the sign-in limit: it takes the same codes", () => {
+    const statuses = Array.from({ length: 11 }, () => proxy(request("/api/account/delete", { method: "POST" })).status);
+    expect(statuses[10]).toBe(429);
+  });
+
   it("holds a caller to the sign-in limit however they rewrite X-Forwarded-For", () => {
     const statuses = Array.from({ length: 11 }, (_, i) =>
       proxy(request("/api/auth/verify-otp", { method: "POST", forwardedFor: `10.0.0.${i}, 203.0.113.7` })).status
