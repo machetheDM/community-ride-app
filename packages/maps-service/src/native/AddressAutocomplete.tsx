@@ -42,11 +42,11 @@ const MIN_QUERY_LENGTH = 3;
  * Three things here are deliberate and worth not "simplifying" away:
  *
  * 1. **One session token per address entry.** Minted when typing starts and reused
- *    for every keystroke *and* the final resolve, then discarded. That is what puts
- *    the interaction on the Autocomplete Session SKU, which is free at unlimited
- *    volume, instead of Per Request.
+ *    for every keystroke *and* the final resolve, then discarded. That is what
+ *    stops Google billing after the first 12 requests of an address, instead of
+ *    billing every one.
  *
- * 2. **Debounce plus a minimum query length.** Fewer upstream calls, and a
+ * 2. **Debounce plus a minimum query length.** Fewer billed calls, and a
  *    two-letter query returns noise anyway.
  *
  * 3. **In-flight requests are aborted.** Without this a slow response for "Soweto"

@@ -532,7 +532,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   rows DONE, 5 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
-- Nothing deployed. The GCP project holds no database, service or secret value. No real users or data.
+- Nothing deployed. The GCP project holds no database or service, and one secret value, the Maps server
+  key (23 December 2026). Its APIs have daily limits, set by hand to stay inside the free allowances
+  (`docs/maps-platform-cost-estimate.md`). No real users or data.
 - Fee (15 December 2026, the owner's decision): 30% of every ride, event trip and delivery fee,
   from `PricingConfig.platformFeePercent` (seed, schema default and the `fare.ts` fallback agree).
   The owed limit stays R500 (`OWED_LIMIT_RANDS`). The pamphlets in `marketing/pamphlets/` state
@@ -664,6 +666,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 
 ## Open
 
+- The Maps daily limits (160 routes, 160 travel times, 300 suggestions) suit testing only: raise them
+  before launch, from measured use, and put them in Terraform (gaps item 32). A ride past the free
+  allowances costs up to about $0.15, a third of our fee on a R25 fare.
 - Errands (ADR 0017): the owner to confirm that "40% more for 3 or more stores" is one step (R14 for
   any list of three stores or more), as built; the questions left in ADR 0017 (who
   carries the cost of a failed delivery, how a deposit is sent back, any pay on a closed errand, what the

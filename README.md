@@ -65,10 +65,10 @@ what the first Terraform apply created on 22 December 2026; none of it has serve
 
 | Service | Code | Provisioned |
 |---|---|---|
-| Maps Platform | ✅ | ❌ services on, no key |
+| Maps Platform | ✅ | ✅ services on, server key stored, daily limits set; no call made yet |
 | Firebase Cloud Messaging (signed as the API's own account, no key) | ✅ | ❌ service on, not set up |
 | BigQuery | ✅ | ✅ dataset and two empty tables |
-| Budget alert, private network, service accounts, keyless GitHub sign-in, Secret Manager, Artifact Registry | ✅ Terraform | ✅ no secret values, no images |
+| Budget alert, private network, service accounts, keyless GitHub sign-in, Secret Manager, Artifact Registry | ✅ Terraform | ✅ one secret value (the Maps key), no images |
 | Cloud Run (API, portal, migration job, nightly prune) | ✅ Dockerfiles + Terraform + deploy workflow | ❌ |
 | Cloud Scheduler (starts the nightly prune) | ✅ Terraform | ❌ |
 | Cloud SQL, private IP only ([ADR 0009](docs/adr/0009-cloud-sql-private-ip.md)) | ✅ Terraform | ❌ |
@@ -161,7 +161,7 @@ must be impossible to import it from a mobile bundle by accident.
 **Two keys, not one.** The Maps SDK render key ships inside the app binaries — that is unavoidable
 and harmless, because the Maps SDK for Android/iOS SKU is free at unlimited volume. Geocoding,
 Routes and Places all bill per request, so those calls go through authenticated, rate-limited proxy
-routes at `/api/maps/*` using a server-only key restricted to the API's egress IP. A bundle-ID
+routes at `/api/maps/*` using a server-only key restricted to those three APIs, each with a daily limit. A bundle-ID
 restriction would not protect a billable key: the restriction is asserted by the caller, and the key
 can be extracted from any APK.
 

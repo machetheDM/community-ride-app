@@ -1,84 +1,114 @@
-# Google Maps Platform — cost model
+# Google Maps Platform: cost model
 
-Prices in USD, current as of the March 2025 billing change. Verify against
-[the pricing page](https://developers.google.com/maps/billing-and-pricing/pricing)
-before relying on any figure here for a budget decision.
+Prices in USD, read from [the pricing page](https://developers.google.com/maps/billing-and-pricing/pricing),
+the [SKU details](https://developers.google.com/maps/billing-and-pricing/sku-details) and
+[session pricing](https://developers.google.com/maps/documentation/places/web-service/session-pricing)
+on 23 December 2026. Check them again before relying on a figure here for a budget decision.
+
+**Corrected on 23 December 2026.** Earlier versions said that routes were billed as Essentials (10,000
+free a month) and that address suggestions with a session token were free, and they left out the arrival
+check and the place lookups. The cost per ride was about six times too low.
 
 ## The $200 credit no longer exists
 
-Plenty of tutorials — and the brief this work started from — assume a recurring $200/month
+Plenty of tutorials, and the brief this work started from, assume a recurring $200/month
 Google Maps credit that covers a small app entirely. **That credit was retired on 1 March 2025.**
 It was replaced by a free monthly allowance attached to each individual SKU, and those allowances
 **do not pool**: 10,000 unused Geocoding calls cannot subsidise Routes usage.
 
-This is mostly good news at our volume, because two of the SKUs we depend on most are now free at
-*any* volume.
-
 | SKU | Free / month | Price after | Where we use it |
 |---|---:|---:|---|
-| Maps SDK for Android / iOS | **Unlimited** | — | Every map view in both apps |
-| Places Autocomplete — **Session** | **Unlimited** | — | Address entry, when session-tokened |
-| Places Autocomplete — Per Request | 10,000 | $2.83 / 1k | What we'd pay *without* session tokens |
-| Geocoding | 10,000 | $5.00 / 1k | Address → coordinates fallback |
-| Routes — Compute Routes | 10,000 | $5.00 / 1k | Trip route + polyline |
-| Routes — Compute Route Matrix | 10,000 | $5.00 / 1k | ETA, driver matching |
+| Maps SDK for Android / iOS | **Unlimited** | none | Every map view in both apps |
+| Autocomplete Requests | 10,000 | $2.83 / 1k | Address suggestions: the first 12 requests of each session |
+| Autocomplete Session Usage | **Unlimited** | none | The 13th request of a session onwards |
+| Place Details Essentials | 10,000 | $5.00 / 1k | The chosen suggestion's position |
+| Geocoding | 10,000 | $5.00 / 1k | Typed address to a point, and the phone's position to a name |
+| Compute Routes **Pro** | **5,000** | $10.00 / 1k | Trip route and polyline |
+| Compute Route Matrix **Pro**, per element | **5,000** | $10.00 / 1k | Quote, booking and the arrival check |
 
-## Two decisions that follow directly from that table
+Routes and Route Matrix are billed as Pro because the code asks for `TRAFFIC_AWARE`
+(`packages/maps-service/src/core.ts`). `TRAFFIC_UNAWARE` would be Essentials: 10,000 free, then $5.00.
+We pay for traffic because the travel time feeds the fare and the ETA. Giving that up is the owner's
+decision, not a clean-up.
 
-**Session tokens are not optional.** Autocomplete billed *per session* is free without limit;
-billed *per request* it costs $2.83 per 1,000 past the first 10,000. A single address entry is
-roughly one request per keystroke, so "Orlando West" is ~12 billable events one way and part of one
-free session the other. `packages/maps-service/src/core.ts` requires a `sessionToken` on every
-autocomplete call, `validate.ts` rejects a request without one, and `AddressAutocomplete` mints one
-per entry and reuses it through the final place resolution. That is the entire difference.
+## Two facts that follow from that table
 
-**Rendering maps is free, so we render freely.** The Maps SDK SKU has no cap. There is no cost
-argument against showing a map on the booking screen, the ride screen and the driver screen — the
-only billable part was the Routes call that produced the polyline, and that happens once per ride.
+**A session token caps an address; it does not make it free.** With a token that ends in a place
+lookup, one address costs at most 12 suggestion requests and one place lookup. Without one, or when
+the person gives up before choosing, every request is billed. `core.ts` requires a `sessionToken` on
+every autocomplete call, `validate.ts` rejects a request without one, and `AddressAutocomplete` mints
+one per entry and reuses it for the place lookup. The 300 ms pause and three-letter minimum there cut
+the number of requests, so they are cost controls too.
 
-## What a ride actually costs
+**Rendering maps is free, so we render freely.** The Maps SDK SKU has no cap. The billable part is the
+Routes call that produced the polyline, and each screen makes it once per ride.
 
-Per completed ride, assuming the customer picks both addresses from autocomplete:
+## What a ride costs
 
-| Call | Billable events |
-|---|---:|
-| Autocomplete, pickup + dropoff | 0 (session SKU) |
-| Place resolution ×2 | 0 (same sessions) |
-| Fare quote (`/api/rides/quote` → Route Matrix) | 1 |
-| Route polyline for the preview map | 1 |
-| Ride creation ETA (`POST /api/rides`) | 1 |
-| Route polyline on the ride screen (customer) | 1 |
-| Route polyline on the ride screen (driver) | 1 |
-| **Total** | **5** |
+Per completed ride, when the customer types and picks both addresses:
 
-Geocoding is 0 on this path — it is the fallback for when an address was typed rather than
-selected. At 5 billable events per ride, spread across two SKUs each with a 10,000 free allowance,
-the free tier covers roughly **2,000 rides a month** before a cent is charged. Past that the
-marginal cost is about **$0.025 per ride** (~R0.46), against a minimum fare of R25.
+| Call | SKU | Billable events |
+|---|---|---:|
+| Suggestions, pickup and drop-off | Autocomplete Requests | up to 24 |
+| Place lookup ×2 | Place Details Essentials | 2 |
+| Fare quote (`/api/rides/quote`) | Route Matrix Pro | 1 |
+| Booking (`POST /api/rides`) | Route Matrix Pro | 1 |
+| Arrival check (`arrival.ts`), once a minute from 3 km away until 3 minutes away | Route Matrix Pro | about 2 (an estimate) |
+| Polyline: preview, customer's ride screen, driver's ride screen | Routes Pro | 3 |
 
-Maps Platform cost is therefore immaterial relative to revenue at every volume we can currently
-foresee. It scales linearly, sub-1% of fare.
+"Use my current location" replaces one address's suggestions and place lookup with one Geocoding call.
+
+Past the free allowances, that is at most about **$0.15 a ride** (about R2.70 at the R18.40 to the dollar
+this page has used throughout): $0.07 for suggestions, $0.01 for places, $0.07 for routes. On the minimum
+fare of R25 our 30% is R7.50, so **Maps would take about a third of our fee on the cheapest ride.** That is
+not immaterial, and it belongs in any pricing decision made after launch.
+
+Within the free allowances the cost is $0. Suggestions run out first: 10,000 a month is about 416 rides
+if every address uses all 12 requests, and more if it does not. Route Matrix covers about 1,250 rides
+and Routes about 1,660. These are worked out from the code and the price list, not measured; the first
+month's bill replaces them.
+
+## Daily limits set on the project
+
+Set by hand on 23 December 2026 and read back from Google's Service Usage API, so that no month can
+pass its free allowance (31 days × the limit is under it for every SKU):
+
+| Quota, per day for the whole project | Limit | 31 days | Free / month |
+|---|---:|---:|---:|
+| Routes: Compute Routes requests | 160 | 4,960 | 5,000 |
+| Routes: Compute Route Matrix elements | 160 | 4,960 | 5,000 |
+| Places: Autocomplete requests | 300 | 9,300 | 10,000 |
+| Places: Get Place requests | 300 | 9,300 | 10,000 |
+| Geocoding requests (v3) | 300 | 9,300 | 10,000 |
+| Every other Places and Geocoding v4 method with a daily quota | 0 | 0 | not used |
+
+**These suit testing, not a launch.** 300 suggestion requests is about 12 rides a day in the worst case,
+and 160 matrix elements about 40. Past a limit, Google refuses the call and the API answers 503. Raise
+them before customers arrive, from what testing measured.
+
+**One account can use a whole day's limit.** The app's own cap is 200 billed calls an account a day
+(`MAPS_CALLS_PER_DAY`), which is above the project's 160, and suggestions are counted per minute but not
+per day. The limits cap the bill, not one person's share of it (threat model RD-13).
+
+They are not in Terraform, so nothing would notice if they were changed (gaps item 32). To see or change
+them: Google Cloud console, **IAM & Admin → Quotas & System Limits**, filtered by the service.
 
 ## Controls in the code
 
-- **Server-side proxy** (`apps/api/src/app/api/maps/*`) — the billable key never enters an app
-  binary. All four routes require authentication.
-- **Rate limits** (`mapsLimiter`, 20/min; `autocompleteLimiter`, 100/min) — sized for cost, not
-  abuse. A runaway client loop cannot spend unbounded money.
-- **Geocode cache** (24h TTL, `apps/api/src/lib/maps.ts`) — hyperlocal traffic geocodes the same
-  taxi ranks and mall entrances repeatedly. Process-local, so behind multiple Cloud Run instances
-  the hit rate drops but correctness does not.
-- **Fetch-once route geometry** — the ride screens poll every 5s. Fetching the polyline on each
-  poll would be ~720 billable calls/hour for one open ride and would exhaust the free tier in half
-  a day. A `routeFetchedFor` ref pins it to one call per ride.
-- **One quote covers all five vehicle types** — switching between Sedan and Minivan re-prices
-  locally off a single Route Matrix response.
+- **Server-side proxy** (`apps/api/src/app/api/maps/*`): the billable key never enters an app
+  binary. Every route requires authentication.
+- **Rate limits** per account: 20 billed calls a minute and 200 a day (`chargeMaps`); suggestions 100 a
+  minute (`autocompleteLimiter`).
+- **Geocode cache** (24h TTL, `apps/api/src/lib/maps.ts`): local traffic geocodes the same
+  taxi ranks and mall entrances repeatedly. It is held by each process, so behind several Cloud Run
+  instances the hit rate drops but correctness does not.
+- **Fetch-once route geometry**: the ride screens poll every 5 seconds. Fetching the polyline on each
+  poll would be about 720 billable calls an hour for one open ride, and would use the month's free
+  allowance in about seven hours. A `routeFetchedFor` ref pins it to one call per ride.
+- **One quote covers all five vehicle types**: switching between Sedan and Minivan re-prices
+  locally from a single Route Matrix response.
 
 ## Budget
 
-Set a Cloud Billing budget alert on the project. The brief suggested $150 "to stay under the free
-credit" — with no credit to stay under, that number no longer means anything. **$20–30/month** is
-the right starting figure: high enough not to page on noise, low enough that anything approaching
-it signals a genuine problem (a leaked key, a retry loop) long before it becomes an expensive one.
-
-At current volume the expected Maps spend is **$0**.
+The project has a $25 a month budget alert (`infra/gcp/main.tf`). An alert only sends an email; the
+daily limits above are what stop the spending. With them in place the expected Maps spend is **$0**.

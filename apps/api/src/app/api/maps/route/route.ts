@@ -8,7 +8,7 @@ import { chargeMaps } from "@/lib/shared-limit";
 
 /**
  * Full route between two points, including the encoded polyline the apps draw on
- * the map. Routes Essentials: 10,000 free calls a month, then $5 per 1,000.
+ * the map. Routes Pro (traffic-aware): 5,000 free calls a month, then $10 per 1,000.
  */
 export const POST = withErrorHandler(async (req: NextRequest) => {
   const { userId } = requireAuth(req);

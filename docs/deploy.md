@@ -2,7 +2,7 @@
 
 **State: steps 1 to 4 done on 22 December 2026.** The project `community-ride-prod` exists with
 billing on (a paid account, no free credit) and 86 Terraform resources. There is no database, no
-running service and no secret value, nothing is deployed, and no bill has been paid. Steps 5 onwards
+running service, nothing is deployed, the only secret value is the Maps key (23 December 2026), and no bill has been paid. Steps 5 onwards
 have never been run.
 
 The owner signed in, opened the billing account and entered the card. An assistant ran steps 1 to 4,
@@ -224,13 +224,15 @@ foreach ($s in "jwt-secret", "analytics-hash-salt", "portal-session-secret", "ot
 }
 ```
 
-The Maps server key (create it first, `infra/gcp/README.md` step 5):
+The Maps server key (create it first, `infra/gcp/README.md` step 5). **Done, 23 December 2026:** version 1,
+checked against the key without showing either. This copies it across, so it is never on screen or in
+your PowerShell history:
 
 ```powershell
-Set-SecretValue google-maps-server-key (Read-Host "Maps server key")
+$k = "$(gcloud services api-keys get-key-string maps-server --project community-ride-prod --format='value(keyString)')".Trim()
+if ($k -like 'AIza*') { Set-SecretValue google-maps-server-key $k } else { 'Could not read the key; nothing was stored.' }
+Remove-Variable k
 ```
-
-`Read-Host` keeps the key out of your PowerShell history.
 
 **The BulkSMS token for sign-in codes** (ADR 0016, gaps item 23). Make a token for production at
 bulksms.com, **Settings → Developers → API Tokens**, separate from the one on your laptop, so either

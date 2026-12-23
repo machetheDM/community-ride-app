@@ -99,7 +99,7 @@ export default function RideDetailScreen() {
    *
    * The screen polls every 5 seconds; without the `routeFetchedFor` guard this
    * would bill a Routes call on every poll — around 720 an hour for one open ride,
-   * which would burn the entire 10,000/month free tier in half a day. The road
+   * which would burn the entire 5,000/month free tier in about seven hours. The road
    * between pickup and dropoff does not change while the ride is in progress, so
    * one fetch is correct as well as cheap.
    */

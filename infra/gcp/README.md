@@ -97,15 +97,28 @@ There is no Firebase key to add: the API sends FCM as its own runtime account (t
 
 ## 5. Maps API keys — two of them
 
-In **APIs & Services → Credentials**, create:
+**Server key: done, 23 December 2026.** Restricted to *Geocoding API*, *Routes API* and *Places API
+(New)*. This is the key that bills per request; it goes in Secret Manager and never anywhere near an
+app bundle. It has no IP restriction: Cloud Run's traffic to Google Maps leaves from no fixed address
+(`cloudrun.tf` sends only private traffic through the network), and a fixed one needs Cloud NAT, which
+costs money every hour. What protects it instead is the API restriction, the daily limits below, and
+Secret Manager. It needs `apikeys.googleapis.com` on. The first command is silent because its output contains the key; the second
+shows that the key exists and what it is restricted to:
 
-**Server key** — restrict to *Geocoding API*, *Routes API*, *Places API (New)*. Application
-restriction: **IP addresses**, set to the Cloud Run egress IP. This is the key that bills per
-request; it goes in Secret Manager and never anywhere near an app bundle.
+```powershell
+gcloud services api-keys create --project community-ride-prod --key-id=maps-server --display-name="Maps server key" --api-target=service=routes.googleapis.com --api-target=service=places.googleapis.com --api-target=service=geocoding-backend.googleapis.com --no-user-output-enabled
+gcloud services api-keys list --project community-ride-prod --format="yaml(displayName,restrictions)"
+```
+
+`docs/deploy.md` step 6 stores it. **Set the daily limits before the key**: which ones, and why each number,
+is in [`docs/maps-platform-cost-estimate.md`](../../docs/maps-platform-cost-estimate.md).
+
+Create the app keys in **APIs & Services → Credentials**, when the package ids are confirmed and the apps
+are signed:
 
 **Android key** — restrict to *Maps SDK for Android*. Application restriction: **Android apps**,
-with package name `com.communityride.customer` (and the driver app) plus your signing certificate
-SHA-1.
+with package names `za.co.businessesblackbox.kasimove` and `za.co.businessesblackbox.kasimove.driver`
+(proposed) plus each app's signing certificate SHA-1.
 
 **iOS key** — restrict to *Maps SDK for iOS*, bundle ID restriction.
 

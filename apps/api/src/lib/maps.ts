@@ -21,8 +21,8 @@ import { standinMaps } from "@/lib/maps-standin";
  *   - App key   → Maps SDK render only, restricted by bundle ID / package name.
  *                 Its SKU is free at unlimited volume, so an extracted copy costs
  *                 nothing.
- *   - Server key → Geocoding, Routes and Places. Restricted by the API's egress IP
- *                 and by API. These SKUs bill per request, so this key must never
+ *   - Server key → Geocoding, Routes and Places. Restricted by API, not
+ *                 by IP: Cloud Run has no fixed egress address. These SKUs bill per request, so this key must never
  *                 reach a client bundle. It is read here, server-side only, and is
  *                 deliberately not prefixed NEXT_PUBLIC_.
  */
