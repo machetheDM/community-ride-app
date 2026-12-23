@@ -41,7 +41,8 @@ evidence (a test that fails the build, a measured number, a written decision).
 1. **Honesty over impressiveness.** Never claim a technology that is not wired up. Tag claims
    WIRED, CONFIGURED, DOCS ONLY or PLANNED with a file that proves it (PRACTICES ALL-1).
    The API and the portal have been online on GCP since 23 December 2026 with an empty database: no
-   real users, stores or data, and the phone apps do not use them yet. Say so wherever it matters.
+   real users, stores or data. The phone apps' `preview` build profile points at that API; no build has
+   been made, so no phone uses it yet. Say so wherever it matters.
 2. **We never hold customers' money.** Cash or EFT to the operator first, with our fee
    recorded as owed; later, a licensed provider that splits the payout.
 3. **Money is recorded as events.** Fee due, fee paid. Balances are derived, never stored as
@@ -145,9 +146,9 @@ real personal data.
 - The browser stand-ins in `tools/web-preview` throw in a production bundle. The web preview is for
   trying the apps on a laptop; the apps ship to phones only, and tokens on web live in
   sessionStorage. Do not make web a shipped target through them.
-- A production app build fails unless `EXPO_PUBLIC_API_URL` is an https address that is not a
-  placeholder (`checkApiUrl` in `apps/*/app.config.js`). Do not loosen it to get a build through: put
-  the deployed API's address in `eas.json`. Signing keys and the Maps key never go in the repository.
+- A preview or production app build fails unless `EXPO_PUBLIC_API_URL` is an https address that is not a
+  placeholder (`checkApiUrl` in `apps/*/app.config.js`). Do not loosen it to get a build through: set
+  the deployed API's address as a variable in the Expo project (`docs/store-release.md`). Signing keys and the Maps key never go in the repository.
 - The driver app asks Android for location only while it is open: no `ACCESS_BACKGROUND_LOCATION`,
   which no code used and Google Play reviews separately. Add it back only with a feature that needs
   it and Play's declaration (`docs/store-release.md` step 9).
@@ -233,7 +234,7 @@ real personal data.
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK. Named "Kasi Move Driver", package `za.co.businessesblackbox.kasimove.driver` (proposed) |
 | Brand on screens | `apps/*/constants/brand.ts` | — | `BRAND`, `DRIVER_APP_NAME`, `AREA` ("Leeuwfontein & surrounds"); identical in both apps, kept so by `check-app-look.mjs`, which also holds the portal's copy (`apps/merchant-portal/src/lib/brand.ts`) to them. The next township is a change to `AREA` |
 | App artwork | `marketing/brand/kasi-move/*.svg`, `scripts/make-app-icons.mjs`, `apps/*/assets/images/` | — | Icon, adaptive and themed icon, splash, favicon, notification icon and the Play listing icon, drawn from a mark; the customer app's is "the K route" (the owner's choice, 22 December 2026: `docs/ui/kasi-move/new-look/src/app-icons.mjs` writes its SVGs and the wordmark's outlines), the portal wears it too since round 5 (choice A, 23 December 2026; `marketing/brand/kasi-move/portal/` keeps its former icon, not rendered). The driver app keeps the pamphlets' mark with a yellow wheel badge. PNGs rendered with sharp (from Next.js) and committed. Google Play's words are in `docs/store-listing.md` and its banners come from `scripts/make-play-banners.mjs`. Mock-up: `docs/ui/kasi-move/` |
-| Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | CONFIGURED, never built: `development`, `preview` (APK) and `production` (AAB) profiles. The Expo projects `@kasimove/kasi-move` and `@kasimove/kasi-move-driver` exist (23 December 2026; `owner` and `extra.eas.projectId` in each `app.json`); no keystore, build or Play account does. A production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
+| Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | CONFIGURED, never built: `development`, `preview` (APK) and `production` (AAB) profiles. The Expo projects `@kasimove/kasi-move` and `@kasimove/kasi-move-driver` exist (23 December 2026; `owner` and `extra.eas.projectId` in each `app.json`); no keystore, build or Play account does. `preview` points at the live API through a variable in each Expo project (its address stays out of this public repository), `production` still at a placeholder; no Android Maps key is set, so do not build before `docs/store-release.md` step 4. A preview or production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api`, `ride_portal` and `ride_prune` with per-table grants (`8_db_roles`, ADR 0012) |
 | Database connection | `packages/db/src/connection.ts`, `packages/db/scripts/migrate-job.ts` | — | `@ride/db/connection`: verifies Cloud SQL's server CA, IAM sign-in for the services; the migration job's entry point, with a verifying tunnel for Prisma's engine |
 | Shared crypto and audit | `packages/db/src/{crypto,audit}.ts` | — | `@ride/db/crypto`, `recordAudit` |
