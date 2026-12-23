@@ -117,7 +117,7 @@ eas build --profile preview --platform android
 
 **Set the Maps key first (step 4).** Without it the build leaves the key out of the app, and Google's map
 normally crashes an Android app that opens one without a key: the delivery place, booking, ride and order
-screens all do. No key is set yet (23 December 2026).
+screens all do. It is set for both apps since 23 December 2026.
 
 What you will see: the Kasi Move icon on the home screen, the splash and the sign-in screen. The build
 talks to the live API, so signing in sends a real SMS (counted against the platform's daily limit), and every list is
@@ -130,7 +130,12 @@ Metro, so the laptop's `EXPO_PUBLIC_API_URL` applies, not the one in `eas.json`)
 `expo-dev-client` package, which is not installed; `eas build --profile development` offers to add
 it. Expo Go covers the same ground today.
 
-### 4. Restrict the Maps key to the apps [account]
+### 4. Restrict the Maps key to the apps [account] (done for direct installs, 23 December 2026)
+
+The key is `maps-android` in the live Google Cloud project, limited to the Maps SDK for Android and to both
+package ids with their keystores' SHA-1. It is in both Expo projects (`preview` and `production`). **Left:**
+Play's own signing certificates after the first upload, and both entries again if a package id changes. How it
+was done:
 
 The map inside the apps needs `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY` at build time
 (`app.config.js`). In the Google Cloud console, restrict that key to the Maps SDK for Android and to
