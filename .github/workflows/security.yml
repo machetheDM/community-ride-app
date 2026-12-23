@@ -1,12 +1,12 @@
 name: Security
 
-# Five scans, each answering a different question (PRACTICES ALL-4, DSO-2, DSO-3):
+# Four scans, each answering a different question (PRACTICES ALL-4, DSO-2, DSO-3):
 #
 #   Secrets       did a credential ever reach the repository?   Gitleaks, full history
 #   Dependencies  is the code we borrowed exploitable?           npm audit + exceptions
 #   IaC           is the infrastructure we describe misconfigured? Checkov
-#   CodeQL        is the code we wrote exploitable?             SAST, public repository only
-#   Semgrep       the same question; it stays when the repository is private (ADR 0020)
+#   Semgrep       is the code we wrote exploitable?             SAST. CodeQL did this until the
+#                 repository went private: GitHub does not offer it here any more (ADR 0020)
 #
 # Every job blocks. A scan that can only print and pass is decoration. Each one has
 # been shown to fail on a planted issue (see docs/PLAN.md Phase 0.3).
@@ -85,28 +85,6 @@ jobs:
       - name: Dockerfiles
         run: |
           checkov --framework dockerfile --compact             --file apps/api/Dockerfile             --file apps/merchant-portal/Dockerfile             --file packages/db/Dockerfile
-
-  codeql:
-    name: "SAST: CodeQL"
-    # GitHub offers code scanning to a personal account's public repositories only.
-    if: ${{ !github.event.repository.private }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
-        with:
-          languages: javascript-typescript
-          build-mode: none
-          # The lower-confidence security rules too. This code handles identity
-          # numbers and live locations; a false positive costs a read, a false
-          # negative costs someone's safety.
-          queries: security-extended
-      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
-        with:
-          category: /language:javascript-typescript
 
   semgrep:
     name: "SAST: Semgrep"

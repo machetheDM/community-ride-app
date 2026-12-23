@@ -8,12 +8,12 @@ import { jobCheckNames, missingRequiredChecks } from "../check-required-checks.m
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (p) => readFileSync(path.join(root, p), "utf8");
-const record = JSON.parse(read("docs/security/branch-protection.json"));
+const list = JSON.parse(read("docs/security/required-checks.json"));
 const ci = read(".github/workflows/ci.yml");
 const security = read(".github/workflows/security.yml");
 
 test("the workflows as they are report every required check", () => {
-  assert.deepEqual(missingRequiredChecks(record, [ci, security]), []);
+  assert.deepEqual(missingRequiredChecks(list, [ci, security]), []);
 });
 
 test("names a matrix job the way GitHub does, values in the entry's order", () => {
@@ -26,18 +26,18 @@ test("names a matrix job the way GitHub does, values in the entry's order", () =
 test("fails when a required job is renamed", () => {
   const renamed = ci.replace("    name: Unit Tests\n", "    name: Unit tests\n");
   assert.notEqual(renamed, ci, "the fixture edit must apply");
-  assert.deepEqual(missingRequiredChecks(record, [renamed, security]), ["Unit Tests"]);
+  assert.deepEqual(missingRequiredChecks(list, [renamed, security]), ["Unit Tests"]);
 });
 
 test("fails when a matrix entry of a required job changes", () => {
   const moved = ci.replace("file: apps/merchant-portal/Dockerfile", "file: apps/portal/Dockerfile");
   assert.notEqual(moved, ci);
-  assert.deepEqual(missingRequiredChecks(record, [moved, security]), ["Images build (portal, apps/merchant-portal/Dockerfile)"]);
+  assert.deepEqual(missingRequiredChecks(list, [moved, security]), ["Images build (portal, apps/merchant-portal/Dockerfile)"]);
 });
 
 test("fails when a whole workflow is missing", () => {
-  const missing = missingRequiredChecks(record, [ci]);
-  assert.ok(missing.includes("SAST: CodeQL"));
+  const missing = missingRequiredChecks(list, [ci]);
+  assert.ok(missing.includes("SAST: Semgrep"));
   assert.ok(missing.includes("Secrets: Gitleaks (full history)"));
 });
 
@@ -74,6 +74,6 @@ test("refuses a matrix it cannot read rather than guessing a name", () => {
   assert.throws(() => jobCheckNames(fromExpr), /extend this script/);
 });
 
-test("refuses a record without required checks", () => {
-  assert.throws(() => missingRequiredChecks({ response: {} }, [ci]), /no response.required_status_checks/);
+test("refuses a list without checks", () => {
+  assert.throws(() => missingRequiredChecks({}, [ci]), /no checks/);
 });

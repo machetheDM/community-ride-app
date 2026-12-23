@@ -129,7 +129,7 @@ real personal data.
 - The apps offer cash only. "Card" and "Wallet" were removed from booking and checkout: card needs
   a licensed provider that splits the payout (non-negotiable 2). Do not add them back as buttons.
   The portal shows no wallet balance either: there is no wallet to show.
-- The pamphlets in this public repository never carry a real phone number or a WhatsApp QR code:
+- The pamphlets in this repository (public until 23 December 2026) never carry a real phone number or a WhatsApp QR code:
   they are placeholders, filled from the git-ignored `marketing/pamphlets/contacts.local.json` into
   the ignored `print/` (the owner's decision, 19 December 2026).
 - No app screen shows anyone's full phone number, the person's own included: the last four digits at most
@@ -253,7 +253,7 @@ real personal data.
 | Account deletion and privacy policy | `packages/db/src/account-deletion.ts`, `apps/api/src/app/{privacy,delete-account}`, `apps/api/src/app/api/account`, `apps/*/app/delete-account.tsx`, `apps/api/src/lib/privacy.ts` | 3000 | ADR 0019, migration `9o_delete_account`, threat model AD-1 to AD-5. The two app screens are the same file. A changed policy needs a new `POLICY_UPDATED` (`privacy.test.ts`) |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
 | Infrastructure | `infra/gcp` | — | Terraform, **first apply 22 December 2026** (project `community-ride-prod`, state in `backend.tf`'s bucket): budget, services, accounts, WIF, network, secret containers, BigQuery, Artifact Registry, photo bucket. **Since 23 December 2026:** Cloud SQL (ADR 0009), Cloud Run (API, portal, migration and prune jobs), the uptime check and two alerts. The prune's timer is in `europe-west1` (`scheduler_region`): Cloud Scheduler is not offered in `africa-south1` |
-| Deploy | `.github/workflows/deploy.yml` | — | The variables and the `production` reviewer are set, WIRED: on 23 December 2026 it built, scanned and signed the images, migrated, tested the new versions without traffic and moved all traffic to them (run 51304539114, "deployed digest equals built digest" for both). A roll-back has not been exercised. Since ADR 0020 it takes two runs, `build` and the owner's `go live` (CONFIGURED: not run in that form yet). Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`, and then only build. Runbook: `docs/deploy.md` |
+| Deploy | `.github/workflows/deploy.yml` | — | The variables and the `production` reviewer are set, WIRED: on 23 December 2026 it built, scanned and signed the images, migrated, tested the new versions without traffic and moved all traffic to them (run 51304539114, "deployed digest equals built digest" for both). A roll-back has not been exercised. Since ADR 0020 it takes two runs, `build` and the owner's `go live` (WIRED: runs 51354521327 and 51362819219, 23 December 2026). Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`, and then only build. Runbook: `docs/deploy.md` |
 | First admin | `packages/db/src/first-admin.ts`, `packages/db/scripts/first-admin.ts` | — | `@ride/db/first-admin`: the only way an admin is made, run once by the owner on a new database with the migration job's image (`docs/deploy.md` step 8a, threat model OC-6). Refuses while an admin exists; corrects a mistyped number only until that admin has signed in |
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last runs the migration job, the prune and the first admin |
 | ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
@@ -294,20 +294,19 @@ real personal data.
   tests, and rebuilds the images only when a file that shapes them changed; `deploy.yml` builds and scans
   them all before anything goes live. A new kind of file that shapes an image is added there.
 - **CI:** `ci.yml` (lint, the apps' look check, the required-checks check, type-check, test, build, Terraform validate, the three image builds) and
-  `security.yml` (Gitleaks full history, the npm audit gate, Checkov, CodeQL). Every action
+  `security.yml` (Gitleaks full history, the npm audit gate, Checkov, Semgrep). Every action
   is pinned to a commit and the API image to a digest. Accepted advisories live in
   `security/audit-exceptions.json` with an expiry; accepted Checkov findings are skipped
   inline in the Terraform with their reason; reviewed Gitleaks false positives are listed by
   fingerprint in `.gitleaksignore`.
 - **Git:** Conventional Commits; cite the PRACTICES rule ID a change follows; every change
-  reaches `main` through a pull request whose checks ran (DSO-1). Since 6 December 2026 GitHub
-  enforces it: `main` is protected with twelve required checks (the CI and Security jobs, the
-  three "Images build" jobs among them), not strict (a branch need not be up to date with
-  `main`), no force pushes or deletion; admins can override and no review is required.
-  Auto-merge is allowed. Evidence: the repository settings
-  (`gh api repos/machetheDM/community-ride-app/branches/main/protection`), recorded on
-  19 December 2026 in `docs/security/branch-protection.json` (how to refresh it:
-  `docs/security/branch-protection.md`).
+  reaches `main` through a pull request whose checks ran (DSO-1). **GitHub no longer enforces it**: the
+  repository is private since 23 December 2026, and the owner's plan has no branch protection there, so
+  `gh pr merge` merges with a failed check, or before any has reported. Before every merge run
+  `node scripts/merge-ready.mjs <number>`, and merge only with the command it prints: it fails unless
+  the twelve checks in `docs/security/required-checks.json` passed and the branch is up to date with
+  `main`. Never merge with `--auto`, `--admin` or before it says ready; never push to `main` or force-push it.
+  What GitHub enforced before: `docs/security/branch-protection.md`.
 - **Group-trip concurrency:** any change to which requests sit in an OPEN trip takes the pool's
   advisory lock (`lockPool`), then the operator's row lock; trip status changes are conditional
   writes. Keep that order, or two locks can deadlock.
@@ -426,14 +425,12 @@ real personal data.
 - Google's `@google-cloud/opentelemetry-cloud-trace-exporter` is deprecated (archived after 30
   October 2026). `packages/telemetry` sends standard OTLP to `telemetry.googleapis.com` with a
   token per export; the runtime role is `roles/telemetry.tracesWriter`, not `cloudtrace.agent`.
-- The required checks on `main` are matched by job name. Rename a job in `ci.yml` or
-  `security.yml` (or a matrix entry of "Images build") and update the branch protection's list in
-  the same change, or every pull request waits for a check that never reports. Since 19 December
-  2026 CI's lint job fails on it (`scripts/check-required-checks.mjs`, against the recorded
-  protection); refresh `docs/security/branch-protection.json` in the same change.
-- Green checks go stale: `main` does not require a branch to be up to date, so two pull requests that
-  each pass can break `main` together (22 December 2026: #72's phone-number test and #75's store page).
-  When `main` has moved since a pull request's checks ran, `gh pr update-branch` it and wait for them again.
+- The checks a merge needs are matched by job name. Rename a job in `ci.yml` or `security.yml` (or a
+  matrix entry of "Images build") and update `docs/security/required-checks.json` in the same change:
+  CI's lint job fails otherwise (`scripts/check-required-checks.mjs`).
+- Green checks go stale: two pull requests that each pass can break `main` together (22 December 2026:
+  #72's phone-number test and #75's store page). When `main` has moved since a pull request's checks ran,
+  `gh pr update-branch` it and wait for them again; `scripts/merge-ready.mjs` refuses it until then.
 - PowerShell 5.1 appends a newline to text piped into a native command, so
   `"x" | gcloud secrets versions add` stores `x` plus a newline. `docs/deploy.md` writes the value
   to a temporary file without one.
@@ -767,12 +764,8 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   each in `/dashboard/help` before launch. How long tickets are kept is the owner's decision (POPIA
   s14), like trips. Its questions were written by the articles' author; a set from other people is
   the next evaluation step (`docs/ai/support-chat.md`).
-- Going private (the owner's decision, 23 December 2026, ADR 0020): **this repository** becomes private
-  before the first real store, driver or customer is added; it no longer moves to
-  `machetheDM/community-ride-platform` (what becomes of that one is the owner's to decide: do not touch
-  it). The owner makes the switch, after one build and one go-live run with the two-run deploy. At the
-  switch: check a deploy and a pull request, turn Semgrep's place as the only code scan into fact by
-  removing CodeQL, and replace the branch-protection lines in this file (the free plan has none on a
-  private repository, so merge by hand once every check has passed). Later, a separate public showcase:
-  own name and look, invented data, fresh history, nothing about gaps or the live system, never
-  connected to it.
+- Private since 23 December 2026 (the owner's switch, ADR 0020), after the first build and go-live runs of
+  the two-run deploy (runs 51354521327 and 51362819219). Left: one build and one go-live run from the private
+  repository. What becomes of `machetheDM/community-ride-platform` is the owner's to decide: do not
+  touch it. Later, a separate public showcase: own name and look, invented data, fresh history, nothing
+  about gaps or the live system, never connected to it.

@@ -43,7 +43,7 @@ same tier.
 
 | Component | Why it is there | Simpler alternative, and verdict | Failure it prevents | Cost |
 |---|---|---|---|---|
-| Workload Identity Federation from `main` only (Core, CONFIGURED) | CI deploys without a stored key; a branch or a fork cannot | A JSON key in GitHub secrets: **rejected**, the repository is public and keys do not expire | A leaked deploy key | none |
+| Workload Identity Federation from `main` only (Core, CONFIGURED) | CI deploys without a stored key; a branch or a fork cannot | A JSON key in GitHub secrets: **rejected**, keys do not expire and the repository was public until 23 December 2026 | A leaked deploy key | none |
 | A service account per workload, per-resource grants (Core, CONFIGURED) | A compromised service reaches only its own secrets and data | One account for all: **rejected** | One bug exposing every secret | none |
 | Secret Manager, values added out of band (Core, CONFIGURED) | Secrets never enter Terraform state | Terraform variables: **rejected**, state holds them in plain text | Secrets leaking through state | about $0.30 a month |
 | FCM from the runtime identity (Core) | Removes the last downloaded key (PU-2) | Keep the key: **rejected** | A copied key that never expires | none |

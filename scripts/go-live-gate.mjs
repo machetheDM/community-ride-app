@@ -3,7 +3,7 @@
  * Decides whether a run of deploy.yml may put a version live (PRACTICES DSO-1, DSO-7).
  *
  * GitHub's "required reviewers" rule works only in public repositories on the Free, Pro and
- * Team plans, so a private repository would deploy without asking anyone. This replaces it:
+ * Team plans, so this private one would deploy without asking anyone. This replaces it:
  * building and going live are two runs, and the second needs the owner, on main, with the
  * words typed. It is as strong as the button was, and no stronger: whoever holds the owner's
  * GitHub sign-in can start either. No session starts it for the owner (AGENTS.md).

@@ -1,18 +1,32 @@
-# Branch protection on `main`: the record
+# Merging into `main`: the checks, and who enforces them
 
-GitHub keeps branch protection outside the repository, so a change to it leaves no trace in a pull
-request. [`branch-protection.json`](branch-protection.json) is the unedited answer of
+**Since 23 December 2026 nobody but us.** The repository became private that day (ADR 0020), and on the
+owner's plan GitHub has no branch protection for a private repository: the command below now answers 403,
+"Upgrade to GitHub Pro or make this repository public". A merge with a failed check goes through.
+
+## Before every merge
 
 ```powershell
-gh api repos/machetheDM/community-ride-app/branches/main/protection
+node scripts/merge-ready.mjs 123
 ```
 
-on the date in its `recorded` field. It is evidence for PRACTICES DSO-1 (every change reaches `main`
-through a pull request whose checks ran) and the input to `scripts/check-required-checks.mjs`.
+It fails unless every check in [`required-checks.json`](required-checks.json) passed, nothing else failed
+and the branch is up to date with `main`. When it passes it prints the merge command, tied to the commit it
+looked at. It is a habit, not a lock (PRACTICES DSO-1): nothing makes anyone run it. GitHub Pro would
+bring the lock back; that is the owner's to decide.
 
-## As recorded on 19 December 2026
+A skipped job counts as passed: `scripts/ci-scope.mjs` skips what a change cannot affect.
 
-Switched on 6 December 2026, unchanged since:
+## When a job is renamed
+
+Change `required-checks.json` in the same pull request. CI's lint job runs
+`node scripts/check-required-checks.mjs`, which fails when a name in the list matches no job in `ci.yml` or
+`security.yml` (a matrix job's name carries its values in brackets); its tests rename a job and expect the failure.
+
+## What GitHub enforced from 6 to 23 December 2026
+
+[`branch-protection.json`](branch-protection.json) is the unedited answer of
+`gh api repos/machetheDM/community-ride-app/branches/main/protection` on 19 December 2026, kept as evidence:
 
 | Setting | Value |
 |---|---|
@@ -22,28 +36,3 @@ Switched on 6 December 2026, unchanged since:
 | Reviews required | None |
 | Force pushes, deletion | Refused |
 | Signed commits, linear history | Not required |
-
-## The check that keeps it true
-
-CI's lint job runs `node scripts/check-required-checks.mjs`. GitHub matches a required check by the
-job's name (with a matrix job's values in brackets), so renaming a job in `ci.yml` or
-`security.yml` would leave every pull request waiting for a check that never reports. The script
-fails the build when a name in the record no longer matches any job; its tests
-(`scripts/tests/check-required-checks.test.mjs`) rename a job and expect the failure.
-
-## When the protection changes
-
-In the same pull request as the job rename or the setting change:
-
-1. Change the protection in GitHub (the owner: Settings, Branches).
-2. Record it again, from the repository root:
-
-   ```powershell
-   gh api repos/machetheDM/community-ride-app/branches/main/protection | Out-File -Encoding utf8 $env:TEMP\bp.json
-   node -e "const fs=require('fs');const r=JSON.parse(fs.readFileSync(process.argv[1],'utf8').replace(/^\uFEFF/,''));fs.writeFileSync('docs/security/branch-protection.json',JSON.stringify({recorded:new Date().toISOString().slice(0,10),command:'gh api repos/machetheDM/community-ride-app/branches/main/protection',note:'The output of the command above on the date recorded, unedited. Refresh it with docs/security/branch-protection.md whenever the protection changes; scripts/check-required-checks.mjs reads response.required_status_checks.contexts.',response:r},null,2)+'\n')" "$env:TEMP\bp.json"
-   ```
-
-3. Update the table above and the branch-protection line in `AGENTS.md` (Conventions, Git).
-
-The record can fall behind GitHub without the build noticing: the script compares the record
-with the workflows, not with GitHub, so CI needs no token that can read repository settings.

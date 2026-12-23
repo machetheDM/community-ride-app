@@ -289,7 +289,7 @@ accepts a price from the client.
   enforced at `--max-warnings 0` and type-checking across all four apps
 - **Security workflow, every pull request and weekly** (`.github/workflows/security.yml`):
   Gitleaks over the full git history, the dependency gate above, Checkov over the
-  Terraform and the Dockerfile, and CodeQL. Every job blocks. Every action is
+  Terraform and the Dockerfile, and Semgrep. Every job blocks. Every action is
   pinned to a commit, and the API image to a digest; Dependabot proposes updates.
 - **End-to-end HTTP tests** for `/api/auth` and `/api/stores` live in
   `apps/api/src/test/e2e`. They require a running server and a seeded database,
