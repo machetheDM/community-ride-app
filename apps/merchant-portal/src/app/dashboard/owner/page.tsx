@@ -96,7 +96,7 @@ export default async function OwnerDashboardPage({ searchParams }: { searchParam
         <StatCard icon={Tag} color="amber" label="Launch offer has cost" value={rands(data.promotion.total)} sub={`${data.promotion.members} member${data.promotion.members === 1 ? "" : "s"} joined on an offer, all time`} />
       </div>
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         <Card>
           <h2 className="text-base font-semibold text-ink mb-4">By section</h2>
           <div className="overflow-x-auto">

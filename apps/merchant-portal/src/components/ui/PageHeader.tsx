@@ -1,23 +1,43 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { DeepGround } from "@/components/brand/DeepGround";
+
 interface PageHeaderProps {
-  title: string;
-  subtitle?: string;
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
   action?: React.ReactNode;
+  /** The list this page came from, above its name. */
+  back?: { href: string; label: string };
+  /** What the page puts on the green under its name: the overview's figures, the board's stages. */
+  children?: React.ReactNode;
 }
 
 /**
- * The page's name. On a phone and a tablet it is the floating capsule of round 3: very large,
- * light type on frosted white, readable across a counter. From `xl` (a desktop, read from
- * arm's length) it is one plain line, so the work starts at the top of the screen
- * (docs/ui/round-2-direction.md, "Round 4").
+ * The top of every page (round 5, docs/ui/portal-round-5/README.md): the page's name on the green
+ * ground, and the rounded edge of the light sheet that holds the rest. It is as wide as the page
+ * area (`@container` in dashboard/layout.tsx) whatever padding the page has, and it is the one
+ * dark field a page may have (scripts/check-app-look.mjs).
  */
-export function PageHeader({ title, subtitle, action }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, action, back, children }: PageHeaderProps) {
   return (
-    <div className="mb-6 md:mb-8 xl:mb-6 rounded-[28px] bg-canvas/85 backdrop-blur border border-canvas shadow-[0_10px_30px_rgba(20,20,20,0.07)] px-6 py-5 md:px-8 md:py-6 xl:rounded-none xl:border-0 xl:bg-transparent xl:shadow-none xl:backdrop-blur-none xl:p-0 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-4">
-      <div className="min-w-0 sm:flex-1 sm:basis-80">
-        <h1 className="text-[36px] md:text-[48px] xl:text-[34px] leading-[1.02] xl:leading-tight font-light text-ink tracking-[-0.03em]">{title}</h1>
-        {subtitle && <p className="text-muted text-sm mt-2 xl:mt-1">{subtitle}</p>}
+    <header className="page-top on-deep relative isolate -mt-6 lg:-mt-8 mb-1 md:mb-0 pt-6 md:pt-8 pb-14 md:pb-16 text-canvas">
+      <div className="absolute inset-y-0 left-1/2 w-[100cqw] -translate-x-1/2 -z-10 overflow-hidden" aria-hidden>
+        <DeepGround />
+        <div className="absolute inset-x-0 bottom-0 h-8 bg-surface rounded-t-[26px] md:rounded-tr-none md:rounded-tl-[34px]" />
       </div>
-      {action && <div className="max-w-full">{action}</div>}
-    </div>
+      {back ? (
+        <Link href={back.href} className="inline-flex items-center gap-1.5 min-h-11 -mt-3 text-sm text-on-deep-muted hover:text-canvas">
+          <ArrowLeft size={15} aria-hidden /> {back.label}
+        </Link>
+      ) : null}
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-4">
+        <div className="min-w-0 sm:flex-1 sm:basis-80">
+          <h1 className="font-display font-extrabold text-[30px] md:text-[34px] leading-[1.05] tracking-[-0.035em] break-words">{title}</h1>
+          {subtitle && <p className="text-on-deep-muted text-sm mt-2 max-w-3xl">{subtitle}</p>}
+        </div>
+        {action && <div className="max-w-full">{action}</div>}
+      </div>
+      {children}
+    </header>
   );
 }

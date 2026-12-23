@@ -30,8 +30,8 @@ const variantClasses: Record<Action["variant"], string> = {
   neutral: "bg-sunken hover:bg-line-strong text-ink",
 };
 
-/** `row`: one line of quiet buttons for a list, where the page's main action is elsewhere. */
-export function OrderActions({ orderId, status, layout = "card" }: { orderId: string; status: string; layout?: "card" | "row" }) {
+/** `row`: one line of quiet buttons for a list; `main` makes one row's button the page's main action. */
+export function OrderActions({ orderId, status, layout = "card", main = false }: { orderId: string; status: string; layout?: "card" | "row"; main?: boolean }) {
   const row = layout === "row";
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -66,9 +66,10 @@ export function OrderActions({ orderId, status, layout = "card" }: { orderId: st
           onClick={() => run(s)}
           className={`press flex items-center justify-center gap-1.5 text-sm font-semibold rounded-pill whitespace-nowrap h-11 xl:h-10 disabled:opacity-50 ${
             row ? "px-4" : variant === "primary" ? "flex-1 px-3" : "px-3"
-          } ${row && variant === "primary" ? "bg-brand-soft text-brand-strong hover:bg-brand hover:text-on-ink" : variantClasses[variant]}`}
+          } ${row && variant === "primary" && !main ? "bg-brand-soft text-brand-strong hover:bg-brand hover:text-on-ink" : variantClasses[variant]}`}
         >
-          <Icon size={16} aria-hidden />
+          {/* Four columns on a tablet leave no room for the second icon. */}
+          <Icon size={16} className={`shrink-0 ${!row && variant === "danger" ? "lg:max-xl:hidden" : ""}`} aria-hidden />
           {isPending ? "Saving…" : label}
         </button>
       ))}

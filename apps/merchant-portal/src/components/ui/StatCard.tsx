@@ -25,11 +25,11 @@ const colorMap = {
  */
 export function StatCard({ label, value, sub, icon: Icon, color }: StatCardProps) {
   return (
-    <div className="rounded-panel border border-line bg-canvas p-5 md:p-6 shadow-[0_1px_2px_rgba(20,20,20,0.04)]">
+    <div className="rounded-panel bg-canvas p-5 md:p-6 shadow-card">
       <span className={`${colorMap[color]} w-10 h-10 rounded-full flex items-center justify-center`} aria-hidden>
         <Icon size={18} />
       </span>
-      <p className="text-[30px] leading-none font-semibold text-ink mt-5 tabular-nums tracking-tight">{value}</p>
+      <p className="font-display font-extrabold text-[32px] leading-none text-ink mt-5 tabular-nums tracking-[-0.035em]">{value}</p>
       <p className="text-muted text-sm font-medium mt-2">{label}</p>
       {sub && <p className="text-muted text-xs mt-1">{sub}</p>}
     </div>

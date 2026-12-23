@@ -1,8 +1,9 @@
 import { Clock, MapPin, Phone, Star, Store as StoreIcon } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireMerchant } from "@/lib/session";
-import { ACTIVE_STATUSES, ownOrders } from "@/lib/store-orders";
+import { ACTIVE_STATUSES, firstPhoto, ownOrders } from "@/lib/store-orders";
 import { rand, startOfSaDay } from "@/lib/store-figures";
+import { Awning } from "@/components/brand/Awning";
 import { StoreToggle } from "@/components/StoreToggle";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -27,7 +28,7 @@ export default async function StorePage() {
           where: { photos: { some: { status: "APPROVED" } } },
           orderBy: { name: "asc" },
           take: 3,
-          select: { id: true, name: true, photos: { where: { status: "APPROVED" }, orderBy: { position: "asc" }, take: 1, select: { id: true } } },
+          select: { id: true, name: true, photos: firstPhoto },
         },
       },
     }),
@@ -46,9 +47,11 @@ export default async function StorePage() {
         <div className="grid gap-4 xl:gap-5 lg:grid-cols-2">
           {stores.map((store) => (
             <Card key={store.id} padding="none" className="overflow-hidden flex flex-col">
-              <div className="h-32 xl:h-40 bg-sunken flex gap-0.5">
+              {/* The shop front: its awning over what it sells. Grey while the store is closed. */}
+              <div className={`relative h-40 xl:h-48 flex gap-0.5 ${store.isOpen ? "bg-brand-soft" : "bg-sunken"}`}>
+                <Awning open={store.isOpen} stripes={16} className="absolute inset-x-0 top-0 h-9 drop-shadow-[0_3px_4px_rgb(20_20_20/0.14)]" />
                 {store.products.length === 0 ? (
-                  <span className="flex-1 flex flex-col items-center justify-center gap-2 text-xs text-muted"><StoreIcon size={28} strokeWidth={1.5} /> Approved product photos show here</span>
+                  <span className="flex-1 flex flex-col items-center justify-center gap-2 pt-6 text-[13px] text-muted"><StoreIcon size={28} strokeWidth={1.5} /> Approved product photos show here</span>
                 ) : (
                   store.products.map((p) =>
                     p.photos[0] ? (
@@ -61,7 +64,7 @@ export default async function StorePage() {
               <div className="p-5 xl:p-6 flex-1 flex flex-col">
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
-                    <h2 className="text-xl font-semibold tracking-tight text-ink">{store.name}</h2>
+                    <h2 className="font-display font-extrabold text-[22px] leading-tight tracking-[-0.03em] text-ink">{store.name}</h2>
                     {store.description && <p className="text-muted text-sm mt-1">{store.description}</p>}
                     {store.isApproved ? null : <Badge variant="warning" className="mt-2">Waiting for approval</Badge>}
                   </div>
@@ -76,9 +79,9 @@ export default async function StorePage() {
                     { label: "Rating", value: store.rating ? store.rating.toFixed(1) : "–", star: Boolean(store.rating) },
                   ].map((f) => (
                     <div key={f.label} className="flex flex-col-reverse justify-end">
-                      <dt className="text-xs text-muted mt-1">{f.label}</dt>
-                      <dd className="text-2xl font-semibold leading-none text-ink flex items-center gap-1.5">
-                        {f.value}{f.star ? <Star size={15} className="fill-ink" aria-hidden /> : null}
+                      <dt className="text-[13px] text-muted mt-1.5">{f.label}</dt>
+                      <dd className="font-display font-extrabold text-[28px] tracking-[-0.035em] leading-none text-ink flex items-center gap-1.5">
+                        {f.value}{f.star ? <Star size={15} className="fill-ink text-ink" aria-hidden /> : null}
                       </dd>
                     </div>
                   ))}

@@ -41,7 +41,7 @@ export function InstallButton({ onInstall }: { onInstall: () => void }) {
     <button
       type="button"
       onClick={onInstall}
-      className="press w-full flex items-center gap-3 px-3 h-11 rounded-xl text-sm font-medium text-brand-strong hover:bg-brand-soft"
+      className="press w-full flex items-center gap-3 px-3 h-11 rounded-pill text-sm font-semibold text-live hover:bg-deep-line"
     >
       <Download size={16} strokeWidth={2} aria-hidden />
       Install this dashboard

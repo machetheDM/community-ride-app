@@ -20,7 +20,7 @@ export interface FieldSpec {
 }
 
 const inputClass =
-  "w-full bg-surface border border-line focus:border-ink rounded-lg px-3 py-2.5 text-sm text-ink placeholder-subtle outline-none transition-colors";
+  "w-full bg-surface border border-line focus:border-ink rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder-subtle outline-none transition-colors";
 
 const SUBMIT_CLASS = {
   /** The one main action on a card. */
@@ -35,7 +35,7 @@ function Submit({ label, variant }: { label: string; variant: keyof typeof SUBMI
     <button
       type="submit"
       disabled={pending}
-      className={`inline-flex items-center gap-2 ${SUBMIT_CLASS[variant]} disabled:opacity-60 font-semibold text-sm rounded-lg px-4 py-2.5 transition-colors`}
+      className={`inline-flex items-center gap-2 ${SUBMIT_CLASS[variant]} disabled:opacity-60 font-semibold text-sm rounded-pill px-5 min-h-11 press`}
     >
       {pending ? "Saving…" : label}
     </button>
@@ -67,7 +67,7 @@ function Field({ field, error }: { field: FieldSpec; error?: string }) {
   } else if (field.type === "checkbox") {
     control = (
       <span className="flex items-center gap-2 text-sm text-ink-2">
-        <input {...common} type="checkbox" defaultChecked={field.defaultValue === "on"} className="accent-brand" /> {field.placeholder}
+        <input {...common} type="checkbox" defaultChecked={field.defaultValue === "on"} className="accent-brand shrink-0" /> {field.placeholder}
       </span>
     );
   } else {

@@ -12,13 +12,13 @@ const paddingMap = {
   lg: "p-6 md:p-8",
 };
 
-/** A white panel on the grey canvas: soft corners, a hairline edge, almost no shadow. */
+/** A white panel on the light sheet: soft corners and a soft shadow, no edge line (round 5). */
 export function Card({ children, className = "", padding = "md", noBackground = false }: CardProps) {
   return (
     <div
       className={`
-        rounded-panel border border-line
-        ${noBackground ? "" : "bg-canvas shadow-[0_1px_2px_rgba(20,20,20,0.04)]"}
+        rounded-panel
+        ${noBackground ? "border border-line" : "bg-canvas shadow-card"}
         ${paddingMap[padding]}
         ${className}
       `}

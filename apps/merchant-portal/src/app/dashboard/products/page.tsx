@@ -68,11 +68,11 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
     <div className="px-4 py-6 sm:px-6 lg:p-8">
       <PageHeader
         title="Products"
-        subtitle={withoutPhoto > 0 ? `${withoutPhoto} ${withoutPhoto === 1 ? "product has" : "products have"} no photo yet. The first photo is the one on your menu.` : "Every product has a photo. The first one is on your menu."}
+        subtitle={withoutPhoto > 0 ? `${withoutPhoto} ${withoutPhoto === 1 ? "product has" : "products have"} no photo yet. The first photo is the one on your menu.` : stores.some((s) => s.products.length > 0) ? "Every product has a photo. The first one is on your menu." : "What you sell, and the photos customers see."}
         action={<StoreFilter stores={stores} selected={selected} path="/dashboard/products" />}
       />
 
-      <p role="note" className="flex items-start gap-2.5 mb-6 text-sm text-ink-2">
+      <p role="note" className="flex items-start gap-3 mb-6 rounded-panel bg-warn-soft px-5 py-4 text-sm text-ink-2">
         <UserX size={18} className="text-warn shrink-0 mt-0.5" aria-hidden />
         <span>
           <span className="font-semibold text-ink">No people in photos.</span> Show only the food or product: no faces, hands with rings or tattoos,
@@ -97,8 +97,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           .filter((s) => s.products.length > 0 && (!selected || s.id === selected))
           .map((store) => (
             <section key={store.id} aria-labelledby={`store-${store.id}`}>
-              <h2 id={`store-${store.id}`} className="text-base font-semibold text-ink mb-3">
-                {store.name} <span className="font-normal text-muted">· {store.products.length}</span>
+              <h2 id={`store-${store.id}`} className="font-display font-extrabold text-[19px] tracking-[-0.025em] text-ink mb-3">
+                {store.name} <span className="font-sans font-normal text-[13px] tracking-normal text-muted">{store.products.length} {store.products.length === 1 ? "product" : "products"}</span>
               </h2>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 items-start">
                 {store.products.map((product) => {
@@ -107,14 +107,14 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   const cover = product.photos[0];
                   const pending = product.photos.filter((p) => p.status === "PENDING").length;
                   return (
-                    <Card key={product.id} padding="none" className="overflow-hidden">
-                      <div className="relative aspect-[4/3] bg-sunken">
+                    <Card key={product.id} padding="none" className="lift group/product overflow-hidden">
+                      <div className="relative aspect-[4/3] bg-sunken overflow-hidden">
                         {cover ? (
                           // eslint-disable-next-line @next/next/no-img-element -- served by our own route, per session
-                          <img src={`/product-photo/${cover.id}`} alt={`${product.name}, the first photo`} className="w-full h-full object-cover" />
+                          <img src={`/product-photo/${cover.id}`} alt={`${product.name}, the first photo`} className="zoom w-full h-full object-cover" />
                         ) : (
                           <div className="h-full flex flex-col items-center justify-center gap-2 text-xs text-muted">
-                            <ImageOff size={22} aria-hidden /> No photo yet
+                            <ImageOff size={24} strokeWidth={1.6} aria-hidden /> No photo yet
                           </div>
                         )}
                         {pending > 0 ? (
@@ -123,10 +123,13 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                       </div>
                       <div className="p-4">
                       <div className="flex items-baseline justify-between gap-3">
-                        <h3 className="text-sm font-semibold text-ink min-w-0">{product.name}</h3>
-                        <span className="text-sm font-semibold text-ink tabular-nums whitespace-nowrap">{rand(Number(product.price), true)}</span>
+                        <h3 className="text-[15px] font-semibold text-ink min-w-0">{product.name}</h3>
+                        <span className="font-display font-extrabold text-[17px] tracking-[-0.03em] text-ink tabular-nums whitespace-nowrap">{rand(Number(product.price), true)}</span>
                       </div>
-                      <p className="mt-1 mb-3 text-xs text-muted">{product.isAvailable ? "On sale" : "Not on sale"}</p>
+                      <p className="mt-1 mb-3 flex items-center gap-1.5 text-[13px] text-muted">
+                        <span className={`w-2 h-2 rounded-full ${product.isAvailable ? "bg-ok" : "bg-line-strong"}`} aria-hidden />
+                        {product.isAvailable ? "On sale" : "Not on sale"}
+                      </p>
 
                       {reason && isPhotoRejectReason(reason) ? (
                         <p className="text-xs text-danger mb-3">A photo was turned down: {PHOTO_REJECT_REASONS[reason]}</p>

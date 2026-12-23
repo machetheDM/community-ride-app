@@ -7,19 +7,34 @@
  */
 @theme {
   --color-canvas: #ffffff;
-  --color-surface: #f7f7f4;
+  --color-surface: #f4f4f1;
   --color-sunken: #efeee9;
   --color-line: #e4e3de;
   --color-line-strong: #d6d5cf;
   --color-ink: #141414;
   --color-ink-2: #3a3b3c;
-  --color-muted: #6e6f6c;
+  --color-muted: #62635f;
   --color-subtle: #8a8b87;
   --color-on-ink: #ffffff;
-  /* Secondary text on an ink surface: 11.0:1 (white is 18.4:1), measured 19 December 2026. */
-  --color-on-ink-muted: #c9c8c2;
-  /* The "live" dot on an ink surface; decoration only, never text. Same value as the apps' color.live. */
+  /*
+   * The green ground (round 5, the owner's choice A, 23 December 2026), the customer app's own:
+   * the menu and the top of every page. `deep-light` is the soft light on it and nothing else
+   * (components/brand/DeepGround.tsx). On `deep`: white 15.8:1, `on-deep` 12.3:1,
+   * `on-deep-muted` 9.9:1; on the light's brightest point 9.2, 7.1 and 5.8.
+   */
+  --color-deep: #06281d;
+  --color-deep-light: #0f523b;
+  --color-deep-stop: #0a3527;
+  --color-deep-raised: #0f4633;
+  --color-deep-line: #14553f;
+  --color-on-deep: #d6e7df;
+  --color-on-deep-muted: #b9d3c8;
+  /* Where you are and what is new: the active stop, today's line. What sits on it is ink (9.4:1). */
   --color-live: #3fd18f;
+  /* Yellow: the light in the logo and the count of what waits in the menu. Never a field, a button or a word. */
+  --color-spark: #f5c400;
+  /* A chart's earlier columns, 3.1:1 on white; today's is `brand`. */
+  --color-bar: #559f84;
   --color-brand: #0b6b4b;
   --color-brand-strong: #08573d;
   --color-brand-soft: #e4f1ea;
@@ -35,9 +50,12 @@
   --color-violet-soft: #efedfb;
 
   --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  /* Geist ExtraBold, served by the portal itself (app/layout.tsx): headings and large figures only. */
+  --font-display: var(--font-geist), "Segoe UI", system-ui, sans-serif;
 
-  /* Shape (round 2, docs/ui/round-2-direction.md): soft panels and pill controls. */
-  --radius-panel: 1.25rem;
+  /* Shape: soft panels (round 5) and pill controls (round 2). */
+  --radius-panel: 1.625rem;
+  --shadow-card: 0 1px 2px rgb(20 20 20 / 0.03), 0 12px 32px rgb(20 20 20 / 0.05);
   --radius-pill: 999px;
 
   /* One curve for everything that moves: fast out, gentle in. */
@@ -62,9 +80,9 @@
  * class in the portal. Tailwind's preflight already resets margins and padding.
  */
 @layer base {
-  /* Round 3: a pale ground, with the page as a sheet floating on it (dashboard/layout.tsx). */
+  /* Round 5: the green ground, with the page as a light sheet laid on it (components/ui/PageHeader.tsx). */
   html, body {
-    background-color: var(--color-sunken);
+    background-color: var(--color-deep);
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
@@ -82,6 +100,9 @@
     border-radius: 6px;
   }
   input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
+  /* On the green ground an ink ring would not be seen. */
+  .on-deep :focus-visible { outline-color: var(--color-canvas); }
+  .on-deep .bg-canvas :focus-visible { outline-color: var(--color-ink); }
 
   /* Tables of figures line up when every digit is the same width. */
   td, .tabular-nums { font-variant-numeric: tabular-nums; }
@@ -121,13 +142,20 @@
   from { transform: translateX(-100%); }
   to { transform: none; }
 }
-/* Round 3: a ring draws round from empty, bars grow from the line (prefers-reduced-motion stops both). */
-@keyframes ring-draw {
-  from { stroke-dashoffset: var(--ring-c); }
+/* Round 3: bars grow from the line; round 5: today's line is uncovered from the left. */
+@keyframes line-draw {
+  from { clip-path: inset(-20% 100% -20% 0); }
+  to { clip-path: inset(-20% -5% -20% 0); }
 }
 @keyframes bar-grow {
   from { transform: scaleY(0); }
   to { transform: scaleY(1); }
+}
+@keyframes count-pop {
+  40% { transform: scale(1.22); }
+}
+@keyframes card-leave {
+  to { opacity: 0; transform: scale(0.94); }
 }
 @keyframes scrim-in {
   from { opacity: 0; }
@@ -147,11 +175,32 @@
   html:not([data-settled]) .page-enter > * > :nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
   html:not([data-settled]) .page-enter > * > :nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
 
+  /* The green top does not fade in from the light sheet: the next page's name is there at once (PageName) and its content rises in under it. */
+  html:not([data-settled]) .page-enter > * > .page-top { animation: none; }
+
   .sheet-enter { animation: sheet-in var(--duration-slow) var(--ease-out) both; }
-  html:not([data-settled]) .ring-draw { animation: ring-draw 900ms var(--ease-out) backwards; }
+  html:not([data-settled]) .line-draw { animation: line-draw 900ms var(--ease-out) backwards; }
   .bar-grow { transform-origin: bottom; }
   html:not([data-settled]) .bar-grow { animation: bar-grow 600ms var(--ease-out) backwards; }
   .scrim-enter { animation: scrim-in var(--duration-base) var(--ease-out) both; }
+
+  /*
+   * Livelier motion (round 5, the owner's request of 23 December 2026), with no library: the menu's
+   * green stop rides to the next page, a count that changes pops, a card rises under the mouse, and
+   * what a fold holds rises in. Transform and opacity only.
+   */
+  .here { background: var(--color-live); box-shadow: 0 0 0 5px var(--color-deep-line); }
+  .route .here-dot { opacity: 0; }
+  .route[data-ride] .here-dot { opacity: 1; transition: transform 380ms var(--ease-out); }
+  .route[data-ride] .here { background: none; box-shadow: none; }
+  html[data-settled] .count-pop { animation: count-pop 360ms var(--ease-out); }
+  .lift { transition: transform var(--duration-base) var(--ease-out); }
+  .zoom { transition: transform 500ms var(--ease-out); }
+  @media (hover: hover) {
+    .lift:hover { transform: translateY(-3px); }
+    .lift:hover .zoom { transform: scale(1.05); }
+  }
+  details[open] > :not(summary) { animation: rise var(--duration-slow) var(--ease-out); }
 
   /* Feedback under a finger: a pressed control shrinks a little and springs back. */
   .press {
@@ -159,4 +208,26 @@
       color var(--duration-base) var(--ease-out);
   }
   .press:active { transform: scale(0.97); }
+}
+
+/*
+ * Things that travel (round 5): React's <ViewTransition> and the browser's own view transitions.
+ * An accepted order glides from New to Preparing and the cards under it close up; a rejected one
+ * shrinks away. A browser without them (or a
+ * person who asked for less motion) sees the same change at once.
+ */
+::view-transition { pointer-events: none; }
+::view-transition-group(.card-move) { animation-duration: 420ms; animation-timing-function: var(--ease-out); }
+/* The order that changes column passes over the others. */
+::view-transition-group(.card-travel) { animation-duration: 480ms; animation-timing-function: var(--ease-out); z-index: 10; }
+/* Solid while it moves, and at its own height: no fade between its old and new face. */
+::view-transition-old(.card-move), ::view-transition-old(.card-travel) { display: none; }
+::view-transition-new(.card-move), ::view-transition-new(.card-travel) { animation: none; height: auto; }
+::view-transition-new(.card-in) { animation: rise var(--duration-slow) var(--ease-out) both; }
+::view-transition-old(.card-out) { animation: card-leave 220ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
 }

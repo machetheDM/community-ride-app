@@ -28,6 +28,7 @@ import {
 } from "@/lib/errand-actions";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
+import { Avatar } from "@/components/ui/Avatar";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ActionForm } from "@/components/ActionForm";
@@ -165,8 +166,8 @@ export default async function PharmacyPage() {
 
       {/* One flat list with keys: an order that moves to another group keeps what is typed in it. */}
       {groups.flatMap((group) => [
-        <h2 key={group.key} className="text-lg font-semibold text-ink pt-2">
-          {group.title} <span className="text-muted font-normal tabular-nums">{group.orders.length}</span>
+        <h2 key={group.key} className="font-display font-extrabold text-[19px] tracking-[-0.025em] text-ink pt-2 flex flex-wrap items-baseline gap-x-2">
+          {group.title} <span className="font-sans font-normal text-[13px] tracking-normal text-muted tabular-nums">{group.orders.length} {group.orders.length === 1 ? "order" : "orders"}</span>
         </h2>,
         ...group.orders.map(({ e, tasks, since }) => <OrderCard key={e.id} e={e} tasks={tasks} since={since} now={now} />),
       ])}
@@ -185,6 +186,7 @@ function OrderCard({ e, tasks, since, now }: { e: PharmacyOrder; tasks: Pharmacy
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4">
+        <Avatar name={name} className="bg-brand-soft text-brand-strong" />
         <h3 className="text-base font-semibold text-ink">{name}</h3>
         <Badge variant={state.variant}>{state.label}</Badge>
         {tasks.map((t) => <Badge key={t} variant="warning" dot>{TASK[t].badge}</Badge>)}
@@ -285,7 +287,7 @@ function OrderCard({ e, tasks, since, now }: { e: PharmacyOrder; tasks: Pharmacy
           )}
         </div>
 
-        <section aria-label={`Conversation with ${name}`} className="min-w-0 rounded-2xl bg-surface border border-line p-4 flex flex-col gap-4">
+        <section aria-label={`Conversation with ${name}`} className="min-w-0 rounded-[20px] bg-surface p-4 flex flex-col gap-4 [&_textarea]:bg-canvas">
           <h4 className="text-sm font-semibold text-ink">Conversation with {name}</h4>
           {e.messages.length === 0 ? (
             <p className="text-sm text-muted">{done ? "No messages." : "No questions yet. You can write first, such as to ask which strength they need."}</p>

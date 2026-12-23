@@ -14,17 +14,21 @@ export interface Column {
 }
 
 /** A round number at or above `max` for the top grid line, even, so the middle line of a count is whole. */
-function niceTop(max: number): number {
+export function niceTop(max: number): number {
   if (max <= 4) return 4;
   const power = 10 ** Math.floor(Math.log10(max));
   return ([1, 2, 3, 4, 6, 8, 10].find((m) => m * power >= max && (m * power) % 2 === 0) ?? 10) * power;
 }
 
+/** Two figures side by side would run into each other. */
+const crowdedNear = (i: number, peak: number) => Math.abs(i - peak) < 2;
+
 /**
- * Columns for one series over time (round 4). One brand green, so no legend; three quiet grid
- * lines from zero; the highest column carries its figure and every column shows its own on
- * hover or keyboard focus. The same figures are in a table for a screen reader. Every value is
- * a count or a sum the server returned. `crowded`: every column has a label, so a tablet shows
+ * Columns for one series over time (round 4). The day or hour now is brand green and the
+ * earlier ones a paler green, so no legend; three quiet grid lines from zero; the highest column
+ * and today's carry their figure and every column shows its own on hover or keyboard focus. The
+ * same figures are in a table for a screen reader. Every value is a count or a sum the server
+ * returned. `crowded`: every column has a label, so a tablet shows
  * every second one and a phone every fourth, counted back from the newest.
  */
 export function ColumnChart({ columns, title, format, height = 230, unit, crowded = false }: { columns: Column[]; title: string; format: (value: number) => string; height?: number; unit: string; crowded?: boolean }) {
@@ -46,9 +50,9 @@ export function ColumnChart({ columns, title, format, height = 230, unit, crowde
           <div className="absolute inset-0 flex items-end">
             {columns.map((c, i) => (
               <div key={c.key} tabIndex={0} className="group relative flex-1 min-w-0 h-full flex flex-col justify-end items-center rounded-md hover:bg-ink/[0.03]">
-                {i === peak ? <span className="mb-1 text-[11px] font-semibold text-ink tabular-nums whitespace-nowrap group-hover:invisible">{c.display}</span> : null}
+                {i === peak || (c.current && c.value > 0 && !crowdedNear(i, peak)) ? <span className="mb-1 text-[11px] font-semibold text-ink tabular-nums whitespace-nowrap group-hover:invisible">{c.display}</span> : null}
                 <span
-                  className="bar-grow block w-3/5 max-w-6 rounded-t bg-brand group-hover:bg-brand-strong"
+                  className={`bar-grow block w-3/5 max-w-8 rounded-t-lg ${c.current ? "bg-brand" : "bg-bar"} group-hover:bg-brand-strong`}
                   style={{ height: c.value > 0 ? `max(3px, ${(c.value / top) * 100}%)` : 0, animationDelay: `${i * 20}ms` }}
                 />
                 <span

@@ -3,6 +3,8 @@ import { navFor } from "@/lib/access";
 import { Sidebar } from "@/components/Sidebar";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { pharmacyDesk } from "@/lib/pharmacy-desk";
+import { prisma } from "@/lib/prisma";
+import { WAITING_STATUSES, ownOrders } from "@/lib/store-orders";
 import { PageSettle } from "@/components/PageSettle";
 
 /**
@@ -11,31 +13,34 @@ import { PageSettle } from "@/components/PageSettle";
  * from rendering. Each page calls `requireAdmin()` or `requireMerchant()` itself.
  *
  * From `md` (a tablet) the navigation is a column beside the page; below it, a top bar.
+ * Menu and page top are one green ground, and the page's content is a light sheet laid on it
+ * (round 5): `PageHeader` draws the join, as wide as the `@container` below.
  */
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
   // The partner pharmacy alone: its orders in the menu, and how many wait on the pharmacist.
-  const desk = await pharmacyDesk(session);
+  const [desk, orders] = await Promise.all([
+    pharmacyDesk(session),
+    // A merchant's orders waiting on the store: the same count as the overview's "need you".
+    session.merchantId === null ? 0 : prisma.order.count({ where: { ...ownOrders(session.merchantId), status: { in: [...WAITING_STATUSES] } } }),
+  ]);
   const nav = navFor(session);
   if (!desk) nav.main = nav.main.filter(({ icon }) => icon !== "pharmacy");
 
   return (
     <div className="min-h-screen md:flex">
       <PageSettle />
-      {/* The portal has no push: whatever page the pharmacist is on, the menu's count keeps up. */}
-      {desk ? <AutoRefresh intervalMs={30_000} /> : null}
+      {/* The portal has no push: whatever page the store or pharmacist is on, the menu's counts keep up. */}
+      {session.merchantId !== null ? <AutoRefresh intervalMs={30_000} /> : null}
       <Sidebar
         name={session.name}
         roleLabel={session.role === "ADMIN" ? "Administrator" : "Merchant"}
         nav={nav}
-        waiting={desk ? { pharmacy: desk.waiting } : {}}
+        waiting={{ orders, pharmacy: desk?.waiting ?? 0 }}
       />
       {/* page-enter: each new page's blocks rise in, one after another (globals.css). */}
-      {/* The page is one rounded sheet floating on the pale ground (round 3); on a phone it fills the width. */}
-      <main id="main" className="flex-1 min-w-0 md:p-3">
-        <div className="md:rounded-[28px] md:bg-surface md:shadow-[0_24px_60px_rgba(20,20,20,0.08)] md:min-h-[calc(100vh-24px)]">
-          <div className="page-enter max-w-6xl xl:max-w-[1560px] mx-auto">{children}</div>
-        </div>
+      <main id="main" className="@container flex-1 min-w-0 bg-surface min-h-screen">
+        <div className="page-enter max-w-6xl xl:max-w-[1560px] mx-auto">{children}</div>
       </main>
     </div>
   );

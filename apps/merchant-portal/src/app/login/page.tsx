@@ -1,5 +1,10 @@
+import Image from "next/image";
+import scooter from "@/images/scooter.png";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
+import { AREA, BRAND } from "@/lib/brand";
+import { DeepGround } from "@/components/brand/DeepGround";
+import { KMark } from "@/components/brand/KMark";
 import { LoginForm } from "./LoginForm";
 
 export const metadata = { title: "Sign In" };
@@ -10,21 +15,28 @@ export default async function LoginPage() {
   if (session) redirect("/dashboard");
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-6">
+    <div className="on-deep relative isolate min-h-screen flex items-center justify-center gap-20 xl:gap-32 px-5 py-10">
+      <div className="absolute inset-0 -z-10"><DeepGround /></div>
+      {/* The same scooter that stands on the overview, a render of our own. */}
+      <Image src={scooter} alt="" unoptimized loading="eager" className="hidden lg:block w-[42%] max-w-[560px] h-auto" />
       <div className="w-full max-w-sm">
-        <div className="mb-8">
-          <p className="text-xs font-bold uppercase tracking-wider text-brand">Kasi Move</p>
-          <h1 className="text-[28px] leading-tight font-bold tracking-tight text-ink mt-2">Sign in to the portal</h1>
-          <p className="text-muted text-sm mt-2">For stores and admins. We send a code to your mobile number.</p>
+        <div className="mb-7 flex items-center gap-3">
+          <KMark size={56} />
+          <div>
+            <p className="font-display font-extrabold text-[26px] leading-tight tracking-[-0.03em] text-canvas">{BRAND}</p>
+            <p className="text-sm text-on-deep-muted">{AREA}</p>
+          </div>
         </div>
 
-        <div className="bg-canvas border border-line rounded-xl p-6 shadow-[0_1px_2px_rgba(20,20,20,0.04)]">
+        <div className="bg-canvas text-ink rounded-[30px] p-6 sm:p-8 shadow-card">
+          <h1 className="font-display font-extrabold text-[26px] leading-tight tracking-[-0.03em]">Sign in to the portal</h1>
+          <p className="text-muted text-sm mt-2 mb-6">For stores and admins. We send a code to your mobile number.</p>
           <LoginForm />
         </div>
 
         {process.env.NODE_ENV === "development" && (
-          <p className="text-center text-muted text-xs mt-6">
-            Development: the seeded merchant is <span className="text-muted font-medium">+27 81 000 0001</span>, and
+          <p className="text-center text-on-deep-muted text-xs mt-6">
+            Development: the seeded merchant is <span className="text-canvas font-medium">+27 81 000 0001</span>, and
             the code is printed in the portal&apos;s server console.
           </p>
         )}
