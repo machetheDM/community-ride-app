@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import type { Address, LatLng, AutocompleteSuggestion } from "../types";
 import type { MapsClient } from "../client";
-import { newSessionToken } from "../client";
+import { MapsClientError, newSessionToken } from "../client";
 
 export interface AddressAutocompleteProps {
   client: MapsClient;
@@ -31,10 +31,17 @@ export interface AddressAutocompleteProps {
   clearLabel?: string;
   /** Called after the red cross empties the field, for what else hangs on it (a note, a price). */
   onClear?: () => void;
+  /** The place has its point, from here or from the phone or the map: a failed search no longer matters. */
+  settled?: boolean;
 }
 
 const DEBOUNCE_MS = 300;
 const MIN_QUERY_LENGTH = 3;
+
+/** Why a search or a choice did not work: the server's own words when it gave some. */
+function explain(error: unknown): string {
+  return error instanceof MapsClientError ? error.message : "No connection. Check your signal and try again.";
+}
 
 /**
  * Address input with Google Places autocomplete.
@@ -56,6 +63,9 @@ const MIN_QUERY_LENGTH = 3;
  * The red cross (the owner's request, 22 December 2026) is there only while the field holds
  * something. It empties the field and drops any answer still on its way, so a place that
  * resolves late cannot come back after it was erased.
+ *
+ * A search that fails says so under the field, or at the top of the list when that is open. It used
+ * to fail in silence, which at a daily limit looked like a field that had stopped working.
  */
 export function AddressAutocomplete({
   client,
@@ -68,10 +78,12 @@ export function AddressAutocomplete({
   topAction,
   clearLabel = "Clear this location",
   onClear,
+  settled = false,
 }: AddressAutocompleteProps) {
   const [suggestions, setSuggestions] = useState<AutocompleteSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   const sessionToken = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -93,6 +105,7 @@ export function AddressAutocomplete({
 
       if (query.trim().length < MIN_QUERY_LENGTH) {
         setSuggestions([]);
+        setProblem(null);
         setLoading(false);
         return;
       }
@@ -108,12 +121,12 @@ export function AddressAutocomplete({
         .then((results) => {
           if (controller.signal.aborted) return;
           setSuggestions(results);
+          setProblem(null);
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           if (controller.signal.aborted) return;
-          // A failed lookup must not block booking — the customer can still type a
-          // full address and let the server geocode it.
           setSuggestions([]);
+          setProblem(explain(error));
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
@@ -143,6 +156,7 @@ export function AddressAutocomplete({
       const mine = ++entry.current;
       onChangeText(suggestion.text);
       setSuggestions([]);
+      setProblem(null);
       // Chosen: the list closes, or its first row would cover the field below.
       setFocused(false);
       inputRef.current?.blur();
@@ -152,8 +166,9 @@ export function AddressAutocomplete({
         const token = sessionToken.current ?? newSessionToken();
         const address = await client.resolvePlace(suggestion.placeId, token);
         if (entry.current === mine) onSelect(address);
-      } catch {
-        // Leave the text in place; the server geocodes it at booking time.
+      } catch (error) {
+        // The text stays, but it has no point yet, so the person has to choose again.
+        if (entry.current === mine) setProblem(explain(error));
       } finally {
         // The session ends whether or not resolution succeeded. Reusing it past
         // this point would bill the next entry against the same session.
@@ -170,6 +185,7 @@ export function AddressAutocomplete({
     entry.current += 1;
     sessionToken.current = null;
     setSuggestions([]);
+    setProblem(null);
     setLoading(false);
     onChangeText("");
     onClear?.();
@@ -177,6 +193,11 @@ export function AddressAutocomplete({
   };
 
   const showList = focused && (suggestions.length > 0 || Boolean(topAction));
+  const problemText = problem && !settled ? (
+    <Text style={styles.problem} accessibilityLiveRegion="polite" testID={testID ? `${testID}-problem` : undefined}>
+      {problem}
+    </Text>
+  ) : null;
 
   return (
     <View style={styles.wrapper}>
@@ -212,8 +233,11 @@ export function AddressAutocomplete({
         ) : null}
       </View>
 
+      {showList ? null : problemText}
+
       {showList ? (
         <View style={styles.list}>
+          {problemText ? <View style={styles.row}>{problemText}</View> : null}
           {topAction ? (
             <TouchableOpacity
               testID={topAction.testID}
@@ -289,4 +313,5 @@ const styles = StyleSheet.create({
   actionRow: { minHeight: 48, justifyContent: "center" },
   actionText: { color: "#0B6B4B", fontSize: 14, fontWeight: "700" },
   secondaryText: { color: "#6E6F6C", fontSize: 12, marginTop: 2 },
+  problem: { color: "#B42318", fontSize: 13, lineHeight: 18, paddingVertical: 2 },
 });

@@ -88,6 +88,13 @@ locals {
     # Threat model AU-9: codes the whole platform may send in a South African day.
     # The portal is counted but never refused, so it does not read this.
     { SMS_DAILY_CEILING = tostring(var.sms_daily_ceiling) },
+    # Threat model RD-13: one account's share of the project's daily Maps limits.
+    {
+      MAPS_CALLS_PER_DAY          = tostring(var.maps_account_daily_limits.calls)
+      MAPS_SUGGESTIONS_PER_DAY    = tostring(var.maps_account_daily_limits.suggestions)
+      MAPS_PLACES_PER_DAY         = tostring(var.maps_account_daily_limits.places)
+      MAPS_ARRIVAL_CHECKS_PER_DAY = tostring(var.maps_account_daily_limits.arrival_checks)
+    },
   )
 
   # The poster reader stays off unless a location and a model are both chosen

@@ -106,7 +106,7 @@ and refuses to save a model that fails to beat the Google Maps baseline.
 - **Global error handling** wrapper on every route
 - **Rate limiting** per trusted client address, with stricter limits on auth endpoints; billed
   Maps calls (`/api/maps/*`, quotes, bookings) are limited per signed-in account, 20 a minute
-  and 200 a day (`chargeMaps`, threat model RD-13)
+  and 40 a day (`chargeMaps`, threat model RD-13), and address suggestions 75 a day
 - **Security headers**: HSTS, `X-Frame-Options`, `X-Content-Type-Options`,
   `Referrer-Policy` and a `Permissions-Policy` denying camera/mic/geolocation
 - **Structured request logging** with timing and status codes

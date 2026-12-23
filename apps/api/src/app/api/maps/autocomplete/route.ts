@@ -4,7 +4,7 @@ import { parseBody, autocompleteSchema, placeResolveSchema } from "@/lib/validat
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { getMapsConfig, maps, withMaps } from "@/lib/maps";
-import { autocompleteLimiter } from "@/lib/rate-limit";
+import { chargePlace, chargeSuggestion } from "@/lib/shared-limit";
 
 /**
  * Address autocomplete, and resolution of the chosen suggestion.
@@ -16,13 +16,14 @@ import { autocompleteLimiter } from "@/lib/rate-limit";
  * POST = suggestions for partial input.
  * PUT  = resolve a chosen placeId to coordinates, closing the session.
  *
- * The limit here is looser than the other maps routes because typing legitimately
- * produces a burst of calls.
+ * The limit a minute is looser than the other maps routes because typing legitimately
+ * produces a burst of calls. Each half also has its own count a day for the account,
+ * because the project's daily limit is shared by everyone (threat model RD-13).
  */
 
 export const POST = withErrorHandler(async (req: NextRequest) => {
   const { userId } = requireAuth(req);
-  autocompleteLimiter.hit(userId);
+  await chargeSuggestion(userId);
 
   const { input, sessionToken, bias } = await parseBody(req, autocompleteSchema);
 
@@ -35,7 +36,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 
 export const PUT = withErrorHandler(async (req: NextRequest) => {
   const { userId } = requireAuth(req);
-  autocompleteLimiter.hit(userId);
+  await chargePlace(userId);
 
   const { placeId, sessionToken } = await parseBody(req, placeResolveSchema);
 

@@ -3,7 +3,9 @@ import { GET as listDrivers } from "@/app/api/drivers/route";
 import { GET as getMe, PATCH as patchMe } from "@/app/api/drivers/me/route";
 import { GET as getRide } from "@/app/api/rides/[id]/route";
 import { GET as listRides } from "@/app/api/rides/route";
+import { countHits } from "@ride/db/rate-counter";
 import { __resetArrivalNotifications } from "@/lib/arrival";
+import { MAPS_ARRIVAL_CHECKS_PER_DAY } from "@/lib/shared-limit";
 // The modules the routes get for `@ride/maps-service` and `@/lib/notifications`.
 import { etaCalls } from "./fakes/maps-service";
 import { sentPushes } from "./fakes/notifications";
@@ -199,8 +201,8 @@ describe("threat model finding 8: PATCH /api/drivers/me", () => {
   });
 
   it("makes one ETA lookup per ride per minute, however often the driver reports (RD-13)", async () => {
-    // The fake answers 18 minutes, so no push is sent and nothing else stops the
-    // second lookup: only the throttle does. Before it, each ping made one.
+    // The fake answers 18 minutes, so no push is sent. The throttle and the last
+    // answer (`stillFar`) each stop the second lookup; arrival.test.ts takes them apart.
     process.env.GOOGLE_MAPS_SERVER_KEY = "fake-key-for-the-offline-fake";
     const driver = await createDriver();
     const customer = await createUser();
@@ -218,6 +220,27 @@ describe("threat model finding 8: PATCH /api/drivers/me", () => {
     await new Promise((resolve) => setTimeout(resolve, 300));
 
     expect(etaCalls.slice(etaBefore).filter(isOurs)).toHaveLength(1);
+  });
+
+  it("makes no lookup past the driver's day, and still stores every position (RD-13)", async () => {
+    process.env.GOOGLE_MAPS_SERVER_KEY = "fake-key-for-the-offline-fake";
+    const driver = await createDriver();
+    await countHits(prisma, { scope: "maps.arrival", key: driver.driverId, windowMs: 24 * 60 * 60_000, hits: MAPS_ARRIVAL_CHECKS_PER_DAY - 2 });
+    const etaBefore = etaCalls.length;
+
+    // Five rides one after another, with two lookups left: a new ride has no throttle of its own.
+    const pings = [-26.2111, -26.2112, -26.2113, -26.2114, -26.2115];
+    for (const lat of pings) {
+      const customer = await createUser();
+      await prisma.user.update({ where: { id: customer.userId }, data: { pushToken: `ExponentPushToken[test-day-${lat}]` } });
+      const ride = await createRide(customer.userId, { status: "ACCEPTED", driverId: driver.driverId });
+      expect((await update(driver, { currentLat: lat, currentLng: 28.0505 })).status).toBe(200);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await prisma.ride.update({ where: { id: ride.id }, data: { status: "CANCELLED" } });
+    }
+
+    expect(etaCalls.slice(etaBefore).filter((c) => pings.includes(c.origin.lat))).toHaveLength(2);
+    expect((await prisma.driver.findUniqueOrThrow({ where: { id: driver.driverId } })).currentLat).toBe(pings[4]);
   });
 
   it("forgets the last position when the driver goes offline", async () => {

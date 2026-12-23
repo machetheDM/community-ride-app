@@ -139,14 +139,14 @@ export const refreshLimiter = rateLimit({ windowMs: 60_000, maxRequests: 30 });
  *
  * Autocomplete is looser because typing an address legitimately fires a request per
  * keystroke. It is not free: Google bills the first 12 requests of each session
- * (docs/maps-platform-cost-estimate.md), and this limit is per minute only.
+ * (docs/maps-platform-cost-estimate.md), so each account also has a daily count.
  *
  * Every Maps route is signed in, so these key on the account (`userId` from the
  * verified token), never on an address: one account cannot spread its calls over
  * many addresses, and many phones behind one carrier address do not share one
  * allowance (threat model RD-13). Use `chargeMaps` (`shared-limit.ts`) for billed
- * calls, which also counts the daily cap in Postgres; `autocompleteLimiter.hit(userId)`
- * for autocomplete.
+ * calls, and `chargeSuggestion` and `chargePlace` for autocomplete: they also count
+ * the day in Postgres. Never call these two limiters alone from a route.
  */
 export const mapsLimiter = rateLimit({ windowMs: 60_000, maxRequests: 20 });
 export const autocompleteLimiter = rateLimit({ windowMs: 60_000, maxRequests: 100 });

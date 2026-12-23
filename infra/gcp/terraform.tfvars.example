@@ -53,6 +53,10 @@ cloud_trace_sample_ratio = 0.2
 # AU-9, ADR 0016). About three times the expected daily sign-ins.
 sms_daily_ceiling = 500
 
+# Google Maps calls one account may cause in a day (threat model RD-13): a quarter of the
+# project's own daily limits or less. Raise the two together.
+# maps_account_daily_limits = { calls = 40, suggestions = 75, places = 30, arrival_checks = 30 }
+
 # The poster reader stays OFF while either is empty. The region is YOUR decision
 # (docs/deploy.md step 9): Google's list showed no Gemini model in
 # africa-south1 on 26 November 2026, so posters would be processed outside South
