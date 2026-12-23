@@ -324,7 +324,7 @@ real personal data.
   panel; `spark` also marks how many wait (`CountBadge`); our 3D renders and Geist ExtraBold are used there
   (headings and large figures only). Overview and Orders show what the business sells
   (`lib/business-kind.ts`: the pharmacy mark, then the customer app's five category words; a parcel for several
-  kinds or none), a scooter only where it means delivery, and sign-in the goods with the scooter small behind
+  kinds or none), a scooter only where it means delivery, and sign-in the goods with the scooter whole behind
   them (the owner's decision, 23 December 2026). They are decoration, never a product's picture. Its logo
   outlines, font and renders are byte-for-byte copies of the customer app's, but for the larger kota, fashion
   and hardware. Accept on the board and one button on the overview stay `ink`.

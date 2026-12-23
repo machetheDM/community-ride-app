@@ -14,13 +14,13 @@ import { LoginForm } from "./LoginForm";
 export const metadata = { title: "Sign In" };
 export const dynamic = "force-dynamic";
 
-/** "Your shop sells, we deliver": the goods in front, the scooter small behind them, its wheels hidden so it stands on their ground. Back to front; our own renders. */
+/** "Your shop sells, we deliver": the scooter behind, whole, both wheels partly hidden by the goods so it stands on their ground. Back to front; our own renders. */
 const GROUP = [
-  { picture: scooter, at: "left-[26.3%] top-[13.3%] w-[46.9%]" },
-  { picture: parcel, at: "left-[51.6%] top-[2.8%] w-[46.9%]" },
-  { picture: pharmacyBag, at: "left-0 top-[0.6%] w-[46.9%]" },
-  { picture: basket, at: "left-[42.2%] top-[32.8%] w-1/2" },
-  { picture: kota, at: "left-[11%] top-[38.9%] w-[45.3%]" },
+  { picture: scooter, at: "left-[19%] top-[8%] w-[62%]" },
+  { picture: parcel, at: "left-[62%] top-[20%] w-[38%]" },
+  { picture: pharmacyBag, at: "left-[-1%] top-[17%] w-[38%]" },
+  { picture: basket, at: "left-[46%] top-[45%] w-[41%]" },
+  { picture: kota, at: "left-[14%] top-[49%] w-[38%]" },
 ];
 
 export default async function LoginPage() {
