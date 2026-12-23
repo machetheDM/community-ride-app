@@ -14,13 +14,13 @@ import { LoginForm } from "./LoginForm";
 export const metadata = { title: "Sign In" };
 export const dynamic = "force-dynamic";
 
-/** "Your shop sells, we deliver": the goods in front, the scooter small behind them. Back to front; our own renders. */
+/** "Your shop sells, we deliver": the goods in front, the scooter small behind them, its wheels hidden so it stands on their ground. Back to front; our own renders. */
 const GROUP = [
-  { picture: scooter, at: "left-[26.6%] top-0 w-[46.9%]" },
-  { picture: parcel, at: "left-[51.6%] top-[16.7%] w-[46.9%]" },
-  { picture: pharmacyBag, at: "left-0 top-[14.8%] w-[46.9%]" },
-  { picture: basket, at: "left-[42.2%] top-[42.4%] w-1/2" },
-  { picture: kota, at: "left-[11%] top-[47.6%] w-[45.3%]" },
+  { picture: scooter, at: "left-[26.3%] top-[13.3%] w-[46.9%]" },
+  { picture: parcel, at: "left-[51.6%] top-[2.8%] w-[46.9%]" },
+  { picture: pharmacyBag, at: "left-0 top-[0.6%] w-[46.9%]" },
+  { picture: basket, at: "left-[42.2%] top-[32.8%] w-1/2" },
+  { picture: kota, at: "left-[11%] top-[38.9%] w-[45.3%]" },
 ];
 
 export default async function LoginPage() {
@@ -30,7 +30,7 @@ export default async function LoginPage() {
   return (
     <div className="on-deep relative isolate min-h-screen flex items-center justify-center gap-20 xl:gap-32 px-5 py-10">
       <div className="absolute inset-0 -z-10"><DeepGround /></div>
-      <div className="hidden lg:block relative w-[46%] max-w-[640px] aspect-[32/21]" aria-hidden>
+      <div className="hidden lg:block relative w-[46%] max-w-[640px] aspect-video" aria-hidden>
         {GROUP.map(({ picture, at }) => <Image key={at} src={picture} alt="" unoptimized loading="eager" className={`absolute h-auto ${at}`} />)}
       </div>
       <div className="w-full max-w-sm">
