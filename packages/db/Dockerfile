@@ -13,7 +13,7 @@
 #
 # Node 24 pinned by digest (PRACTICES DSO-3).
 
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS deps
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS deps
 WORKDIR /repo
 
 COPY package.json package-lock.json ./
@@ -33,7 +33,7 @@ COPY packages/db/prisma/schema.prisma ./packages/db/prisma/schema.prisma
 RUN cd packages/db && /repo/node_modules/.bin/prisma generate
 
 # ─── runtime ──────────────────────────────────────────────────
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS runner
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
 WORKDIR /repo
 
 RUN addgroup --system --gid 1001 nodejs  && adduser --system --uid 1001 migrator

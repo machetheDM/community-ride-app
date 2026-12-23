@@ -13,7 +13,7 @@
 # Dependabot can both see it (PRACTICES DSO-3).
 
 # ─── deps ─────────────────────────────────────────────────────
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS deps
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS deps
 WORKDIR /repo
 
 COPY package.json package-lock.json ./
@@ -33,7 +33,7 @@ COPY packages/help-desk/package.json ./packages/help-desk/
 RUN npm ci
 
 # ─── build ────────────────────────────────────────────────────
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS builder
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 WORKDIR /repo
 
 # The whole deps tree, not only the root node_modules: npm nests some packages
@@ -54,7 +54,7 @@ ENV DATABASE_URL="postgresql://build:build@127.0.0.1:59999/build"
 RUN npm run build --workspace @ride/merchant-portal
 
 # ─── runtime ──────────────────────────────────────────────────
-FROM node:24-alpine@sha256:8a32c8cf649a49915a66e81e7a609223c708d0adabf288ee3f4077d765542f85 AS runner
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
