@@ -38,6 +38,10 @@ migrate_image = ""
 cloud_sql_enabled = false
 cloud_sql_tier    = "db-f1-micro"
 
+# Cloud Scheduler is not offered in africa-south1. Only the nightly prune's start
+# signal lives here; the job itself runs in `region`.
+scheduler_region = "europe-west1"
+
 # Filled from the outputs after the services exist (docs/deploy.md step 10).
 public_events_url    = "" # terraform output -raw api_url
 cors_allowed_origins = "" # terraform output -raw portal_url

@@ -10,7 +10,8 @@
     "db:studio": "prisma studio",
     "db:seed": "npx tsx prisma/seed.ts",
     "model-cost": "tsx scripts/model-cost.ts",
-    "prune": "tsx scripts/prune.ts"
+    "prune": "tsx scripts/prune.ts",
+    "first-admin": "tsx scripts/first-admin.ts"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -26,6 +27,7 @@
     "./reports": "./src/reports.ts",
     "./event-posts": "./src/event-posts.ts",
     "./prune": "./src/prune.ts",
+    "./first-admin": "./src/first-admin.ts",
     "./rate-counter": "./src/rate-counter.ts",
     "./photos": "./src/photos.ts",
     "./photo-store": "./src/photo-store.ts",
