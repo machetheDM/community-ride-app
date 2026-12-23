@@ -1,12 +1,11 @@
 # Deploying to Google Cloud: the owner's runbook
 
-**State: steps 1 to 4 done on 22 December 2026.** The project `community-ride-prod` exists with
-billing on (a paid account, no free credit) and 86 Terraform resources. There is no database, no
-running service, nothing is deployed, the only secret value is the Maps key (23 December 2026), and no bill has been paid. Steps 5 onwards
-have never been run.
+**State: steps 1 to 8 done on 22 and 23 December 2026.** The project `community-ride-prod` has billing on (a paid account, no free credit), the
+database, the API, the portal and the two jobs. The database is empty, no bill has been paid, and
+step 8a (the first admin) and steps 9 onwards have not been run.
 
-The owner signed in, opened the billing account and entered the card. An assistant ran steps 1 to 4,
-each after the owner's yes, and saw no credential. The same holds for the steps left: the owner may
+The owner signed in, opened the billing account, entered the card and typed the secret values. An
+assistant ran the other steps, each after the owner's yes, and saw no credential. The same holds for the steps left: the owner may
 run them in PowerShell, or approve them one at a time.
 
 This is `docs/PLAN.md` Phase 5. Claims are tagged (PRACTICES ALL-1):
@@ -340,8 +339,10 @@ gcloud run jobs execute community-ride-migrate --region africa-south1 --wait
 three lines, `… is a member of ride_api`, `… of ride_portal` and `… of ride_prune`:
 
 ```powershell
-gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="community-ride-migrate" AND textPayload:"is a member of"' --limit 3 --format="value(textPayload)"
+gcloud logging read 'resource.type=cloud_run_job AND resource.labels.job_name=community-ride-migrate AND textPayload:member' --limit 3 --format="value(textPayload)"
 ```
+
+(No double quotes inside the filter: Windows PowerShell 5.1 strips them, and the command fails.)
 
 Then the API's readiness check must answer `{"status":"ok"}`. It answers that only when the
 database does, so it proves IAM sign-in and certificate verification together (the API refuses an
@@ -362,7 +363,44 @@ gh run watch
 ```
 
 The workflow's summary says "deployed digest equals built digest" for each service: that is PLAN
-5.3's check. Keep the run link.
+5.3's check. Keep the run link. **Seen on 23 December 2026:** run 51304539114, both services.
+
+If the plan stops on the nightly timer with "Location 'africa-south1' is not a valid location", set
+`scheduler_region = "europe-west1"` in `terraform.tfvars`: Cloud Scheduler is not offered in
+Johannesburg (23 December 2026). Only the start signal is there; the job runs in `africa-south1`.
+
+## 8a. The first admin: once, by the owner
+
+A new database has nobody who can sign in to the portal, and nothing in the portal can make an admin
+(threat model OC-1). This makes one, with the migration job's image and database account, running
+`scripts/first-admin.ts` instead of the migrations. Use your own number and name:
+
+```powershell
+gcloud run jobs execute community-ride-migrate --region africa-south1 --args="/repo/node_modules/.bin/tsx,scripts/first-admin.ts" --update-env-vars="FIRST_ADMIN_PHONE=+27XXXXXXXXX,FIRST_ADMIN_NAME=Your Name" --wait
+```
+
+`--args` and `--update-env-vars` apply to that one run: the job itself is unchanged, and the next
+deploy migrates as before. The log says `[first-admin] done` with the outcome and the masked number:
+
+| Outcome | Meaning |
+|---|---|
+| `created` | A new admin account |
+| `promoted` | The number was a customer's; it is now the admin, and its old sessions are ended |
+| `corrected` | The admin made by an earlier run had not signed in yet; their number was changed |
+| `unchanged` | That number is already the admin |
+
+It refuses once another admin exists. **If you mistyped the number, run it again at once with the right
+one**: that works only until the first sign-in. Each change writes an audit row.
+
+Then sign in at the portal's address (`terraform output -raw portal_url`). The code is a real SMS, so
+`SMS_PROVIDER=bulksms` and its two secrets must be in place.
+
+Google keeps the run's settings, the number among them, inside this project. Delete the run when you
+have signed in; the name is in the command's output:
+
+```powershell
+gcloud run jobs executions delete EXECUTION_NAME --region africa-south1
+```
 
 ## 9. The poster reader's region: your decision, and POPIA s72
 

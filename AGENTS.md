@@ -40,8 +40,8 @@ evidence (a test that fails the build, a measured number, a written decision).
 
 1. **Honesty over impressiveness.** Never claim a technology that is not wired up. Tag claims
    WIRED, CONFIGURED, DOCS ONLY or PLANNED with a file that proves it (PRACTICES ALL-1).
-   Nothing is deployed: the GCP project exists since 22 December 2026, with no database and no
-   running service. Say so wherever it matters.
+   The API and the portal have been online on GCP since 23 December 2026 with an empty database: no
+   real users, stores or data, and the phone apps do not use them yet. Say so wherever it matters.
 2. **We never hold customers' money.** Cash or EFT to the operator first, with our fee
    recorded as owed; later, a licensed provider that splits the payout.
 3. **Money is recorded as events.** Fee due, fee paid. Balances are derived, never stored as
@@ -233,7 +233,7 @@ real personal data.
 | Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only. Reverse geocoding names the phone's position for the pickup (`namePoint` in `apps/api/src/lib/maps.ts`, R2) |
 | Delivery place | `apps/customer-app/{components/DeliveryPlace.tsx,hooks/useDeliveryPlace.ts,lib/place.ts}`, `packages/maps-service/src/native/{AddressAutocomplete,PinMap}.tsx` | — | One behaviour for the store checkout, the Errand Agent and the pharmacy: the phone's position, or a place searched and then pointed to on a map that zooms (the pin stays still, the map moves). Every location field has a red cross while it holds something; it also drops a name or place still being looked up |
-| Sign-in SMS | `packages/db/src/{otp,sms-bulksms}.ts`, `packages/db/scripts/sms-smoke.ts`, `scripts/sms-smoke.ps1` | — | ADR 0016. BulkSMS.com transport (`SMS_PROVIDER=bulksms`, `BULKSMS_TOKEN_ID`, `BULKSMS_TOKEN_SECRET`; secrets `bulksms-token-id` and `bulksms-token-secret`), CONFIGURED: no message sent until the owner's live test (gaps item 24). The platform's daily ceiling (`SMS_DAILY_CEILING`, default 500, AU-9) in `SmsDailyCount` (migration `9j_sms_daily_ceiling`); the log alert "Sign-in codes are not being sent" (`infra/gcp/monitoring.tf`) |
+| Sign-in SMS | `packages/db/src/{otp,sms-bulksms}.ts`, `packages/db/scripts/sms-smoke.ts`, `scripts/sms-smoke.ps1` | — | ADR 0016. BulkSMS.com transport (`SMS_PROVIDER=bulksms`, `BULKSMS_TOKEN_ID`, `BULKSMS_TOKEN_SECRET`; secrets `bulksms-token-id` and `bulksms-token-secret`), WIRED since the owner's live test of 23 December 2026 (gaps item 24): three codes reached a phone from the live API and the fourth was refused. Signing in with one is not tried yet. The platform's daily ceiling (`SMS_DAILY_CEILING`, default 500, AU-9) in `SmsDailyCount` (migration `9j_sms_daily_ceiling`); the log alert "Sign-in codes are not being sent" (`infra/gcp/monitoring.tf`) |
 | Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
 | Alerts at every step | `packages/db/src/{step-alerts,order-moves}.ts`, `apps/api/src/lib/{arrival,rider-near}.ts` | — | `@ride/db/step-alerts` holds the words of every ride, order, delivery and event-trip push, for the API and the portal: no person, address or number, sentence case, no emoji (`step-alerts.test.ts` fails the build). `@ride/db/order-moves` sends an order step's alerts and cancels an order through `ride.cancel_order` (migration `9l_cancel_order`). The rider at the store and near the door come from their position, by straight-line distance, never a Maps call. CONFIGURED: no push has reached a phone yet. A departure reminder is PLANNED (it needs a schedule) |
 | Product photos | `packages/db/src/{photos,photo-store}.ts`, `apps/api/src/app/api/product-photos`, `apps/merchant-portal/src/app/dashboard/{products,photos}`, `apps/merchant-portal/src/lib/photo-actions.ts`, `apps/customer-app/components/ProductPhotos.tsx`, `infra/gcp/photos.tf` | — | Backlog R3. `@ride/db/photos` checks type from bytes, 2 MB, strips EXIF/XMP; `@ride/db/photo-store` is the interface: local disk in development (`.photo-store/` at the root, `PHOTO_STORE_DIR`; refuses production), Cloud Storage with ADC when `PHOTO_STORE=gcs` and `PHOTO_BUCKET` (CONFIGURED, never written to a real bucket). Up to 5 per product, each waits for an admin. Demo photos: `packages/db/prisma/demo-photos/make_photos.py` |
@@ -243,9 +243,10 @@ real personal data.
 | Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no region chosen, never run); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
 | Support chat | `packages/help-desk`, `apps/api/src/lib/support.ts`, `apps/api/src/app/api/support`, `apps/*/app/help.tsx`, `apps/*/components/ui/HelpAvatar.tsx`, portal `/dashboard/help` and `/dashboard/support` | — | Shows an APPROVED `HelpArticle` word for word or hands over to a `SupportTicket` (ADR 0013, migration `9f_help_support`). BM25 WIRED; a Vertex AI embedding retriever CONFIGURED behind `Retriever`, off unless `HELP_RETRIEVER=vertex`. Evaluation `npm run eval -w @ride/help-desk` in CI, card `docs/ai/support-chat.md`. Seed articles `src/seed-articles.ts`, APPROVED in the demo seed only |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
-| Infrastructure | `infra/gcp` | — | Terraform, **first apply 22 December 2026** (project `community-ride-prod`, state in `backend.tf`'s bucket): budget, services, accounts, WIF, network, empty secret containers, BigQuery, Artifact Registry, photo bucket. **Not created yet:** Cloud SQL (ADR 0009), Cloud Run (API, portal, jobs), the uptime alert |
-| Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED: the variables and the `production` reviewer are set (23 December 2026) and the build job has run; nothing has been deployed. Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`. Runbook: `docs/deploy.md` |
-| Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last is the migration job (Prisma CLI and migrations only) |
+| Infrastructure | `infra/gcp` | — | Terraform, **first apply 22 December 2026** (project `community-ride-prod`, state in `backend.tf`'s bucket): budget, services, accounts, WIF, network, secret containers, BigQuery, Artifact Registry, photo bucket. **Since 23 December 2026:** Cloud SQL (ADR 0009), Cloud Run (API, portal, migration and prune jobs), the uptime check and two alerts. The prune's timer is in `europe-west1` (`scheduler_region`): Cloud Scheduler is not offered in `africa-south1` |
+| Deploy | `.github/workflows/deploy.yml` | — | The variables and the `production` reviewer are set, WIRED: on 23 December 2026 it built, scanned and signed the images, migrated, tested the new versions without traffic and moved all traffic to them (run 51304539114, "deployed digest equals built digest" for both). A roll-back has not been exercised. Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`. Runbook: `docs/deploy.md` |
+| First admin | `packages/db/src/first-admin.ts`, `packages/db/scripts/first-admin.ts` | — | `@ride/db/first-admin`: the only way an admin is made, run once by the owner on a new database with the migration job's image (`docs/deploy.md` step 8a, threat model OC-6). Refuses while an admin exists; corrects a mistyped number only until that admin has signed in |
+| Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last runs the migration job, the prune and the first admin |
 | ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
 | Errands (R9, R10) | `packages/db/src/{errands,errand-ops,errand-alerts}.ts`, `apps/api/src/lib/{errands,errand-create,errand-alerts}.ts`, `apps/api/src/app/api/errands`, `apps/api/src/app/api/shopper/account`, `apps/customer-app/app/errand`, `apps/driver-app/app/shopper`, portal `/dashboard/pharmacy` and `/dashboard/errands` | — | ADR 0017, migration `9k_errands`, threat model ER-1 to ER-14. "Errand Agent" (`SHOPPER_SERVICE` in `constants/brand.ts`): role `ERRAND_AGENT`, joined through Members on its own `FeeSchedule` plan (R300, R100 a month). One `Errand` per list or pharmacy order; its delivery is an ordinary `Order` and `Delivery` made by `ride.dispatch_errand`, so dispatch, the handover code and the rider's fee are reused. Goods money goes straight to the agent or pharmacy (`PayeeAccount`, encrypted). Step-1 estimate from `ShopperPrice`; steps 2 and 3 PLANNED. What waits on the pharmacist is `pharmacyTasks` (`errands.ts`): the pharmacy page, the menu's count and the overview read it (`apps/merchant-portal/src/lib/pharmacy-desk.ts`). Settings `ErrandConfig` (R10, R14 from 3 stores, R10 pharmacy fee, R600 limit, 50% deposit) |
 | Owner's console (R6) | `packages/db/src/{membership,members,owner}.ts`, `apps/merchant-portal/src/app/dashboard/{owner,members,fees}`, `apps/merchant-portal/src/lib/{member-actions,member-forms,offer}.ts`, `apps/api/src/lib/membership.ts` | — | Joining and administration fees as ledger events (`JOINING_FEE_*`, `ADMIN_FEE_*`), the normal plan as `FeeSchedule` versions, offers as `Promotion`, terms copied to `Membership` at approval (migration `9i_membership_fees`, ADR 0015). Going online needs the joining fee paid. `raiseAdminFees` is idempotent per member and month, run from the Fees page; its schedule is PLANNED. Dashboard and three insights are counts and rules (`@ride/db/owner`). Capabilities in `lib/access.ts` (`can`), ADMIN holds all |
@@ -526,16 +527,18 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Phase 5 written (26 November 2026, #29): ADR 0009 (5.2),
   the deploy workflow (5.3), Terraform for the portal, migration job, Cloud SQL, tracing,
   Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. First apply
-  on 22 December 2026 (runbook steps 1 to 4, gaps items 18 and 19): no database, no service, no secret
-  value; `deploy.yml` has never deployed (its first build, 23 December 2026, was stopped by the Grype scan). 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
-  48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: runbook
-  steps 5 to 8, the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region.
+  on 22 December 2026 (runbook steps 1 to 4, gaps items 18 and 19); steps 5 to 8 on 23 December 2026: the database, the
+  secret values, the signed images, both services and the jobs. `deploy.yml` then updated both running services
+  (run 51304539114). 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
+  48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left:
+  the first admin (step 8a), the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region.
 - Decisions are in `docs/adr/` (0001 to 0018). Threat model: 116
-  rows DONE, 5 OPEN, 7 PLANNED.
+  rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
-- Nothing deployed. The GCP project holds no database or service, and one secret value, the Maps server
-  key (23 December 2026). Its APIs have daily limits, set by hand to stay inside the free allowances
+- Online since 23 December 2026: the API and the portal, with an empty database and sign-in SMS held to 20
+  a day (`sms_daily_ceiling`) until launch. No admin exists there yet, and the
+  portal has no screen that adds a store or its owner. Its Google APIs have daily limits, set by hand to stay inside the free allowances
   (`docs/maps-platform-cost-estimate.md`). No real users or data.
 - Fee (15 December 2026, the owner's decision): 30% of every ride, event trip and delivery fee,
   from `PricingConfig.platformFeePercent` (seed, schema default and the `fare.ts` fallback agree).
@@ -613,7 +616,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Sign-in SMS (19 December 2026, gaps item 23): codes go out through BulkSMS.com when
   `SMS_PROVIDER=bulksms` and both token secrets are set, behind a platform-wide daily ceiling counted in
   Postgres (AU-9). Unit tests with an injected fetch, an integration test (ceiling plus one answers 503;
-  twelve requests at once against a ceiling of five send five). CONFIGURED: no real message sent yet.
+  twelve requests at once against a ceiling of five send five). WIRED on 23 December 2026: real codes from the live API (gaps item 24).
 
 - The owner's console, R6 (19 December 2026, the owner's answers to Q9 to Q11 and the launch offer):
   the owner registers drivers and scooter riders, records their documents and approves them in the
@@ -698,10 +701,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   page that starts reading a new table needs its grant added by hand.
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).
 - Sign-in SMS (19 December 2026, ADR 0016 and its note): the BulkSMS transport and the platform's
-  daily ceiling are built (gaps item 23, threat model AU-9 done in code), CONFIGURED only. Left, all
-  the owner's: the live test to the owner's own phone and a refused fourth code (gaps item 24,
-  `docs/phone-testing.md` "Real SMS"), after which it is WIRED; the two production secrets
-  (`docs/deploy.md` step 6); a low-balance alert and daily quota at BulkSMS; BulkSMS's operator terms
+  daily ceiling are built (gaps item 23, threat model AU-9 done in code) and WIRED since the live test of
+  23 December 2026 (gaps item 24). Not seen live: signing in with a received code, and the daily ceiling
+  being reached. Left, all the owner's: a low-balance alert and daily quota at BulkSMS; BulkSMS's operator terms
   (POPIA s21) and where it keeps messages (s72). SMSPortal stays the alternative behind the same
   `SmsTransport`. Not built: the day's verified-to-sent ratio.
 - The audit gate's three exceptions expire on 19 January 2027 (gaps item 1), renewed once on

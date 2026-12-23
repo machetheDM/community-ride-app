@@ -77,8 +77,8 @@ what the first Terraform apply created on 22 December 2026; none of it has serve
 | Vertex AI (Gemini, the poster reader) | ✅ code and a one-permission role; region not chosen | ❌ |
 | Vertex AI (ETA model) | Documented, **deliberately deferred** | ❌ |
 
-**Nothing is deployed.** The GCP project exists since 22 December 2026, with no database and no running
-service. The app runs without any of it: no Maps
+**Online since 23 December 2026, with nobody using it yet.** The API and the portal run on Cloud Run with
+an empty Cloud SQL database; the phone apps still point at a local server. The app also runs without any of it: no Maps
 key means `/api/maps/*` returns 503 and everything else works; FCM left off (`FCM_ENABLED`) means
 Expo Push handles notifications alone; no BigQuery dataset means analytics writes are no-ops and the
 dashboard says so. A portfolio project that only runs against a live cloud account is one nobody can
