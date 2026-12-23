@@ -197,6 +197,7 @@ async function getMessaging(log: PushLogger): Promise<FirebaseMessaging | null> 
 
     const config = fcmConfig();
     if (!config.enabled) {
+      // nosemgrep: unsafe-dynamic-method -- the level is one of two words fcmConfig writes, never input
       log[config.level](`[push] ${config.reason}; FCM transport disabled`);
       return null;
     }

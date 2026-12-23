@@ -26,6 +26,14 @@ describe("encryptField and decryptField", () => {
     expect(() => decryptField([version, iv, tag, flipped].join("."))).toThrow();
   });
 
+  it("refuses a tag cut short, which would be easier to guess", () => {
+    const [version, iv, tag, ciphertext] = encryptField("DEMO-ID-0001").split(".");
+    for (const bytes of [4, 8, 12, 15]) {
+      const short = Buffer.from(tag, "base64url").subarray(0, bytes).toString("base64url");
+      expect(() => decryptField([version, iv, short, ciphertext].join("."))).toThrow(/tag/i);
+    }
+  });
+
   it("refuses a value in an unknown format", () => {
     expect(() => decryptField("plain text")).toThrow("Unrecognised encrypted field format");
   });

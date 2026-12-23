@@ -1,11 +1,12 @@
 name: Security
 
-# Four scans, each answering a different question (PRACTICES ALL-4, DSO-2, DSO-3):
+# Five scans, each answering a different question (PRACTICES ALL-4, DSO-2, DSO-3):
 #
 #   Secrets       did a credential ever reach the repository?   Gitleaks, full history
 #   Dependencies  is the code we borrowed exploitable?           npm audit + exceptions
 #   IaC           is the infrastructure we describe misconfigured? Checkov
-#   CodeQL        is the code we wrote exploitable?             SAST
+#   CodeQL        is the code we wrote exploitable?             SAST, public repository only
+#   Semgrep       the same question; it stays when the repository is private (ADR 0020)
 #
 # Every job blocks. A scan that can only print and pass is decoration. Each one has
 # been shown to fail on a planted issue (see docs/PLAN.md Phase 0.3).
@@ -87,6 +88,8 @@ jobs:
 
   codeql:
     name: "SAST: CodeQL"
+    # GitHub offers code scanning to a personal account's public repositories only.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -104,3 +107,33 @@ jobs:
       - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4
         with:
           category: /language:javascript-typescript
+
+  semgrep:
+    name: "SAST: Semgrep"
+    runs-on: ubuntu-latest
+    env:
+      # semgrep/semgrep-rules, 14 December 2026. Pinned like every other input (DSO-3);
+      # move it on purpose, with the version below.
+      RULES_COMMIT: bcee624f7732fd29d7fea9a3256a4aa9d3a9bbe3
+      SEMGREP_ENABLE_VERSION_CHECK: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Semgrep
+        run: pip install --disable-pip-version-check "semgrep==1.190.0"
+      - name: Fetch the rules at the pinned commit
+        run: |
+          git init -q "$RUNNER_TEMP/rules"
+          git -C "$RUNNER_TEMP/rules" fetch -q --depth 1 https://github.com/semgrep/semgrep-rules.git "$RULES_COMMIT"
+          git -C "$RUNNER_TEMP/rules" checkout -q FETCH_HEAD
+      # Nothing is sent to Semgrep: no account, no metrics. A finding fails the job; an
+      # accepted one carries `nosemgrep: <rule>` and its reason on the line.
+      - name: Scan
+        run: |
+          # The security rules only: the rest are about style, and lint has that.
+          mapfile -t dirs < <(find "$RUNNER_TEMP/rules/javascript" "$RUNNER_TEMP/rules/typescript" -type d -name security)
+          [ "${#dirs[@]}" -gt 0 ] || { echo "::error::No security rules found, so nothing would be scanned"; exit 1; }
+          semgrep scan --metrics=off --error --severity ERROR --severity WARNING \
+            "${dirs[@]/#/--config=}" apps packages scripts tools

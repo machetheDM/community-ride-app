@@ -63,6 +63,7 @@ for (const item of shared) {
 
 const brandOf = (file) => {
   const text = read(join(root, file));
+  // nosemgrep: detect-non-literal-regexp -- the two names on this line
   return ["BRAND", "AREA"].map((name) => text.match(new RegExp(`export const ${name} = "([^"]+)"`))?.[1]).join(" · ");
 };
 const appBrand = brandOf(`${apps[0]}/constants/brand.ts`);

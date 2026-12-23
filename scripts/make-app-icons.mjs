@@ -78,6 +78,7 @@ const portal = join(root, "apps", "merchant-portal");
 const tile = readFileSync(join(source, "customer", "icon.svg"));
 const render = (svg, size) => sharp(svg, { density: (72 * size) / 1024 }).resize(size, size);
 for (const size of [192, 512]) {
+  // nosemgrep: html-in-template-string -- a drawing with our own numbers in it, never shown to a browser
   const corners = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"><rect width="${size}" height="${size}" rx="${size * 0.22}"/></svg>`);
   const square = await render(tile, size).png().toBuffer();
   await sharp(square).composite([{ input: corners, blend: "dest-in" }]).png({ compressionLevel: 9 }).toFile(join(portal, "public", "icons", `icon-${size}.png`));
