@@ -38,7 +38,7 @@ planted cases.
   paint tin, and a parcel for several kinds. The kind comes from the pharmacy mark, then the same category words the
   customer app's home tiles use (`src/lib/business-kind.ts`, tested). On Orders the picture follows the store filter.
   The scooter stays only where it means delivery: over "With a rider", while an order is ready or on the road.
-  Sign-in shows the goods with the scooter small behind them: your shop sells, we deliver.
+  Sign-in shows the goods with the scooter whole behind them: your shop sells, we deliver.
 - **Blended surfaces.** Seventeen named blends, tokens in `globals.css`: neighbouring greens (mint to teal) with a little
   warm sand to balance them, a fine edge and a green-tinted shadow. One or two cards lead a page (what waits, the
   pharmacy's conversation) and the rest are quiet. The check fails any other gradient, and any stop on which the text
