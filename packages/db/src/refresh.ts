@@ -242,16 +242,23 @@ export async function signOutEverywhere(
   userId: string,
   now: Date = new Date()
 ): Promise<{ tokenVersion: number; familiesRevoked: number }> {
-  return db.$transaction(async (tx) => {
-    const { tokenVersion } = await tx.user.update({
-      where: { id: userId },
-      data: { tokenVersion: { increment: 1 } },
-      select: { tokenVersion: true },
-    });
-    const { count } = await tx.refreshTokenFamily.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: now, revokedReason: "SIGN_OUT_EVERYWHERE" },
-    });
-    return { tokenVersion, familiesRevoked: count };
+  return db.$transaction((tx) => signOutEverywhereIn(tx, userId, now));
+}
+
+/** The same, inside the caller's transaction, when it must stand or fall with a change of role. */
+export async function signOutEverywhereIn(
+  tx: Pick<PrismaClient, "user" | "refreshTokenFamily">,
+  userId: string,
+  now: Date = new Date()
+): Promise<{ tokenVersion: number; familiesRevoked: number }> {
+  const { tokenVersion } = await tx.user.update({
+    where: { id: userId },
+    data: { tokenVersion: { increment: 1 } },
+    select: { tokenVersion: true },
   });
+  const { count } = await tx.refreshTokenFamily.updateMany({
+    where: { userId, revokedAt: null },
+    data: { revokedAt: now, revokedReason: "SIGN_OUT_EVERYWHERE" },
+  });
+  return { tokenVersion, familiesRevoked: count };
 }

@@ -40,8 +40,8 @@ evidence (a test that fails the build, a measured number, a written decision).
 
 1. **Honesty over impressiveness.** Never claim a technology that is not wired up. Tag claims
    WIRED, CONFIGURED, DOCS ONLY or PLANNED with a file that proves it (PRACTICES ALL-1).
-   Nothing is deployed: the GCP project exists since 22 December 2026, with no database and no
-   running service. Say so wherever it matters.
+   The API and the portal have been online on GCP since 23 December 2026 with an empty database: no
+   real users, stores or data, and the phone apps do not use them yet. Say so wherever it matters.
 2. **We never hold customers' money.** Cash or EFT to the operator first, with our fee
    recorded as owed; later, a licensed provider that splits the payout.
 3. **Money is recorded as events.** Fee due, fee paid. Balances are derived, never stored as
@@ -243,9 +243,10 @@ real personal data.
 | Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no region chosen, never run); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
 | Support chat | `packages/help-desk`, `apps/api/src/lib/support.ts`, `apps/api/src/app/api/support`, `apps/*/app/help.tsx`, `apps/*/components/ui/HelpAvatar.tsx`, portal `/dashboard/help` and `/dashboard/support` | — | Shows an APPROVED `HelpArticle` word for word or hands over to a `SupportTicket` (ADR 0013, migration `9f_help_support`). BM25 WIRED; a Vertex AI embedding retriever CONFIGURED behind `Retriever`, off unless `HELP_RETRIEVER=vertex`. Evaluation `npm run eval -w @ride/help-desk` in CI, card `docs/ai/support-chat.md`. Seed articles `src/seed-articles.ts`, APPROVED in the demo seed only |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
-| Infrastructure | `infra/gcp` | — | Terraform, **first apply 22 December 2026** (project `community-ride-prod`, state in `backend.tf`'s bucket): budget, services, accounts, WIF, network, empty secret containers, BigQuery, Artifact Registry, photo bucket. **Not created yet:** Cloud SQL (ADR 0009), Cloud Run (API, portal, jobs), the uptime alert |
-| Deploy | `.github/workflows/deploy.yml` | — | CONFIGURED: the variables and the `production` reviewer are set (23 December 2026) and the build job has run; nothing has been deployed. Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`. Runbook: `docs/deploy.md` |
-| Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last is the migration job (Prisma CLI and migrations only) |
+| Infrastructure | `infra/gcp` | — | Terraform, **first apply 22 December 2026** (project `community-ride-prod`, state in `backend.tf`'s bucket): budget, services, accounts, WIF, network, secret containers, BigQuery, Artifact Registry, photo bucket. **Since 23 December 2026:** Cloud SQL (ADR 0009), Cloud Run (API, portal, migration and prune jobs), the uptime check and two alerts. The prune's timer is in `europe-west1` (`scheduler_region`): Cloud Scheduler is not offered in `africa-south1` |
+| Deploy | `.github/workflows/deploy.yml` | — | The variables and the `production` reviewer are set, and a run built, scanned and signed the images Terraform then started (23 December 2026). Its own deploy steps have not updated a live service yet: CONFIGURED. Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`. Runbook: `docs/deploy.md` |
+| First admin | `packages/db/src/first-admin.ts`, `packages/db/scripts/first-admin.ts` | — | `@ride/db/first-admin`: the only way an admin is made, run once by the owner on a new database with the migration job's image (`docs/deploy.md` step 8a, threat model OC-6). Refuses while an admin exists; corrects a mistyped number only until that admin has signed in |
+| Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last runs the migration job, the prune and the first admin |
 | ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
 | Errands (R9, R10) | `packages/db/src/{errands,errand-ops,errand-alerts}.ts`, `apps/api/src/lib/{errands,errand-create,errand-alerts}.ts`, `apps/api/src/app/api/errands`, `apps/api/src/app/api/shopper/account`, `apps/customer-app/app/errand`, `apps/driver-app/app/shopper`, portal `/dashboard/pharmacy` and `/dashboard/errands` | — | ADR 0017, migration `9k_errands`, threat model ER-1 to ER-14. "Errand Agent" (`SHOPPER_SERVICE` in `constants/brand.ts`): role `ERRAND_AGENT`, joined through Members on its own `FeeSchedule` plan (R300, R100 a month). One `Errand` per list or pharmacy order; its delivery is an ordinary `Order` and `Delivery` made by `ride.dispatch_errand`, so dispatch, the handover code and the rider's fee are reused. Goods money goes straight to the agent or pharmacy (`PayeeAccount`, encrypted). Step-1 estimate from `ShopperPrice`; steps 2 and 3 PLANNED. What waits on the pharmacist is `pharmacyTasks` (`errands.ts`): the pharmacy page, the menu's count and the overview read it (`apps/merchant-portal/src/lib/pharmacy-desk.ts`). Settings `ErrandConfig` (R10, R14 from 3 stores, R10 pharmacy fee, R600 limit, 50% deposit) |
 | Owner's console (R6) | `packages/db/src/{membership,members,owner}.ts`, `apps/merchant-portal/src/app/dashboard/{owner,members,fees}`, `apps/merchant-portal/src/lib/{member-actions,member-forms,offer}.ts`, `apps/api/src/lib/membership.ts` | — | Joining and administration fees as ledger events (`JOINING_FEE_*`, `ADMIN_FEE_*`), the normal plan as `FeeSchedule` versions, offers as `Promotion`, terms copied to `Membership` at approval (migration `9i_membership_fees`, ADR 0015). Going online needs the joining fee paid. `raiseAdminFees` is idempotent per member and month, run from the Fees page; its schedule is PLANNED. Dashboard and three insights are counts and rules (`@ride/db/owner`). Capabilities in `lib/access.ts` (`can`), ADMIN holds all |
@@ -526,16 +527,18 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Phase 5 written (26 November 2026, #29): ADR 0009 (5.2),
   the deploy workflow (5.3), Terraform for the portal, migration job, Cloud SQL, tracing,
   Vertex AI permission and uptime alert, and the runbook `docs/deploy.md`. First apply
-  on 22 December 2026 (runbook steps 1 to 4, gaps items 18 and 19): no database, no service, no secret
-  value; `deploy.yml` has never deployed (its first build, 23 December 2026, was stopped by the Grype scan). 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
-  48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: runbook
-  steps 5 to 8, the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region.
+  on 22 December 2026 (runbook steps 1 to 4, gaps items 18 and 19); steps 5 to 8 on 23 December 2026: the database, the
+  secret values, the signed images, both services and the jobs. `deploy.yml`'s update of a running service is
+  the part of step 8 not seen yet. 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
+  48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left: the end of
+  step 8, the first admin (step 8a), the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region.
 - Decisions are in `docs/adr/` (0001 to 0018). Threat model: 116
-  rows DONE, 5 OPEN, 7 PLANNED.
+  rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
-- Nothing deployed. The GCP project holds no database or service, and one secret value, the Maps server
-  key (23 December 2026). Its APIs have daily limits, set by hand to stay inside the free allowances
+- Online since 23 December 2026: the API and the portal, with an empty database and sign-in SMS held to 20
+  a day (`sms_daily_ceiling`) until launch. No admin exists there yet, no code has been sent from it, and the
+  portal has no screen that adds a store or its owner. Its Google APIs have daily limits, set by hand to stay inside the free allowances
   (`docs/maps-platform-cost-estimate.md`). No real users or data.
 - Fee (15 December 2026, the owner's decision): 30% of every ride, event trip and delivery fee,
   from `PricingConfig.platformFeePercent` (seed, schema default and the `fare.ts` fallback agree).

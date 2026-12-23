@@ -1,7 +1,7 @@
 # Security policy
 
-Community Ride is a one-person project. **Nothing is deployed** (the GCP project has no
-database and no running service), and no real user's data is held anywhere (`AGENTS.md`, "State"). What there is to report on is the code
+Community Ride is a one-person project. The API and the portal have been
+online since 23 December 2026 with an empty database, and no real user's data is held anywhere (`AGENTS.md`, "State"). What there is to report on is the code
 in this repository. This policy follows NIST SP 800-218A task RV.1.3 and includes the language-model
 features, as that task's R1 asks.
 
@@ -60,7 +60,7 @@ is a vulnerability.
 
 ## What the owner commits to
 
-These are the owner's commitments for a one-person, undeployed project:
+These are the owner's commitments for a one-person project with no users yet:
 
 - **Acknowledge** a report within 5 working days.
 - **Assess it** and say whether it is accepted, with a severity, within 14 days.

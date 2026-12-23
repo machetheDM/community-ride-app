@@ -47,6 +47,8 @@ COPY --chown=migrator:nodejs packages/db/prisma/migrations ./packages/db/prisma/
 COPY --from=deps --chown=migrator:nodejs /repo/packages/db/src ./packages/db/src
 COPY --chown=migrator:nodejs packages/db/scripts/prune.ts ./packages/db/scripts/prune.ts
 COPY --chown=migrator:nodejs packages/db/scripts/migrate-job.ts ./packages/db/scripts/migrate-job.ts
+# The first admin, run once by hand on a new database (docs/deploy.md step 8a).
+COPY --chown=migrator:nodejs packages/db/scripts/first-admin.ts ./packages/db/scripts/first-admin.ts
 
 USER migrator
 WORKDIR /repo/packages/db
