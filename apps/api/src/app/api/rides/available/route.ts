@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { blockedWith } from "@ride/db/blocks";
 import { prisma } from "@/lib/prisma";
 import { assertRole, auditRefusals, requireViewer } from "@/lib/actor";
 import { ok } from "@/lib/response";
@@ -42,7 +43,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       if (refusal) throw new AuthorizationError(refusal);
 
       const rides = await prisma.ride.findMany({
-        where: { status: "REQUESTED", driverId: null, customerId: { not: viewer.userId } },
+        where: { status: "REQUESTED", driverId: null, customerId: { notIn: [viewer.userId, ...(await blockedWith(prisma, viewer.userId))] } },
         select: availableRideSelect,
         orderBy: { createdAt: "asc" },
         take: 30,

@@ -4,6 +4,7 @@ import { auditRefusals, requireViewer } from "@/lib/actor";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { ConcealedRecordError, NotFoundError } from "@/lib/errors";
+import { mayContact } from "@/lib/blocks";
 import { orderRelation } from "@/lib/policy";
 import { orderSelect, presentOrder } from "@/lib/views";
 
@@ -20,7 +21,9 @@ export const GET = withErrorHandler(async (req: NextRequest, ctx) => {
     if (!order) throw new NotFoundError("Order");
     const relation = orderRelation(viewer, order);
     if (!relation) throw new ConcealedRecordError("Order");
-    // The one order response with the number the rider's call button dials (R11 interim).
-    return ok(presentOrder(order, relation, { dial: true }));
+    // The one order response with the number the rider's call button dials (R11 interim), unless
+    // the customer and the rider have a block between them (ADR 0021).
+    const dial = relation !== "RIDER" || (await mayContact(order.customerId, viewer.userId));
+    return ok(presentOrder(order, relation, { dial }));
   });
 });

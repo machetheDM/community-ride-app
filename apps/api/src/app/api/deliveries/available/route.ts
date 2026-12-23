@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { blockedWith } from "@ride/db/blocks";
 import { prisma } from "@/lib/prisma";
 import { assertRole, auditRefusals, requireViewer } from "@/lib/actor";
 import { ok } from "@/lib/response";
@@ -53,7 +54,10 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       where: {
         status: "PENDING",
         riderId: null,
-        order: { status: { in: [...DISPATCHABLE_ORDER_STATUSES] } },
+        order: {
+          status: { in: [...DISPATCHABLE_ORDER_STATUSES] },
+          customerId: { notIn: [viewer.userId, ...(await blockedWith(prisma, viewer.userId))] },
+        },
       },
       select: availableDeliverySelect,
       orderBy: { createdAt: "asc" },
@@ -61,7 +65,6 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
     });
 
     const nearby = waiting
-      .filter((d) => d.order.customerId !== viewer.userId)
       .map((d) => ({ d, km: haversineKm(here, { lat: d.order.store.lat, lng: d.order.store.lng }) }))
       .filter(({ km }) => km <= DISPATCH_RADIUS_KM)
       .sort((a, b) => a.km - b.km)

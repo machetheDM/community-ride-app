@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { Prisma } from "@ride/db";
+import { isBlockedPair } from "@ride/db/blocks";
 import { decryptField } from "@ride/db/crypto";
 import {
   ESTIMATE_NOTICE,
@@ -180,6 +181,9 @@ export const errandSelect = {
 
 export type ErrandRecord = Prisma.ErrandGetPayload<{ select: typeof errandSelect }>;
 
+/** Said to an Errand Agent whose customer they can no longer write to. */
+export const QUESTIONS_CLOSED = "You cannot send this customer a question. Mark the item found or not found.";
+
 /** CUSTOMER: the errand's customer. SHOPPER: the shopper who accepted it, or one deciding whether to. */
 export type ErrandRelation = "CUSTOMER" | "SHOPPER";
 
@@ -223,7 +227,12 @@ function readRequest(enc: string | null): string | null {
  * - The handover code goes to the customer only, as for every order (OD-4).
  * - A shopper deciding whether to accept sees the list and the fees, not the address.
  */
-export function presentErrand(errand: ErrandRecord, relation: ErrandRelation, storeNames: Map<string, string>) {
+export function presentErrand(
+  errand: ErrandRecord,
+  relation: ErrandRelation,
+  storeNames: Map<string, string>,
+  { contactClosed = false }: { contactClosed?: boolean } = {},
+) {
   const status = errand.status as ErrandStatusName;
   const items = errand.items.map((i) => ({
     id: i.id,
@@ -274,6 +283,9 @@ export function presentErrand(errand: ErrandRecord, relation: ErrandRelation, st
     reference: depositReference(errand.id),
     // An admin closed it (Proposed, ADR 0017). A deposit is to be returned by whoever was paid:
     // we never held it, so nothing here says it was refunded.
+    // One of the two has blocked the other (ADR 0021): no more questions or messages. It does not
+    // say who: the person blocked is never told.
+    contactClosed,
     closed: isErrandCloseReason(errand.closeReason)
       ? {
           reason: errand.closeReason,
@@ -334,7 +346,7 @@ export function presentErrand(errand: ErrandRecord, relation: ErrandRelation, st
 
 // ─── Loaders the routes share ─────────────────────────────────
 
-type ReadDb = Pick<Prisma.TransactionClient, "shopperProfile" | "store" | "errand">;
+type ReadDb = Pick<Prisma.TransactionClient, "shopperProfile" | "store" | "errand" | "userBlock">;
 
 /** An Errand Agent an admin has approved in Members (ADR 0017): their own team, not the riders. */
 export async function isApprovedShopper(db: ReadDb, viewer: { userId: string; role: string }): Promise<boolean> {
@@ -355,14 +367,17 @@ export async function loadErrandFor(db: ReadDb, viewer: { userId: string; role: 
   if (!errand) return null;
   const relation = errandRelation(viewer, errand, await isApprovedShopper(db, viewer));
   if (!relation) return null;
-  return { errand, relation };
+  const contactClosed = await isBlockedPair(db, errand.customerId, errand.payeeUserId ?? viewer.userId);
+  // A waiting list is not this agent's to see when either has blocked the other.
+  if (contactClosed && relation === "SHOPPER" && errand.payeeUserId === null) return null;
+  return { errand, relation, contactClosed };
 }
 
 /** The errand after a step, as the caller sees it. */
 export async function errandView(db: ReadDb, viewer: { userId: string; role: string }, id: string) {
   const found = await loadErrandFor(db, viewer, id);
   if (!found) return null;
-  return presentErrand(found.errand, found.relation, await storeNamesFor(db, [found.errand]));
+  return presentErrand(found.errand, found.relation, await storeNamesFor(db, [found.errand]), found);
 }
 
 // ─── Photos: till slips and scripts ───────────────────────────

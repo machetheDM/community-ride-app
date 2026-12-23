@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { Prisma, recordAuditStrict } from "@ride/db";
 import { goodsPaidCents, itemKey, limitRefusal, listDepositCents, rands, toCents } from "@ride/db/errands";
+import { isBlockedPair } from "@ride/db/blocks";
 import { prisma } from "@/lib/prisma";
 import { auditRefusals, requireViewer } from "@/lib/actor";
 import { parseBody } from "@/lib/validate";
@@ -8,7 +9,8 @@ import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { ConcealedRecordError, ConflictError, ValidationError } from "@/lib/errors";
 import { alertErrand } from "@/lib/errand-alerts";
-import { errandItemActionSchema, errandView, isApprovedShopper } from "@/lib/errands";
+import { QUESTIONS_CLOSED, errandItemActionSchema, errandView, isApprovedShopper } from "@/lib/errands";
+import { requireTerms } from "@/lib/start-job";
 
 /**
  * A line of a list, live while the shopper shops (R9):
@@ -25,6 +27,8 @@ export const PATCH = withErrorHandler(async (req: NextRequest, ctx) => {
   const viewer = await requireViewer(req);
   const { id, itemId } = await ctx.params;
   const body = await parseBody(req, errandItemActionSchema);
+  // Words only: ticking an item never waits on the terms (MS-6).
+  if (body.action === "ASK" || body.action === "ANSWER") await requireTerms(viewer.userId);
 
   let depositReady = false;
   let overLimit = false;
@@ -42,9 +46,11 @@ export const PATCH = withErrorHandler(async (req: NextRequest, ctx) => {
         select: { id: true, storeId: true, name: true, quantity: true, status: true, estimate: true },
       });
       if (!errand || !item || errand.kind !== "SHOPPER") throw new ConcealedRecordError("Errand");
+      const closed = (body.action === "ASK" || body.action === "ANSWER") && (await isBlockedPair(tx, errand.customerId, errand.payeeUserId));
 
       if (body.action === "ANSWER") {
         if (errand.customerId !== viewer.userId) throw new ConcealedRecordError("Errand");
+        if (closed) throw new ConflictError("Questions are closed on this list");
         const moved = await tx.errandItem.updateMany({
           where: { id: itemId, status: "ASKED" },
           data: { status: "PENDING", answer: body.answer },
@@ -99,6 +105,7 @@ export const PATCH = withErrorHandler(async (req: NextRequest, ctx) => {
           const moved = await tx.errandItem.updateMany({ where: { id: itemId, status: "PENDING" }, data: { status: "NOT_FOUND", decidedAt: new Date() } });
           if (moved.count !== 1) throw new ConflictError("This item is already decided, or waits for the customer's answer");
         } else {
+          if (closed) throw new ConflictError(QUESTIONS_CLOSED);
           const moved = await tx.errandItem.updateMany({ where: { id: itemId, status: "PENDING" }, data: { status: "ASKED", question: body.question, answer: null } });
           if (moved.count !== 1) throw new ConflictError("This item is already decided, or waits for the customer's answer");
         }

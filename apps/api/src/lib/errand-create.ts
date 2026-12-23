@@ -1,4 +1,5 @@
 import type { Prisma } from "@ride/db";
+import { isBlockedPair } from "@ride/db/blocks";
 import { encryptField } from "@ride/db/crypto";
 import {
   MAX_LIST_STORES,
@@ -13,6 +14,7 @@ import {
   type ListLine,
 } from "@ride/db/errands";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
+import { PHARMACY_BLOCKED } from "@/lib/blocks";
 import { deliveryFeeFor, outsideZoneRefusal } from "@/lib/delivery";
 import { estimateFor, loadErrandSettings } from "@/lib/errands";
 
@@ -144,6 +146,7 @@ export async function createErrand(tx: Tx, customerId: string, body: ErrandCreat
     },
   });
   if (!pharmacy) throw new NotFoundError("Pharmacy");
+  if (await isBlockedPair(tx, customerId, pharmacy.merchant.userId)) throw new ConflictError(PHARMACY_BLOCKED);
   if (!pharmacy.isOpen) throw new ConflictError("The pharmacy is closed right now");
   const zone = outsideZoneRefusal(pharmacy, point);
   if (zone) throw new ValidationError(zone, { deliveryAddress: [zone] });

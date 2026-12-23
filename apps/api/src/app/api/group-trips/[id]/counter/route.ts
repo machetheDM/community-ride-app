@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { recordAuditStrict } from "@ride/db";
 import { counterRefusal, seatPrice } from "@ride/db/trips";
 import { prisma } from "@/lib/prisma";
+import { requireTerms } from "@/lib/start-job";
 import { auditRefusals, requireViewer } from "@/lib/actor";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
@@ -35,6 +36,7 @@ import {
 export const POST = withErrorHandler(async (req: NextRequest, ctx) => {
   const viewer = await requireViewer(req);
   const { id } = await ctx.params;
+  await requireTerms(viewer.userId);
   const { pricePerSeat } = await parseBody(req, counterSchema);
 
   const result = await auditRefusals(

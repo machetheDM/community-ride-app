@@ -287,6 +287,7 @@ describe("what the pharmacist does next", () => {
     ["a question while the rider is on the way", { status: "PACKED", lastAuthor: "CUSTOMER" }, ["REPLY", "FIND_REST"]],
     ["a delivered order not paid in full", { status: "DELIVERED", lastAuthor: "CUSTOMER" }, ["FIND_REST"]],
     ["a finished order", { status: "DELIVERED", balanceConfirmed: true }, []],
+    ["a question left before a block: no reply can be sent, the order goes on", { lastAuthor: "CUSTOMER", contactClosed: true }, ["PRICE"]],
     ["a declined order with a question left", { status: "DECLINED", lastAuthor: "CUSTOMER" }, []],
   ] as [string, Partial<PharmacyDeskFacts>, string[]][])("%s", (_name, over, tasks) => {
     expect(pharmacyTasks(facts(over))).toEqual(tasks);

@@ -171,3 +171,20 @@ in `packages/db/src/lifecycle.ts`, so a caller must check it first, and both do.
 
 `db-roles.int.test.ts` runs the cancel as `ride_portal`, and checks that the role still cannot write
 either table and that the other roles cannot call the function.
+
+## Addendum, 23 December 2026: who may set a role
+
+`ride_api` held `INSERT` and `UPDATE` on the whole of `User`, so a compromised API could have made an
+admin, or put its own number on one's account (threat model OC-6). Migration `9p_api_cannot_set_role`:
+
+- `UPDATE` is now on five columns: the push token and its provider, marketing consent, the token version
+  and `updatedAt`.
+- A trigger refuses anyone but the table's owner who creates a user that is not a customer, or changes a
+  role. The migration job and the `SECURITY DEFINER` functions run as the owner, so members, store owners
+  and the first admin are made as before.
+
+**Why a trigger and not a column grant on `INSERT`:** Prisma names `role` in every insert, with its default,
+so without that grant nobody could sign up. An insert function, like the portal's, would have refused
+sign-ups to the version already running until the new one took its traffic, and again after a roll-back.
+
+It does not close every way from the API to an admin's account: the sign-in codes are shared (OC-8).

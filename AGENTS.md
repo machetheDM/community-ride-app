@@ -122,6 +122,15 @@ real personal data.
   (`docs/ai/customer-intelligence-plan.md`).
 - Filing a report never pauses the reported operator; only an admin's hold on the report does
   (`pauseRefusal`, ADR 0011). Do not add an automatic pause: it hands the PL-4 adversary a switch.
+  The hold covers customers and Errand Agents too (ADR 0021): a held customer starts nothing new.
+- A block (ADR 0021) is private and only between two people who had a job: nothing tells the other person,
+  names it or counts it, and an accept it stops answers as a job someone else took. It never stops a running
+  job's buttons, only typed text and phone numbers. Event trips ignore blocks: do not match them by one, it
+  would let one passenger keep a rival off the road. The pharmacist reports and declines, never blocks; a shop
+  is reported, not blocked. Reporting and blocking stay two buttons, and neither does the other.
+- The terms are asked for by the server (`requireTerms`, `requireMayStart` in `start-job.ts`), not only by the
+  screen, before a new job or a message, never before a running job's next step. `/terms` stays marked a draft
+  until the owner and an attorney approve it, and names no company form or number (there is no registered company).
 - The plate reaches passengers and the share link only from `PLATE_WINDOW_HOURS` before
   departure (`vehicleNearDeparture`). A reporter sees "received" or "reviewed", never the outcome.
 - The portal installs on a tablet from its manifest (`src/app/manifest.ts`) with **no service worker**:
@@ -189,7 +198,8 @@ real personal data.
   a day (RD-13). Each daily count stays at a quarter of the Google project's limit or less: raise the two
   together, never the account's alone, or one account stops everyone (`shared-limit.test.ts` holds it).
 - The pharmacy's text, messages and script photo are health data (POPIA s26): encrypted, read only
-  by the customer and the pharmacy's merchant, never logged, audited by content or sent to analytics,
+  by the customer and the pharmacy's merchant (and one message of the pharmacist's by our team, only when the
+  customer ticks to send it with a report: ADR 0021), never logged, audited by content or sent to analytics,
   and an errand's delivery `Order` carries no items or notes, so the rider reads only the customer's landmark
   for the door (`addressNote`, for the assigned rider, never in the waiting list; ADR 0017, ER-5). Every medicine question goes to the pharmacist; no model answers in R9 or R10.
 - No route takes, holds or moves an errand's goods money: the deposit and the rest go to the Errand
@@ -211,6 +221,9 @@ real personal data.
 - An errand's push texts live only in `packages/db/src/errand-alerts.ts` and name no item, person, bank or
   pharmacy (ER-14). A new errand step adds its event there. No errand order goes to analytics. The pharmacy
   page prints no phone number: `CallCustomer` fetches it on the press, while the call is waiting.
+- Only the owner of `User` (the migration job, and the `SECURITY DEFINER` functions) creates anyone but a
+  customer or changes a role; `ride_api` updates five columns of it and never the phone (migration
+  `9p_api_cannot_set_role`, OC-6). A route that must change another column adds that column's grant alone.
 - `ride_portal` never gets INSERT on `User`: it adds a member only through
   `ride.register_member_user`, which refuses any role but DRIVER, RIDER and ERRAND_AGENT (ADR 0015, OC-1;
   ADR 0017), and a store's owner only through `ride.register_store_owner`, which writes the role itself (OC-7). It never gets INSERT on `Order` or `Delivery`: a sealed pharmacy order's delivery is made by
@@ -252,6 +265,7 @@ real personal data.
 | Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no region chosen, never run); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
 | Support chat | `packages/help-desk`, `apps/api/src/lib/support.ts`, `apps/api/src/app/api/support`, `apps/*/app/help.tsx`, `apps/*/components/ui/HelpAvatar.tsx`, portal `/dashboard/help` and `/dashboard/support` | — | Shows an APPROVED `HelpArticle` word for word or hands over to a `SupportTicket` (ADR 0013, migration `9f_help_support`). BM25 WIRED; a Vertex AI embedding retriever CONFIGURED behind `Retriever`, off unless `HELP_RETRIEVER=vertex`. Evaluation `npm run eval -w @ride/help-desk` in CI, card `docs/ai/support-chat.md`. Seed articles `src/seed-articles.ts`, APPROVED in the demo seed only |
 | Account deletion and privacy policy | `packages/db/src/account-deletion.ts`, `apps/api/src/app/{privacy,delete-account}`, `apps/api/src/app/api/account`, `apps/*/app/delete-account.tsx`, `apps/api/src/lib/privacy.ts` | 3000 | ADR 0019, migration `9o_delete_account`, threat model AD-1 to AD-5. The two app screens are the same file. A changed policy needs a new `POLICY_UPDATED` (`privacy.test.ts`) |
+| Reports, blocks and terms of use | `packages/db/src/{reports,report-ops,blocks,terms}.ts`, `apps/api/src/lib/{reports,blocks,job-people,start-job,terms}.ts`, `apps/api/src/app/terms`, `apps/api/src/app/api/{blocks,terms}`, `apps/*/components/{TermsGate,PersonActions}.tsx`, `apps/*/app/{report,blocked}.tsx` | 3000 | ADR 0021, migration `9q_reports_blocks_terms`, threat model MS-1 to MS-8. One report system for rides, trips, orders and errands. The app files are identical copies, held by `check-app-look.mjs`; the reasons offered are held to the server's by `terms.test.ts`. Changed terms need a new `TERMS_VERSION`, and everyone is asked again |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
 | Infrastructure | `infra/gcp` | — | Terraform, **first apply 22 December 2026** (project `community-ride-prod`, state in `backend.tf`'s bucket): budget, services, accounts, WIF, network, secret containers, BigQuery, Artifact Registry, photo bucket. **Since 23 December 2026:** Cloud SQL (ADR 0009), Cloud Run (API, portal, migration and prune jobs), the uptime check and two alerts. The prune's timer is in `europe-west1` (`scheduler_region`): Cloud Scheduler is not offered in `africa-south1` |
 | Deploy | `.github/workflows/deploy.yml` | — | The variables and the `production` reviewer are set, WIRED: on 23 December 2026 it built, scanned and signed the images, migrated, tested the new versions without traffic and moved all traffic to them (run 51304539114, "deployed digest equals built digest" for both). A roll-back has not been exercised. Since ADR 0020 it takes two runs, `build` and the owner's `go live` (CONFIGURED: not run in that form yet). Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`, and then only build. Runbook: `docs/deploy.md` |
@@ -326,7 +340,7 @@ real personal data.
   local database (`ride_phone` in the `community-ride-db` container), seeds the demo around the
   testers (`packages/db/prisma/seed-near-center.ts`) and prints each window's command; the apps run
   in Expo Go on the laptop's Wi-Fi. `node scripts/rehearse-phone-flows.mjs <api>` runs all three
-  lanes through the API first and must end 49 of 49 (38 before the errands, R9 and R10).
+  lanes through the API first and must end 51 of 51.
 - Next.js 16 differs from older versions: read `node_modules/next/dist/docs/` before using
   an unfamiliar API.
 - **The look:** colours come from `constants/theme.ts` (apps) or the `@theme` tokens in the
@@ -407,7 +421,8 @@ real personal data.
   counters are `9h_rate_counters`, membership fees are `9i_membership_fees`, the SMS ceiling is
   `9j_sms_daily_ceiling`, errands are `9k_errands`, cancelling an order is `9l_cancel_order` (`9g_` is unused: it was held for the owner
   console's branch, which landed after `9h` and so took `9i`); adding stores is `9m_register_stores`; deleting an account is `9o_delete_account`;
-  name the next `9n_…`, `9p_…`.
+  the API's rights on `User` are `9p_api_cannot_set_role`; reports, blocks and terms are `9q_reports_blocks_terms`;
+  name the next `9r_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -576,7 +591,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   (run 51304539114). 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left:
   the first admin (step 8a), the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0019). Threat model: 122
+- Decisions are in `docs/adr/` (0001 to 0021). Threat model: 131
   rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -725,7 +740,18 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   live API store till slips and prescription photos, which its storage role refused, once the owner runs
   `terraform apply`, and stops monthly fees for members who left.
 
+- Reports, blocks and terms (23 December 2026, ADR 0021, the owner's "Yes, all four"; Google Play's user
+  content policy): Report and Block on every ride, order, list and pharmacy order in both apps, "Blocked
+  people" in the profile, a report form for the pharmacist, an admin's hold on customers and Errand Agents,
+  and the terms of use accepted after sign-in. Seen in the browser previews (`docs/ui/ugc/README.md`); not
+  deployed, and not on a phone. An app built before this has no terms screen, so once the API is deployed
+  with it, that build can sign in but start nothing: make a new build in the same go.
+
 ## Open
+
+- Reports, blocks and terms (ADR 0021), the owner's: who reads reports and how fast (proposed: threats the same
+  day, the rest within two days; the apps promise no time); the words of `/terms`, with an attorney,
+  "18 or older" among them.
 
 - The Maps daily limits (160 routes, 160 travel times, 300 suggestions) suit testing only: raise them,
   and each account's share with them, before launch, from measured use, and put them in Terraform (gaps item 32). A ride past the free

@@ -129,7 +129,7 @@ describe("PL-4: who may report", () => {
     const row = await prisma.tripReport.findFirstOrThrow({ where: { tripRequestId: requestId } });
     expect(row).toMatchObject({ side: "PASSENGER", reportedUserId: operator.userId, groupTripId: tripId, status: "OPEN", holdsOperator: false });
     expect(row.noteEnc).not.toContain("R40");
-    expect(decryptField(row.noteEnc)).toBe(NOTE);
+    expect(decryptField(row.noteEnc as string)).toBe(NOTE);
 
     const audit = (await auditRows(row.id)).find((a) => a.action === "report.file");
     expect(audit).toBeDefined();

@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { BasketProvider } from "@/context/BasketContext";
 import { SplashGoneProvider } from "@/context/SplashContext";
 import { useNotifications } from "@/hooks/useNotifications";
+import { TermsGate } from "@/components/TermsGate";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Splash } from "@/components/brand/Splash";
 import { FONT_FILES } from "@/constants/fonts";
@@ -143,6 +144,7 @@ export default function RootLayout() {
               <NavigationGuard />
               <StatusBar style="dark" />
               <AppStack />
+              <TermsGate app="customer" />
             </Start>
           </BasketProvider>
         </AuthProvider>

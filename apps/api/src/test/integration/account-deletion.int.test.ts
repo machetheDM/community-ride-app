@@ -122,6 +122,15 @@ describe("deleting an account", () => {
     await prisma.notification.create({ data: { userId: id, title: SECRET, body: SECRET, type: "test" } });
     await prisma.orderReminder.create({ data: { userId: id, localDate: new Date(), habitMinute: 720, matchedDays: 3, rule: "test" } });
     await issueRefreshFamily(prisma, { id, tokenVersion: 0 });
+    // A closed report of a pharmacist's message, and a block each way (ADR 0021).
+    const report = await prisma.tripReport.create({
+      data: {
+        reporterUserId: id, reportedUserId: driver.userId, side: "PASSENGER", errandId: errand.id, about: "PHARMACY", category: "OFFENSIVE_MESSAGE",
+        noteEnc: encryptField(SECRET), contentEnc: encryptField(SECRET), contentAt: new Date(), status: "UPHELD", resolvedAt: new Date(),
+      },
+    });
+    await prisma.userBlock.create({ data: { blockerUserId: id, blockedUserId: driver.userId, about: "DRIVER" } });
+    await prisma.userBlock.create({ data: { blockerUserId: rider.userId, blockedUserId: id, about: "CUSTOMER" } });
 
     expect(await tablesHolding([SECRET])).not.toEqual([]);
     expect(await blocksOf(customer)).toEqual([]);
@@ -135,6 +144,9 @@ describe("deleting an account", () => {
     expect(await prisma.errand.findUniqueOrThrow({ where: { id: errand.id } })).toMatchObject({ requestEnc: null, scriptKey: null });
     expect(await prisma.supportTicket.count({ where: { userId: id } })).toBe(0);
     expect(await prisma.refreshTokenFamily.count({ where: { userId: id } })).toBe(0);
+    expect(await prisma.userBlock.count({ where: { OR: [{ blockerUserId: id }, { blockedUserId: id }] } })).toBe(0);
+    // The words of a report about medicine go with the order; that it was made, and why, stays.
+    expect(await prisma.tripReport.findUniqueOrThrow({ where: { id: report.id } })).toMatchObject({ noteEnc: null, contentEnc: null, category: "OFFENSIVE_MESSAGE" });
     expect(await prisma.rideLocation.count({ where: { rideId: ride.id } })).toBe(0);
     expect(await prisma.deliveryLocation.count({ where: { deliveryId: order.delivery!.id } })).toBe(0);
     expect((await prisma.ride.findUniqueOrThrow({ where: { id: ride.id } })).pickupLat).toBe(-26.21);

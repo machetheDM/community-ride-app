@@ -4,36 +4,53 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api, sastDateTime } from "@/lib/request";
-import { REPORT_CATEGORIES, REPORT_NOTE_MAX, REPORT_NOTE_MIN, type MyReport, type ReportSide } from "@/lib/reports";
+import {
+  REASONS_ABOUT, REPORT_CATEGORIES, REPORT_NOTE_MAX, REPORT_NOTE_MIN,
+  type JobKind, type MyReport, type ReportAbout, type ReportSide,
+} from "@/lib/reports";
 
 import { color, radius, shadow, space } from "@/constants/theme";
 /**
- * Reporting the other person on a trip (threat model PL-4). Opened from a trip
- * or a ride with the trip's id and which side the caller is on; the server
- * checks both again from the database. One report per trip: if one was sent,
- * this screen says so instead of offering another. The person reported is not
- * told who reported them.
+ * Reporting the other person on a job (threat model PL-4 and MS-1, ADR 0021). Opened from an
+ * event trip (`kind=trip`, with the side the caller is on), or from a ride, an order or a list
+ * with who it is about; the server checks both again from the database. One report per person per
+ * job: if one was sent, this screen says so instead of offering another. The person reported is
+ * not told who reported them.
+ *
+ * A pharmacist's message (`messageId`) is about the customer's health: its words go to our team
+ * only if they tick the box, which starts empty. The same file is in both apps.
  */
+
+type Kind = JobKind | "trip";
+const FIELD = { ride: "rideId", trip: "tripRequestId", order: "orderId", errand: "errandId" } as const;
+const PATH = { ride: "rides", trip: "trip-requests", order: "orders", errand: "errands" } as const;
+const BACK = { ride: "Back to the ride", trip: "Back to the trip", order: "Back to the order", errand: "Back" } as const;
+
 export default function ReportScreen() {
-  const params = useLocalSearchParams<{ kind: string; id: string; side: string; about: string }>();
+  const params = useLocalSearchParams<{ kind: string; id: string; side?: string; about?: string; of?: string; person?: string; messageId?: string }>();
   const router = useRouter();
   const { token } = useAuth();
   const side: ReportSide = params.side === "OPERATOR" ? "OPERATOR" : "PASSENGER";
-  const ride = params.kind === "ride";
+  const kind: Kind = params.kind && params.kind in PATH ? (params.kind as Kind) : "trip";
+  const of = params.of && params.of in REASONS_ABOUT ? (params.of as ReportAbout) : null;
+  const reasons = of ? REASONS_ABOUT[of] : REPORT_CATEGORIES[side];
+  const aboutMessage = Boolean(params.messageId);
   const [existing, setExisting] = useState<MyReport | null>(null);
   const [loading, setLoading] = useState(true);
-  const [category, setCategory] = useState<string | null>(null);
+  const [category, setCategory] = useState<string | null>(params.messageId ? "OFFENSIVE_MESSAGE" : null);
+  const [share, setShare] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (!token) return; // the saved sign-in is still being read
     const res = await api<MyReport[]>(token, "/api/reports/mine");
     if (res.ok && res.data) {
-      setExisting(res.data.find((r) => (ride ? r.rideId === params.id : r.tripRequestId === params.id)) ?? null);
+      setExisting(res.data.find((r) => r[FIELD[kind]] === params.id && (kind === "trip" || kind === "ride" || r.about === of)) ?? null);
     }
     setLoading(false);
-  }, [token, ride, params.id]);
+  }, [token, kind, of, params.id]);
 
   useEffect(() => {
     void load();
@@ -44,8 +61,15 @@ export default function ReportScreen() {
     if (note.trim().length < REPORT_NOTE_MIN) return setError("Say in a sentence what happened.");
     setBusy(true);
     setError(null);
-    const path = ride ? `/api/rides/${params.id}/report` : `/api/trip-requests/${params.id}/report`;
-    const res = await api<MyReport>(token, path, { method: "POST", body: { category, note: note.trim() } });
+    const res = await api<MyReport>(token, `/api/${PATH[kind]}/${params.id}/report`, {
+      method: "POST",
+      body: {
+        category,
+        note: note.trim(),
+        ...(params.person ? { about: params.person } : {}),
+        ...(params.messageId ? { messageId: params.messageId, shareMessage: share } : {}),
+      },
+    });
     setBusy(false);
     if (res.ok && res.data) setExisting(res.data);
     else setError(res.error ?? "Try again.");
@@ -75,7 +99,7 @@ export default function ReportScreen() {
 
       {existing ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>You reported this trip</Text>
+          <Text style={styles.cardTitle}>You sent a report</Text>
           <Text style={styles.muted}>
             Sent {sastDateTime(existing.createdAt)}.{" "}
             {existing.status === "REVIEWED" && existing.reviewedAt
@@ -83,10 +107,10 @@ export default function ReportScreen() {
               : "Our team will review it and may contact you."}
           </Text>
           <Text style={[styles.muted, { marginTop: 8 }]}>
-            {params.about || "The person you reported"} is not told who sent it.
+            The person you reported is not told who sent it.
           </Text>
           <TouchableOpacity style={styles.ghost} onPress={() => router.back()}>
-            <Text style={styles.ghostText}>Back to the trip</Text>
+            <Text style={styles.ghostText}>{BACK[kind]}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -95,11 +119,11 @@ export default function ReportScreen() {
           <Text style={styles.muted}>Our team reads every report. They are not told who sent it.</Text>
 
           <Text style={styles.label}>What happened</Text>
-          {REPORT_CATEGORIES[side].map((c) => (
+          {reasons.map((c) => (
             <TouchableOpacity
               key={c.value}
               style={[styles.option, category === c.value && styles.optionOn]}
-              onPress={() => setCategory(c.value)}
+              onPress={() => { setCategory(c.value); setError(null); }}
               accessibilityRole="radio"
               accessibilityState={{ selected: category === c.value }}
             >
@@ -108,7 +132,32 @@ export default function ReportScreen() {
             </TouchableOpacity>
           ))}
 
+          {of && of !== "PHARMACY" && category === "OFFENSIVE_MESSAGE" ? (
+            <Text style={styles.muted}>Our team also gets what they wrote to you on this job.</Text>
+          ) : null}
+          {of === "PHARMACY" && !aboutMessage && category === "OFFENSIVE_MESSAGE" ? (
+            <Text style={styles.muted}>To report one message, go back and tap Report under it.</Text>
+          ) : null}
+          {aboutMessage ? (
+            <TouchableOpacity
+              style={[styles.option, { marginTop: space.md, alignItems: "flex-start" }]}
+              onPress={() => setShare((s) => !s)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: share }}
+              testID="share-message"
+            >
+              <Ionicons name={share ? "checkbox" : "square-outline"} size={22} color={share ? color.brand : color.ink} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.optionText, { fontWeight: "700", flex: 0 }]}>Send this message to our team</Text>
+                <Text style={styles.muted}>
+                  It may say something about your health, so it is your choice. Without it our team sees only when it was written.
+                </Text>
+              </View>
+            </TouchableOpacity>
+          ) : null}
+
           <Text style={styles.label}>In a few words</Text>
+          {of === "PHARMACY" ? <Text style={[styles.muted, { marginTop: 0, marginBottom: 8 }]}>You do not need to say what the medicine was.</Text> : null}
           <TextInput
             value={note}
             onChangeText={(t) => setNote(t.slice(0, REPORT_NOTE_MAX))}
