@@ -231,6 +231,22 @@ variable "sms_daily_ceiling" {
   }
 }
 
+variable "maps_account_daily_limits" {
+  description = "Google Maps calls one account may cause in a day (threat model RD-13). Keep each at a quarter of the project's own daily limit or less, and raise them together (docs/maps-platform-cost-estimate.md)."
+  type = object({
+    calls          = optional(number, 40)
+    suggestions    = optional(number, 75)
+    places         = optional(number, 30)
+    arrival_checks = optional(number, 30)
+  })
+  default = {}
+
+  validation {
+    condition     = alltrue([for n in values(var.maps_account_daily_limits) : n >= 0 && n == floor(n)])
+    error_message = "Every maps_account_daily_limits value must be a whole number, 0 or more."
+  }
+}
+
 variable "fcm_enabled" {
   description = "Send FCM pushes directly, as the API's runtime account (threat model PU-2). Turn on only after Firebase is added to this project (docs/deploy.md step 6); off, Expo carries every push."
   type        = bool

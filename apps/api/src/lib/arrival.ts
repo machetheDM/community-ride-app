@@ -4,6 +4,7 @@ import { getMapsConfig, isMapsConfigured, maps } from "@/lib/maps";
 import { sendPushToUser } from "@/lib/notifications";
 import { logger } from "@/lib/logger";
 import { haversineKm } from "@/lib/geo";
+import { mayCheckArrival } from "@/lib/shared-limit";
 
 /**
  * "Your driver is arriving" — the one notification that needs a live ETA.
@@ -12,7 +13,7 @@ import { haversineKm } from "@/lib/geo";
  * driver app is already reporting position and that is the only moment the answer
  * can change.
  *
- * Two things keep this from becoming an expensive mistake:
+ * Five things keep this from becoming an expensive mistake:
  *
  * 1. **Cheap pre-filter before the billable call.** A straight-line distance check
  *    runs first; only a driver already physically close enough to plausibly be
@@ -31,6 +32,17 @@ import { haversineKm } from "@/lib/geo";
  *    `ETA_LOOKUP_INTERVAL_MS` after it is skipped. The cost of the throttle is
  *    that the push can come up to a minute late; at a 3-minute threshold the
  *    customer is still warned before the driver arrives.
+ *
+ * 4. **No lookup while the last answer still says "far".** An answer of 12 minutes
+ *    from 3 km away means about 6 minutes at 1.5 km. Until that sum comes down to
+ *    the threshold there is nothing to ask, so a driver who is parked, or stuck
+ *    behind another job, costs one lookup and not one a minute (`stillFar`).
+ *
+ * 5. **A count for each driver a day**, in Postgres (`mayCheckArrival`). The map
+ *    below is per instance, and a spoofed position can move closer at will; without
+ *    this, one driver near one pickup could use the project's 160 travel times in
+ *    under three hours, and nobody could book. Past it the customer gets no
+ *    "arriving" push; the location update is untouched.
  */
 
 /** Notify when the driver is within this many minutes of pickup. */
@@ -67,12 +79,12 @@ function sweep(now: number): void {
 export const ETA_LOOKUP_INTERVAL_MS = 60_000;
 
 /**
- * When each ride last made the ETA lookup. Process-local like the set above: N
+ * When each ride last made the ETA lookup, and what it answered. Process-local like the set above: N
  * instances allow up to N lookups a minute for a ride. Bounded: past
  * `MAX_NOTIFIED` rides, entries older than the interval are dropped, and they
  * no longer hold anything back.
  */
-const lastEtaLookup = new Map<string, number>();
+const lastEtaLookup = new Map<string, { at: number; answer?: { minutes: number; km: number } }>();
 
 /**
  * Whether this ride may make the ETA lookup now; if so, records it. Marked
@@ -80,14 +92,31 @@ const lastEtaLookup = new Map<string, number>();
  */
 export function claimEtaLookup(rideId: string, now: number = Date.now()): boolean {
   const last = lastEtaLookup.get(rideId);
-  if (last !== undefined && now - last < ETA_LOOKUP_INTERVAL_MS) return false;
+  if (last !== undefined && now - last.at < ETA_LOOKUP_INTERVAL_MS) return false;
   if (lastEtaLookup.size >= MAX_NOTIFIED) {
-    for (const [id, at] of lastEtaLookup) {
+    for (const [id, { at }] of lastEtaLookup) {
       if (now - at >= ETA_LOOKUP_INTERVAL_MS) lastEtaLookup.delete(id);
     }
   }
-  lastEtaLookup.set(rideId, now);
+  lastEtaLookup.set(rideId, { at: now });
   return true;
+}
+
+/** Keeps what a lookup answered, and from how far (straight line), for `stillFar`. */
+export function rememberEta(rideId: string, minutes: number, km: number): void {
+  const last = lastEtaLookup.get(rideId);
+  if (last) last.answer = { minutes, km };
+}
+
+/**
+ * Whether the last answer, scaled by the distance covered since, still puts the
+ * driver beyond the threshold. False when there is no answer yet, or when the last
+ * lookup failed, so a doubt is asked and never assumed.
+ */
+export function stillFar(rideId: string, km: number): boolean {
+  const answer = lastEtaLookup.get(rideId)?.answer;
+  if (!answer || answer.km <= 0) return false;
+  return answer.minutes * (km / answer.km) > ARRIVAL_ETA_MINUTES;
 }
 
 // Moved to `geo.ts` so code without a database client can use it; re-exported
@@ -130,11 +159,14 @@ export async function maybeNotifyArrival(
     const pickup = { lat: ride.pickupLat, lng: ride.pickupLng };
 
     // Free check first — this is what keeps the billable call rare.
-    if (haversineKm(position, pickup) > PREFILTER_RADIUS_KM) return;
+    const km = haversineKm(position, pickup);
+    if (km > PREFILTER_RADIUS_KM || stillFar(ride.id, km)) return;
     // At most one billable lookup per ride per minute, however often it pings.
     if (!claimEtaLookup(ride.id)) return;
+    if (!(await mayCheckArrival(driverId))) return;
 
     const eta = await maps().getETA(getMapsConfig(), position, pickup);
+    rememberEta(ride.id, eta.durationMinutes, km);
     if (eta.durationMinutes > ARRIVAL_ETA_MINUTES) return;
 
     // Marked before sending: a send that fails should not re-arm the alert and

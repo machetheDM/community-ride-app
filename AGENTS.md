@@ -175,8 +175,10 @@ real personal data.
   prevention enforced) and never gets `allUsers`; the local-disk store throws in production. A
   photo's type comes from its bytes, never its name. Do not add a public URL, a signed URL that
   outlives a removal, or an automatic approval.
-- Billed Maps calls are limited per account (`chargeMaps`), never per address, booking
-  included; the arrival check makes one routes call per ride per minute (RD-13).
+- Billed Maps calls are limited per account (`chargeMaps`, `chargeSuggestion`, `chargePlace`), never per
+  address, booking included; the arrival check makes one routes call per ride per minute and 30 per driver
+  a day (RD-13). Each daily count stays at a quarter of the Google project's limit or less: raise the two
+  together, never the account's alone, or one account stops everyone (`shared-limit.test.ts` holds it).
 - The pharmacy's text, messages and script photo are health data (POPIA s26): encrypted, read only
   by the customer and the pharmacy's merchant, never logged, audited by content or sent to analytics,
   and an errand's delivery `Order` carries no items or notes, so the rider reads only the customer's landmark
@@ -236,7 +238,7 @@ real personal data.
 | Alerts at every step | `packages/db/src/{step-alerts,order-moves}.ts`, `apps/api/src/lib/{arrival,rider-near}.ts` | — | `@ride/db/step-alerts` holds the words of every ride, order, delivery and event-trip push, for the API and the portal: no person, address or number, sentence case, no emoji (`step-alerts.test.ts` fails the build). `@ride/db/order-moves` sends an order step's alerts and cancels an order through `ride.cancel_order` (migration `9l_cancel_order`). The rider at the store and near the door come from their position, by straight-line distance, never a Maps call. CONFIGURED: no push has reached a phone yet. A departure reminder is PLANNED (it needs a schedule) |
 | Product photos | `packages/db/src/{photos,photo-store}.ts`, `apps/api/src/app/api/product-photos`, `apps/merchant-portal/src/app/dashboard/{products,photos}`, `apps/merchant-portal/src/lib/photo-actions.ts`, `apps/customer-app/components/ProductPhotos.tsx`, `infra/gcp/photos.tf` | — | Backlog R3. `@ride/db/photos` checks type from bytes, 2 MB, strips EXIF/XMP; `@ride/db/photo-store` is the interface: local disk in development (`.photo-store/` at the root, `PHOTO_STORE_DIR`; refuses production), Cloud Storage with ADC when `PHOTO_STORE=gcs` and `PHOTO_BUCKET` (CONFIGURED, never written to a real bucket). Up to 5 per product, each waits for an admin. Demo photos: `packages/db/prisma/demo-photos/make_photos.py` |
 | Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention and rate counters whose window ended, one `maintenance.prune` audit row per run |
-| Shared rate limits | `packages/db/src/rate-counter.ts`, `apps/api/src/lib/shared-limit.ts` | — | `@ride/db/rate-counter`: a fixed-window counter in Postgres (`RateCounter`, migration `9h_rate_counters`, ADR 0012 addendum), one upsert per hit, so a limit holds across Cloud Run instances. Counts the Maps daily cap per account (`chargeMaps`) and the sign-in requests per address (`signInAddressLimit`). The in-memory limiters in `rate-limit.ts` stay as burst filters; that module must not import the database, because the proxy imports it |
+| Shared rate limits | `packages/db/src/rate-counter.ts`, `apps/api/src/lib/shared-limit.ts` | — | `@ride/db/rate-counter`: a fixed-window counter in Postgres (`RateCounter`, migration `9h_rate_counters`, ADR 0012 addendum), one upsert per hit, so a limit holds across Cloud Run instances. Counts four Maps limits per account a day (40 routes, travel times and geocodes, 75 suggestions, 30 place lookups, 30 arrival checks a driver; settings `MAPS_…_PER_DAY`, Terraform `maps_account_daily_limits`; not counted for the development stand-in) and the sign-in requests per address (`signInAddressLimit`). The in-memory limiters in `rate-limit.ts` stay as burst filters; that module must not import the database, because the proxy imports it |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
 | Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no region chosen, never run); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
 | Support chat | `packages/help-desk`, `apps/api/src/lib/support.ts`, `apps/api/src/app/api/support`, `apps/*/app/help.tsx`, `apps/*/components/ui/HelpAvatar.tsx`, portal `/dashboard/help` and `/dashboard/support` | — | Shows an APPROVED `HelpArticle` word for word or hands over to a `SupportTicket` (ADR 0013, migration `9f_help_support`). BM25 WIRED; a Vertex AI embedding retriever CONFIGURED behind `Retriever`, off unless `HELP_RETRIEVER=vertex`. Evaluation `npm run eval -w @ride/help-desk` in CI, card `docs/ai/support-chat.md`. Seed articles `src/seed-articles.ts`, APPROVED in the demo seed only |
@@ -666,8 +668,8 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 
 ## Open
 
-- The Maps daily limits (160 routes, 160 travel times, 300 suggestions) suit testing only: raise them
-  before launch, from measured use, and put them in Terraform (gaps item 32). A ride past the free
+- The Maps daily limits (160 routes, 160 travel times, 300 suggestions) suit testing only: raise them,
+  and each account's share with them, before launch, from measured use, and put them in Terraform (gaps item 32). A ride past the free
   allowances costs up to about $0.15, a third of our fee on a R25 fare.
 - Errands (ADR 0017): the owner to confirm that "40% more for 3 or more stores" is one step (R14 for
   any list of three stores or more), as built; the questions left in ADR 0017 (who

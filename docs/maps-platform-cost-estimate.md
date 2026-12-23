@@ -53,7 +53,7 @@ Per completed ride, when the customer types and picks both addresses:
 | Place lookup ×2 | Place Details Essentials | 2 |
 | Fare quote (`/api/rides/quote`) | Route Matrix Pro | 1 |
 | Booking (`POST /api/rides`) | Route Matrix Pro | 1 |
-| Arrival check (`arrival.ts`), once a minute from 3 km away until 3 minutes away | Route Matrix Pro | about 2 (an estimate) |
+| Arrival check (`arrival.ts`), on coming within 3 km and again when about 3 minutes away | Route Matrix Pro | about 2 (an estimate) |
 | Polyline: preview, customer's ride screen, driver's ride screen | Routes Pro | 3 |
 
 "Use my current location" replaces one address's suggestions and place lookup with one Geocoding call.
@@ -86,9 +86,30 @@ pass its free allowance (31 days × the limit is under it for every SKU):
 and 160 matrix elements about 40. Past a limit, Google refuses the call and the API answers 503. Raise
 them before customers arrive, from what testing measured.
 
-**One account can use a whole day's limit.** The app's own cap is 200 billed calls an account a day
-(`MAPS_CALLS_PER_DAY`), which is above the project's 160, and suggestions are counted per minute but not
-per day. The limits cap the bill, not one person's share of it (threat model RD-13).
+## One account's share of the day
+
+The project's limits are shared by everyone, so each account has its own, smaller ones (threat model
+RD-13, `apps/api/src/lib/shared-limit.ts`). Until 23 December 2026 an account's cap was 200 billed calls,
+above the project's 160, and suggestions had no daily count: one account could stop everybody else.
+
+| Counted for each account, in 24 hours | Limit | Setting | What it covers |
+|---|---:|---|---|
+| Routes, travel times and geocodes together | 40 | `MAPS_CALLS_PER_DAY` | A ride makes 4, or 5 from the phone's position: about eight rides |
+| Suggestion requests | 75 | `MAPS_SUGGESTIONS_PER_DAY` | Six addresses at the full 12 requests each |
+| Place lookups | 30 | `MAPS_PLACES_PER_DAY` | Fifteen rides with both ends typed |
+| Arrival checks, for each driver | 30 | `MAPS_ARRIVAL_CHECKS_PER_DAY` | About fifteen rides |
+
+Each is at most **a quarter** of the project's limit. An account's 24 hours start at its first call and
+Google's day starts at midnight Pacific time, so one account can spend two allowances inside one of
+Google's days: that is still no more than half. **When the project's limits rise, raise these with them**
+(`maps_account_daily_limits` in `infra/gcp/variables.tf`) and keep the quarter. Several accounts acting
+together can still use up a day.
+
+Past a limit the API answers 429 and makes no call. The booking screen and the address fields show the
+reason and when to come back; "Use my current location" and the pin on the map still give a point,
+without a name. Past the arrival limit the customer gets no "arriving" push, and nothing else changes.
+
+## Where the project's limits are kept
 
 They are not in Terraform, so nothing would notice if they were changed (gaps item 32). To see or change
 them: Google Cloud console, **IAM & Admin → Quotas & System Limits**, filtered by the service.
@@ -97,8 +118,10 @@ them: Google Cloud console, **IAM & Admin → Quotas & System Limits**, filtered
 
 - **Server-side proxy** (`apps/api/src/app/api/maps/*`): the billable key never enters an app
   binary. Every route requires authentication.
-- **Rate limits** per account: 20 billed calls a minute and 200 a day (`chargeMaps`); suggestions 100 a
-  minute (`autocompleteLimiter`).
+- **Rate limits** per account: 20 billed calls a minute (`mapsLimiter`), 100 suggestions and place
+  lookups a minute (`autocompleteLimiter`), and the daily counts above, held in Postgres.
+- **The arrival check asks only when it may matter**: within 3 km, once a minute at most, and not while
+  the last answer, scaled by the distance covered since, still says more than 3 minutes (`stillFar`).
 - **Geocode cache** (24h TTL, `apps/api/src/lib/maps.ts`): local traffic geocodes the same
   taxi ranks and mall entrances repeatedly. It is held by each process, so behind several Cloud Run
   instances the hit rate drops but correctness does not.

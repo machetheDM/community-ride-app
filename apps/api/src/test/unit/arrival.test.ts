@@ -1,5 +1,5 @@
-import { describe, it, expect } from "@jest/globals";
-import { ETA_LOOKUP_INTERVAL_MS, __resetArrivalNotifications, claimEtaLookup, haversineKm } from "@/lib/arrival";
+import { beforeEach, describe, it, expect } from "@jest/globals";
+import { ETA_LOOKUP_INTERVAL_MS, __resetArrivalNotifications, claimEtaLookup, haversineKm, rememberEta, stillFar } from "@/lib/arrival";
 
 /**
  * The straight-line filter is a cost control, not a UX nicety: it decides whether a
@@ -63,5 +63,30 @@ describe("claimEtaLookup (threat model RD-13)", () => {
     expect(claimEtaLookup("ride_b", 1_000)).toBe(true);
     expect(claimEtaLookup("ride_c", 1_001)).toBe(true);
     expect(claimEtaLookup("ride_b", 1_002)).toBe(false);
+  });
+});
+
+describe("stillFar (threat model RD-13)", () => {
+  beforeEach(() => __resetArrivalNotifications());
+
+  it("asks when nothing is known yet, or when the last lookup gave no answer", () => {
+    expect(stillFar("ride_d", 2.9)).toBe(false);
+    claimEtaLookup("ride_d", 1_000);
+    expect(stillFar("ride_d", 2.9)).toBe(false);
+  });
+
+  it("does not ask again for a parked driver, and does once the driver has come closer", () => {
+    claimEtaLookup("ride_e", 1_000);
+    rememberEta("ride_e", 12, 3);
+
+    expect(stillFar("ride_e", 3)).toBe(true);
+    expect(stillFar("ride_e", 1.5)).toBe(true); // about 6 minutes
+    expect(stillFar("ride_e", 0.75)).toBe(false); // about 3 minutes
+  });
+
+  it("asks when the last answer was from the pickup itself", () => {
+    claimEtaLookup("ride_f", 1_000);
+    rememberEta("ride_f", 5, 0);
+    expect(stillFar("ride_f", 1)).toBe(false);
   });
 });

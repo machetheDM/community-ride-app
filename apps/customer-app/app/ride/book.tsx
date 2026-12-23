@@ -317,6 +317,7 @@ export default function BookRideScreen() {
                   value={pickupText}
                   onChangeText={(t) => { pickupEntry.current += 1; setPickupText(t); setPickup(null); setPickupSource("search"); setPickupNamed(true); }}
                   clearLabel="Clear your location"
+                  settled={pickup !== null}
                   onClear={() => setPickupNote("")}
                   onSelect={(addr) => { setPickup(addr); setPickupText(addr.formatted); setPickupSource("search"); setPickupNamed(true); }}
                   topAction={{
@@ -337,6 +338,7 @@ export default function BookRideScreen() {
                   value={dropoffText}
                   onChangeText={(t) => { setDropoffText(t); setDropoff(null); }}
                   clearLabel="Clear your destination"
+                  settled={dropoff !== null}
                   onSelect={(addr) => { setDropoff(addr); setDropoffText(addr.formatted); }}
                   bias={pickup ? { center: { lat: pickup.lat, lng: pickup.lng }, radiusMeters: 30000 } : undefined}
                 />
@@ -344,6 +346,23 @@ export default function BookRideScreen() {
               </View>
             </View>
           </FrostPanel>
+
+          {/* Under the route, not under the map: with a GPS pickup it was off the screen. */}
+          {quoteError ? (
+            <FrostPanel style={styles.block}>
+              <Banner tone="danger" title="Could not price this trip" body={quoteError} />
+              {pickup && dropoff ? (
+                <Button
+                  title="Try again"
+                  variant="outline"
+                  size="md"
+                  icon="refresh"
+                  onPress={() => fetchQuote(pickup, dropoff)}
+                  style={{ marginTop: space.md }}
+                />
+              ) : null}
+            </FrostPanel>
+          ) : null}
 
           {pickupSource === "gps" && pickup ? (
             <FrostPanel style={styles.block}>
@@ -389,23 +408,6 @@ export default function BookRideScreen() {
               </View>
             </FrostPanel>
           )}
-
-          {quoteError ? (
-            <FrostPanel style={styles.block}>
-              <Banner tone="danger" title="Could not price this trip" body={quoteError} />
-              {pickup && dropoff ? (
-                <Button
-                  title="Try again"
-                  variant="outline"
-                  size="md"
-                  icon="refresh"
-                  onPress={() => fetchQuote(pickup, dropoff)}
-                  style={{ marginTop: space.md }}
-                />
-              ) : null}
-            </FrostPanel>
-          ) : null}
-
 
           {/* The ride choice: the chosen vehicle drawn large, sliding in as it changes, over one
               list of rides with the chosen one filled grey (StepSwap brings it into focus again

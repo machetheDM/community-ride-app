@@ -43,6 +43,7 @@ export function DeliveryPlace({ place, near, noteHint }: {
             // A place by name is only near enough: the map opens on it for the exact spot.
             onSelect={(address) => { place.pick(address); setMapOpen(true); }}
             clearLabel="Clear the delivery place"
+            settled={point !== null}
             bias={near ? { center: near, radiusMeters: 30_000 } : undefined}
           />
         </View>

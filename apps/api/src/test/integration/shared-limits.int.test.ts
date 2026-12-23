@@ -2,12 +2,14 @@ import { afterAll, beforeEach, describe, expect, it } from "@jest/globals";
 import { randomBytes, randomInt } from "node:crypto";
 import { NextRequest } from "next/server";
 import { countHits } from "@ride/db/rate-counter";
+import { POST as suggest, PUT as resolvePlace } from "@/app/api/maps/autocomplete/route";
 import { POST as geocode } from "@/app/api/maps/geocode/route";
+import { POST as quoteRide } from "@/app/api/rides/quote/route";
 import { POST as requestOtp } from "@/app/api/auth/request-otp/route";
 import { POST as verifyOtp } from "@/app/api/auth/verify-otp/route";
 import { __resetRateLimitStore } from "@/lib/rate-limit";
-import { MAPS_CALLS_PER_DAY, SIGN_IN_PER_ADDRESS_PER_MINUTE } from "@/lib/shared-limit";
-import { call, createUser, prisma, request } from "./helpers";
+import { MAPS_CALLS_PER_DAY, MAPS_PLACES_PER_DAY, MAPS_SUGGESTIONS_PER_DAY, SIGN_IN_PER_ADDRESS_PER_MINUTE } from "@/lib/shared-limit";
+import { call, createUser, prisma, request, type TestUser } from "./helpers";
 
 /**
  * Limits that hold across API instances (threat model RD-13, docs/architecture/gaps.md
@@ -99,6 +101,48 @@ describe("item 6: the Maps daily cap holds across instances", () => {
     const res = await call(geocode, request("POST", "/api/maps/geocode", { user: other, body: { address: "1 Main Road, Testville" } }));
 
     expect(res.status).toBe(503);
+  });
+});
+
+describe("RD-13: one account cannot spend the project's day", () => {
+  const DAY = 24 * 60 * 60_000;
+  const spend = (scope: string, user: TestUser, hits: number) => countHits(prisma, { scope, key: user.userId, windowMs: DAY, hits });
+  const sessionToken = "it-session-token";
+  const routes = {
+    quote: (user: TestUser) =>
+      call(quoteRide, request("POST", "/api/rides/quote", { user, body: { origin: { lat: -26.2, lng: 28 }, destination: { lat: -26.3, lng: 28.1 } } })),
+    suggest: (user: TestUser) => call(suggest, request("POST", "/api/maps/autocomplete", { user, body: { input: "Main Road", sessionToken } })),
+    place: (user: TestUser) => call(resolvePlace, request("PUT", "/api/maps/autocomplete", { user, body: { placeId: "it-place", sessionToken } })),
+  };
+
+  // Three left in the day and ten requests at the same moment: exactly three pass.
+  it.each([
+    ["quotes", "maps.day", MAPS_CALLS_PER_DAY, routes.quote],
+    ["suggestions", "maps.suggest", MAPS_SUGGESTIONS_PER_DAY, routes.suggest],
+    ["place lookups", "maps.place", MAPS_PLACES_PER_DAY, routes.place],
+  ] as const)("lets through only what is left when %s arrive together", async (_name, scope, limit, send) => {
+    const user = await createUser();
+    await spend(scope, user, limit - 3);
+
+    const answers = await Promise.all(Array.from({ length: 10 }, () => send(user)));
+
+    expect(answers.filter((a) => a.status === 503)).toHaveLength(3);
+    expect(answers.filter((a) => a.status === 429)).toHaveLength(7);
+  });
+
+  it("holds suggestions on a new instance, says why, and leaves other accounts and booking alone", async () => {
+    const user = await createUser();
+    const other = await createUser();
+    await spend("maps.suggest", user, MAPS_SUGGESTIONS_PER_DAY);
+    __resetRateLimitStore();
+
+    const refused = await routes.suggest(user);
+
+    expect(refused.status).toBe(429);
+    expect(refused.body.error).toMatch(/^You have reached today's limit for address searches\. Try again in about 24 hours\.$/);
+    expect((await routes.suggest(other)).status).toBe(503);
+    // An address already chosen can still be priced.
+    expect((await routes.quote(user)).status).toBe(503);
   });
 });
 
