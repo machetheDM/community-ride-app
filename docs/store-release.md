@@ -128,15 +128,32 @@ release, App integrity). Add the key to the project on expo.dev (Environment var
 
 ### 5. The Google Play developer account [account] [money]
 
-At play.google.com/console: a one-off registration fee of US$25, paid by card, and identity checks
-that can take days.
+At play.google.com/console: a one-off registration fee of US$25, paid by card (no prepaid cards), and
+identity checks that can take days. One account holds every app the business publishes. Google does not
+refund the fee if the identity information is invalid ([getting started](https://support.google.com/googleplay/android-developer/answer/6112435)).
+Google's pages were read on 22 and 23 December 2026: read them again before paying.
 
-- **Organisation or personal [decision].** An organisation account in Businesses BlackBox's name shows
-  the business as the developer and needs a D-U-N-S number (free from Dun & Bradstreet, but it takes
-  time). A personal account shows the owner's own name and address.
-- Google's rule at the time of writing: a new **personal** account must run a closed test with a set
-  number of testers for two weeks before it can publish to production. Check the current numbers in
-  the Play Console when you sign up.
+- **Organisation or personal [decision].** Take an organisation account. Google requires one for health
+  apps "such as medical apps" ([account types](https://support.google.com/googleplay/android-developer/answer/13634885)),
+  and its health declaration lists pharmacy services and prescription management under a medical category
+  ([categories](https://support.google.com/googleplay/android-developer/answer/14738291)). Google does not
+  say outright that an app delivering pharmacy orders (R10) needs one: that is our reading.
+- **What an organisation account needs:** a registered company; a D-U-N-S number (free from Dun &
+  Bradstreet, up to 30 days; pay no third party); a website; a phone and email for contact
+  ([required information](https://support.google.com/googleplay/android-developer/answer/13628312)). The checks
+  for South Africa ask for the CIPC extract or VAT certificate, and an authorised representative's photo
+  ID ([documents](https://support.google.com/googleplay/android-developer/answer/15633622)).
+- **Names and addresses must match exactly** across the D-U-N-S record, the Google payments profile and
+  the company's papers. Correct a difference before paying.
+- **What Google Play shows publicly:** for an organisation, its legal name, address, D-U-N-S number,
+  developer email and developer phone. For a person, the legal name, country and developer email, and
+  the full address if the account earns money through Play.
+- **If it has to be a personal account:** a closed test with at least 12 testers, opted in for 14 days in
+  a row, comes before production ([testing rule](https://support.google.com/googleplay/android-developer/answer/14151465)),
+  and pharmacy orders would probably have to stay out of the Play version. Apps can move to another
+  account later, which pays its own US$25 ([transfers](https://support.google.com/googleplay/android-developer/answer/6230247)).
+- **Which Google account:** one kept for the business, with 2-step verification and printed backup codes,
+  not anyone's personal one. It costs nothing and needs no Google Cloud billing.
 
 ### 6. Create the two apps in the Play Console [account]
 
@@ -184,6 +201,11 @@ Free. Free cannot later become paid; that suits non-negotiable 2 (the apps take 
 - **Location permissions:** both apps ask for location only while open (foreground). The driver app
   no longer asks Android for background location, which no code used and which Play reviews
   separately with a video. Add it back only with a feature that needs it and Play's declaration.
+- **Health apps declaration:** every developer fills it in, even for an app with no health features
+  ([declaration](https://support.google.com/googleplay/android-developer/answer/14738291)). For Kasi Move,
+  "Medication and Treatment Management" is the category that names pharmacy services. Google does not allow
+  apps that help sell prescription drugs without a prescription
+  ([health policy](https://support.google.com/googleplay/android-developer/answer/12261419)).
 - **Data safety:** the next section.
 
 ### 10. Data safety form [account]
@@ -223,7 +245,7 @@ advertising, and nothing goes to Meta from the apps (non-negotiable 6).
 ### 11. Release
 
 Internal testing first (up to 100 testers by email, no review wait), then closed testing (and the
-two-week rule for a personal account), then production, each after Google's review. Kasi Move Driver
+12 testers for 14 days, for a personal account), then production, each after Google's review. Kasi Move Driver
 can stay on closed testing for the operators the owner signs up.
 
 ## iOS
