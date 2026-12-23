@@ -1,7 +1,8 @@
 # The Google Play listings: words, banners and pictures
 
 Ready to copy into the Play Console once the developer account exists (`docs/store-release.md`, steps 5
-to 9). **DOCS ONLY: nothing is uploaded, and the owner has not approved the words yet.**
+to 9). **DOCS ONLY: nothing is uploaded.** The owner approved the words and
+both banners on 23 December 2026.
 
 Every sentence describes something the apps do today. Google can remove an app whose listing misleads, so
 change this file with the feature it describes. Limits: name 30 characters, short description 80, full

@@ -42,15 +42,18 @@ const BANNERS = [
 
 /** Text as a picture, from the app's own heading font, `size` px high per line. */
 const text = (words, size, colour) =>
+  // nosemgrep: html-in-template-string -- our own words, drawn by Pango, never shown to a browser
   sharp({ text: { text: `<span foreground="${colour}">${words}</span>`, font: `Geist ExtraBold ${size}`, fontfile, rgba: true, dpi: 72, spacing: -Math.round(size * 0.16) } }).png().toBuffer();
 
 for (const b of BANNERS) {
   // nosemgrep: html-in-template-string -- a drawing with our own numbers in it, never shown to a browser
+  const shadows = b.shadows.map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#000" fill-opacity=".22"/>`).join("");
+  // nosemgrep: html-in-template-string -- the same drawing
   const ground = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><defs>
     <radialGradient id="l" cx="0.72" cy="0.45" r="0.7"><stop offset="0" stop-color="${b.light}"/><stop offset="1" stop-color="${b.ground}"/></radialGradient>
     <pattern id="d" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="16" cy="16" r="1.6" fill="#3FD18F" fill-opacity=".22"/></pattern></defs>
     <rect width="${W}" height="${H}" fill="url(#l)"/><rect width="${W}" height="${H}" fill="url(#d)"/>
-    ${b.shadows.map(([x, y, rx, ry]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="#000" fill-opacity=".22"/>`).join("")}</svg>`);
+    ${shadows}</svg>`);
   const layers = [
     { input: await sharp(readFileSync(join(brand, b.mark)), { density: 144 }).resize(76, 76, { fit: "contain", background: "#0000" }).png().toBuffer(), left: b.markLeft, top: 74 },
     { input: await text(b.name, 34, "#FFFFFF"), left: b.markLeft + 88, top: 97 },

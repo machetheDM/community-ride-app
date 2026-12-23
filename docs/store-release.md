@@ -54,8 +54,8 @@ These are not configuration; each is work or a decision of its own.
    (responsible party, address, information officer, email; all printed publicly) **[decision]**.
 4. **Account deletion waits for the owner's yes on what is kept.** Built in both apps and at
    `/delete-account` (ADR 0019). The table of what stays, and for how long, is proposed **[decision]**.
-5. **The listing words need the owner's yes [decision].** The words and both banners are ready in
-   `docs/store-listing.md`; the screenshots wait for a preview build on a phone.
+5. **Screenshots.** The words and both banners are ready in `docs/store-listing.md` (approved by the owner,
+   23 December 2026); the screenshots wait for a preview build on a phone.
 6. **Messages need a report and block button, and terms of use.** Google asks this of apps where one person
    writes to another ([user content policy](https://support.google.com/googleplay/android-developer/answer/9876937)):
    terms accepted before the first message, and reporting and blocking inside the app. A customer and the
