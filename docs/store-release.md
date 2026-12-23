@@ -23,7 +23,7 @@ one step an agent has run is `eas init` (step 2), with the owner signed in and a
 | Icon, adaptive icon, themed icon, splash, favicon, notification icon | `apps/*/assets/images/`, from `marketing/brand/kasi-move/*.svg` by `node scripts/make-app-icons.mjs` | CONFIGURED, seen on a mock-up only (`docs/ui/kasi-move/launcher.png`) |
 | Google Play listing icon, 512 px | `marketing/brand/kasi-move/play/` | Drawn, not uploaded |
 | Build profiles | `apps/*/eas.json`: `development`, `preview` (APK), `production` (AAB) | CONFIGURED, never run |
-| Production address check | `apps/*/app.config.js` fails a production build whose `EXPO_PUBLIC_API_URL` is not https or is still a placeholder | WIRED, tested with `npx expo config` |
+| Production address check | `apps/*/app.config.js` fails a preview or production build whose `EXPO_PUBLIC_API_URL` is not https or is still a placeholder | WIRED, tested with `npx expo config` |
 
 ## Before the first upload: confirm the package ids [decision]
 
@@ -44,9 +44,12 @@ The convention is a domain the business controls. If Businesses BlackBox's domai
 
 These are not configuration; each is work or a decision of its own.
 
-1. **The apps do not point at the live API yet.** The API is online since 23 December 2026, but `eas.json` holds placeholders on the reserved `.invalid` domain, so a preview
-   build installs and opens but cannot sign in, and a production build refuses to start. The address
-   comes from Phase 5 (`docs/deploy.md`).
+1. **The store version has no live address yet.** The API is online since 23 December 2026, and the `preview`
+   profile points at it (CONFIGURED, no build made): the address is the variable `EXPO_PUBLIC_API_URL` in
+   each Expo project's "preview" environment, kept out of this public repository until launch. The
+   `production` profile still holds a placeholder on the reserved `.invalid` domain, so a production build
+   refuses to start: give it the final address, a domain of our own if there is to be one, before the first
+   upload **[decision]**.
 2. **Google's reviewers cannot sign in.** Codes go out by SMS (WIRED, ADR 0016) to South African
    numbers only, and a reviewer has none. Play's "App access" form needs a way in for them; none is built.
 3. **The privacy policy is a draft.** The page is built: `/privacy` on the API's address, and both apps
@@ -112,9 +115,13 @@ eas build --profile preview --platform android
   unknown apps" when MIUI asks. MIUI may warn about an unknown app; that is expected for an app that
   is not from a store.
 
-What you will see: the Kasi Move icon on the home screen, the splash and the sign-in screen. Signing in
-fails until step 1 of "What still blocks" is done and `EXPO_PUBLIC_API_URL` under `preview` in
-`eas.json` is the deployed API's https address. A preview build is a release build, and Android
+**Set the Maps key first (step 4).** Without it the build leaves the key out of the app, and Google's map
+normally crashes an Android app that opens one without a key: the delivery place, booking, ride and order
+screens all do. No key is set yet (23 December 2026).
+
+What you will see: the Kasi Move icon on the home screen, the splash and the sign-in screen. The build
+talks to the live API, so signing in sends a real SMS (counted against the platform's daily limit), and every list is
+empty until stores and operators are added. A preview build is a release build, and Android
 release builds refuse plain `http://`, so the laptop's API (`http://192.168.…:3000`) does not work
 from it. To test against the laptop, keep using Expo Go (`docs/phone-testing.md`).
 
