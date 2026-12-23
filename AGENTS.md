@@ -339,7 +339,14 @@ real personal data.
   not a vehicle needs the owner's approval. A product never gets one: it shows its store's own approved photo or "No photo yet" (`ProductPicture`). The destination pin is `color.pin`
   and nothing else; captions under addresses are `type.caps`.
   A portal page has one dark field, its green top; on it a button is white and small text is
-  `on-deep` or `on-deep-muted` (AA). `check-app-look.mjs` fails a second dark field and any other gradient.
+  `on-deep` or `on-deep-muted` (AA). `check-app-look.mjs` fails a second dark field.
+  The portal's cards and panes are blended, not flat (the owner's words, 23 December 2026: "avoid one color
+  painting of the background color of cards, panes etc, make them stylish, blending and respecting the color
+  theory principles"; they chose "Richer" of two strengths). The approved blends are the `--blend-*` tokens in
+  `globals.css`, listed in `check-app-look.mjs` with the text that sits on each: any other gradient, an unlisted
+  name, or text under 4.5:1 at any stop fails. Wear one through its class (`s-plain`, `s-lead`, `btn-main` ...)
+  or `Card`'s `surface`: one or two cards lead a page, the rest are `plain`. Tinted cards deepen small grey text and
+  amber by a step themselves. No live blur, no moving background. The apps' rule is unchanged: one gradient.
   Screens build from `components/ui` rather than styling their own buttons, rows and empty
   states (a trip is a `RouteCard`, grouped rows a `ListGroup`, a page is `surface` with white raised
   cards); a change to a shared component is made in both apps' copies at once
@@ -617,7 +624,8 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - UI round 5 (23 December 2026, `docs/ui/portal-round-5/README.md`): the store owner's portal in the owner's
   choice, "Green counter": the overview led by today's sales against yesterday's, the board under a route of
   stages, shop fronts with awnings, the menu's counts kept up on every page, the K logo, and motion (a card
-  travels to its next column). Admin pages take the shell and keep their content. Buttons pressed against a
+  travels to its next column). The same day: a picture of what each business sells, and blended cards (the owner's
+  "Richer"). Admin pages take the shell and keep their content. Buttons pressed against a
   throwaway database; seen in a browser only, at phone, tablet and desktop widths.
 - Kasi Move apps ready to build (19 December 2026): the apps are named "Kasi Move" and "Kasi Move
   Driver" on screen and under the icon, with the area from `constants/brand.ts`; proposed package ids

@@ -42,7 +42,7 @@ export default async function LoginPage() {
           </div>
         </div>
 
-        <div className="bg-canvas text-ink rounded-[30px] p-6 sm:p-8 shadow-card">
+        <div className="surface s-plain text-ink rounded-[30px] p-6 sm:p-8">
           <h1 className="font-display font-extrabold text-[26px] leading-tight tracking-[-0.03em]">Sign in to the portal</h1>
           <p className="text-muted text-sm mt-2 mb-6">For stores and admins. We send a code to your mobile number.</p>
           <LoginForm />

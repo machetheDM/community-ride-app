@@ -33,8 +33,6 @@
   --color-live: #3fd18f;
   /* Yellow: the light in the logo and the count of what waits in the menu. Never a field, a button or a word. */
   --color-spark: #f5c400;
-  /* A chart's earlier columns, 3.1:1 on white; today's is `brand`. */
-  --color-bar: #559f84;
   --color-brand: #0b6b4b;
   --color-brand-strong: #08573d;
   --color-brand-soft: #e4f1ea;
@@ -60,6 +58,41 @@
 
   /* One curve for everything that moves: fast out, gentle in. */
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/*
+ * The portal's approved blends (the owner's decision, 23 December 2026: "avoid one color painting of
+ * the background color of cards, panes etc, make them stylish, blending"; the richer of two strengths).
+ * Neighbouring greens, mint to teal, with a little warm sand to balance them. This list is the whole
+ * system: a gradient anywhere else, or a name not in scripts/check-app-look.mjs, fails the build, and
+ * so does a stop on which the text that sits there is under 4.5:1.
+ */
+@theme static {
+  --color-sheet: #e9f0ea;
+  --color-muted-on-blend: #40504a;
+  --color-warn-on-blend: #9a3b05;
+  --color-brand-light: #17946d;
+  --shadow-blend: inset 0 1px 0 #fff, 0 0 0 1px rgb(6 60 44 / 0.1), 0 2px 4px rgb(6 40 29 / 0.04), 0 18px 36px -14px rgb(6 40 29 / 0.16);
+
+  /* Surfaces: the sheet, the quiet card, the one or two that lead, the tinted figures, a shop front. */
+  --blend-sheet: radial-gradient(75% 52% at 0% 100%, #c8e9df, transparent 100%), radial-gradient(80% 58% at 100% 100%, #f6e0b3, transparent 100%), #e9f0ea;
+  --blend-plain: linear-gradient(165deg, #ffffff 0%, #f7fcf9 40%, #dceee6 100%);
+  --blend-lead: linear-gradient(172deg, #b4e8d0 0%, #dcf4ea 24%, #ffffff 56%, #f6fbf9 100%);
+  --blend-mint: linear-gradient(145deg, #dcf8e9 0%, #a3e3c9 100%);
+  --blend-teal: linear-gradient(145deg, #dcf5ef 0%, #a2dccf 100%);
+  --blend-sand: linear-gradient(145deg, #fff5da 0%, #f3cf86 100%);
+  --blend-warm: linear-gradient(165deg, #ffffff 0%, #fffaf0 45%, #f8e7c4 100%);
+  --blend-open: linear-gradient(170deg, #b3e5d0 0%, #d4f0e4 60%, #eef9f4 100%);
+  --blend-closed: linear-gradient(170deg, #e2e2dc 0%, #f1f0ec 100%);
+  /* Marks and controls: chart bars, stages, icon tiles, the main and the second button. */
+  --blend-today: linear-gradient(180deg, #075a4b 0%, #12946c 60%, #3fd18f 100%);
+  --blend-earlier: linear-gradient(180deg, #2f8167 0%, #57b192 100%);
+  --blend-progress: linear-gradient(90deg, #3fd18f 0%, #0b6b5b 100%);
+  --blend-green: linear-gradient(155deg, #17855f 0%, #0a5a4b 100%);
+  --blend-live: linear-gradient(155deg, #7becb8 0%, #2fbf83 100%);
+  --blend-amber: linear-gradient(150deg, #fbd984 0%, #e5a23a 100%);
+  --blend-main: linear-gradient(180deg, #343835 0%, #121413 100%);
+  --blend-soft: linear-gradient(180deg, #f2fbf6 0%, #cfebde 100%);
 }
 
 /*
@@ -102,7 +135,7 @@
   input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
   /* On the green ground an ink ring would not be seen. */
   .on-deep :focus-visible { outline-color: var(--color-canvas); }
-  .on-deep .bg-canvas :focus-visible { outline-color: var(--color-ink); }
+  .on-deep .bg-canvas :focus-visible, .on-deep .surface :focus-visible { outline-color: var(--color-ink); }
 
   /* Tables of figures line up when every digit is the same width. */
   td, .tabular-nums { font-variant-numeric: tabular-nums; }
@@ -208,6 +241,47 @@
       color var(--duration-base) var(--ease-out);
   }
   .press:active { transform: scale(0.97); }
+}
+
+/*
+ * The approved blends at work (their tokens are in @theme static above): what wears each one, with
+ * its fine edge, its light from above and its green-tinted shadow. No blend is live blur or moves.
+ */
+@layer components {
+  .sheet { background: var(--blend-sheet); }
+  .sheet-edge { background: var(--color-sheet); }
+  .surface { box-shadow: var(--shadow-blend); }
+  .s-plain { background: var(--blend-plain); }
+  .s-lead { background: var(--blend-lead); }
+  .s-mint { background: var(--blend-mint); }
+  .s-teal { background: var(--blend-teal); }
+  .s-sand { background: var(--blend-sand); }
+  .s-warm { background: var(--blend-warm); }
+  .s-open { background: var(--blend-open); }
+  .s-closed { background: var(--blend-closed); }
+  /* Small text and amber on a tinted card are a step darker, so they hold AA at the blend's deepest point. */
+  .s-lead, .s-mint, .s-teal, .s-sand, .s-warm, .s-open, .s-closed { --color-muted: var(--color-muted-on-blend); --color-warn: var(--color-warn-on-blend); }
+
+  .bar-today { background: var(--blend-today); }
+  .bar-earlier { background: var(--blend-earlier); }
+  .bar-progress { background: var(--blend-progress); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35); }
+  .bar-track { background: rgb(6 40 29 / 0.09); box-shadow: inset 0 1px 2px rgb(6 40 29 / 0.1); }
+
+  .orb { background: var(--blend-green); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.28), 0 0 0 5px rgb(255 255 255 / 0.65), 0 8px 16px -4px rgb(6 70 52 / 0.45); }
+  .orb-new { background: var(--blend-live); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.6), 0 0 0 5px rgb(255 255 255 / 0.65), 0 8px 16px -4px rgb(24 160 104 / 0.5); }
+  .route-new { background: var(--color-live); }
+  .route-on { background: var(--color-brand); }
+  .tile { background: var(--blend-green); color: var(--color-on-ink); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.3), 0 10px 18px -8px rgb(6 80 62 / 0.55); }
+  .tile-warm { background: var(--blend-amber); color: var(--color-ink); box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.55), 0 10px 18px -8px rgb(150 95 10 / 0.5); }
+
+  .btn-main { background: var(--blend-main); color: var(--color-on-ink); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 8px 16px -8px rgb(20 20 20 / 0.6); }
+  .btn-soft { background: var(--blend-soft); color: var(--color-brand-strong); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgb(11 107 75 / 0.14), 0 4px 8px -5px rgb(6 60 44 / 0.35); }
+  @media (hover: hover) {
+    .btn-main:hover { filter: brightness(1.25); }
+    .btn-soft:hover { background: var(--blend-green); color: var(--color-on-ink); }
+  }
+  .switch-on { background: var(--blend-green); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3); }
+  .thumb { box-shadow: 0 0 0 2px #fff, 0 6px 12px -5px rgb(6 40 29 / 0.35); }
 }
 
 /*

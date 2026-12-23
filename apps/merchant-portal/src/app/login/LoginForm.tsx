@@ -6,7 +6,7 @@ import { LogIn, MessageSquare } from "lucide-react";
 import { signIn, type SignInState } from "@/lib/actions";
 
 const inputClass =
-  "w-full bg-surface border border-line focus:border-ink rounded-xl px-4 h-12 text-base text-ink placeholder-subtle outline-none transition-colors";
+  "w-full bg-canvas border border-line-strong focus:border-ink rounded-xl px-4 h-12 text-base text-ink placeholder-muted outline-none transition-colors";
 
 function SubmitButton({
   intent,
@@ -26,7 +26,7 @@ function SubmitButton({
       name="intent"
       value={intent}
       disabled={pending}
-      className="w-full flex items-center justify-center gap-2 bg-ink hover:bg-ink-2 disabled:opacity-60 text-on-ink font-semibold text-sm rounded-pill h-12 press"
+      className="w-full flex items-center justify-center gap-2 btn-main disabled:opacity-60 font-semibold text-sm rounded-pill h-12 press"
     >
       <Icon size={16} />
       {pending ? busy : idle}

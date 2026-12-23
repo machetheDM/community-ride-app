@@ -52,7 +52,7 @@ export function ColumnChart({ columns, title, format, height = 230, unit, crowde
               <div key={c.key} tabIndex={0} className="group relative flex-1 min-w-0 h-full flex flex-col justify-end items-center rounded-md hover:bg-ink/[0.03]">
                 {i === peak || (c.current && c.value > 0 && !crowdedNear(i, peak)) ? <span className="mb-1 text-[11px] font-semibold text-ink tabular-nums whitespace-nowrap group-hover:invisible">{c.display}</span> : null}
                 <span
-                  className={`bar-grow block w-3/5 max-w-8 rounded-t-lg ${c.current ? "bg-brand" : "bg-bar"} group-hover:bg-brand-strong`}
+                  className={`bar-grow block w-3/5 max-w-8 rounded-t-lg ${c.current ? "bar-today" : "bar-earlier"} group-hover:brightness-90`}
                   style={{ height: c.value > 0 ? `max(3px, ${(c.value / top) * 100}%)` : 0, animationDelay: `${i * 20}ms` }}
                 />
                 <span

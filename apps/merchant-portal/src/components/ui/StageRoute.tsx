@@ -22,7 +22,7 @@ export function StageRoute({ stages, ground }: { stages: Stage[]; ground: "sheet
             <span
               key={s.count}
               className={`count-pop shrink-0 rounded-full flex items-center justify-center font-display font-extrabold tabular-nums w-12 h-12 text-[19px] ${
-                deep ? "bg-live text-ink lg:w-[54px] lg:h-[54px] lg:text-[23px]" : s.key === "new" ? "bg-live text-ink" : "bg-brand text-on-ink"
+                deep ? "bg-live text-ink lg:w-[54px] lg:h-[54px] lg:text-[23px]" : s.key === "new" ? "orb-new text-ink" : "orb text-on-ink"
               }`}
             >
               {s.count}
@@ -41,7 +41,7 @@ export function StageRoute({ stages, ground }: { stages: Stage[]; ground: "sheet
             {i < stages.length - 1 ? (
               <span
                 aria-hidden
-                className={`absolute h-1 rounded-pill top-[22px] left-[calc(50%+31px)] w-[calc(100%-62px)] ${deep ? "bg-live lg:static lg:w-auto lg:flex-1 lg:h-[5px] lg:-mr-2" : "bg-brand"}`}
+                className={`absolute h-1 rounded-pill top-[22px] left-[calc(50%+31px)] w-[calc(100%-62px)] ${deep ? "bg-live lg:static lg:w-auto lg:flex-1 lg:h-[5px] lg:-mr-2" : i === 0 ? "route-new" : "route-on"}`}
               />
             ) : null}
           </li>

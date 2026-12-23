@@ -122,7 +122,7 @@ export default async function PharmacyPage() {
   ].filter((g) => g.orders.length > 0);
 
   const bank = (
-    <Card key="account">
+    <Card key="account" surface="warm">
       <h2 className="text-base font-semibold text-ink mb-1 flex items-center gap-2">
         <Lock size={18} aria-hidden /> Your bank account
       </h2>
@@ -186,7 +186,7 @@ function OrderCard({ e, tasks, since, now }: { e: PharmacyOrder; tasks: Pharmacy
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4">
-        <Avatar name={name} className="bg-brand-soft text-brand-strong" />
+        <Avatar name={name} className="bg-brand-soft text-brand-strong thumb" />
         <h3 className="text-base font-semibold text-ink">{name}</h3>
         <Badge variant={state.variant}>{state.label}</Badge>
         {tasks.map((t) => <Badge key={t} variant="warning" dot>{TASK[t].badge}</Badge>)}
@@ -287,7 +287,7 @@ function OrderCard({ e, tasks, since, now }: { e: PharmacyOrder; tasks: Pharmacy
           )}
         </div>
 
-        <section aria-label={`Conversation with ${name}`} className="min-w-0 rounded-[20px] bg-surface p-4 flex flex-col gap-4 [&_textarea]:bg-canvas">
+        <section aria-label={`Conversation with ${name}`} className="min-w-0 rounded-[20px] s-open p-4 flex flex-col gap-4">
           <h4 className="text-sm font-semibold text-ink">Conversation with {name}</h4>
           {e.messages.length === 0 ? (
             <p className="text-sm text-muted">{done ? "No messages." : "No questions yet. You can write first, such as to ask which strength they need."}</p>
@@ -297,7 +297,7 @@ function OrderCard({ e, tasks, since, now }: { e: PharmacyOrder; tasks: Pharmacy
                 <li
                   key={m.id}
                   className={`max-w-[88%] rounded-2xl px-4 py-2.5 text-sm text-ink whitespace-pre-wrap break-words ${
-                    m.author === "PHARMACY" ? "self-end bg-brand-soft" : "self-start bg-canvas border border-line"
+                    m.author === "PHARMACY" ? "self-end s-mint" : "self-start bg-canvas"
                   }`}
                 >
                   <span className="block text-xs text-muted mb-0.5">{m.author === "PHARMACY" ? "You" : name} · {clock(m.createdAt)}</span>

@@ -20,13 +20,13 @@ export interface FieldSpec {
 }
 
 const inputClass =
-  "w-full bg-surface border border-line focus:border-ink rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder-subtle outline-none transition-colors";
+  "w-full bg-canvas border border-line-strong focus:border-ink rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder-muted outline-none transition-colors";
 
 const SUBMIT_CLASS = {
   /** The one main action on a card. */
-  primary: "bg-ink hover:bg-ink-2 text-on-ink",
+  primary: "btn-main",
   /** A second action beside it, such as closing without a reply. */
-  quiet: "bg-surface hover:bg-line text-ink border border-line",
+  quiet: "btn-soft",
 } as const;
 
 function Submit({ label, variant }: { label: string; variant: keyof typeof SUBMIT_CLASS }) {

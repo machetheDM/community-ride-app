@@ -48,7 +48,7 @@ export default async function StorePage() {
           {stores.map((store) => (
             <Card key={store.id} padding="none" className="overflow-hidden flex flex-col">
               {/* The shop front: its awning over what it sells. Grey while the store is closed. */}
-              <div className={`relative h-40 xl:h-48 flex gap-0.5 ${store.isOpen ? "bg-brand-soft" : "bg-sunken"}`}>
+              <div className={`relative h-40 xl:h-48 flex gap-0.5 ${store.isOpen ? "s-open" : "s-closed"}`}>
                 <Awning open={store.isOpen} stripes={16} className="absolute inset-x-0 top-0 h-9 drop-shadow-[0_3px_4px_rgb(20_20_20/0.14)]" />
                 {store.products.length === 0 ? (
                   <span className="flex-1 flex flex-col items-center justify-center gap-2 pt-6 text-[13px] text-muted"><StoreIcon size={28} strokeWidth={1.5} /> Approved product photos show here</span>

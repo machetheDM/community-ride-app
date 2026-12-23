@@ -13,13 +13,13 @@ export default function Loading() {
       <PageHeader title={<PageName />} />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-36 rounded-panel bg-canvas shadow-card p-5">
+          <div key={i} className="h-36 rounded-panel surface s-plain p-5">
             <div className="h-3 w-20 rounded bg-sunken animate-pulse" />
             <div className="h-7 w-16 rounded bg-sunken animate-pulse mt-5" />
           </div>
         ))}
       </div>
-      <div className="mt-8 rounded-panel bg-canvas shadow-card divide-y divide-line">
+      <div className="mt-8 rounded-panel surface s-plain divide-y divide-line">
         {[0, 1, 2, 3, 4].map((i) => (
           <div key={i} className="flex items-center gap-4 p-4">
             <div className="h-9 w-9 rounded-full bg-sunken animate-pulse" />

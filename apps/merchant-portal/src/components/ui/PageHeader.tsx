@@ -25,7 +25,7 @@ export function PageHeader({ title, subtitle, action, picture, back, children }:
     <header className="page-top on-deep relative isolate -mt-6 lg:-mt-8 mb-1 md:mb-0 pt-6 md:pt-8 pb-14 md:pb-16 text-canvas">
       <div className="absolute inset-y-0 left-1/2 w-[100cqw] -translate-x-1/2 -z-10 overflow-hidden" aria-hidden>
         <DeepGround />
-        <div className="absolute inset-x-0 bottom-0 h-8 bg-surface rounded-t-[26px] md:rounded-tr-none md:rounded-tl-[34px]" />
+        <div className="absolute inset-x-0 bottom-0 h-8 sheet-edge rounded-t-[26px] md:rounded-tr-none md:rounded-tl-[34px]" />
       </div>
       {back ? (
         <Link href={back.href} className="inline-flex items-center gap-1.5 min-h-11 -mt-3 text-sm text-on-deep-muted hover:text-canvas">

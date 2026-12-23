@@ -24,9 +24,9 @@ const DAYS = 14;
 const ZONE = "Africa/Johannesburg";
 const day = (d: Date, options: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-ZA", { timeZone: ZONE, ...options });
 
-function Panel({ title, note, children, className = "" }: { title: string; note?: React.ReactNode; children: React.ReactNode; className?: string }) {
+function Panel({ title, note, children, className = "", surface }: { title: string; note?: React.ReactNode; children: React.ReactNode; className?: string; surface?: "lead" | "warm" }) {
   return (
-    <Card className={`flex flex-col ${className}`}>
+    <Card surface={surface} className={`flex flex-col ${className}`}>
       <div className="flex items-baseline justify-between gap-3 mb-5">
         <h2 className="font-display font-extrabold text-[19px] leading-tight tracking-[-0.025em] text-ink">{title}</h2>
         {note ? <span className="text-[13px] text-muted text-right">{note}</span> : null}
@@ -36,17 +36,17 @@ function Panel({ title, note, children, className = "" }: { title: string; note?
   );
 }
 
-/** One figure on a white card, with something small beside it: bars, or the figure's icon. */
-function Figure({ label, value, note, children, icon: Icon, className = "" }: { label: string; value: string; note: string; children?: React.ReactNode; icon?: LucideIcon; className?: string }) {
+/** One figure on a tinted card, with something small beside it: bars, or the figure's icon. */
+function Figure({ label, value, note, children, icon: Icon, className = "", surface }: { surface: "mint" | "teal" | "sand"; label: string; value: string; note: string; children?: React.ReactNode; icon?: LucideIcon; className?: string }) {
   return (
-    <Card padding="none" className={`px-5 py-5 xl:px-6 flex items-end justify-between gap-4 ${className}`}>
+    <Card padding="none" surface={surface} className={`px-5 py-5 xl:px-6 flex items-end justify-between gap-4 ${className}`}>
       <div className="min-w-0 self-start">
         <p className="text-sm text-muted">{label}</p>
         <p className="my-2 font-display font-extrabold text-[32px] xl:text-[38px] leading-none tracking-[-0.035em] text-ink whitespace-nowrap">{value}</p>
         <p className="text-[13px] text-muted">{note}</p>
       </div>
       {children}
-      {Icon ? <span className="hidden lg:flex shrink-0 w-14 h-14 rounded-[20px] bg-brand-soft text-brand items-center justify-center" aria-hidden><Icon size={25} /></span> : null}
+      {Icon ? <span className={`hidden lg:flex shrink-0 w-14 h-14 rounded-[20px] ${surface === "sand" ? "tile-warm" : "tile"} items-center justify-center`} aria-hidden><Icon size={25} /></span> : null}
     </Card>
   );
 }
@@ -168,7 +168,7 @@ export async function MerchantOverview({ session, merchantId }: { session: Porta
       </PageHeader>
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4 xl:gap-5 mb-4 xl:mb-5">
-        <Figure className="col-span-2 md:col-span-1" label="Orders today" value={String(orders.today)} note={`${orders.yesterday} by this time yesterday`}>
+        <Figure surface="mint" className="col-span-2 md:col-span-1" label="Orders today" value={String(orders.today)} note={`${orders.yesterday} by this time yesterday`}>
           <div className="flex md:hidden lg:flex items-end gap-1 h-12" aria-hidden>
             {hours.slice(-12).map((h) => (
               <span
@@ -176,14 +176,14 @@ export async function MerchantOverview({ session, merchantId }: { session: Porta
                 title={`${String(h.hour).padStart(2, "0")}:00: ${h.orders} ${h.orders === 1 ? "order" : "orders"}`}
                 className="w-2 xl:w-2.5 h-full flex items-end"
               >
-                <span className={`bar-grow w-full rounded-[4px] ${h.orders === 0 ? "bg-line-strong" : h.hour === saHour(now) ? "bg-brand" : "bg-bar"}`} style={{ height: h.orders === 0 ? 3 : `${(h.orders / mostInAnHour) * 100}%` }} />
+                <span className={`bar-grow w-full rounded-[4px] ${h.orders === 0 ? "bg-line-strong" : h.hour === saHour(now) ? "bar-today" : "bar-earlier"}`} style={{ height: h.orders === 0 ? 3 : `${(h.orders / mostInAnHour) * 100}%` }} />
               </span>
             ))}
           </div>
           <span className="sr-only">{hours.filter((h) => h.orders > 0).map((h) => `${String(h.hour).padStart(2, "0")}:00, ${h.orders}`).join("; ")}</span>
         </Figure>
-        <Figure label="Average order" value={soldOrders > 0 ? rand(soldInWindow / soldOrders) : "–"} note={soldOrders > 0 ? `${soldOrders} delivered in ${DAYS} days` : "No deliveries yet"} icon={ReceiptText} />
-        <Figure label="Order to ready" value={minutesToReady === null ? "–" : `${Math.round(minutesToReady)} min`} note={minutesToReady === null ? "Shown once orders are ready" : `Typical, last ${DAYS} days`} icon={Timer} />
+        <Figure surface="teal" label="Average order" value={soldOrders > 0 ? rand(soldInWindow / soldOrders) : "–"} note={soldOrders > 0 ? `${soldOrders} delivered in ${DAYS} days` : "No deliveries yet"} icon={ReceiptText} />
+        <Figure surface="sand" label="Order to ready" value={minutesToReady === null ? "–" : `${Math.round(minutesToReady)} min`} note={minutesToReady === null ? "Shown once orders are ready" : `Typical, last ${DAYS} days`} icon={Timer} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:gap-5 xl:grid-cols-12 mb-4 xl:mb-5">
@@ -191,6 +191,7 @@ export async function MerchantOverview({ session, merchantId }: { session: Porta
           title={waiting > 0 ? `${waiting} ${waiting === 1 ? "order needs" : "orders need"} you` : "All caught up"}
           note={<Link href="/dashboard/orders" className="font-semibold text-brand hover:text-brand-strong inline-flex items-center min-h-11 -my-3">Open the board</Link>}
           className="xl:col-span-8"
+          surface="lead"
         >
           <StageRoute stages={stages} ground="sheet" />
           {queue.length === 0 ? (
@@ -232,7 +233,7 @@ export async function MerchantOverview({ session, merchantId }: { session: Porta
           )}
         </Panel>
 
-        <Panel title="Best sellers" note={`Last ${DAYS} days`} className="xl:col-span-4">
+        <Panel title="Best sellers" note={`Last ${DAYS} days`} surface="warm" className="xl:col-span-4">
           {best.length === 0 ? (
             <p className="text-sm text-muted">What sells most shows here after your first deliveries.</p>
           ) : (
@@ -248,8 +249,8 @@ export async function MerchantOverview({ session, merchantId }: { session: Porta
                         <span className="font-semibold text-ink truncate">{p?.name ?? "Product"}</span>
                         <span className="text-ink tabular-nums whitespace-nowrap">{sold} sold</span>
                       </div>
-                      <div className="mt-2 h-[7px] rounded-pill bg-sunken" aria-hidden>
-                        <div className="h-full rounded-pill bg-brand" style={{ width: `${(sold / mostSold) * 100}%` }} />
+                      <div className="mt-2 h-[7px] rounded-pill bar-track" aria-hidden>
+                        <div className="h-full rounded-pill bar-progress" style={{ width: `${(sold / mostSold) * 100}%` }} />
                       </div>
                     </div>
                   </li>
@@ -286,14 +287,14 @@ export async function MerchantOverview({ session, merchantId }: { session: Porta
         <Panel title={stores.length === 1 ? "Your store" : "Your stores"} note={`${stores.filter((s) => s.isOpen).length} of ${stores.length} open`} className="xl:col-span-4">
           <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-1">
             {stores.map((s) => (
-              <li key={s.id} className={`rounded-[18px] overflow-hidden ${s.isOpen ? "bg-brand-soft" : "bg-sunken"}`}>
+              <li key={s.id} className={`rounded-[18px] overflow-hidden surface ${s.isOpen ? "s-open" : "s-closed"}`}>
                 <Awning open={s.isOpen} className="h-5" />
                 <div className="flex items-center justify-between gap-3 pl-4 pr-3 pb-1.5">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-ink truncate">{s.name}</p>
                     <p className="text-[13px] text-ink-2">
                       {!s.isApproved ? "Waiting for approval" : s._count.orders > 0 ? `${s._count.orders} waiting` : "Nothing waiting"}
-                      {s.openTime ? ` · ${s.openTime} to ${s.closeTime}` : ""}
+                      {s.openTime ? <>{" · "}<span className="whitespace-nowrap">{s.openTime} to {s.closeTime}</span></> : null}
                     </p>
                   </div>
                   <StoreToggle key={`${s.id}-${s.isOpen}`} storeId={s.id} storeName={s.name} initialOpen={s.isOpen} />

@@ -13,7 +13,10 @@
  *    LinearGradient), outside comments. One exception, the owner's decisions of 22 December 2026
  *    (customer app) and 23 December 2026 (portal): the soft light on the deep green ground, drawn
  *    once in each one's components/brand/DeepGround.tsx from `deepLight` to `deep`. `deepLight` is
- *    used nowhere else.
+ *    used nowhere else. In the portal the owner then asked for blended cards and panes (23 December
+ *    2026): its approved blends are named tokens in globals.css, listed in BLENDS below with the
+ *    text that sits on each, which must hold 4.5:1 (3:1 for an icon) at every stop. The shop
+ *    awning's shading is the one drawn in SVG. Any other gradient, or an unlisted name, fails.
  * 4. The portal's one dark field is that green ground at the top of a page (the owner's choice A,
  *    23 December 2026; it replaced the black feature panel of 19 December): only the page header and
  *    the sign-in page draw it, and a page has one header at a time.
@@ -87,6 +90,28 @@ const GROUND = "apps/customer-app/components/brand/DeepGround.tsx";
 const PORTAL_GROUND = "apps/merchant-portal/src/components/brand/DeepGround.tsx";
 const PORTAL_GROUND_USERS = ["apps/merchant-portal/src/components/ui/PageHeader.tsx", "apps/merchant-portal/src/app/login/page.tsx"];
 const PORTAL_TOKENS = "apps/merchant-portal/src/app/globals.css";
+/** The portal's approved blends, and on each the colours of what sits on it with the contrast each needs. */
+const BLENDS = {
+  sheet: { ink: 4.5, muted: 4.5 },
+  plain: { ink: 4.5, "ink-2": 4.5, muted: 4.5, brand: 4.5, warn: 4.5, danger: 4.5 },
+  lead: { ink: 4.5, "ink-2": 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5, brand: 4.5 },
+  mint: { ink: 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5 },
+  teal: { ink: 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5 },
+  sand: { ink: 4.5, "ink-2": 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5 },
+  warm: { ink: 4.5, "ink-2": 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5 },
+  open: { ink: 4.5, "ink-2": 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5, brand: 4.5 },
+  closed: { ink: 4.5, "ink-2": 4.5, "muted-on-blend": 4.5, "warn-on-blend": 4.5 },
+  green: { "on-ink": 4.5 },
+  live: { ink: 4.5 },
+  amber: { ink: 3 },
+  main: { "on-ink": 4.5 },
+  soft: { "brand-strong": 4.5 },
+  // Bars: their length is read against the figure printed beside or over them.
+  today: {},
+  earlier: {},
+  progress: {},
+};
+const AWNING = "apps/merchant-portal/src/components/brand/Awning.tsx";
 /** The two small marks that may be yellow: the light in the logo's home and the basket's count. */
 const SPARK = ["apps/customer-app/components/brand/KMark.tsx", "apps/customer-app/components/brand/CountBadge.tsx"];
 const PORTAL_SPARK = ["apps/merchant-portal/src/components/brand/KMark.tsx", "apps/merchant-portal/src/components/ui/CountBadge.tsx"];
@@ -101,7 +126,9 @@ for (const file of scanned.flatMap((dir) => files(dir))) {
   const lines = read(file).split("\n");
   lines.forEach((line, i) => {
     if (/^\s*(\*|\/\/|\/\*)/.test(line)) return;
-    if (GRADIENT.test(line) && rel !== GROUND && rel !== PORTAL_GROUND) problems.push(`${rel}:${i + 1}: a gradient; the look has one, in ${rel.startsWith(portal) ? PORTAL_GROUND : GROUND}`);
+    if (GRADIENT.test(line) && ![GROUND, PORTAL_GROUND, AWNING].includes(rel) && !(rel === PORTAL_TOKENS && BLENDS[line.match(/^  --blend-([a-z]+): /)?.[1]])) {
+      problems.push(`${rel}:${i + 1}: a gradient; ${rel.startsWith(portal) ? `the portal's are the approved blends, tokens in ${PORTAL_TOKENS}` : `the look has one, in ${GROUND}`}`);
+    }
     if (rel.endsWith("constants/theme.ts")) return;
     if (/\bdeepLight\b/.test(line) && rel !== GROUND) problems.push(`${rel}:${i + 1}: deepLight is the soft light on the green ground and nothing else`);
     if (/\bcolor\.spark\b/.test(line) && !SPARK.includes(rel)) problems.push(`${rel}:${i + 1}: yellow is a small mark in the logo and the basket count, never a field, a button or a word`);
@@ -125,11 +152,36 @@ for (const file of scanned.flatMap((dir) => files(dir))) {
     const headers = (lines.join("\n").match(/<DeepGround\b/g) ?? []).length;
     if (headers > 1) problems.push(`${rel}: ${headers} green grounds; a page has one`);
   }
+  if (rel === AWNING) {
+    const text = lines.join("\n");
+    if ((text.match(/<linearGradient\b/g) ?? []).length !== 1 || /radialGradient|-gradient\(/.test(text)) problems.push(`${rel}: one shading for the stripes and no other gradient`);
+  }
   if (rel === PORTAL_GROUND) {
     const text = lines.join("\n");
     const stops = [...text.matchAll(/stop-color:var\(--color-([a-z-]+)\)/g)].map((m) => m[1]);
     if ((text.match(/<radialGradient\b/g) ?? []).length !== 1 || /linearGradient|linear-gradient/.test(text) || stops.join() !== "deep-light,deep") {
       problems.push(`${rel}: one soft light, from deep-light to deep, and no other gradient`);
+    }
+  }
+}
+
+const css = read(join(root, PORTAL_TOKENS));
+const luminance = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+};
+for (const [name, texts] of Object.entries(BLENDS)) {
+  const stops = css.match(new RegExp(`^  --blend-${name}: (.+);$`, "m"))?.[1].match(/#[0-9a-f]{6}\b/g) ?? [];
+  if (stops.length < 2) problems.push(`${PORTAL_TOKENS}: --blend-${name} is missing, or its stops are not six-digit hex colours`);
+  for (const [text, floor] of Object.entries(texts)) {
+    const colour = css.match(new RegExp(`--color-${text}: (#[0-9a-f]{6});`))?.[1];
+    for (const stop of stops) {
+      const ratio = colour ? contrast(colour, stop) : 0;
+      if (ratio < floor) problems.push(`${PORTAL_TOKENS}: ${text} on --blend-${name} is ${ratio.toFixed(2)}:1 at ${stop}, under ${floor}:1`);
     }
   }
 }
@@ -178,4 +230,4 @@ if (problems.length) {
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log(`Theme and components/ui are identical in ${apps.join(" and ")}, no screen writes its own colour, the green ground's soft light is the only gradient, yellow stays a small mark, the green top is the portal's only dark field, its logo, font and pictures are the customer app's or our own renders, and every picture is in its slot and under its weight.`);
+console.log(`Theme and components/ui are identical in ${apps.join(" and ")}, no screen writes its own colour, the green ground's soft light is the apps' only gradient, the portal's others are its approved blends with readable text at every stop, yellow stays a small mark, the green top is the portal's only dark field, its logo, font and pictures are the customer app's or our own renders, and every picture is in its slot and under its weight.`);

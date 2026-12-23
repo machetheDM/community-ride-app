@@ -25,7 +25,7 @@ const colorMap = {
  */
 export function StatCard({ label, value, sub, icon: Icon, color }: StatCardProps) {
   return (
-    <div className="rounded-panel bg-canvas p-5 md:p-6 shadow-card">
+    <div className="rounded-panel surface s-plain p-5 md:p-6">
       <span className={`${colorMap[color]} w-10 h-10 rounded-full flex items-center justify-center`} aria-hidden>
         <Icon size={18} />
       </span>

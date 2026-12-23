@@ -39,7 +39,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         waiting={{ orders, pharmacy: desk?.waiting ?? 0 }}
       />
       {/* page-enter: each new page's blocks rise in, one after another (globals.css). */}
-      <main id="main" className="@container flex-1 min-w-0 bg-surface min-h-screen">
+      <main id="main" className="@container flex-1 min-w-0 sheet min-h-screen">
         <div className="page-enter max-w-6xl xl:max-w-[1560px] mx-auto">{children}</div>
       </main>
     </div>

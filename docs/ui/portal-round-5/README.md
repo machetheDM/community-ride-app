@@ -7,9 +7,10 @@ is the one part marked as still open to change: `marketing/brand/kasi-move/porta
 |---|---|
 | `desktop-before-after.webp` | All six pages at 1440 by 900, the same sample day in the old portal and the new |
 | `tablet-before-after.webp`, `phone-before-after.webp` | Upright tablet (820) and phone (390) |
-| `accept-before-after.webp` | Pressing Accept: the card used to jump, now it travels |
+| `blends-before-after.webp` | The flat cards of the first version beside the blended ones the owner chose |
+| `accept-before-after.webp` | Pressing Accept: the card used to jump, now it travels (filmed with the flat cards) |
 
-## Four look rules that changed with the choice
+## Five look rules that changed with the choice
 
 Recorded in `AGENTS.md` ("The look") and held by `scripts/check-app-look.mjs`, which was shown to fail on
 planted cases.
@@ -18,6 +19,10 @@ planted cases.
 2. That green top replaces the black panel on the overview. It is the one dark field a page may have.
 3. Yellow may also mark how many orders are waiting: the counts in the menu, and nothing else.
 4. Our 3D renders and the bold heading letters (Geist ExtraBold) are used in the portal.
+5. The "no gradients" rule no longer holds for the portal's cards and panes. The owner, on seeing the first
+   version: "avoid one color painting of the background color of cards, panes etc, make them stylish, blending and
+   respecting the color theory principles and modernized look and feel of nowadays app". Shown two strengths, they
+   chose **Richer** (`blends-before-after.webp`). The apps' own rule is unchanged.
 
 ## What was built
 
@@ -28,12 +33,16 @@ planted cases.
 - **Orders.** The four stages as a route, each over its own column. A wait turns amber at more than twice the
   store's own usual time to ready, from five finished orders up. Before that nothing is called late.
 - **My Store, Products, Pharmacy orders, Sign in** in the same language. Admin pages take the shell; their content is unchanged.
-- **A picture for the business** (the owner's decision, later the same day; the pictures above were taken before it).
+- **A picture for the business** (the owner's decision, later the same day).
   Overview and Orders show what the merchant sells: a kota, a grocery basket, a pharmacy bag, a fashion bag or a
   paint tin, and a parcel for several kinds. The kind comes from the pharmacy mark, then the same category words the
   customer app's home tiles use (`src/lib/business-kind.ts`, tested). On Orders the picture follows the store filter.
   The scooter stays only where it means delivery: over "With a rider", while an order is ready or on the road.
   Sign-in shows the goods with the scooter small behind them: your shop sells, we deliver.
+- **Blended surfaces.** Seventeen named blends, tokens in `globals.css`: neighbouring greens (mint to teal) with a little
+  warm sand to balance them, a fine edge and a green-tinted shadow. One or two cards lead a page (what waits, the
+  pharmacy's conversation) and the rest are quiet. The check fails any other gradient, and any stop on which the text
+  that sits there is under 4.5:1. Colour never stands alone: a wait also has its clock, a stage its name, a switch its word.
 - **The install name** on a tablet is now "Kasi Move store" (it was "CR Dashboard").
 
 Every figure is counted by the server (`src/lib/store-figures.ts`). None counts up on screen: that would show
@@ -62,6 +71,9 @@ on the go, a long store name) and a store with nothing yet, at 390, 768, 820, 10
 - The production build was laid out as the Dockerfile does it and opened under the strict security policy.
 - The keyboard's focus ring is seen on green (white) and on the sheet (ink).
 - Text contrast is 4.5:1 or more by the WCAG 2.2 formula; the lowest on green is 5.8:1.
+
+- After the pictures of what a business sells and the blends: the same checks again for every kind of business, and
+  Accept pressed once more. The look check works out each blend's text contrast at every stop.
 
 **Not checked:** a real tablet or phone, Safari or Firefox, a screen reader, and how smooth the motion is on a cheap tablet.
 

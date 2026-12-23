@@ -24,7 +24,7 @@ export function CallCustomer({ errandId }: { errandId: string }) {
             if (result.dial) window.location.href = result.dial;
           })
         }
-        className="inline-flex items-center gap-2 bg-surface hover:bg-line text-ink border border-line rounded-pill px-5 min-h-11 text-sm font-semibold press"
+        className="inline-flex items-center gap-2 btn-soft rounded-pill px-5 min-h-11 text-sm font-semibold press"
       >
         <Phone size={16} aria-hidden /> Call the customer
       </button>

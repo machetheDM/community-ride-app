@@ -1,7 +1,7 @@
 /**
  * The green ground's one soft light and its faint map grid (round 5, the owner's choice A, 23
- * December 2026): the same ground the customer app wears, and the portal's only gradient, from
- * `deep-light` to `deep`. It fills its nearest positioned parent. Decoration only.
+ * December 2026): the same ground the customer app wears, and the only dark one of the portal's
+ * blends, from `deep-light` to `deep`. It fills its nearest positioned parent. Decoration only.
  */
 export function DeepGround() {
   return (

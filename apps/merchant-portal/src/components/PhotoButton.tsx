@@ -8,7 +8,7 @@ function Inner({ label, pendingLabel, tone, disabled }: { label: string; pending
   const { pending } = useFormStatus();
   const toneClass =
     tone === "primary"
-      ? "bg-ink hover:bg-ink-2 text-on-ink"
+      ? "btn-main"
       : tone === "danger"
         ? "bg-canvas border border-line text-danger hover:bg-danger-soft"
         : "bg-canvas border border-line text-ink-2 hover:bg-surface";

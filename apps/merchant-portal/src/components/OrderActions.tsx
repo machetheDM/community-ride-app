@@ -25,8 +25,8 @@ const NEXT_ACTIONS: Record<string, Action[]> = {
 };
 
 const variantClasses: Record<Action["variant"], string> = {
-  primary: "bg-ink hover:bg-ink-2 text-on-ink",
-  danger: "bg-transparent border border-danger/25 text-danger hover:bg-danger-soft",
+  primary: "btn-main",
+  danger: "bg-canvas/70 border border-danger/30 text-danger hover:bg-danger-soft",
   neutral: "bg-sunken hover:bg-line-strong text-ink",
 };
 
@@ -66,7 +66,7 @@ export function OrderActions({ orderId, status, layout = "card", main = false }:
           onClick={() => run(s)}
           className={`press flex items-center justify-center gap-1.5 text-sm font-semibold rounded-pill whitespace-nowrap h-11 xl:h-10 disabled:opacity-50 ${
             row ? "px-4" : variant === "primary" ? "flex-1 px-3" : "px-3"
-          } ${row && variant === "primary" && !main ? "bg-brand-soft text-brand-strong hover:bg-brand hover:text-on-ink" : variantClasses[variant]}`}
+          } ${row && variant === "primary" && !main ? "btn-soft" : variantClasses[variant]}`}
         >
           {/* Four columns on a tablet leave no room for the second icon. */}
           <Icon size={16} className={`shrink-0 ${!row && variant === "danger" ? "lg:max-xl:hidden" : ""}`} aria-hidden />

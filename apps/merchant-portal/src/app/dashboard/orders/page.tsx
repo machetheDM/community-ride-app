@@ -107,7 +107,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                 ) : (
                   cards.map((order) => (
                     <ViewTransition key={order.id} name={`order-${order.id}`} enter="card-in" exit="card-out" update="card-move" share="card-travel" default="none">
-                    <article className="lift bg-canvas rounded-[24px] p-4 shadow-card">
+                    <article className="lift surface s-plain rounded-[24px] p-4">
                       <div className="flex items-center gap-3">
                         <ProductThumb photoId={order.items[0]?.product.photos[0]?.id} />
                         <div className="min-w-0 flex-1">
@@ -170,7 +170,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               </thead>
               <tbody>
                 {past.map((order) => (
-                  <tr key={order.id} className="border-t border-line hover:bg-surface">
+                  <tr key={order.id} className="border-t border-line hover:bg-ink/[0.03]">
                     <td className="px-5 py-3 font-medium text-ink whitespace-nowrap">{order.customer.name}</td>
                     <td className="px-3 py-3 text-ink-2 whitespace-nowrap">{order.store.name}</td>
                     <td className="px-3 py-3 text-muted max-w-80 truncate">{order.items.map((i) => `${i.quantity}× ${i.product.name}`).join(", ")}</td>

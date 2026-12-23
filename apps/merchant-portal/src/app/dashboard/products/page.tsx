@@ -72,7 +72,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         action={<StoreFilter stores={stores} selected={selected} path="/dashboard/products" />}
       />
 
-      <p role="note" className="flex items-start gap-3 mb-6 rounded-panel bg-warn-soft px-5 py-4 text-sm text-ink-2">
+      <p role="note" className="flex items-start gap-3 mb-6 rounded-panel surface s-sand px-5 py-4 text-sm text-ink-2">
         <UserX size={18} className="text-warn shrink-0 mt-0.5" aria-hidden />
         <span>
           <span className="font-semibold text-ink">No people in photos.</span> Show only the food or product: no faces, hands with rings or tattoos,
@@ -108,7 +108,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                   const pending = product.photos.filter((p) => p.status === "PENDING").length;
                   return (
                     <Card key={product.id} padding="none" className="lift group/product overflow-hidden">
-                      <div className="relative aspect-[4/3] bg-sunken overflow-hidden">
+                      <div className="relative aspect-[4/3] s-closed overflow-hidden">
                         {cover ? (
                           // eslint-disable-next-line @next/next/no-img-element -- served by our own route, per session
                           <img src={`/product-photo/${cover.id}`} alt={`${product.name}, the first photo`} className="zoom w-full h-full object-cover" />
@@ -146,7 +146,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                           {product.photos.map((photo, index) => (
                             <li key={photo.id} className="flex gap-3">
                               {/* eslint-disable-next-line @next/next/no-img-element -- served by our own route, per session */}
-                              <img src={`/product-photo/${photo.id}`} alt={`${product.name}, photo ${index + 1}`} className="w-16 h-16 rounded-xl object-cover bg-sunken shrink-0" />
+                              <img src={`/product-photo/${photo.id}`} alt={`${product.name}, photo ${index + 1}`} className="w-16 h-16 rounded-xl object-cover bg-sunken thumb shrink-0" />
                               <div className="min-w-0 space-y-2">
                                 <p className="text-xs text-muted">
                                   <span className="font-semibold text-ink">{index === 0 ? "On the menu" : `Photo ${index + 1}`}</span> · {statusLabel[photo.status]}
