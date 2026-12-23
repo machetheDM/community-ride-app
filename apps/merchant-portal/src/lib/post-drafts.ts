@@ -79,6 +79,7 @@ export function storedDraft(json: unknown): string | null {
 export function finalPost(body: string, pageUrl: string): string {
   const link = facebookLink(pageUrl);
   const escaped = pageUrl.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // nosemgrep: detect-non-literal-regexp -- our own page address, escaped on the line above
   const text = cleanPost(body).replace(new RegExp(`${escaped}(?!\\?src=)`, "g"), link);
   return text.includes(link) ? text : `${text}\n\n${link}`;
 }

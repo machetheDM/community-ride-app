@@ -97,6 +97,9 @@ real personal data.
 - Terraform never receives a secret value or a database password; values go to Secret Manager
   with `gcloud` (`docs/deploy.md` step 6). The poster reader's Vertex AI region has no default:
   it decides where posters are processed (POPIA s72) and is the owner's to choose.
+- Putting a version live is the owner's own run of `deploy.yml` ("go live", `scripts/go-live-gate.mjs`),
+  in the browser. A session may start a `build` run when the owner asks; it never starts a go-live run
+  or approves the `production` environment, even though the owner's `gh` sign-in on this laptop could.
 - The database has no public IP (ADR 0009). Do not add one to reach it from a laptop or CI.
 - No app role gets `DELETE`, or `UPDATE` on `LedgerEntry` or `AuditLog` (ADR 0012); the prune's
   role, `ride_prune`, may delete from the three sign-in tables and from `RateCounter` (rows whose
@@ -250,7 +253,7 @@ real personal data.
 | Account deletion and privacy policy | `packages/db/src/account-deletion.ts`, `apps/api/src/app/{privacy,delete-account}`, `apps/api/src/app/api/account`, `apps/*/app/delete-account.tsx`, `apps/api/src/lib/privacy.ts` | 3000 | ADR 0019, migration `9o_delete_account`, threat model AD-1 to AD-5. The two app screens are the same file. A changed policy needs a new `POLICY_UPDATED` (`privacy.test.ts`) |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
 | Infrastructure | `infra/gcp` | — | Terraform, **first apply 22 December 2026** (project `community-ride-prod`, state in `backend.tf`'s bucket): budget, services, accounts, WIF, network, secret containers, BigQuery, Artifact Registry, photo bucket. **Since 23 December 2026:** Cloud SQL (ADR 0009), Cloud Run (API, portal, migration and prune jobs), the uptime check and two alerts. The prune's timer is in `europe-west1` (`scheduler_region`): Cloud Scheduler is not offered in `africa-south1` |
-| Deploy | `.github/workflows/deploy.yml` | — | The variables and the `production` reviewer are set, WIRED: on 23 December 2026 it built, scanned and signed the images, migrated, tested the new versions without traffic and moved all traffic to them (run 51304539114, "deployed digest equals built digest" for both). A roll-back has not been exercised. Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`. Runbook: `docs/deploy.md` |
+| Deploy | `.github/workflows/deploy.yml` | — | The variables and the `production` reviewer are set, WIRED: on 23 December 2026 it built, scanned and signed the images, migrated, tested the new versions without traffic and moved all traffic to them (run 51304539114, "deployed digest equals built digest" for both). A roll-back has not been exercised. Since ADR 0020 it takes two runs, `build` and the owner's `go live` (CONFIGURED: not run in that form yet). Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`, and then only build. Runbook: `docs/deploy.md` |
 | First admin | `packages/db/src/first-admin.ts`, `packages/db/scripts/first-admin.ts` | — | `@ride/db/first-admin`: the only way an admin is made, run once by the owner on a new database with the migration job's image (`docs/deploy.md` step 8a, threat model OC-6). Refuses while an admin exists; corrects a mistyped number only until that admin has signed in |
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last runs the migration job, the prune and the first admin |
 | ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
@@ -287,6 +290,9 @@ real personal data.
   with migrations run first as a Cloud Run job. Migrations must be safe for the code already
   running: a roll-back moves traffic, it never undoes a migration. Terraform ignores the image
   and traffic of the services after creation, because the workflow owns them.
+- **Actions minutes** (ADR 0020): `scripts/ci-scope.mjs` lets a change of notes and pictures only skip the
+  tests, and rebuilds the images only when a file that shapes them changed; `deploy.yml` builds and scans
+  them all before anything goes live. A new kind of file that shapes an image is added there.
 - **CI:** `ci.yml` (lint, the apps' look check, the required-checks check, type-check, test, build, Terraform validate, the three image builds) and
   `security.yml` (Gitleaks full history, the npm audit gate, Checkov, CodeQL). Every action
   is pinned to a commit and the API image to a digest. Accepted advisories live in
@@ -761,13 +767,12 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   each in `/dashboard/help` before launch. How long tickets are kept is the owner's decision (POPIA
   s14), like trips. Its questions were written by the articles' author; a set from other people is
   the next evaluation step (`docs/ai/support-chat.md`).
-- Repository move (the owner's decision, 19 December 2026): all work stays in this public
-  `community-ride-app` until the product is about 99% complete, then moves in one step to the private
-  `machetheDM/community-ride-platform` (created that day; its `main` is a copy of this one, and its
-  GitHub Actions are turned off so it spends no free-plan minutes). Until then no session, branch,
-  pull request or Terraform setting points at it. At the move: turn its Actions back on; switch the
-  remotes (this repository stays as a showcase the owner refreshes); move open branches; add Semgrep
-  in place of CodeQL and merge by hand once checks pass (the free plan has neither CodeQL nor branch
-  protection on private repositories, and 2,000 Actions minutes a month); update
-  `terraform.tfvars.example`'s `github_repository` and ids; write the ADR; and replace the
-  repository and branch-protection lines in this file.
+- Going private (the owner's decision, 23 December 2026, ADR 0020): **this repository** becomes private
+  before the first real store, driver or customer is added; it no longer moves to
+  `machetheDM/community-ride-platform` (what becomes of that one is the owner's to decide: do not touch
+  it). The owner makes the switch, after one build and one go-live run with the two-run deploy. At the
+  switch: check a deploy and a pull request, turn Semgrep's place as the only code scan into fact by
+  removing CodeQL, and replace the branch-protection lines in this file (the free plan has none on a
+  private repository, so merge by hand once every check has passed). Later, a separate public showcase:
+  own name and look, invented data, fresh history, nothing about gaps or the live system, never
+  connected to it.

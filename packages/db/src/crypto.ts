@@ -60,6 +60,8 @@ export function hashesEqual(a: string, b: string): boolean {
 }
 
 const FORMAT_VERSION = "v1";
+/** Bytes. Required in full when decrypting: Node otherwise accepts a tag cut to 4, which can be guessed. */
+const AUTH_TAG_LENGTH = 16;
 
 /**
  * Encrypts a field with AES-256-GCM.
@@ -71,7 +73,7 @@ const FORMAT_VERSION = "v1";
  */
 export function encryptField(plaintext: string): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", keyFrom("FIELD_ENCRYPTION_KEY"), iv);
+  const cipher = createCipheriv("aes-256-gcm", keyFrom("FIELD_ENCRYPTION_KEY"), iv, { authTagLength: AUTH_TAG_LENGTH });
   const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return [FORMAT_VERSION, iv, tag, ciphertext].map((p) => (typeof p === "string" ? p : p.toString("base64url"))).join(".");
@@ -83,7 +85,9 @@ export function decryptField(stored: string): string {
   if (version !== FORMAT_VERSION || !iv || !tag || ciphertext === undefined) {
     throw new Error("Unrecognised encrypted field format");
   }
-  const decipher = createDecipheriv("aes-256-gcm", keyFrom("FIELD_ENCRYPTION_KEY"), Buffer.from(iv, "base64url"));
+  const decipher = createDecipheriv("aes-256-gcm", keyFrom("FIELD_ENCRYPTION_KEY"), Buffer.from(iv, "base64url"), {
+    authTagLength: AUTH_TAG_LENGTH,
+  });
   decipher.setAuthTag(Buffer.from(tag, "base64url"));
   return Buffer.concat([decipher.update(Buffer.from(ciphertext, "base64url")), decipher.final()]).toString("utf8");
 }

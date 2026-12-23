@@ -31,7 +31,7 @@ This is `docs/PLAN.md` Phase 5. Claims are tagged (PRACTICES ALL-1):
 | Spans to Cloud Trace | CONFIGURED; tests prove it is off by default | `packages/telemetry`, `apps/api/src/test/unit/telemetry.test.ts` |
 | Budget alert | APPLIED, 22 December 2026: $25 a month; no alert seen arriving | `infra/gcp/main.tf` |
 | Uptime check with an email alert (5.5) | CONFIGURED, created when `alert_email` is set | `infra/gcp/monitoring.tf` |
-| Deploy workflow: digest, SBOM, keyless signature, smoke test, roll-back (5.3) | CONFIGURED, never run | `.github/workflows/deploy.yml` |
+| Deploy workflow: digest, SBOM, keyless signature, smoke test (5.3) | WIRED since 23 December 2026 (run 51304539114); its roll-back has not been exercised | `.github/workflows/deploy.yml` |
 | The owner's apply, plan output and first bill (5.4) | First apply done, 22 December 2026; the first bill is still to come | step 4 |
 | Audit logs for data reads; Security Command Center (5.5) | DOCS ONLY | step 12 |
 | Timed restore drill (5.6) | PLANNED | step 13 |
@@ -301,21 +301,39 @@ gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --body $wif
 gh variable set GCP_SERVICE_ACCOUNT --body $sa
 ```
 
-Create the `production` environment with yourself as required reviewer, so every deploy waits for
-you. In the browser: **Settings → Environments → New environment → production → Required
-reviewers**, and under **Deployment branches** allow `main` only.
+Create the `production` environment with yourself as required reviewer. In the browser: **Settings →
+Environments → New environment → production → Required reviewers**, and under **Deployment branches**
+allow `main` only. **This lock works only while the repository is public:** on the Free, Pro and Team
+plans GitHub ignores it in a private one. The lock that stays is the "go live" run below.
+
+### Going live takes two runs
+
+1. **Build.** Makes, scans and signs the images. Nothing changes for anyone.
+
+   ```powershell
+   gh workflow run deploy.yml --ref main -f action=build
+   ```
+
+2. **Go live, the owner only, in the browser:** **Actions → Deploy → Run workflow**, action
+   **go live**, type `go live`, and paste the commit from the build's summary (empty means the newest
+   on `main`). `scripts/go-live-gate.mjs` refuses anyone but the repository's owner, any branch but
+   `main`, and a run without the words. The job then refuses any image not signed by this workflow for
+   that very commit. An assistant's session never starts this run.
+
+It is as strong as the reviewer's button and no stronger: whoever holds the owner's GitHub sign-in can
+start it, so that account keeps two-factor sign-in on.
 
 Leave `DEPLOY_ENABLED` unset for now: pushes to `main` then skip the deploy with a notice.
 
 ## 8. First deploy: push the images, then let Terraform create the services
 
 ```powershell
-gh workflow run deploy.yml --ref main
+gh workflow run deploy.yml --ref main -f action=build
 gh run watch
 ```
 
-The run builds, signs and pushes the three images, finds no services, and ends with their
-digests in the run summary. Copy them into `terraform.tfvars`:
+Then the go-live run (step 7). It finds no services yet, and ends with the three images' digests in
+the run summary. Copy them into `terraform.tfvars`:
 
 ```hcl
 api_image     = "africa-south1-docker.pkg.dev/community-ride-prod/community-ride/api@sha256:…"
@@ -358,9 +376,9 @@ before changing anything. Then the first prune, which signs in as `ride_prune`'s
 
 ```powershell
 gcloud run jobs execute community-ride-prune --region africa-south1 --wait
-gh workflow run deploy.yml --ref main
-gh run watch
 ```
+
+Then build and go live once more (step 7).
 
 The workflow's summary says "deployed digest equals built digest" for each service: that is PLAN
 5.3's check. Keep the run link. **Seen on 23 December 2026:** run 51304539114, both services.
@@ -458,7 +476,7 @@ privacy_contact = {
 The same `terraform apply` gives the API the right to store till slips and prescription photos, which it
 did not have before 23 December 2026 (`photos.tf`): run it before the first Errand Agent works.
 
-## 11. Deploy on every push to main
+## 11. Build on every push to main
 
 Only once a manual deploy has worked:
 
@@ -466,7 +484,8 @@ Only once a manual deploy has worked:
 gh variable set DEPLOY_ENABLED --body true
 ```
 
-Each push to `main` then builds and waits for your approval in the `production` environment.
+Each push to `main` then builds and signs its images. It never goes live by itself: that is always the
+owner's own run (step 7). Each build costs Actions minutes, so leave this off in a private repository.
 
 ## 12. Audit logs and Security Command Center (5.5, DOCS ONLY)
 

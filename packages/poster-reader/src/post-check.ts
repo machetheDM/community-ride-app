@@ -151,6 +151,7 @@ export function postProblems(rawText: string, input: PostInput): PostSetAside[] 
 
   // The event's own page is the one link allowed, with or without its ?src= tag,
   // and only when nothing more is stuck to its end.
+  // nosemgrep: detect-non-literal-regexp -- our own page address, escaped
   const own = new RegExp(`${escapeRegExp(input.pageUrl)}(?:\\?src=[a-z]{1,12})?(?![A-Za-z0-9\\-_/?=&#%@~+:]|\\.\\w)`, "g");
   const flat = text.replace(own, " ").replace(/\s+/g, " ");
 
