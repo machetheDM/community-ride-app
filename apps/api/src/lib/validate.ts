@@ -124,8 +124,8 @@ export const routeSchema = z.object({
 
 export const autocompleteSchema = z.object({
   input: z.string().min(1, "Search text is required").max(200),
-  // Required, not optional: without it every keystroke bills against the Per
-  // Request SKU instead of the free Session SKU.
+  // Required, not optional: without it every request is billed, instead of at
+  // most the first 12 for each address.
   sessionToken: z.string().min(8).max(64),
   bias: z
     .object({

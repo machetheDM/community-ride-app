@@ -138,8 +138,8 @@ export const refreshLimiter = rateLimit({ windowMs: 60_000, maxRequests: 30 });
  * or a scraped token could burn.
  *
  * Autocomplete is looser because typing an address legitimately fires a request per
- * keystroke — and it is the one Maps SKU that stays free at any volume, provided
- * the session token is used, so the cost pressure there is much lower.
+ * keystroke. It is not free: Google bills the first 12 requests of each session
+ * (docs/maps-platform-cost-estimate.md), and this limit is per minute only.
  *
  * Every Maps route is signed in, so these key on the account (`userId` from the
  * verified token), never on an address: one account cannot spread its calls over

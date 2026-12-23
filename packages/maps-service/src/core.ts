@@ -185,6 +185,7 @@ export async function reverseGeocode(config: MapsConfig, point: LatLng): Promise
  *
  * `TRAFFIC_AWARE` rather than `TRAFFIC_UNAWARE` because the duration feeds both the
  * fare and the ETA shown to the customer, and Gauteng peak traffic moves it a lot.
+ * It makes this a Pro SKU: 5,000 free a month, then $10 per 1,000, not 10,000 and $5.
  */
 export async function getRoute(
   config: MapsConfig,
@@ -311,10 +312,10 @@ export async function getETA(
 /**
  * Address autocomplete.
  *
- * The `sessionToken` is not optional in practice: with it, usage bills against the
- * Autocomplete Session SKU, which is free at unlimited volume. Without it, every
- * keystroke bills against Per Request — 10,000 free, then $2.83 per 1,000. Same
- * feature, and the difference between R0 and a real invoice at scale.
+ * The `sessionToken` is not optional in practice: with it, only the first 12
+ * requests of an address are billed (10,000 free a month, then $2.83 per 1,000),
+ * and the rest are free once `getPlaceCoordinates` closes the session. Without
+ * it, or if the person never picks a suggestion, every request is billed.
  */
 export async function placesAutocomplete(
   config: MapsConfig,
@@ -388,7 +389,7 @@ export async function placesAutocomplete(
  * Resolves a suggestion chosen by the user into coordinates.
  *
  * Called with the same `sessionToken` the autocomplete keystrokes used — that is
- * what closes the billing session and keeps the whole interaction on the free SKU.
+ * what closes the billing session. The lookup itself is billed (Place Details Essentials).
  */
 export async function getPlaceCoordinates(
   config: MapsConfig,

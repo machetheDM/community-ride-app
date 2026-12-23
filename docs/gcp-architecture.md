@@ -95,7 +95,7 @@ graph TB
 
 **Two Maps keys, not one.** The Maps SDK render key ships inside the app binaries — unavoidable,
 and harmless, because that SKU is free at unlimited volume. Geocoding, Routes and Places bill per
-request, so they use a server-only key restricted by IP and by API, reached through authenticated,
+request, so they use a server-only key restricted by API, with a daily limit on each API, reached through authenticated,
 rate-limited proxy routes. A bundle-ID restriction would not protect a billable key: the restriction
 is asserted by the caller and the key is extractable from any APK.
 
@@ -123,10 +123,11 @@ reversible and a false assurance of anonymity.
 
 Infrastructure cost is designed to scale with usage, and today usage is near zero:
 
-- **Maps Platform and FCM stay within free tiers at current volume.** Map rendering and
-  session-token autocomplete are free at *any* volume; only geocode, route and matrix calls consume
-  quota, at roughly 5 billable events per completed ride against 10,000 free per SKU per month —
-  about **2,000 rides/month free**. Past that, ~$0.025 per ride against a R25 minimum fare.
+- **Maps Platform and FCM stay within free tiers at current volume.** Map rendering is
+  free at *any* volume. Suggestions, place lookups, geocodes, routes and travel times are billed past a
+  free allowance per SKU, which runs out first for suggestions, at about 416 rides a month in the worst
+  case. Past that a ride costs up to about $0.15, against a R25 minimum fare. Daily limits keep every
+  SKU inside its allowance ([cost model](maps-platform-cost-estimate.md)).
 - **BigQuery** sits inside 1 TiB of query processing and 10 GiB of storage per month. Tables are
   partitioned by day with `require_partition_filter`, so an unbounded scan is rejected rather than
   billed.

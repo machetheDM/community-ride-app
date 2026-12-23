@@ -24,7 +24,7 @@ variable "monthly_budget_usd" {
     Monthly spending alert threshold in USD.
 
     Deliberately low. Expected spend at current volume is $0 — Maps SDK rendering
-    and session-token autocomplete are free at unlimited volume, FCM is free, and
+    is free at unlimited volume, billed Maps calls have daily limits, FCM is free, and
     BigQuery sits far inside the free tier. This is sized to catch a leaked key or
     a retry loop, not to accommodate growth. Raise it when real revenue justifies
     real spend.

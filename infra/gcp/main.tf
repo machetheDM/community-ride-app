@@ -111,8 +111,8 @@ resource "google_project_service" "required" {
  * This is an *alert*, not a cap: GCP has no hard spend limit, and anything
  * claiming otherwise is a script that reacts after the fact. Thresholds are set
  * low deliberately. At current volume the expected spend is $0 — Maps SDK
- * rendering and session-token autocomplete are free at unlimited volume, FCM is
- * free, and BigQuery sits far inside the free tier. So anything reaching even
+ * rendering is free at unlimited volume, billed Maps calls have daily limits
+ * inside their free allowances (docs/maps-platform-cost-estimate.md), FCM is free, and BigQuery sits far inside the free tier. So anything reaching even
  * 50% of this budget is a signal that something is wrong (a leaked key, a retry
  * loop), not that the business grew overnight.
  */

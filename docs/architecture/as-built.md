@@ -14,7 +14,8 @@ application, its configuration or its infrastructure was changed to produce this
 | PLANNED | Target state only ([target-state.md](target-state.md)) |
 
 **Update, 22 December 2026:** the first Terraform apply created the GCP project's foundations (budget,
-network, accounts, empty secret containers, BigQuery, Artifact Registry, the photo bucket). There is no
+network, accounts, secret containers, BigQuery, Artifact Registry, the photo bucket). On 23 December 2026 the Maps server
+key was created and stored, the only secret with a value, with daily limits on its APIs. There is no
 database and no running service. The pictures below were drawn before it.
 
 **The one fact that frames everything else: nothing is deployed, and no real person's data is held
@@ -147,7 +148,7 @@ flowchart TB
 | Audit log in the database | WIRED | `packages/db/src/audit.ts` (`recordAudit`, `recordAuditStrict`); called from the portal's actions, e.g. `apps/merchant-portal/src/lib/poster-actions.ts` |
 | Local database container | WIRED | `docker-compose.yml` (a development password, port 5432 published on the host) |
 | Supabase database | CONFIGURED; not verified | The root `.env` points at it (`AGENTS.md`, Conventions; ADR 0007, Alternatives). Not opened for this file |
-| Maps: Routes and Places (New), server key only | CONFIGURED: tested against a stand-in; no key in any tracked file | `packages/maps-service/`; `maps-service.test.ts`, `maps-cache.test.ts` |
+| Maps: Routes and Places (New), server key only | CONFIGURED: tested against a stand-in; the key is in Secret Manager since 23 December 2026 and has made no call; no key in any tracked file | `packages/maps-service/`; `maps-service.test.ts`, `maps-cache.test.ts` |
 | Push: Expo and FCM | CONFIGURED: tested against a stand-in | `packages/push-service/src/index.ts`; `notifications.test.ts`; FCM from a downloaded key (threat model PU-2) |
 | Analytics to BigQuery, pseudonymised | CONFIGURED: a no-op without a dataset | `packages/analytics/`; `analytics.test.ts`, `analytics-privacy.test.ts` |
 | Poster reader and post drafter (Gemini on Vertex AI) | CONFIGURED, off | `packages/poster-reader/`; ADR 0008; `packages/poster-reader/MODEL_CARD.md`. Never answered a real request |
@@ -198,7 +199,7 @@ exposure first, then what the Terraform would expose if it were applied.
 | Sign-in codes | Printed to the console | Tested with the console transport | 503: no provider |
 | Maps, push, BigQuery, Vertex AI, Cloud Trace | Off unless the owner sets keys; no record that any was set | Stand-ins only | Not created |
 | Images | — | Built for all three (`ci.yml` job `docker`) | Never pushed |
-| Secrets | `.env` files, untracked | None used | Containers written, never created |
+| Secrets | `.env` files, untracked | None used | Containers created; only the Maps key has a value |
 
 ## What could not be verified
 

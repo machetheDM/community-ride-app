@@ -54,8 +54,8 @@ export interface AutocompleteSuggestion {
 export interface AutocompleteOptions {
   /**
    * Groups the keystroke requests and the final place resolution into one
-   * billable session. Autocomplete *Session* usage is free at unlimited volume;
-   * Per Request usage is billed past 10k/month. Always pass this.
+   * billable session: at most the first 12 suggestion requests are billed, instead
+   * of all of them. Always pass this.
    */
   sessionToken: string;
   /** Biases results toward the rider's current area. */

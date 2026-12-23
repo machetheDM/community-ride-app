@@ -9,9 +9,9 @@ import { autocompleteLimiter } from "@/lib/rate-limit";
 /**
  * Address autocomplete, and resolution of the chosen suggestion.
  *
- * Both halves share one `sessionToken`, which is what keeps the whole interaction
- * on the Autocomplete *Session* SKU — free at unlimited volume. Billed per request
- * instead, a single address entry is roughly one call per keystroke.
+ * Both halves share one `sessionToken`, which caps what one address costs: Google
+ * bills the first 12 suggestion requests of a session and the final place lookup.
+ * Without it every request is billed (docs/maps-platform-cost-estimate.md).
  *
  * POST = suggestions for partial input.
  * PUT  = resolve a chosen placeId to coordinates, closing the session.

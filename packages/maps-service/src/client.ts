@@ -106,8 +106,8 @@ export function createMapsClient(opts: MapsClientOptions) {
 
     /**
      * `sessionToken` must be stable across the keystrokes of one address entry and
-     * reused for the final `resolvePlace` call — that is what keeps autocomplete on
-     * the free Session SKU. `newSessionToken()` below mints one per entry session.
+     * reused for the final `resolvePlace` call: that is what stops the billing after
+     * 12 requests. `newSessionToken()` below mints one per entry session.
      */
     autocomplete(
       input: string,
