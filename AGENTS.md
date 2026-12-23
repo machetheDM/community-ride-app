@@ -233,7 +233,7 @@ real personal data.
 | Reports and plate window rules | `packages/db/src/reports.ts` | — | `@ride/db/reports`, pure; the portal decrypts report notes, so it needs `FIELD_ENCRYPTION_KEY` |
 | Maps | `packages/maps-service` | — | Google Routes and Places (New), server key only. Reverse geocoding names the phone's position for the pickup (`namePoint` in `apps/api/src/lib/maps.ts`, R2) |
 | Delivery place | `apps/customer-app/{components/DeliveryPlace.tsx,hooks/useDeliveryPlace.ts,lib/place.ts}`, `packages/maps-service/src/native/{AddressAutocomplete,PinMap}.tsx` | — | One behaviour for the store checkout, the Errand Agent and the pharmacy: the phone's position, or a place searched and then pointed to on a map that zooms (the pin stays still, the map moves). Every location field has a red cross while it holds something; it also drops a name or place still being looked up |
-| Sign-in SMS | `packages/db/src/{otp,sms-bulksms}.ts`, `packages/db/scripts/sms-smoke.ts`, `scripts/sms-smoke.ps1` | — | ADR 0016. BulkSMS.com transport (`SMS_PROVIDER=bulksms`, `BULKSMS_TOKEN_ID`, `BULKSMS_TOKEN_SECRET`; secrets `bulksms-token-id` and `bulksms-token-secret`), CONFIGURED: no message sent until the owner's live test (gaps item 24). The platform's daily ceiling (`SMS_DAILY_CEILING`, default 500, AU-9) in `SmsDailyCount` (migration `9j_sms_daily_ceiling`); the log alert "Sign-in codes are not being sent" (`infra/gcp/monitoring.tf`) |
+| Sign-in SMS | `packages/db/src/{otp,sms-bulksms}.ts`, `packages/db/scripts/sms-smoke.ts`, `scripts/sms-smoke.ps1` | — | ADR 0016. BulkSMS.com transport (`SMS_PROVIDER=bulksms`, `BULKSMS_TOKEN_ID`, `BULKSMS_TOKEN_SECRET`; secrets `bulksms-token-id` and `bulksms-token-secret`), WIRED since the owner's live test of 23 December 2026 (gaps item 24): three codes reached a phone from the live API and the fourth was refused. Signing in with one is not tried yet. The platform's daily ceiling (`SMS_DAILY_CEILING`, default 500, AU-9) in `SmsDailyCount` (migration `9j_sms_daily_ceiling`); the log alert "Sign-in codes are not being sent" (`infra/gcp/monitoring.tf`) |
 | Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
 | Alerts at every step | `packages/db/src/{step-alerts,order-moves}.ts`, `apps/api/src/lib/{arrival,rider-near}.ts` | — | `@ride/db/step-alerts` holds the words of every ride, order, delivery and event-trip push, for the API and the portal: no person, address or number, sentence case, no emoji (`step-alerts.test.ts` fails the build). `@ride/db/order-moves` sends an order step's alerts and cancels an order through `ride.cancel_order` (migration `9l_cancel_order`). The rider at the store and near the door come from their position, by straight-line distance, never a Maps call. CONFIGURED: no push has reached a phone yet. A departure reminder is PLANNED (it needs a schedule) |
 | Product photos | `packages/db/src/{photos,photo-store}.ts`, `apps/api/src/app/api/product-photos`, `apps/merchant-portal/src/app/dashboard/{products,photos}`, `apps/merchant-portal/src/lib/photo-actions.ts`, `apps/customer-app/components/ProductPhotos.tsx`, `infra/gcp/photos.tf` | — | Backlog R3. `@ride/db/photos` checks type from bytes, 2 MB, strips EXIF/XMP; `@ride/db/photo-store` is the interface: local disk in development (`.photo-store/` at the root, `PHOTO_STORE_DIR`; refuses production), Cloud Storage with ADC when `PHOTO_STORE=gcs` and `PHOTO_BUCKET` (CONFIGURED, never written to a real bucket). Up to 5 per product, each waits for an admin. Demo photos: `packages/db/prisma/demo-photos/make_photos.py` |
@@ -537,7 +537,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Online since 23 December 2026: the API and the portal, with an empty database and sign-in SMS held to 20
-  a day (`sms_daily_ceiling`) until launch. No admin exists there yet, no code has been sent from it, and the
+  a day (`sms_daily_ceiling`) until launch. No admin exists there yet, and the
   portal has no screen that adds a store or its owner. Its Google APIs have daily limits, set by hand to stay inside the free allowances
   (`docs/maps-platform-cost-estimate.md`). No real users or data.
 - Fee (15 December 2026, the owner's decision): 30% of every ride, event trip and delivery fee,
@@ -616,7 +616,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Sign-in SMS (19 December 2026, gaps item 23): codes go out through BulkSMS.com when
   `SMS_PROVIDER=bulksms` and both token secrets are set, behind a platform-wide daily ceiling counted in
   Postgres (AU-9). Unit tests with an injected fetch, an integration test (ceiling plus one answers 503;
-  twelve requests at once against a ceiling of five send five). CONFIGURED: no real message sent yet.
+  twelve requests at once against a ceiling of five send five). WIRED on 23 December 2026: real codes from the live API (gaps item 24).
 
 - The owner's console, R6 (19 December 2026, the owner's answers to Q9 to Q11 and the launch offer):
   the owner registers drivers and scooter riders, records their documents and approves them in the
@@ -701,10 +701,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   page that starts reading a new table needs its grant added by hand.
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).
 - Sign-in SMS (19 December 2026, ADR 0016 and its note): the BulkSMS transport and the platform's
-  daily ceiling are built (gaps item 23, threat model AU-9 done in code), CONFIGURED only. Left, all
-  the owner's: the live test to the owner's own phone and a refused fourth code (gaps item 24,
-  `docs/phone-testing.md` "Real SMS"), after which it is WIRED; the two production secrets
-  (`docs/deploy.md` step 6); a low-balance alert and daily quota at BulkSMS; BulkSMS's operator terms
+  daily ceiling are built (gaps item 23, threat model AU-9 done in code) and WIRED since the live test of
+  23 December 2026 (gaps item 24). Not seen live: signing in with a received code, and the daily ceiling
+  being reached. Left, all the owner's: a low-balance alert and daily quota at BulkSMS; BulkSMS's operator terms
   (POPIA s21) and where it keeps messages (s72). SMSPortal stays the alternative behind the same
   `SmsTransport`. Not built: the day's verified-to-sent ratio.
 - The audit gate's three exceptions expire on 19 January 2027 (gaps item 1), renewed once on

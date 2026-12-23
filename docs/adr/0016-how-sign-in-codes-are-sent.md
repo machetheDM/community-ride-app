@@ -5,7 +5,8 @@
   narrow exception to non-negotiable 5 quoted below.
 - Amended: 19 December 2026, **BulkSMS.com is built first**, because the owner already holds an
   account with API tokens; SMSPortal stays the alternative. See "Note: BulkSMS first" below. The
-  transport is built (gaps item 23) and CONFIGURED: no message has been sent through it yet (item 24).
+  transport is built (gaps item 23) and, since 23 December 2026, WIRED: codes from the live API reached
+  the owner's phone, and a fourth within fifteen minutes was refused (item 24).
 
 ## Context
 
