@@ -59,13 +59,14 @@ These are not configuration; each is work or a decision of its own.
    `/delete-account` (ADR 0019). The table of what stays, and for how long, is proposed **[decision]**.
 5. **Screenshots.** The words and both banners are ready in `docs/store-listing.md` (approved by the owner,
    23 December 2026); the screenshots wait for a preview build on a phone.
-6. **Messages need a report and block button, and terms of use.** Google asks this of apps where one person
-   writes to another ([user content policy](https://support.google.com/googleplay/android-developer/answer/9876937)):
-   terms accepted before the first message, and reporting and blocking inside the app. A customer and the
-   partner pharmacy's pharmacist write to each other (`ErrandMessage`), an Errand Agent types a question
-   about a substitute, and a rider reads the customer's note. Pharmacy orders and shopping lists have no
-   report button (rides and event trips do), nothing has a block button, and the apps have no terms of use.
-   Google does not say whether writing to a business counts: that it does is our cautious reading. Not built.
+6. **The terms of use are a draft, and nobody is named to read reports.** The rest of what Google asks of apps
+   where people write to each other ([user content policy](https://support.google.com/googleplay/android-developer/answer/9876937))
+   is built (23 December 2026, ADR 0021; not deployed, not seen on a phone): the terms are accepted straight
+   after sign-in and the server refuses a new job or message without them, and Report and Block are on every
+   ride, order, list and pharmacy order. Google does not say whether writing to a business counts: that it does
+   is our cautious reading. Left **[decision]**: the owner and an attorney approve the words of `/terms`
+   (then `TERMS_DRAFT` goes off with a new `TERMS_VERSION`, and everyone is asked again), and the owner names
+   who reads reports and how fast. Google says "timely" and gives no number.
 
 ## Steps
 
@@ -217,7 +218,8 @@ Free. Free cannot later become paid; that suits non-negotiable 2 (the apps take 
 - **Content rating:** the IARC questionnaire. Honest answers today: no violence, sexual content,
   gambling or drugs; **people can write to each other about an order** (a customer and the pharmacist, an
   Errand Agent's question about a substitute, a note to the rider), so do not answer that they cannot; the
-  support chat is with our team; **the apps share a
+  support chat is with our team. Where it asks: people can report and block each other, and accept terms of
+  use first (ADR 0021); no filter reads messages; **the apps share a
   person's location with another user** (the driver sees the pickup, the passenger sees the driver);
   no digital purchases. Read each question as it is worded on the day. A wrong answer can get an app
   removed ([content ratings](https://support.google.com/googleplay/android-developer/answer/9859655)).
@@ -247,17 +249,18 @@ changes. Data is encrypted in transit: the production build refuses an address t
 | Personal info, address | Collected, for deliveries | Not collected | The delivery address at checkout (`store/[id].tsx`) |
 | Personal info, other info | Not collected | Collected: document numbers (licence, permit) | `OperatorDocument.referenceEnc`, encrypted, last four shown (`operator.tsx`) |
 | Financial info, purchase history | Collected: store orders | Collected: fees owed and paid | `Order`; `LedgerEntry` (events, ADR 0003). No card or bank details: cash only |
-| Messages, other in-app messages | Collected: support tickets, trip reports | Same | `SupportTicket` and `TripReport.noteEnc`, encrypted; a ticket exists only when the person presses Send (ADR 0011, 0013) |
+| Messages, other in-app messages | Collected: support tickets, reports about people, a shopping list's questions and answers | Same | `SupportTicket`, `TripReport.noteEnc` and `contentEnc`, encrypted; `ErrandItem.question` and `answer` (ADR 0011, 0013, 0017, 0021) |
+| App activity, other actions | Collected: who a person blocked, and which terms they accepted | Same | `UserBlock`, `TermsAcceptance` (ADR 0021) |
 | App activity, app interactions | Collected: finished and cancelled trips and orders | Same | BigQuery, on since the API went online (`BIGQUERY_DATASET`, `cloudrun.tf`): salted ids, areas of about 1 km, 400 days (`packages/analytics`). Purpose: analytics |
 | App activity, in-app search history | Not stored | Not stored | Support chat questions are not stored (ADR 0013) |
 | Device or other IDs | Collected: the push token | Collected: the push token | `api/users/push-token`, for trip and order notifications |
 | Photos | Collected: a prescription photo, only if the order needs one | Collected: till slips | `expo-image-picker`, camera only (ADR 0017). Private store, no public address; a prescription is deleted once the order is sealed, declined or cancelled |
-| Health info | Collected: a pharmacy order's text and messages | Not collected | `Errand.requestEnc`, `ErrandMessage.bodyEnc`, encrypted, read by the customer and the pharmacy only (POPIA s26) |
+| Health info | Collected: a pharmacy order's text and messages | Not collected | `Errand.requestEnc`, `ErrandMessage.bodyEnc`, encrypted, read by the customer and the pharmacy only (POPIA s26). Our team sees one message of the pharmacist's only if the customer sends it with a report (ADR 0021) |
 | Financial info, payment info | Shown, not collected: the payee's account | Collected: an Errand Agent's bank account | `PayeeAccount`, encrypted (ADR 0017) |
 | Files, contacts, calendar, audio | Not collected | Not collected | No such permission |
 
 Purposes to tick: **App functionality** for all of the above, **Account management** for name and
-phone, **Fraud prevention, security and compliance** for trip reports and document numbers, and
+phone, **Fraud prevention, security and compliance** for reports, blocks and document numbers, and
 **Personalisation** for order history only because of the suggestions and reminders that a customer
 turns on with marketing consent (off by default, `User.marketingConsentAt`). Nothing is used for
 advertising, and nothing goes to Meta from the apps (non-negotiable 6).

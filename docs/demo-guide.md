@@ -53,11 +53,12 @@ npm ci
 node scripts/rehearse-phone-flows.mjs http://127.0.0.1:3000
 ```
 
-It should end `31 of 31 steps passed`.
+It should end `51 of 51 steps passed`.
 
 ## Demo sign-ins
 
-The apps show `+27`; type the nine digits after it. These numbers are demo accounts in the local
+The apps show `+27`; type the nine digits after it. The first time each number signs in, tick the box to
+agree to the terms of use. These numbers are demo accounts in the local
 database only.
 
 | Who | App | Type after +27 |
