@@ -157,6 +157,11 @@ describe("what the API's role may not do", () => {
     ["change a support message", `UPDATE ride."SupportMessage" SET "bodyEnc" = 'x'`],
     ["delete a support ticket", `DELETE FROM ride."SupportTicket"`],
     ["delete a rate counter", `DELETE FROM ride."RateCounter"`],
+    // Signing in to the portal from a hijacked API (migration 9r, threat model OC-8).
+    ["read a portal sign-in code", `SELECT id FROM ride."PortalOtpCode" LIMIT 1`],
+    ["write a portal sign-in code", `INSERT INTO ride."PortalOtpCode" (id, phone, "codeHash", "expiresAt") VALUES ('x', 'x', 'x', now())`],
+    ["change a portal sign-in code", `UPDATE ride."PortalOtpCode" SET "codeHash" = 'x'`],
+    ["delete a portal sign-in code", `DELETE FROM ride."PortalOtpCode"`],
     // Taking over an admin's account from a hijacked API (migration 9p, threat model OC-6).
     ["make a user an admin", `UPDATE ride."User" SET role = 'ADMIN'`],
     ["give an admin's account another phone", `UPDATE ride."User" SET phone = '+27000000000'`],
@@ -209,6 +214,8 @@ describe("what the prune's role may not do", () => {
   it.each([
     ["read a sign-in code's hash", `SELECT "codeHash" FROM ride."OtpCode" LIMIT 1`],
     ["read the phone a code went to", `SELECT phone FROM ride."OtpCode" LIMIT 1`],
+    ["read a portal code's hash", `SELECT "codeHash" FROM ride."PortalOtpCode" LIMIT 1`],
+    ["read the phone a portal code went to", `SELECT phone FROM ride."PortalOtpCode" LIMIT 1`],
     ["read a refresh token's hash", `SELECT "tokenHash" FROM ride."RefreshToken" LIMIT 1`],
     ["read which user a family belongs to", `SELECT "userId" FROM ride."RefreshTokenFamily" LIMIT 1`],
     ["read the audit log", `SELECT 1 FROM ride."AuditLog" LIMIT 1`],
@@ -226,13 +233,14 @@ describe("what the prune's role may not do", () => {
 });
 
 describe("the grants as a whole", () => {
-  it("give no role TRUNCATE, REFERENCES or TRIGGER, and DELETE only to the prune, on the three sign-in tables and the rate counters", async () => {
+  it("give no role TRUNCATE, REFERENCES or TRIGGER, and DELETE only to the prune, on the four sign-in tables and the rate counters", async () => {
     const rows = await prisma.$queryRaw<{ grantee: string; table_name: string; privilege_type: string }[]>`
       SELECT grantee, table_name, privilege_type FROM information_schema.role_table_grants
       WHERE grantee IN ('ride_api', 'ride_portal', 'ride_prune', 'ride_remind') AND privilege_type NOT IN ('SELECT', 'INSERT', 'UPDATE')
       ORDER BY grantee, table_name, privilege_type`;
     expect(rows).toEqual([
       { grantee: "ride_prune", table_name: "OtpCode", privilege_type: "DELETE" },
+      { grantee: "ride_prune", table_name: "PortalOtpCode", privilege_type: "DELETE" },
       { grantee: "ride_prune", table_name: "RateCounter", privilege_type: "DELETE" },
       { grantee: "ride_prune", table_name: "RefreshToken", privilege_type: "DELETE" },
       { grantee: "ride_prune", table_name: "RefreshTokenFamily", privilege_type: "DELETE" },

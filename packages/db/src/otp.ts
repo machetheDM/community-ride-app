@@ -7,8 +7,8 @@ import { bulksmsTransport } from "./sms-bulksms";
 import type { Prisma } from "./generated/prisma/index";
 
 /**
- * One-time sign-in codes, shared by the API (`/api/auth/*`) and the merchant
- * portal (`@ride/db/otp`).
+ * One-time sign-in codes, for the API (`/api/auth/*`) and the merchant portal
+ * (`@ride/db/otp`). The rules are shared; the codes are not (`portalOtpStore`).
  *
  * Both used to keep their own sign-in logic, and the portal's was a phone number
  * with no code at all (threat model PA-1). One module means one set of limits, and
@@ -50,6 +50,21 @@ export const SEND_CAP_SHORT_WINDOW_MS = 15 * 60_000;
 export const SEND_CAP_DAILY = 10;
 const DAY_MS = 24 * 60 * 60_000;
 
+/** Every filter the rules use, written out because two tables share them (`portalOtpStore`). */
+interface OtpCodeWhere {
+  id?: string;
+  phone?: string;
+  used?: boolean;
+  attempts?: { lt: number } | { gte: number };
+  expiresAt?: { gt: Date };
+  createdAt?: { gt: Date };
+}
+
+interface OtpCodeChange {
+  used?: boolean;
+  attempts?: { increment: number } | { decrement: number };
+}
+
 /**
  * The slice of the Prisma client this module needs. Narrow on purpose: the fake in
  * the tests implements exactly this, so a query the rules depend on cannot be added
@@ -68,12 +83,12 @@ export interface OtpStore extends AuditWriter {
   };
   otpCode: {
     findMany(args: {
-      where: Prisma.OtpCodeWhereInput;
+      where: OtpCodeWhere;
       select: { createdAt: true; attempts: true };
       orderBy: { createdAt: "asc" };
     }): Promise<Array<{ createdAt: Date; attempts: number }>>;
     findFirst(args: {
-      where: Prisma.OtpCodeWhereInput;
+      where: OtpCodeWhere;
       select: { id: true; codeHash: true };
       orderBy: { createdAt: "desc" };
     }): Promise<{ id: string; codeHash: string } | null>;
@@ -82,11 +97,40 @@ export interface OtpStore extends AuditWriter {
       select: { id: true };
     }): Promise<{ id: string }>;
     updateMany(args: {
-      where: Prisma.OtpCodeWhereInput;
-      data: Prisma.OtpCodeUpdateManyMutationInput;
+      where: OtpCodeWhere;
+      data: OtpCodeChange;
     }): Promise<{ count: number }>;
   };
+  /** How this store's codes are hashed. The apps' own key when not given. */
+  hashCode?(code: string): string;
 }
+
+/**
+ * The portal's codes: their own table, and a key the API does not hold (threat
+ * model OC-8). `ride_api` may read and write `OtpCode`, so while the two shared it,
+ * whoever took over the API could write a code for an admin's number.
+ *
+ * Table and key travel together in one store, so a caller cannot pair one with the
+ * other. The key is the portal's session secret, which only the portal reads
+ * (`infra/gcp/secrets.tf`), with a label in front so that a code's hash can never
+ * stand for anything else made with that secret.
+ *
+ * A number that uses both has separate send caps and lockouts, so nobody can lock an
+ * admin out of the portal by asking the apps' sign-in for codes. The platform's daily
+ * count covers both.
+ */
+export function portalOtpStore(
+  db: Pick<OtpStore, "smsDailyCount" | "auditLog"> & { portalOtpCode: OtpStore["otpCode"] }
+): OtpStore {
+  return {
+    smsDailyCount: db.smsDailyCount,
+    auditLog: db.auditLog,
+    otpCode: db.portalOtpCode,
+    hashCode: (code) => keyedHash(`portal-sign-in-code:${code}`, "PORTAL_SESSION_SECRET"),
+  };
+}
+
+const hashFor = (db: OtpStore, code: string) => (db.hashCode ? db.hashCode(code) : keyedHash(code, OTP_HASH_KEY));
 
 // ── SMS ─────────────────────────────────────────────────────────────────────
 
@@ -284,7 +328,7 @@ export async function issueOtp(db: OtpStore, phone: string, options: IssueOtpOpt
   const code = generateCode();
   const expiresAt = new Date(nowMs + OTP_TTL_MS);
   const row = await db.otpCode.create({
-    data: { phone, codeHash: keyedHash(code, OTP_HASH_KEY), expiresAt, createdAt: now },
+    data: { phone, codeHash: hashFor(db, code), expiresAt, createdAt: now },
     select: { id: true },
   });
 
@@ -360,7 +404,7 @@ export async function verifyOtp(
   });
   if (claimed.count === 0) return { ok: false, reason: "no_live_code" };
 
-  if (hashesEqual(keyedHash(code, OTP_HASH_KEY), live.codeHash)) {
+  if (hashesEqual(hashFor(db, code), live.codeHash)) {
     // Conditional on `used: false`, so two parallel requests with the right code
     // cannot both sign in with it. The claimed attempt is handed back: `attempts`
     // counts wrong guesses, and the lockout sums it.

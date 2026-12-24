@@ -63,8 +63,9 @@ locals {
     "bulksms-token-id",
     "bulksms-token-secret",
   ]
-  # The portal signs merchants in (the shared OTP table, so the shared OTP key)
-  # and keeps its own session. It verifies no mobile token, so it does not read
+  # The portal signs merchants in with its own codes, keyed by its session secret
+  # (threat model OC-8), and keeps its own session. otp-hash-key stays only for the
+  # version before that, which a roll-back can bring back; a later change removes it. It verifies no mobile token, so it does not read
   # jwt-secret. It reads the field key to decrypt trip-report notes and support
   # messages and to encrypt its replies (gaps.md item 5). That key also decrypts ID
   # numbers; the portal still shows only their last four, and one key per purpose

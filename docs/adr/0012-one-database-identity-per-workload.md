@@ -187,4 +187,26 @@ admin, or put its own number on one's account (threat model OC-6). Migration `9p
 so without that grant nobody could sign up. An insert function, like the portal's, would have refused
 sign-ups to the version already running until the new one took its traffic, and again after a roll-back.
 
-It does not close every way from the API to an admin's account: the sign-in codes are shared (OC-8).
+It did not close every way from the API to an admin's account: the sign-in codes were shared (OC-8, below).
+
+## Addendum, 24 December 2026: the portal's own sign-in codes
+
+The API and the portal checked sign-in codes in one table, `OtpCode`, which `ride_api` may read and
+write, under one key. A compromised API could write a code for an admin's number and sign in to the
+portal with it (threat model OC-8). Migration `9r_portal_sign_in_codes`:
+
+- `PortalOtpCode`, the same shape: `SELECT, INSERT, UPDATE` for `ride_portal`, the prune's usual three
+  columns and `DELETE`, and nothing for `ride_api`.
+- Its hashes are keyed by `PORTAL_SESSION_SECRET`, with a label in front of the code. **Not a new
+  secret:** the table is what keeps the API out, the key only has to be one the API does not hold, and
+  the portal already has one. A new one would have needed an apply and a value before the deploy, and
+  nobody could have signed in to the portal if either was missed.
+- A number that uses both has separate send caps: at most three more codes in fifteen minutes and ten
+  more a day, for merchants and admins only. In return nobody can lock an admin out of the portal by
+  asking the apps' sign-in for codes. The daily count of the whole platform still covers both.
+
+`ride_portal` keeps its rights on `OtpCode`, and its service `otp-hash-key`, because the version now
+running needs them until its traffic has moved, and again after a roll-back. A later change removes both.
+
+**What this does not close:** the two services share one BulkSMS token, and BulkSMS returns sent texts to
+any token of the account (OC-9).

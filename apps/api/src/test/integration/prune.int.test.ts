@@ -33,6 +33,15 @@ async function otp(createdAt: Date, expiresAt: Date, used = true) {
   return row.id;
 }
 
+async function portalOtp(createdAt: Date, expiresAt: Date) {
+  const row = await prisma.portalOtpCode.create({
+    data: { phone: fakePhone(), codeHash: hash(), createdAt, expiresAt },
+    select: { id: true },
+  });
+  return row.id;
+}
+const portalOtpExists = async (id: string) => (await prisma.portalOtpCode.count({ where: { id } })) === 1;
+
 async function family(userId: string, f: { createdAt?: Date; expiresAt?: Date; lastUsedAt?: Date; revokedAt?: Date | null }) {
   const row = await prisma.refreshTokenFamily.create({
     data: {
@@ -84,6 +93,11 @@ describe("prune: retention boundaries", () => {
     ids.otpOldButLive = await otp(ago(3 * DAY), ahead(HOUR), false);
     ids.otpFresh = await otp(ago(5 * 60_000), ahead(5 * 60_000), false);
 
+    // The portal's own codes, by the same rule.
+    ids.portalPast = await portalOtp(ago(PRUNE_RETENTION.otpCodeMs + HOUR), ago(PRUNE_RETENTION.otpCodeMs + HOUR - 10 * 60_000));
+    ids.portalInside = await portalOtp(ago(PRUNE_RETENTION.otpCodeMs - HOUR), ago(PRUNE_RETENTION.otpCodeMs - HOUR - 10 * 60_000));
+    ids.portalOldButLive = await portalOtp(ago(3 * DAY), ahead(HOUR));
+
     // Tokens in a live family: a week after their expiry, used or not.
     const live = await family(user.userId, {});
     ids.liveFamily = live;
@@ -129,6 +143,13 @@ describe("prune: retention boundaries", () => {
     expect(await otpExists(ids.otpFresh)).toBe(true);
   });
 
+  it("does the same with the portal's codes", async () => {
+    expect(await portalOtpExists(ids.portalPast)).toBe(false);
+    expect(await portalOtpExists(ids.portalInside)).toBe(true);
+    expect(await portalOtpExists(ids.portalOldButLive)).toBe(true);
+    expect(result.deleted.portalOtpCodes).toBeGreaterThanOrEqual(1);
+  });
+
   it("deletes refresh tokens a week past expiry, and keeps used tokens that can still be replayed", async () => {
     expect(await tokenExists(ids.tokenUsedPast)).toBe(false);
     expect(await tokenExists(ids.tokenUnusedPast)).toBe(false);
@@ -172,7 +193,7 @@ describe("prune: retention boundaries", () => {
 
   it("is idempotent: a second run deletes nothing and is still recorded", async () => {
     const again = await pruneExpired(prisma, { now: NOW });
-    expect(again.deleted).toEqual({ otpCodes: 0, refreshTokens: 0, refreshFamilies: 0, rateCounters: 0 });
+    expect(again.deleted).toEqual({ otpCodes: 0, portalOtpCodes: 0, refreshTokens: 0, refreshFamilies: 0, rateCounters: 0 });
     expect(again.complete).toBe(true);
     expect(await prisma.auditLog.count({ where: { action: PRUNE_AUDIT_ACTION } })).toBe(auditBefore + 2);
   });

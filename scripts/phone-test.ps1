@@ -79,8 +79,8 @@ if ("$exists".Trim() -ne "1") {
 if ($ResetSignInCodes) {
   # Through stdin: Windows PowerShell 5.1 strips the inner double quotes from a native
   # command's argument, so -c 'delete from ride."OtpCode"' reached psql as ride.OtpCode.
-  # The address counter (migration 9h_rate_counters) only if this database has it yet.
-  'delete from ride."OtpCode"; do $$ begin if to_regclass(''ride."RateCounter"'') is not null then delete from ride."RateCounter" where scope = ''auth.address''; end if; end $$;' |
+  # The portal's codes (9r) and the address counter (9h) only if this database has them yet.
+  'delete from ride."OtpCode"; do $$ begin if to_regclass(''ride."PortalOtpCode"'') is not null then delete from ride."PortalOtpCode"; end if; if to_regclass(''ride."RateCounter"'') is not null then delete from ride."RateCounter" where scope = ''auth.address''; end if; end $$;' |
     docker exec -i community-ride-db psql -U ride -d ride_phone -q | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "Could not clear the sign-in codes in ride_phone." }
   Write-Host "Sign-in codes cleared in ride_phone (local only). Every demo number can sign in again." -ForegroundColor Green
