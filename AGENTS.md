@@ -103,7 +103,7 @@ real personal data.
   or approves the `production` environment, even though the owner's `gh` sign-in on this laptop could.
 - The database has no public IP (ADR 0009). Do not add one to reach it from a laptop or CI.
 - No app role gets `DELETE`, or `UPDATE` on `LedgerEntry` or `AuditLog` (ADR 0012); the prune's
-  role, `ride_prune`, may delete from the three sign-in tables and from `RateCounter` (rows whose
+  role, `ride_prune`, may delete from the four sign-in tables and from `RateCounter` (rows whose
   window ended, reading only `resetAt`, never the key), and nothing else. The reminder
   job's role, `ride_remind`, reads named columns only (no name, phone, address, items or totals). No database
   connection on Cloud Run skips verifying the server: `connection.ts` throws instead. Do not add
@@ -224,6 +224,9 @@ real personal data.
 - Only the owner of `User` (the migration job, and the `SECURITY DEFINER` functions) creates anyone but a
   customer or changes a role; `ride_api` updates five columns of it and never the phone (migration
   `9p_api_cannot_set_role`, OC-6). A route that must change another column adds that column's grant alone.
+- The portal's sign-in codes are its own (`portalOtpStore`, table `PortalOtpCode`, migration `9r_portal_sign_in_codes`,
+  OC-8): `ride_api` gets no right on that table, and the portal never checks a code from `OtpCode`. Their key is the
+  portal's session secret, which the API's service never reads.
 - `ride_portal` never gets INSERT on `User`: it adds a member only through
   `ride.register_member_user`, which refuses any role but DRIVER, RIDER and ERRAND_AGENT (ADR 0015, OC-1;
   ADR 0017), and a store's owner only through `ride.register_store_owner`, which writes the role itself (OC-7). It never gets INSERT on `Order` or `Delivery`: a sealed pharmacy order's delivery is made by
@@ -422,7 +425,7 @@ real personal data.
   `9j_sms_daily_ceiling`, errands are `9k_errands`, cancelling an order is `9l_cancel_order` (`9g_` is unused: it was held for the owner
   console's branch, which landed after `9h` and so took `9i`); adding stores is `9m_register_stores`; deleting an account is `9o_delete_account`;
   the API's rights on `User` are `9p_api_cannot_set_role`; reports, blocks and terms are `9q_reports_blocks_terms`;
-  name the next `9r_…`.
+  the portal's sign-in codes are `9r_portal_sign_in_codes`; name the next `9s_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -591,7 +594,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   (run 51304539114). 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left:
   the first admin (step 8a), the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0021). Threat model: 131
+- Decisions are in `docs/adr/` (0001 to 0021). Threat model: 132
   rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -749,6 +752,8 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 
 ## Open
 
+- An admin's portal code can be read back from BulkSMS by whoever holds the API's token (threat model OC-9): the owner's
+  choice of a second step for admins, or a separate BulkSMS account for the portal, before the first real customer.
 - Reports, blocks and terms (ADR 0021), the owner's: who reads reports and how fast (proposed: threats the same
   day, the rest within two days; the apps promise no time); the words of `/terms`, with an attorney,
   "18 or older" among them.

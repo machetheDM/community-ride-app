@@ -669,6 +669,23 @@ model OtpCode {
   @@schema("ride")
 }
 
+/// The merchant portal's own sign-in codes (threat model OC-8). The same shape as OtpCode, apart
+/// from it because the API's role may read and write that one, and nothing here.
+model PortalOtpCode {
+  id        String   @id @default(cuid())
+  phone     String
+  /// Keyed by the portal's own secret, never OTP_HASH_KEY (`portalOtpStore`, packages/db/src/otp.ts).
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([phone, createdAt])
+  @@index([createdAt])
+  @@schema("ride")
+}
+
 /// Sign-in codes the whole platform sent on one South African calendar day, against
 /// SMS pumping across many numbers (threat model AU-9, ADR 0016). One row a day,
 /// counted up by one conditional UPDATE per code, so the ceiling holds across every

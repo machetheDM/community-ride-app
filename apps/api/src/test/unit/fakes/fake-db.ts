@@ -102,6 +102,7 @@ export function createFakeDb() {
 
   const state = {
     otps: [] as FakeOtpRow[],
+    portalOtps: [] as FakeOtpRow[],
     users: [] as FakeUser[],
     audits: [] as Array<Record<string, unknown>>,
     families: [] as FakeRefreshFamily[],
@@ -113,11 +114,62 @@ export function createFakeDb() {
     rateCounters: new Map<string, { count: number; resetAt: Date }>(),
   };
 
+  /** One table of sign-in codes, over the rows given. */
+  const otpTable = (table: FakeOtpRow[], lookups: Where[]) => ({
+    async findMany(args: { where: Where; select?: Record<string, boolean>; orderBy?: { createdAt?: "asc" | "desc" } }) {
+      checkOtpWhere(args.where);
+      const rows = sortBy(
+        table.filter((row) => matches(row as unknown as Record<string, unknown>, args.where)),
+        args.orderBy
+      );
+      return rows.map((row) => pick(row as unknown as Record<string, unknown>, args.select)) as never;
+    },
+    async findFirst(args: { where: Where; select?: Record<string, boolean>; orderBy?: { createdAt?: "asc" | "desc" } }) {
+      checkOtpWhere(args.where);
+      lookups.push(args.where);
+      const [first] = sortBy(
+        table.filter((row) => matches(row as unknown as Record<string, unknown>, args.where)),
+        args.orderBy
+      );
+      return (first ? pick(first as unknown as Record<string, unknown>, args.select) : null) as never;
+    },
+    async create(args: { data: Partial<FakeOtpRow> & { phone: string; codeHash: string; expiresAt: Date }; select?: Record<string, boolean> }) {
+      const row: FakeOtpRow = {
+        id: nextId("otp"),
+        attempts: 0,
+        used: false,
+        createdAt: new Date(),
+        ...args.data,
+      };
+      table.push(row);
+      return pick(row as unknown as Record<string, unknown>, args.select) as never;
+    },
+    async updateMany(args: { where: Where; data: Data }) {
+      checkOtpWhere(args.where);
+      let count = 0;
+      for (const row of table) {
+        if (matches(row as unknown as Record<string, unknown>, args.where)) {
+          apply(row as unknown as Record<string, unknown>, args.data);
+          count++;
+        }
+      }
+      return { count };
+    },
+    // Used only by the pre-fix routes.
+    async update(args: { where: { id: string }; data: Data }) {
+      const row = table.find((r) => r.id === args.where.id);
+      if (!row) throw new Error("fake db: record to update not found");
+      apply(row as unknown as Record<string, unknown>, args.data);
+      return { ...row };
+    },
+  });
+
   const db = {
     state,
 
     reset() {
       state.otps.length = 0;
+      state.portalOtps.length = 0;
       state.users.length = 0;
       state.audits.length = 0;
       state.families.length = 0;
@@ -164,54 +216,9 @@ export function createFakeDb() {
       return row;
     },
 
-    otpCode: {
-      async findMany(args: { where: Where; select?: Record<string, boolean>; orderBy?: { createdAt?: "asc" | "desc" } }) {
-        checkOtpWhere(args.where);
-        const rows = sortBy(
-          state.otps.filter((row) => matches(row as unknown as Record<string, unknown>, args.where)),
-          args.orderBy
-        );
-        return rows.map((row) => pick(row as unknown as Record<string, unknown>, args.select)) as never;
-      },
-      async findFirst(args: { where: Where; select?: Record<string, boolean>; orderBy?: { createdAt?: "asc" | "desc" } }) {
-        checkOtpWhere(args.where);
-        state.otpLookups.push(args.where);
-        const [first] = sortBy(
-          state.otps.filter((row) => matches(row as unknown as Record<string, unknown>, args.where)),
-          args.orderBy
-        );
-        return (first ? pick(first as unknown as Record<string, unknown>, args.select) : null) as never;
-      },
-      async create(args: { data: Partial<FakeOtpRow> & { phone: string; codeHash: string; expiresAt: Date }; select?: Record<string, boolean> }) {
-        const row: FakeOtpRow = {
-          id: nextId("otp"),
-          attempts: 0,
-          used: false,
-          createdAt: new Date(),
-          ...args.data,
-        };
-        state.otps.push(row);
-        return pick(row as unknown as Record<string, unknown>, args.select) as never;
-      },
-      async updateMany(args: { where: Where; data: Data }) {
-        checkOtpWhere(args.where);
-        let count = 0;
-        for (const row of state.otps) {
-          if (matches(row as unknown as Record<string, unknown>, args.where)) {
-            apply(row as unknown as Record<string, unknown>, args.data);
-            count++;
-          }
-        }
-        return { count };
-      },
-      // Used only by the pre-fix routes.
-      async update(args: { where: { id: string }; data: Data }) {
-        const row = state.otps.find((r) => r.id === args.where.id);
-        if (!row) throw new Error("fake db: record to update not found");
-        apply(row as unknown as Record<string, unknown>, args.data);
-        return { ...row };
-      },
-    },
+    otpCode: otpTable(state.otps, state.otpLookups),
+    /** The portal's own codes (threat model OC-8). */
+    portalOtpCode: otpTable(state.portalOtps, []),
 
     user: {
       async findUnique(args: { where: { id?: string; phone?: string }; select?: Record<string, unknown> }) {
