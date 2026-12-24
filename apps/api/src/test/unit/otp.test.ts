@@ -7,6 +7,7 @@ import {
   consoleSmsTransport,
   smsDailyCeilingFromEnv,
   otpMessage,
+  portalOtpStore,
   MAX_ATTEMPTS_PER_CODE,
   type SmsTransport,
 } from "@ride/db/otp";
@@ -369,6 +370,68 @@ describe("smsTransportFromEnv", () => {
 
   it("does not pretend an unknown provider works", () => {
     expect(smsTransportFromEnv({ NODE_ENV: "development", SMS_PROVIDER: "unknown" })).toBeNull();
+  });
+});
+
+describe("portalOtpStore (threat model OC-8)", () => {
+  async function issuePortal(offsetMs = 0, target = db) {
+    const { sms } = captureSms();
+    const result = await issueOtp(portalOtpStore(target), PHONE, { sms, now: at(offsetMs), exemptFromCeiling: true });
+    if (!result.ok) throw new Error(`expected a code, got ${result.reason}`);
+    return result.code;
+  }
+
+  it("keeps the portal's codes in their own table, under a key that is not the apps'", async () => {
+    const code = await issuePortal();
+    expect(db.state.otps).toHaveLength(0);
+    expect(db.state.portalOtps).toHaveLength(1);
+    const { codeHash } = db.state.portalOtps[0];
+    expect(codeHash).not.toBe(keyedHash(code, "OTP_HASH_KEY"));
+    // Labelled, so the hash cannot stand for anything else made with that secret.
+    expect(codeHash).not.toBe(keyedHash(code, "PORTAL_SESSION_SECRET"));
+  });
+
+  it("does not depend on the apps' key at all", async () => {
+    const code = await issuePortal();
+    const before = env.OTP_HASH_KEY;
+    env.OTP_HASH_KEY = "another-key-for-this-test-only-0123456789";
+    try {
+      await expect(verifyOtp(portalOtpStore(db), PHONE, code, { now: at(MINUTE) })).resolves.toEqual({ ok: true });
+    } finally {
+      if (before === undefined) delete env.OTP_HASH_KEY;
+      else env.OTP_HASH_KEY = before;
+    }
+  });
+
+  it("refuses an app's code at the portal and a portal's code in the apps", async () => {
+    const app = await issue();
+    await expect(verifyOtp(portalOtpStore(db), PHONE, app, { now: at(MINUTE) })).resolves.toEqual({ ok: false, reason: "no_live_code" });
+    db.reset();
+    const portal = await issuePortal();
+    await expect(verifyOtp(db, PHONE, portal, { now: at(MINUTE) })).resolves.toEqual({ ok: false, reason: "no_live_code" });
+  });
+
+  it("keeps the same limits: five guesses, and three codes in fifteen minutes", async () => {
+    const code = await issuePortal();
+    const store = portalOtpStore(db);
+    for (let i = 0; i < MAX_ATTEMPTS_PER_CODE; i++) await verifyOtp(store, PHONE, wrong(code), { now: at(MINUTE) });
+    expect((await verifyOtp(store, PHONE, code, { now: at(MINUTE) })).ok).toBe(false);
+    await issuePortal(2 * MINUTE);
+    await issuePortal(3 * MINUTE);
+    await expect(issuePortal(4 * MINUTE)).rejects.toThrow("send_cap");
+  });
+
+  it("is not locked or capped by what happens at the apps' sign-in", async () => {
+    for (let i = 0; i < 3; i++) await issue(i * MINUTE);
+    await expect(issue(3 * MINUTE)).rejects.toThrow("send_cap");
+    const code = await issuePortal(3 * MINUTE);
+    await expect(verifyOtp(portalOtpStore(db), PHONE, code, { now: at(4 * MINUTE) })).resolves.toEqual({ ok: true });
+  });
+
+  it("counts against the platform's daily total with the apps' codes", async () => {
+    await issue();
+    await issuePortal(1);
+    expect(db.state.smsDays).toMatchObject([{ sent: 2 }]);
   });
 });
 

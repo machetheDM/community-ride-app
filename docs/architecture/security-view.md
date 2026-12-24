@@ -13,7 +13,7 @@ identifier, or an allegation about a person), **Personal** (POPIA personal infor
 
 | Data | Class | Where it lives | Who can read it |
 |---|---|---|---|
-| Sign-in codes | Credential | `OtpCode.codeHash`, a keyed hash (`OTP_HASH_KEY`) | Nobody; the code is checked, never read back |
+| Sign-in codes | Credential | `OtpCode.codeHash`, a keyed hash (`OTP_HASH_KEY`); the portal's in `PortalOtpCode`, under its own key | Nobody; the code is checked, never read back |
 | Refresh tokens | Credential | `RefreshToken.tokenHash`, keyed (`REFRESH_TOKEN_HASH_KEY`, ADR 0010) | Nobody; only compared |
 | Access tokens and portal sessions | Credential | The phone's secure store (`apps/*/lib/session.ts`); an `httpOnly` cookie (`apps/merchant-portal/src/lib/session.ts`) | The holder |
 | Runtime keys and connection strings | Credential | Secret Manager (CONFIGURED); `.env` on the laptop, untracked | Each workload its own list (`infra/gcp/secrets.tf`) |

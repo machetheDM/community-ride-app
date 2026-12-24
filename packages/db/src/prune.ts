@@ -33,7 +33,7 @@ const DAY_MS = 24 * HOUR_MS;
 
 export const PRUNE_RETENTION = {
   /**
-   * Sign-in codes: 48 hours after they were sent. The send cap counts a phone's
+   * Sign-in codes, the apps' and the portal's: 48 hours after they were sent. The send cap counts a phone's
    * codes over the last 24 hours (`otp.ts`, SEND_CAP_DAILY) and the lockout over
    * codes that expired in the last 15 minutes, so nothing reads a code after one
    * day. The second day is a margin for looking into an SMS-abuse complaint;
@@ -72,6 +72,7 @@ export interface PruneOptions {
 
 export interface PruneCounts {
   otpCodes: number;
+  portalOtpCodes: number;
   refreshTokens: number;
   refreshFamilies: number;
   rateCounters: number;
@@ -167,6 +168,18 @@ export async function pruneExpired(db: Db, options: PruneOptions = {}): Promise<
     maxBatches
   );
 
+  const portalOtps = await deleteInBatches(
+    () => db.$executeRaw`
+      DELETE FROM "ride"."PortalOtpCode" WHERE "id" IN (
+        SELECT "id" FROM "ride"."PortalOtpCode"
+        WHERE "createdAt" < ${otpBefore}
+          AND "expiresAt" < ${now}
+        LIMIT ${batchSize}
+      )`,
+    batchSize,
+    maxBatches
+  );
+
   // One statement, not batched: the table holds one row per caller a limit has
   // seen, reset in place, so it stays small, and the prune's role may read only
   // "resetAt" (migration 9h_rate_counters), never the key a batch would select by.
@@ -175,8 +188,14 @@ export async function pruneExpired(db: Db, options: PruneOptions = {}): Promise<
     DELETE FROM "ride"."RateCounter" WHERE "resetAt" < ${counterBefore}`;
 
   const result: PruneResult = {
-    deleted: { otpCodes: otps.deleted, refreshTokens: tokens.deleted, refreshFamilies: families.deleted, rateCounters: counters },
-    complete: tokens.complete && families.complete && otps.complete,
+    deleted: {
+      otpCodes: otps.deleted,
+      portalOtpCodes: portalOtps.deleted,
+      refreshTokens: tokens.deleted,
+      refreshFamilies: families.deleted,
+      rateCounters: counters,
+    },
+    complete: tokens.complete && families.complete && otps.complete && portalOtps.complete,
     cutoffs: {
       otpCodesBefore: otpBefore.toISOString(),
       refreshTokensBefore: tokenBefore.toISOString(),

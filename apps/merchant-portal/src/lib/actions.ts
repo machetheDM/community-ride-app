@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { recordAuditStrict } from "@ride/db";
 import { canTransitionOrder, type OrderStatus } from "@ride/db/lifecycle";
 import { alertOrderStep, cancelOrder } from "@ride/db/order-moves";
-import { issueOtp, maskPhone, normaliseSaMobile, smsTransportFromEnv, SmsSendError, verifyOtp } from "@ride/db/otp";
+import { issueOtp, maskPhone, normaliseSaMobile, portalOtpStore, smsTransportFromEnv, SmsSendError, verifyOtp } from "@ride/db/otp";
 import { signOutEverywhere as signOutEverywhereInDb } from "@ride/db/refresh";
 import { prisma } from "./prisma";
 import { endSession, sessionFor, startSession } from "./session";
@@ -67,7 +67,7 @@ async function sendCode(phone: string): Promise<SignInState> {
     // with portal access get a code, so the portal cannot pump messages, and an
     // admin must still be able to sign in while the API's sign-in is paused.
     try {
-      const result = await issueOtp(prisma, phone, { sms, exemptFromCeiling: true });
+      const result = await issueOtp(portalOtpStore(prisma), phone, { sms, exemptFromCeiling: true });
       if (!result.ok) {
         // Not surfaced as its own message: it would differ between numbers with
         // access and numbers without (which are never capped), and so reveal them.
@@ -84,7 +84,7 @@ async function sendCode(phone: string): Promise<SignInState> {
 }
 
 async function checkCode(phone: string, code: string): Promise<SignInState> {
-  const result = await verifyOtp(prisma, phone, code);
+  const result = await verifyOtp(portalOtpStore(prisma), phone, code);
   const { user, eligible } = await findPortalUser(phone);
 
   if (!result.ok || !user || !eligible || (user.role !== "MERCHANT" && user.role !== "ADMIN")) {
