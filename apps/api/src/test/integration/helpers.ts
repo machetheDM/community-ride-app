@@ -1,4 +1,4 @@
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { NextRequest } from "next/server";
 import type { RideStatus, OrderStatus, DeliveryStatus } from "@ride/db/lifecycle";
 import { encryptField } from "@ride/db/crypto";
@@ -34,9 +34,19 @@ function tag(): string {
   return randomBytes(4).toString("hex");
 }
 
-/** A number in +27 00…, a range no South African network allocates. */
+let lastPhone = 0;
+
+/**
+ * A number in +27 00…, a range no South African network allocates, and one nobody has yet.
+ *
+ * It counts up from the clock, in hundredths of a second, instead of picking at random: a random
+ * number met one already taken now and then, and failed CI on a change that had nothing to do with
+ * it (#108). Files run one after another (maxWorkers 1), each with its own `lastPhone`, so a later
+ * file starts higher. The seven digits come round again only after 27 hours.
+ */
 export function fakePhone(): string {
-  return `+2700${String(randomInt(0, 10_000_000)).padStart(7, "0")}`;
+  lastPhone = Math.max(lastPhone + 1, Math.floor(Date.now() / 10));
+  return `+2700${String(lastPhone % 10_000_000).padStart(7, "0")}`;
 }
 
 /** Someone who has signed in and, unless `terms` is false, accepted the terms of use (ADR 0021). */
