@@ -50,20 +50,21 @@ export const SEND_CAP_SHORT_WINDOW_MS = 15 * 60_000;
 export const SEND_CAP_DAILY = 10;
 const DAY_MS = 24 * 60 * 60_000;
 
-/** Every filter the rules use, written out because two tables share them (`portalOtpStore`). */
-interface OtpCodeWhere {
+/** Every filter the rules use, written out because two tables share them (`portalOtpStore`).
+ *  Type aliases, not interfaces: an interface does not fit the tests' fake database. */
+type OtpCodeWhere = {
   id?: string;
   phone?: string;
   used?: boolean;
   attempts?: { lt: number } | { gte: number };
   expiresAt?: { gt: Date };
   createdAt?: { gt: Date };
-}
+};
 
-interface OtpCodeChange {
+type OtpCodeChange = {
   used?: boolean;
   attempts?: { increment: number } | { decrement: number };
-}
+};
 
 /**
  * The slice of the Prisma client this module needs. Narrow on purpose: the fake in
