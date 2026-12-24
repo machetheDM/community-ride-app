@@ -25,7 +25,7 @@ import { GET as availableDeliveries } from "@/app/api/deliveries/available/route
 import { POST as acceptDelivery } from "@/app/api/deliveries/[id]/accept/route";
 import { PATCH as moveDelivery } from "@/app/api/deliveries/[id]/status/route";
 import { setPhotoStoreForTests } from "@/lib/photo-store";
-import { call, createRider, createStore, createUser, data, items, prisma, request, type TestUser } from "./helpers";
+import { call, createRider, createStore, createUser, data, fakePhone, items, prisma, request, type TestUser } from "./helpers";
 import { approveMember, registerMember } from "@ride/db/members";
 import { POST as acceptAsAgent } from "@/app/api/errands/[id]/accept/route";
 import { ACCOUNT, APPROVED, createPharmacy, HERE, knownCustomer, PNG, portalClient, shopper, twoStoreComplex } from "./errand-helpers";
@@ -341,7 +341,7 @@ describe("an Errand Agent joined through Members", () => {
   it("is registered and approved as ride_portal, owes the agents' own R300 joining fee, and works once it is paid", async () => {
     const admin = await createUser("ADMIN");
     const actor = { userId: admin.userId, role: "ADMIN" };
-    const phone = `+2700${String(Date.now()).slice(-7)}`;
+    const phone = fakePhone();
     const made = await registerMember(portalPrisma, { kind: "ERRAND_AGENT", name: "Test Agent", phone, licenseNumber: null, idNumber: null, vehicle: null, documents: [] }, actor);
     expect(made.ok).toBe(true);
     const userId = made.ok ? made.value.userId : "";

@@ -1,4 +1,7 @@
-import { randomBytes, randomInt } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { readdirSync } from "node:fs";
+import { basename } from "node:path";
+import { expect } from "@jest/globals";
 import { NextRequest } from "next/server";
 import type { RideStatus, OrderStatus, DeliveryStatus } from "@ride/db/lifecycle";
 import { encryptField } from "@ride/db/crypto";
@@ -34,9 +37,23 @@ function tag(): string {
   return randomBytes(4).toString("hex");
 }
 
-/** A number in +27 00…, a range no South African network allocates. */
+/** Each test file's own block of ten thousand numbers. Block 0 is left out: other tests write +27 000 000 000. */
+const PHONES_PER_FILE = 10_000;
+let phonesMade = 0;
+
+/**
+ * A number in +27 00…, a range no South African network allocates, that nobody else has.
+ *
+ * The file's place in this folder picks its block, and a counter picks the number in it, so two
+ * files can never meet. A random number met one already taken now and then (#108), and one that
+ * followed the clock did too: CI makes users faster than a hundred a second (#110).
+ */
 export function fakePhone(): string {
-  return `+2700${String(randomInt(0, 10_000_000)).padStart(7, "0")}`;
+  const file = basename(expect.getState().testPath ?? "");
+  const place = readdirSync(__dirname).filter((name) => name.endsWith(".int.test.ts")).sort().indexOf(file);
+  if (place < 0) throw new Error(`fakePhone() is for the integration tests, and "${file}" is not one of them.`);
+  if (phonesMade === PHONES_PER_FILE) throw new Error(`${file} has used all ${PHONES_PER_FILE} of its phone numbers.`);
+  return `+2700${String((place + 1) * PHONES_PER_FILE + phonesMade++).padStart(7, "0")}`;
 }
 
 /** Someone who has signed in and, unless `terms` is false, accepted the terms of use (ADR 0021). */
