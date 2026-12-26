@@ -254,7 +254,7 @@ real personal data.
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK. Named "Kasi Move Driver", package `za.co.businessesblackbox.kasimove.driver` (proposed) |
 | Brand on screens | `apps/*/constants/brand.ts` | — | `BRAND`, `DRIVER_APP_NAME`, `AREA` ("Leeuwfontein & surrounds"); identical in both apps, kept so by `check-app-look.mjs`, which also holds the portal's copy (`apps/merchant-portal/src/lib/brand.ts`) to them. The next township is a change to `AREA` |
 | App artwork | `marketing/brand/kasi-move/*.svg`, `scripts/make-app-icons.mjs`, `apps/*/assets/images/` | — | Icon, adaptive and themed icon, splash, favicon, notification icon and the Play listing icon, drawn from a mark; the customer app's is "the K route" (the owner's choice, 22 December 2026: `docs/ui/kasi-move/new-look/src/app-icons.mjs` writes its SVGs and the wordmark's outlines), the portal wears it too since round 5 (choice A, 23 December 2026; `marketing/brand/kasi-move/portal/` keeps its former icon, not rendered). The driver app keeps the pamphlets' mark with a yellow wheel badge. PNGs rendered with sharp (from Next.js) and committed. Google Play's words are in `docs/store-listing.md` and its banners come from `scripts/make-play-banners.mjs`. Mock-up: `docs/ui/kasi-move/` |
-| Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | `preview` (APK) WIRED: both apps built on Expo from 23 December 2026 and opened on an emulator; `development` and `production` (AAB) CONFIGURED, never built. The Expo projects `@kasimove/kasi-move` and `@kasimove/kasi-move-driver` exist (23 December 2026; `owner` and `extra.eas.projectId` in each `app.json`); each app has its Android signing keystore on Expo (never delete one: updates need it); no Play account does. `preview` points at the live API through a variable in each Expo project (its address stays out of this public repository), `production` still at a placeholder; the Android Maps key `maps-android` is a variable in both Expo projects, limited to the Maps SDK for Android and these two apps' package ids and certificates (`docs/store-release.md` step 4). A preview or production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
+| Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | `preview` (APK) WIRED: both apps built on Expo from 23 December 2026, opened on an emulator; on the owner's phone (26 December) an earlier Kasi Move build (339aa6c6, of 23 December, without the terms screen) signed in by SMS and drew the map; `development` and `production` (AAB) CONFIGURED, never built. The Expo projects `@kasimove/kasi-move` and `@kasimove/kasi-move-driver` exist (23 December 2026; `owner` and `extra.eas.projectId` in each `app.json`); each app has its Android signing keystore on Expo (never delete one: updates need it); no Play account does. `preview` points at the live API through a variable in each Expo project (its address stays out of this public repository), `production` still at a placeholder; the Android Maps key `maps-android` is a variable in both Expo projects, limited to the Maps SDK for Android and these two apps' package ids and certificates (`docs/store-release.md` step 4). A preview or production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api`, `ride_portal` and `ride_prune` with per-table grants (`8_db_roles`, ADR 0012) |
 | Database connection | `packages/db/src/connection.ts`, `packages/db/scripts/migrate-job.ts` | — | `@ride/db/connection`: verifies Cloud SQL's server CA, IAM sign-in for the services; the migration job's entry point, with a verifying tunnel for Prisma's engine |
 | Shared crypto and audit | `packages/db/src/{crypto,audit}.ts` | — | `@ride/db/crypto`, `recordAudit` |
@@ -275,7 +275,7 @@ real personal data.
 | Reports, blocks and terms of use | `packages/db/src/{reports,report-ops,blocks,terms}.ts`, `apps/api/src/lib/{reports,blocks,job-people,start-job,terms}.ts`, `apps/api/src/app/terms`, `apps/api/src/app/api/{blocks,terms}`, `apps/*/components/{TermsGate,PersonActions}.tsx`, `apps/*/app/{report,blocked}.tsx` | 3000 | ADR 0021, migration `9q_reports_blocks_terms`, threat model MS-1 to MS-8. One report system for rides, trips, orders and errands. The app files are identical copies, held by `check-app-look.mjs`; the reasons offered are held to the server's by `terms.test.ts`. Changed terms need a new `TERMS_VERSION`, and everyone is asked again |
 | Tracing | `packages/telemetry` | — | OpenTelemetry to Cloud Trace over OTLP (`telemetry.googleapis.com`); off unless `CLOUD_TRACE_ENABLED=true`. Registered from each app's `src/instrumentation.ts` |
 | Infrastructure | `infra/gcp` | — | Terraform, **first apply 22 December 2026** (project `community-ride-prod`, state in `backend.tf`'s bucket): budget, services, accounts, WIF, network, secret containers, BigQuery, Artifact Registry, photo bucket. **Since 23 December 2026:** Cloud SQL (ADR 0009), Cloud Run (API, portal, migration and prune jobs), the uptime check and two alerts. The prune's timer is in `europe-west1` (`scheduler_region`): Cloud Scheduler is not offered in `africa-south1` |
-| Deploy | `.github/workflows/deploy.yml` | — | The variables and the `production` reviewer are set, WIRED: on 23 December 2026 it built, scanned and signed the images, migrated, tested the new versions without traffic and moved all traffic to them (run 51304539114, "deployed digest equals built digest" for both). A roll-back has not been exercised. Since ADR 0020 it takes two runs, `build` and the owner's `go live` (CONFIGURED: not run in that form yet). Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`, and then only build. Runbook: `docs/deploy.md` |
+| Deploy | `.github/workflows/deploy.yml` | — | The variables and the `production` reviewer are set, WIRED: on 23 December 2026 it built, scanned and signed the images, migrated, tested the new versions without traffic and moved all traffic to them (run 51304539114, "deployed digest equals built digest" for both). A roll-back has not been exercised. Since ADR 0020 it takes two runs, `build` and the owner's `go live`, WIRED: gone live that way on 23 December (run 51362819219) and on 26 December 2026 (run 51977080598, commit `ba5ce47`, the version that is live). Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`, and then only build. Runbook: `docs/deploy.md` |
 | First admin | `packages/db/src/first-admin.ts`, `packages/db/scripts/first-admin.ts` | — | `@ride/db/first-admin`: the only way an admin is made, run once by the owner on a new database with the migration job's image (`docs/deploy.md` step 8a, threat model OC-6). Refuses while an admin exists; corrects a mistyped number only until that admin has signed in |
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last runs the migration job, the prune and the first admin |
 | ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
@@ -597,7 +597,11 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   secret values, the signed images, both services and the jobs. `deploy.yml` then updated both running services
   (run 51304539114). 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left:
-  the first admin (step 8a), the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region.
+  the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region. The first admin was made on 23 December 2026 (step 8a).
+- Live since 26 December 2026: commit `ba5ce47` (run 51977080598), with migrations `9p`, `9q` and `9r`. Checked after it:
+  `/api/health/ready`, `/terms` (a draft), `/privacy`, `/delete-account` and the portal's sign-in page answer 200, and
+  `/api/terms` and `/api/blocks` refuse someone who is not signed in. Not tried yet: the portal's new sign-in codes, the
+  terms screen on a phone, and a whole ride. No real customer, driver or store uses it.
 - Decisions are in `docs/adr/` (0001 to 0022). Threat model: 138
   rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
@@ -649,7 +653,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   or rejects each on `/dashboard/photos`, with an audit row; the customer app's store screen shows the
   first approved photo or a placeholder and opens a swipeable gallery. Migration `9d_product_photos`;
   threat model UP-1 to UP-6. Checked in the browser previews and the integration suite; not yet seen
-  on a phone, and the bucket is never applied.
+  on a phone. The bucket exists since the first apply (22 December 2026); no photo is recorded in it.
 - Customer intelligence, R5 (18 December 2026): the "did you forget to order?" reminder, Popular
   now, You might like and the usual weekday ride, all rules or counts and labelled so; marketing
   consent with a profile switch (off by default); migration `9e_customer_intelligence` with the
@@ -681,9 +685,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   Driver" on screen and under the icon, with the area from `constants/brand.ts`; proposed package ids
   `za.co.businessesblackbox.kasimove(.driver)`, permanent once on Play and the owner's to confirm;
   icons, splash and favicon from the pamphlets' mark; `eas.json` profiles; version 0.1.0, versionCode 1;
-  the owner's runbook with the data-safety mapping, `docs/store-release.md`. All CONFIGURED: the
-  Expo projects exist since 23 December 2026, no Play account and no build. Before Play: a deployed https API, the SMS transport (ADR 0016), a privacy policy page
-  and account deletion (that file, "What still blocks"). Screens and the launcher mock-up:
+  the owner's runbook with the data-safety mapping, `docs/store-release.md`. Test builds
+  of both exist (24 December 2026); no store build and no Play account does. What is left before Play: that file,
+  "What still blocks". Screens and the launcher mock-up:
   `docs/ui/kasi-move/`.
 - Sign-in SMS (19 December 2026, gaps item 23): codes go out through BulkSMS.com when
   `SMS_PROVIDER=bulksms` and both token secrets are set, behind a platform-wide daily ceiling counted in
@@ -743,16 +747,16 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 
 - Account deletion and the privacy policy (23 December 2026, ADR 0019, Google Play's rule): in both apps'
   profiles and at `/delete-account`, by a fresh code; the person is erased in one transaction, the
-  records others need stay without them. Not deployed, and not seen on a phone. The same change lets the
-  live API store till slips and prescription photos, which its storage role refused, once the owner runs
-  `terraform apply`, and stops monthly fees for members who left.
+  records others need stay without them. Live since 23 December 2026 (`a985f5b`), not seen on a phone. The same change lets the
+  live API store till slips and prescription photos, which its storage role refused (applied; no such photo stored there yet),
+  and stops monthly fees for members who left.
 
 - Reports, blocks and terms (23 December 2026, ADR 0021, the owner's "Yes, all four"; Google Play's user
   content policy): Report and Block on every ride, order, list and pharmacy order in both apps, "Blocked
   people" in the profile, a report form for the pharmacist, an admin's hold on customers and Errand Agents,
-  and the terms of use accepted after sign-in. Seen in the browser previews (`docs/ui/ugc/README.md`); not
-  deployed, and not on a phone. An app built before this has no terms screen, so once the API is deployed
-  with it, that build can sign in but start nothing: make a new build in the same go.
+  and the terms of use accepted after sign-in. Seen in the browser previews (`docs/ui/ugc/README.md`); live
+  since 26 December 2026, not seen on a phone. An app built before this has no terms screen, so it can sign in but
+  start nothing: use the builds of 24 December 2026 (c85af1a6 and 7e74cef3) or later.
 
 ## Open
 
@@ -775,14 +779,14 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - R11 (ADR 0018, backlog questions 26 to 30), all the owner's: the relay on GCP, the voice provider with its
   account and money (a new exception to non-negotiable 5), who pays each leg, the limits, and how long
   call records are kept. It needs a development build: Expo Go has no WebRTC.
-- Google's reviewers (ADR 0022, Proposed; RV-1 to RV-6): built, off (`review_sign_in_enabled`), never used by a
-  reviewer. The owner accepts it, runs `docs/store-release.md` step 9a after a go-live that has it, and builds
+- Google's reviewers (ADR 0022, Proposed; RV-1 to RV-6): in the live version since 26 December 2026, off (`review_sign_in_enabled`), never used by a
+  reviewer. The owner accepts it, runs `docs/store-release.md` step 9a, and builds
   the apps again, because older builds refuse `099…`. Not built: a demo store, pharmacy or Errand Agent, if
   Google asks to see those to the end.
 - The apps' package ids (`za.co.businessesblackbox.kasimove`, `….driver`) are proposed: the owner
   confirms them, and the Expo and Play accounts, before the first store upload. The privacy
-  policy page and account deletion are built (ADR 0019); left for the owner: the four `privacy_contact`
-  values, and a yes on what is kept and for how long (`docs/store-release.md`).
+  policy page and account deletion are built (ADR 0019); the four `privacy_contact`
+  values are set and live (26 December 2026). Left for the owner: a yes on what is kept and for how long (`docs/store-release.md`).
 - The owner's requests after the first phone demo (17 December 2026): all six are built
   (`docs/backlog/2026-12-17-owner-requests.md`). Left for the owner: the three Proposed points of
   ADR 0015 (grandfathering, the admin fee towards the R500 limit, and only months worked owing it),
@@ -798,8 +802,8 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - The poster reader's region and its POPIA s72 ground (`docs/deploy.md` step 9, threat model AI-6).
 - Sign-in SMS (19 December 2026, ADR 0016 and its note): the BulkSMS transport and the platform's
   daily ceiling are built (gaps item 23, threat model AU-9 done in code) and WIRED since the live test of
-  23 December 2026 (gaps item 24). Not seen live: signing in with a received code, and the daily ceiling
-  being reached. Left, all the owner's: a low-balance alert and daily quota at BulkSMS; BulkSMS's operator terms
+  23 December 2026 (gaps item 24). The owner signed in on a phone with a
+  received code on 26 December 2026. Not seen live: the daily ceiling being reached. Left, all the owner's: a low-balance alert and daily quota at BulkSMS; BulkSMS's operator terms
   (POPIA s21) and where it keeps messages (s72). SMSPortal stays the alternative behind the same
   `SmsTransport`. Not built: the day's verified-to-sent ratio.
 - The audit gate's three exceptions expire on 19 January 2027 (gaps item 1), renewed once on
@@ -815,7 +819,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Going private (the owner's decision, 23 December 2026, ADR 0020): **this repository** becomes private
   before the first real store, driver or customer is added; it no longer moves to
   `machetheDM/community-ride-platform` (what becomes of that one is the owner's to decide: do not touch
-  it). The owner makes the switch, after one build and one go-live run with the two-run deploy. At the
+  it). The owner makes the switch; the build and go-live it waited for ran on 23 and 26 December 2026. At the
   switch: check a deploy and a pull request, turn Semgrep's place as the only code scan into fact by
   removing CodeQL, and replace the branch-protection lines in this file (the free plan has none on a
   private repository, so merge by hand once every check has passed). Later, a separate public showcase:

@@ -5,7 +5,7 @@ same tier.
 
 ## Read this first
 
-1. **Nothing is deployed.** A reason given here is a design argument, not a lesson from running
+1. **Nothing was deployed when this was written** (it is since 23 December 2026). A reason given here is a design argument, not a lesson from running
    it. Costs are estimates from Google's pricing pages, read on 26 November 2026
    (`docs/deploy.md`), never a bill.
 2. **The one-platform rule costs something.** GCP is this project's assigned cloud (ADR 0007).

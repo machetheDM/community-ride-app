@@ -1,7 +1,7 @@
 # 0021. Reporting and blocking wherever people write to each other, and terms accepted first
 
 - Status: **Accepted**, 23 December 2026. The owner answered "Yes, all four" to the decisions below. Built the
-  same day; not deployed, and not seen on a phone. Screenshots: `docs/ui/ugc/README.md`.
+  same day; live since 26 December 2026, not seen on a phone. Screenshots: `docs/ui/ugc/README.md`.
 - Still open: who reads the reports and how fast, and the words of the terms, which stay a draft until the
   owner and an attorney approve them.
 - Written for the messages blocker in `docs/store-release.md`.

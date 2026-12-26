@@ -1,8 +1,8 @@
 # Deploying to Google Cloud: the owner's runbook
 
 **State: steps 1 to 8 done on 22 and 23 December 2026.** The project `community-ride-prod` has billing on (a paid account, no free credit), the
-database, the API, the portal and the two jobs. The database is empty, no bill has been paid, and
-step 8a (the first admin) and steps 9 onwards have not been run.
+database, the API, the portal and the two jobs. The first admin was made on 23 December (step 8a). No bill has
+been paid, and steps 9 onwards have not been run. **Live now: commit `ba5ce47`**, since 26 December 2026 (run 51977080598).
 
 The owner signed in, opened the billing account, entered the card and typed the secret values. An
 assistant ran the other steps, each after the owner's yes, and saw no credential. The same holds for the steps left: the owner may
@@ -12,6 +12,7 @@ This is `docs/PLAN.md` Phase 5. Claims are tagged (PRACTICES ALL-1):
 
 | Tag | Meaning |
 |---|---|
+| **WIRED** | Running in the project and exercised there |
 | **APPLIED** | Created in the project by Terraform and confirmed there; nothing uses it yet |
 | **CONFIGURED** | Written and checked by CI (`terraform validate`, Checkov, the image builds), never applied |
 | **DOCS ONLY** | A step written here; nothing in the repository enforces it |
@@ -19,19 +20,19 @@ This is `docs/PLAN.md` Phase 5. Claims are tagged (PRACTICES ALL-1):
 
 | Piece | State | Proof |
 |---|---|---|
-| Cloud Run: API, portal, migration job | CONFIGURED | `infra/gcp/cloudrun.tf` |
-| Nightly pruning job and its Cloud Scheduler trigger (ADR 0010) | CONFIGURED; the deletes are tested against Postgres | `infra/gcp/prune.tf`, `packages/db/src/prune.ts`, `apps/api/src/test/integration/prune.int.test.ts` |
+| Cloud Run: API, portal, migration job | WIRED since 23 December 2026 | `infra/gcp/cloudrun.tf` |
+| Nightly pruning job and its Cloud Scheduler trigger (ADR 0010) | WIRED: it finished on 24, 25 and 26 December 2026; the deletes are tested against Postgres | `infra/gcp/prune.tf`, `packages/db/src/prune.ts`, `apps/api/src/test/integration/prune.int.test.ts` |
 | FCM signed as the API's own account, no key (threat model PU-2) | CONFIGURED, granted when `fcm_enabled` is set; unit tests prove no key is read | `infra/gcp/iam.tf` (`api_fcm_sender`), `packages/push-service`, `apps/api/src/test/unit/notifications.test.ts` |
-| Cloud SQL, private IP only (ADR 0009) | CONFIGURED | `infra/gcp/database.tf`, `network.tf` |
-| Secret Manager containers, names only | APPLIED, 22 December 2026: 11, all empty | `infra/gcp/secrets.tf` |
+| Cloud SQL, private IP only (ADR 0009) | WIRED since 23 December 2026: no public address, encrypted connections only | `infra/gcp/database.tf`, `network.tf` |
+| Secret Manager containers, names only | APPLIED, 22 December 2026; the owner gave them values on 23 December | `infra/gcp/secrets.tf` |
 | One database identity per workload; IAM sign-in for the API and portal; server certificate verified (ADR 0012) | CONFIGURED; grants and verification tested on a local Postgres | `infra/gcp/database.tf`, `packages/db/prisma/migrations/8_db_roles`, `packages/db/src/connection.ts` |
-| Workload Identity Federation, main only | APPLIED, 22 December 2026; never used | `infra/gcp/iam.tf` |
+| Workload Identity Federation, main only | WIRED since 23 December 2026: every deploy run signs in with it | `infra/gcp/iam.tf` |
 | Least-privilege accounts (API, portal, migrator, pruner, prune trigger, deployer) | APPLIED, 22 December 2026 | `infra/gcp/iam.tf` |
 | Vertex AI call permission for the portal only | CONFIGURED, created only when the region is chosen | `iam.tf`, `google_project_iam_custom_role.model_caller` |
 | Spans to Cloud Trace | CONFIGURED; tests prove it is off by default | `packages/telemetry`, `apps/api/src/test/unit/telemetry.test.ts` |
 | Budget alert | APPLIED, 22 December 2026: $25 a month; no alert seen arriving | `infra/gcp/main.tf` |
-| Uptime check with an email alert (5.5) | CONFIGURED, created when `alert_email` is set | `infra/gcp/monitoring.tf` |
-| Deploy workflow: digest, SBOM, keyless signature, smoke test (5.3) | WIRED since 23 December 2026 (run 51304539114); its roll-back has not been exercised | `.github/workflows/deploy.yml` |
+| Uptime check with an email alert (5.5) | APPLIED, on `/api/health/ready`; no alert seen arriving | `infra/gcp/monitoring.tf` |
+| Deploy workflow: digest, SBOM, keyless signature, smoke test (5.3) | WIRED since 23 December 2026 (run 51304539114), and in two runs, build then go live, on 26 December (runs 51963757150 and 51977080598); its roll-back has not been exercised | `.github/workflows/deploy.yml` |
 | The owner's apply, plan output and first bill (5.4) | First apply done, 22 December 2026; the first bill is still to come | step 4 |
 | Audit logs for data reads; Security Command Center (5.5) | DOCS ONLY | step 12 |
 | Timed restore drill (5.6) | PLANNED | step 13 |

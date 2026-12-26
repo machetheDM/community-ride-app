@@ -1,6 +1,6 @@
 # Cloud Run — the scaling path
 
-**Status: configured, not deployed.** The Dockerfile and Terraform exist; no service is running.
+**Status: running since 23 December 2026.** Both services run on Cloud Run; the state is in `docs/deploy.md`.
 
 ## Why Cloud Run
 
@@ -91,6 +91,6 @@ current volume.
 Cost begins with sustained traffic, and scales with it. `max_instances = 4` is a ceiling on both
 load and spend; raise it deliberately.
 
-## Not deployed yet
+## Deploying
 
-Deploying is the first step in this stack with ongoing cost, and requires explicit approval.
+Deploying costs money every month, mostly for the database. Each go-live is the owner's own run (`docs/deploy.md`).
