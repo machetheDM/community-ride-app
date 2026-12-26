@@ -551,6 +551,9 @@ real personal data.
   `Geist-ExtraBold.ttf` is built in by the `expo-font` plugin (`apps/customer-app/app.json`), and a heading in a row takes
   the free width (`flex: 1`). The phone holds `splash.png` for as long as it starts, so it must be a finished
   picture: the street alone looked like a broken K.
+- A tab stays mounted, so `useEffect` loads it once and never again: Orders missed an order placed after its first
+  visit, and Home kept a ride that was over (fixed 26 December 2026). A tab whose list changes elsewhere loads in
+  `useFocusEffect`, keeps what it shows when that fails, and says "could not load", never "none yet".
 - A movement started in the same moment as a new screen is skipped on a slow phone: the screen is built on the thread
   that would draw it. The tab bar's stop starts on the press, before the page is asked for, and a tab's page moves 48 ms
   after it is built (26 December 2026; measured in a slowed browser, not yet seen on a phone).
