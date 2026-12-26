@@ -1,6 +1,8 @@
 /**
- * The headline font of the new look (22 December 2026): Geist ExtraBold, 25 KB, loaded behind the
- * splash. For headlines only; small text stays in the phone's own font, which is free, familiar
+ * The headline font of the new look (22 December 2026): Geist ExtraBold, 25 KB, built into
+ * the app (the expo-font plugin in app.json), so it is there before the first screen is measured. Loaded
+ * later, a heading was measured in the phone's font and drawn in this one, and lost its last letter.
+ * `FONT_FILES` is for Expo Go and the browser, which have no build. For headlines only; small text stays in the phone's own font, which is free, familiar
  * and already there. If the file fails to load the phone's font stands in.
  */
 export const HEADLINE = "Geist-ExtraBold";

@@ -48,7 +48,7 @@ export function SectionHeader({
 }: { title: string; action?: string; onAction?: () => void; style?: StyleProp<ViewStyle>; titleStyle?: StyleProp<TextStyle> }) {
   return (
     <View style={[styles.section, style]}>
-      <Text style={[type.heading, titleStyle]} accessibilityRole="header">{title}</Text>
+      <Text style={[type.heading, styles.sectionTitle, titleStyle]} accessibilityRole="header">{title}</Text>
       {action && onAction ? (
         <Pressable onPress={onAction} hitSlop={12} accessibilityRole="link" style={styles.sectionAction}>
           <Text style={styles.sectionActionText}>{action}</Text>
@@ -246,6 +246,8 @@ const styles = StyleSheet.create({
     marginTop: space.xxl,
     marginBottom: space.md,
   },
+  // The whole row less the link: a title only as wide as it measured lost its last letter on a phone.
+  sectionTitle: { flex: 1, marginRight: space.md },
   sectionAction: { minHeight: size.touch, justifyContent: "center" },
   sectionActionText: { fontSize: 14, fontWeight: "700", color: color.brand },
   card: { borderRadius: radius.lg, padding: space.lg },

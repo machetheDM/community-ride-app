@@ -16,7 +16,7 @@ out("adaptive-background", "The ground alone: Android moves it behind the drawin
 out("adaptive-foreground", "The K alone, inside Android's 66 dp safe circle.", fit(art));
 out("adaptive-monochrome", "Android 13 themed icon: one colour, which the launcher tints.", fit(strip(A.mono("#fff"))));
 out("mark", "The K alone, for places that draw their own ground.", art);
-out("splash", "What the phone shows before the app starts: the street and the first stop. The app draws the route on from here (components/brand/Splash.tsx).", strip(l.road) + `<circle cx="${l.from[0]}" cy="${l.from[1]}" r="56" fill="${P.live}"/>` + strip(l.start));
+out("splash", "What the phone shows before the app starts: the whole K, without the location rings, which Android's round mask would cut. The app moves on from here (components/brand/Splash.tsx).", art.replace(strip(l.rings), ""));
 out("favicon", "The icon with round corners, for a browser tab.", `<defs>${strip(A.defs)}<clipPath id="r"><rect width="1024" height="1024" rx="230"/></clipPath></defs><g clip-path="url(#r)">${strip(A.tileArt)}${art}</g>`);
 // The name as outlines, for components/brand/Wordmark.tsx: no font has to load before the splash.
 const w = wordmark({ style: "a", ink: "INK", accent: "ACCENT" }), [letters, dot] = [...w.svg.matchAll(/ d="([^"]+)"/g)].map((m) => m[1].replace(/\d+\.\d{2,}/g, (n) => String(+(+n).toFixed(1))));
