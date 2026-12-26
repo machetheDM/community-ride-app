@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { Prisma, recordAuditStrict } from "@ride/db";
 import { prisma } from "@/lib/prisma";
 import { requireMayStart } from "@/lib/start-job";
-import { auditRefusals, requireViewer } from "@/lib/actor";
+import { auditRefusals, requireRealAccount, requireViewer } from "@/lib/actor";
 import { parseBody, parseQuery, orderCreateSchema, orderListQuerySchema } from "@/lib/validate";
 import { ok, created } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
@@ -93,6 +93,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 export const POST = withErrorHandler(async (req: NextRequest) => {
   const viewer = await requireViewer(req);
   const body = await parseBody(req, orderCreateSchema);
+  requireRealAccount(viewer);
   await requireMayStart(viewer.userId);
 
   // Outside the transaction: a geocode is a network call, and a transaction must

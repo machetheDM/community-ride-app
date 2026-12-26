@@ -14,7 +14,8 @@ export function toSaMobile(input: string): string | null {
   let digits = input.replace(/\D/g, "");
   if (digits.startsWith("27") && digits.length === 11) digits = digits.slice(2);
   else if (digits.startsWith("0") && digits.length === 10) digits = digits.slice(1);
-  if (!/^[6-8]\d{8}$/.test(digits)) return null;
+  // 099 and six digits is no real number: it is how Google's reviewers sign in (ADR 0022).
+  if (!/^([6-8]\d{8}|099\d{6})$/.test(digits)) return null;
   return `+27${digits}`;
 }
 

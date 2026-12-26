@@ -3,6 +3,7 @@ import { recordAudit, type AuditWriter } from "./audit";
 import { hashesEqual, keyedHash } from "./crypto";
 import { saClock } from "./habits";
 import { isSaMobile, maskPhone } from "./phone";
+import { isReviewPhone } from "./review";
 import { bulksmsTransport } from "./sms-bulksms";
 import type { Prisma } from "./generated/prisma/index";
 
@@ -262,6 +263,11 @@ export interface IssueOtpOptions {
    * to pump messages, and an admin must still be able to sign in during an attack.
    */
   exemptFromCeiling?: boolean;
+  /**
+   * The fixed code of a review account (`@ride/db/review`, ADR 0022): stored in place of a
+   * random one, and no SMS is sent, because the number reaches no phone. Every other rule holds.
+   */
+  reviewCode?: string;
 }
 
 /** The one SMS a person receives: one GSM-7 segment, the brand first (no sender ID in South Africa). */
@@ -283,7 +289,9 @@ function generateCode(): string {
 export async function issueOtp(db: OtpStore, phone: string, options: IssueOtpOptions): Promise<IssueOtpResult> {
   // A guard, not validation: callers normalise first. It stops a future caller
   // from sending paid messages to a number the platform does not serve.
-  if (!isSaMobile(phone)) {
+  // The two are kept apart: a fixed code never goes to a number a person can hold.
+  const { reviewCode } = options;
+  if (reviewCode === undefined ? !isSaMobile(phone) : !isReviewPhone(phone)) {
     throw new Error("issueOtp expects a normalised South African mobile number");
   }
   const now = options.now ?? new Date();
@@ -309,7 +317,7 @@ export async function issueOtp(db: OtpStore, phone: string, options: IssueOtpOpt
   // hammering its cap spends none of it (AU-9).
   const ceiling = options.dailyCeiling ?? smsDailyCeilingFromEnv();
   const day = saClock(now).day;
-  if (!(await takeDailySend(db, day, ceiling, !options.exemptFromCeiling))) {
+  if (reviewCode === undefined && !(await takeDailySend(db, day, ceiling, !options.exemptFromCeiling))) {
     if (await markCeilingReached(db, day, now)) {
       // One row a day, never one per refused request: the refusals are the attack.
       await recordAudit(db, {
@@ -326,12 +334,14 @@ export async function issueOtp(db: OtpStore, phone: string, options: IssueOtpOpt
   // holds more than one guessable code.
   await db.otpCode.updateMany({ where: { phone, used: false }, data: { used: true } });
 
-  const code = generateCode();
+  const code = reviewCode ?? generateCode();
   const expiresAt = new Date(nowMs + OTP_TTL_MS);
   const row = await db.otpCode.create({
     data: { phone, codeHash: hashFor(db, code), expiresAt, createdAt: now },
     select: { id: true },
   });
+
+  if (reviewCode !== undefined) return { ok: true, code, expiresAt };
 
   try {
     await options.sms.send(phone, otpMessage(code));

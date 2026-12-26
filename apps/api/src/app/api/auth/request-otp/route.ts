@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { issueOtp, smsTransportFromEnv, SmsSendError } from "@ride/db/otp";
+import { reviewCodeFor } from "@ride/db/review";
 import { prisma } from "@/lib/prisma";
 import { parseBody } from "@/lib/validate";
 import { otpRequestSchema } from "@/lib/auth-schemas";
@@ -33,7 +34,8 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 
   let result;
   try {
-    result = await issueOtp(prisma, phone, { sms });
+    // Null for every number but the two Google's reviewers use (ADR 0022).
+    result = await issueOtp(prisma, phone, { sms, reviewCode: reviewCodeFor(phone) ?? undefined });
   } catch (error) {
     // The provider refused or did not answer. Never "sent": the code was burned and
     // the person tries again. The error names the failure, never the code.

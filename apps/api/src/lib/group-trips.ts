@@ -16,6 +16,7 @@ import { heldRefusal, plateShownFrom, plateVisible } from "@ride/db/reports";
 import { AuthorizationError, NotFoundError } from "@/lib/errors";
 import { haversineKm } from "@/lib/geo";
 import { logger } from "@/lib/logger";
+import { isReviewPhone, REVIEW_STOP } from "@ride/db/review";
 import { sendPushToUser } from "@/lib/notifications";
 import { tripAlert } from "@ride/db/step-alerts";
 import { prisma } from "@/lib/prisma";
@@ -282,7 +283,7 @@ export async function operatorStanding(tx: Tx, driver: { id: string; userId: str
   // connection, and pg refuses (and will stop allowing) overlapping queries on it.
   const row = await tx.driver.findUnique({
     where: { id: driver.id },
-    select: { isApproved: true, vehicle: { select: { isApproved: true, type: true, seats: true } } },
+    select: { isApproved: true, user: { select: { phone: true } }, vehicle: { select: { isApproved: true, type: true, seats: true } } },
   });
   const documents = await tx.operatorDocument.findMany({
     where: { userId: driver.userId },
@@ -296,6 +297,8 @@ export async function operatorStanding(tx: Tx, driver: { id: string; userId: str
 
   let refusal: string | null = null;
   if (!row?.isApproved) refusal = "Your operator account has not been approved yet";
+  // Real passengers are waiting on these trips (ADR 0022, RV-4).
+  else if (isReviewPhone(row.user.phone)) refusal = REVIEW_STOP;
   else if (!row.vehicle) refusal = "Register a vehicle before taking group trips";
   else if (!row.vehicle.isApproved) refusal = "Your vehicle has not been approved yet";
   else if (missing.length > 0) refusal = `These documents still need an admin's check: ${missing.join(", ")}`;

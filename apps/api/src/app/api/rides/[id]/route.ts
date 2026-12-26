@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { recordAuditStrict } from "@ride/db";
 import { ACTIVE_TRIP_STATUSES, checkRideTransition, type RideStatus } from "@ride/db/lifecycle";
 import { isBlockedPair } from "@ride/db/blocks";
+import { isReviewPhone } from "@ride/db/review";
 import { prisma } from "@/lib/prisma";
 import { auditRefusals, requireViewer } from "@/lib/actor";
 import { parseBody, rideTransitionSchema } from "@/lib/validate";
@@ -109,6 +110,7 @@ async function transition(
       fareEstimate: true,
       passengers: true,
       groupDiscountPercent: true,
+      customer: { select: { phone: true } },
     },
   });
   if (!current) throw new NotFoundError("Ride");
@@ -177,6 +179,8 @@ async function transition(
       const paused = await pauseRefusal(tx, viewer.userId);
       if (paused) throw new AuthorizationError(paused);
       await requireTerms(viewer.userId, tx);
+      // A review account and a real person are never matched, whoever has the ride's id (RV-3).
+      if (isReviewPhone(current.customer.phone) !== Boolean(viewer.review)) throw new ConflictError("This ride is no longer available");
       // The words of a lost race: a block is never told to the person blocked (MS-5).
       if (await isBlockedPair(tx, current.customerId, viewer.userId)) throw new ConflictError("This ride is no longer available");
     }
@@ -229,7 +233,8 @@ async function transition(
     if (to === "COMPLETED" && driverId) {
       await tx.driver.update({ where: { id: driverId }, data: { totalRides: { increment: 1 } } });
       // Our share of what was paid, after the discount (the owner's answer, R1).
-      const fee = feeOn(due.payable, feePercent);
+      // A reviewer's ride earned nobody anything, so no fee is recorded for it (ADR 0022).
+      const fee = viewer.review ? 0 : feeOn(due.payable, feePercent);
       if (fee > 0) {
         await tx.ledgerEntry.create({
           data: { operatorUserId: viewer.userId, kind: "FEE_DUE", amount: fee.toFixed(2), sourceType: "RIDE", sourceId: id },
@@ -270,7 +275,8 @@ async function afterTransition(
   previous: { status: RideStatus; driverId: string | null }
 ): Promise<void> {
   try {
-    if (ride.status === "COMPLETED" || ride.status === "CANCELLED") emitTripEvent(ride);
+    const finished = ride.status === "COMPLETED" || ride.status === "CANCELLED";
+    if (finished && !isReviewPhone(ride.customer.phone)) emitTripEvent(ride);
 
     if (ride.status !== "REQUESTED" && actor !== "CUSTOMER") {
       const msg = rideAlert(ride.status, actor);

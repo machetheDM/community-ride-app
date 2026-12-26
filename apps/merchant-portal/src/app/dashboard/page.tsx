@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ShoppingBag, Store as StoreIcon, ArrowRight, Users, Car, Bike, FileCheck2, Flag, CalendarDays, CheckCircle2, Images, LifeBuoy, BookOpenCheck } from "lucide-react";
+import { REAL_PEOPLE } from "@ride/db/review";
 import { prisma } from "@/lib/prisma";
 import { requireSession, type PortalSession } from "@/lib/session";
 import { startOfSaDay } from "@/lib/store-figures";
@@ -28,12 +29,12 @@ async function AdminOverview({ session }: { session: PortalSession }) {
 
   const [customers, drivers, riders, stores, ordersToday, ridesToday, docsWaiting, openReports, storesWaiting, draftEvents, photosWaiting, ticketsWaiting, draftArticles] =
     await Promise.all([
-      prisma.user.count({ where: { role: "CUSTOMER" } }),
-      prisma.driver.count(),
+      prisma.user.count({ where: { role: "CUSTOMER", ...REAL_PEOPLE } }),
+      prisma.driver.count({ where: { user: REAL_PEOPLE } }),
       prisma.rider.count(),
       prisma.store.count(),
       prisma.order.count({ where: { createdAt: { gte: startOfDay } } }),
-      prisma.ride.count({ where: { createdAt: { gte: startOfDay } } }),
+      prisma.ride.count({ where: { createdAt: { gte: startOfDay }, customer: REAL_PEOPLE } }),
       prisma.operatorDocument.count({ where: { status: "PENDING" } }),
       prisma.tripReport.count({ where: { status: "OPEN" } }),
       prisma.store.count({ where: { isApproved: false } }),

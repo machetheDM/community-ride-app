@@ -49,6 +49,8 @@ COPY --chown=migrator:nodejs packages/db/scripts/prune.ts ./packages/db/scripts/
 COPY --chown=migrator:nodejs packages/db/scripts/migrate-job.ts ./packages/db/scripts/migrate-job.ts
 # The first admin, run once by hand on a new database (docs/deploy.md step 8a).
 COPY --chown=migrator:nodejs packages/db/scripts/first-admin.ts ./packages/db/scripts/first-admin.ts
+# The accounts Google's app reviewers use, run by hand (ADR 0022).
+COPY --chown=migrator:nodejs packages/db/scripts/review-accounts.ts ./packages/db/scripts/review-accounts.ts
 
 USER migrator
 WORKDIR /repo/packages/db

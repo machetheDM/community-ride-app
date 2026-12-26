@@ -47,7 +47,9 @@
     "./account-deletion": "./src/account-deletion.ts",
     "./terms": "./src/terms.ts",
     "./blocks": "./src/blocks.ts",
-    "./report-ops": "./src/report-ops.ts"
+    "./report-ops": "./src/report-ops.ts",
+    "./review": "./src/review.ts",
+    "./review-accounts": "./src/review-accounts.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

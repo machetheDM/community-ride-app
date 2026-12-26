@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { recordAuditStrict } from "@ride/db";
 import { prisma } from "@/lib/prisma";
 import { requireMayStart } from "@/lib/start-job";
-import { auditRefusals, requireViewer } from "@/lib/actor";
+import { auditRefusals, requireRealAccount, requireViewer } from "@/lib/actor";
 import { parseBody } from "@/lib/validate";
 import { ok, created } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
@@ -30,6 +30,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 export const POST = withErrorHandler(async (req: NextRequest) => {
   const viewer = await requireViewer(req, "CUSTOMER");
   const body = await parseBody(req, errandCreateSchema);
+  requireRealAccount(viewer);
   await requireMayStart(viewer.userId);
   const made = await auditRefusals(viewer, { action: "errand.create", entityType: "Errand", entityId: null, detail: { kind: body.kind } }, () =>
     prisma.$transaction(async (tx) => {

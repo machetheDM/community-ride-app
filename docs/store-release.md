@@ -3,10 +3,11 @@
 The owner's runbook for turning the two apps into installable Android apps: **Kasi Move** (customers,
 `apps/customer-app`) and **Kasi Move Driver** (drivers and scooter riders, `apps/driver-app`).
 
-**State (23 December 2026): CONFIGURED, never built.** The names, package ids, artwork, version numbers
-and build profiles are in the repository, and the two Expo projects exist (step 2). No keystore, Google Play
-account or build exists, and no app has been installed from a build. Until then the apps run in Expo Go only
-(`docs/phone-testing.md`).
+**State (26 December 2026): test builds exist, nothing is on Google Play.** The `preview` profile is WIRED for
+both apps: Expo builds c85af1a6 (Kasi Move) and 7e74cef3 (Kasi Move Driver), of 24 December, each opened three
+times out of three on an Android emulator, up to the sign-in screen. An earlier Kasi Move build opens on the
+owner's phone. Not tried in an installed app: signing in by SMS, and the map. The `production` profile is
+CONFIGURED, never built. No Google Play account exists.
 
 Steps marked **[account]** need the owner to sign in or create an account; **[money]** costs money;
 **[decision]** is the owner's to make. Agents never create these accounts or start a cloud build. The
@@ -50,15 +51,17 @@ These are not configuration; each is work or a decision of its own.
    `production` profile still holds a placeholder on the reserved `.invalid` domain, so a production build
    refuses to start: give it the final address, a domain of our own if there is to be one, before the first
    upload **[decision]**.
-2. **Google's reviewers cannot sign in.** Codes go out by SMS (WIRED, ADR 0016) to South African
-   numbers only, and a reviewer has none. Play's "App access" form needs a way in for them; none is built.
+2. **Google's reviewers' way in is built, and off.** Two test accounts sign in with a fixed code (ADR 0022,
+   CONFIGURED). It needs the owner's yes, a go-live with it in, step 9a, and app builds made after it was
+   merged: older ones refuse the reviewers' numbers on the sign-in screen **[decision]**.
 3. **The privacy policy is a draft.** The page is built: `/privacy` on the API's address, and both apps
    link to it. It stays marked as a draft until the owner sets `privacy_contact` in `terraform.tfvars`
    (responsible party, address, information officer, email; all printed publicly) **[decision]**.
 4. **Account deletion waits for the owner's yes on what is kept.** Built in both apps and at
    `/delete-account` (ADR 0019). The table of what stays, and for how long, is proposed **[decision]**.
 5. **Screenshots.** The words and both banners are ready in `docs/store-listing.md` (approved by the owner,
-   23 December 2026); the screenshots wait for a preview build on a phone.
+   23 December 2026). Take the screenshots signed in as the two review accounts (step 9a): their names are made
+   up, and a ride between them reaches no real person.
 6. **The terms of use are a draft, and nobody is named to read reports.** The rest of what Google asks of apps
    where people write to each other ([user content policy](https://support.google.com/googleplay/android-developer/answer/9876937))
    is built (23 December 2026, ADR 0021; not deployed, not seen on a phone): the terms are accepted straight
@@ -216,8 +219,7 @@ Free. Free cannot later become paid; that suits non-negotiable 2 (the apps take 
 ### 9. App content [account]
 
 - **Privacy policy:** the URL from blocker 3.
-- **App access:** sign-in is by SMS code, so give reviewers a test number and say how the code reaches
-  them. This needs the SMS provider (blocker 2).
+- **App access:** choose that parts of the app need a sign-in, and give each app the text of step 9a.
 - **Ads:** no.
 - **Target audience:** 18 and over (people book rides and work as drivers). Not for children.
 - **Content rating:** the IARC questionnaire. Honest answers today: no violence, sexual content,
@@ -237,6 +239,59 @@ Free. Free cannot later become paid; that suits non-negotiable 2 (the apps take 
   apps that help sell prescription drugs without a prescription
   ([health policy](https://support.google.com/googleplay/android-developer/answer/12261419)).
 - **Data safety:** the next section.
+
+### 9a. The reviewers' way in [decision] [account]
+
+Google wants sign-in details that always work, from anywhere, without a one-time code, in English
+([requirements](https://support.google.com/googleplay/android-developer/answer/15748846)). ADR 0022 says how
+ours stay harmless. Do this once, after the version that has it is live:
+
+1. **Choose the numbers and the code.** This writes them to a file outside the repository and shows them once.
+   Keep them in the password manager, never in a message or in the repository:
+
+   ```powershell
+   $r = { param($max) $b = New-Object byte[] 4; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); ([BitConverter]::ToUInt32($b, 0) % $max).ToString("D6") }; $c = "099" + (& $r 1000000); $d = "099" + (& $r 1000000); $k = & $r 1000000; [IO.File]::WriteAllText("$env:TEMP\review-sign-in.txt", "$c,${d}:$k"); "Kasi Move: $c   Kasi Move Driver: $d   Code: $k"
+   ```
+
+2. **Put them in Secret Manager**, then delete the file:
+
+   ```powershell
+   gcloud secrets versions add review-sign-in --data-file="$env:TEMP\review-sign-in.txt"
+   ```
+
+   ```powershell
+   Remove-Item "$env:TEMP\review-sign-in.txt"
+   ```
+
+3. **Open the two accounts**, with the two numbers and not the code:
+
+   ```powershell
+   gcloud run jobs execute community-ride-migrate --region africa-south1 --args="/repo/node_modules/.bin/tsx,scripts/review-accounts.ts" --update-env-vars="REVIEW_NUMBERS=099NNNNNN/099NNNNNN" --wait
+   ```
+
+   The log says `[review-accounts] done`, `"closed":0` the first time.
+4. **Switch it on:** `review_sign_in_enabled = true` in `terraform.tfvars`, then plan and apply. The plan changes
+   the API service only.
+5. **Try it on a phone** in both apps before Google does: book in Kasi Move, accept in Kasi Move Driver.
+
+To close it: `review_sign_in_enabled = false`, apply, and run step 3 with `REVIEW_NUMBERS=off`. Google expects
+the details to work for every later update too, so close it only when the apps leave the store or the code leaks.
+
+**The text for Google**, one per app, with the number and the code typed in the Play Console only:
+
+> **Kasi Move.** Sign in with the number and code given here. No SMS is sent: the code never changes. 1. On the
+> first screen type the nine-digit number after +27 and tap "Send me a code". 2. Type the six-digit code.
+> 3. Accept the terms of use. To test a ride, choose Ride, search for a pickup and a drop-off in South Africa, for example two
+> places in Pretoria, and book. The ride waits until the Kasi Move Driver review account accepts it. This is a
+> live service with real shops, so this account can browse shops and events, but an order, a shopping list, a
+> pharmacy order or a seat on an event trip stops with a message before it reaches them. Payment is in cash
+> between people; the app takes none. Account deletion is under Profile, and works on this account.
+
+> **Kasi Move Driver.** Sign in with the number and code given here. No SMS is sent: the code never changes. This
+> account is an approved driver with a demo car. Go online and allow location while using the app. It is offered
+> only rides booked by the Kasi Move review account: book one there, then accept it here and take it through
+> arrived, started and completed. Real passengers are not shown to this account, so event trips are closed to
+> it, and the account itself cannot be deleted.
 
 ### 10. Data safety form [account]
 
