@@ -9,7 +9,7 @@ page is for one person, on one laptop, with or without one Android phone.
 
 ## What this is, honestly
 
-- **In development. Nothing is deployed.** Everything runs on this laptop, against a database in
+- **This demo does not touch the live system** (online since 23 December 2026). Everything here runs on this laptop, against a database in
   Docker that only holds demo data. No real person, number or place is in it.
 - **No SMS is sent.** In development the sign-in code is filled in for you on the phone screens,
   and the portal prints its code in the portal's window.

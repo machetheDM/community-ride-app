@@ -1,7 +1,7 @@
 # Security view
 
 Written 6 December 2026 from the code at `bbed98b` (`main` at `57c9e92` plus pull request #32).
-Nothing is deployed and no real person's data exists, so "who can read it" means who could, by
+The API and the portal are online since 23 December 2026, with no real customer. When this was written nothing was, so "who can read it" means who could, by
 the code and the Terraform as written. The full threat model, row by row, is
 `docs/threat-model.md`; this file is the summary a reviewer reads first.
 

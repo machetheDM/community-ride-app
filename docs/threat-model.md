@@ -14,8 +14,8 @@ row cites the commit that closed it. Line numbers in the Evidence column still r
 **Rules:** written for ALL-2. Every claim carries a state and a file (ALL-1). SEC-3, SEC-4, SEC-7 and
 ML-5 are applied where cited. All four are still drafts in `../PRACTICES.md`.
 
-Nothing is deployed, and there is no real user data. The first apply of `infra/gcp/`
-(22 December 2026) created the foundations only: no database and no service; the only secret value is the Maps key (23 December 2026). "Today" in this document means "in the code at
+The API, the portal and the database are online since 23 December 2026 (live now: `ba5ce47`, 26 December), with the
+owner's own test accounts and no real customer, driver or store. "Today" in this document means "in the code at
 `4fe55a7`", never "in production".
 
 ---
@@ -46,7 +46,7 @@ flowchart TB
     BR["Browser: merchant or admin"]
     VEN["Venue sending a poster<br/>(Phase 3)"]
   end
-  subgraph RUN["Cloud Run: INTERNET-EXPOSED (Terraform written, not applied)"]
+  subgraph RUN["Cloud Run: INTERNET-EXPOSED (running since 23 December 2026)"]
     API["API, Next.js /api/*"]
     ADM["API /admin page<br/>no sign-in today"]
     POR["Merchant and admin portal"]
@@ -332,8 +332,8 @@ switch; a per-event cap. The NIST AI 600-1 table is in `docs/ai/poster-reader-ri
 ## 6a. The support chat (added 18 December 2026)
 
 The chat in both apps answers with a help article an admin approved, word for word, or hands the
-question to a person as a ticket (ADR 0013). No model writes a reply. Built and tested locally;
-nothing is deployed.
+question to a person as a ticket (ADR 0013). No model writes a reply. In the live
+version; not used by a real person.
 
 | ID | Flow | STRIDE | Threat | API | Evidence | Mitigation | State |
 |---|---|---|---|---|---|---|---|
@@ -347,7 +347,7 @@ nothing is deployed.
 
 The owner registers and approves members, sets the joining and administration fees and the
 launch offer, records what members pay, and reads a dashboard (backlog R6, ADR 0015). It is the
-portal's admin side, ADMIN only. Built and tested locally; nothing is deployed.
+portal's admin side, ADMIN only. In the live version; no real member yet.
 
 | ID | Flow | STRIDE | Threat | API | Evidence | Mitigation | State |
 |---|---|---|---|---|---|---|---|
@@ -366,7 +366,7 @@ portal's admin side, ADMIN only. Built and tested locally; nothing is deployed.
 A customer sends a list across several complex stores to an Errand Agent (backlog R9), or an order to the
 one partner pharmacy (R10). The goods are paid to the shopper or the pharmacy directly, half before
 shopping by instant EFT and the rest at the door; a scooter rider delivers through the existing
-delivery flow (ADR 0017). Built and tested locally; nothing is deployed, no real money has moved.
+delivery flow (ADR 0017). In the live version; no real pharmacy or Errand Agent, and no real money has moved.
 
 | ID | Flow | STRIDE | Threat | API | Evidence | Mitigation | State |
 |---|---|---|---|---|---|---|---|

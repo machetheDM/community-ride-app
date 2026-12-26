@@ -61,24 +61,24 @@ community-ride-app/
 
 GCP services, in varying states of readiness — the distinction is stated, not blurred. Every
 "Code" tick is CONFIGURED in the PRACTICES ALL-1 sense: written and checked in CI. "Provisioned" says
-what the first Terraform apply created on 22 December 2026; none of it has served a request.
+what exists in the Google Cloud project, updated 26 December 2026.
 
 | Service | Code | Provisioned |
 |---|---|---|
 | Maps Platform | ✅ | ✅ services on, server key stored, daily limits set; no call made yet |
 | Firebase Cloud Messaging (signed as the API's own account, no key) | ✅ | ❌ service on, not set up |
 | BigQuery | ✅ | ✅ dataset and two empty tables |
-| Budget alert, private network, service accounts, keyless GitHub sign-in, Secret Manager, Artifact Registry | ✅ Terraform | ✅ one secret value (the Maps key), no images |
-| Cloud Run (API, portal, migration job, nightly prune) | ✅ Dockerfiles + Terraform + deploy workflow | ❌ |
-| Cloud Scheduler (starts the nightly prune) | ✅ Terraform | ❌ |
-| Cloud SQL, private IP only ([ADR 0009](docs/adr/0009-cloud-sql-private-ip.md)) | ✅ Terraform | ❌ |
+| Budget alert, private network, service accounts, keyless GitHub sign-in, Secret Manager, Artifact Registry | ✅ Terraform | ✅ secrets have values, images are signed |
+| Cloud Run (API, portal, migration job, nightly prune) | ✅ Dockerfiles + Terraform + deploy workflow | ✅ running |
+| Cloud Scheduler (starts the nightly prune) | ✅ Terraform | ✅ the prune has run every night since 24 December 2026 |
+| Cloud SQL, private IP only ([ADR 0009](docs/adr/0009-cloud-sql-private-ip.md)) | ✅ Terraform | ✅ running |
 | Database identity per workload: IAM sign-in, per-table grants, server certificate verified ([ADR 0012](docs/adr/0012-one-database-identity-per-workload.md)) | ✅ migration `8_db_roles`, `packages/db/src/connection.ts`, Terraform; tested on local Postgres | ❌ |
 | Cloud Trace (OpenTelemetry over OTLP) | ✅ `packages/telemetry`, off unless configured | ❌ |
 | Vertex AI (Gemini, the poster reader) | ✅ code and a one-permission role; region not chosen | ❌ |
 | Vertex AI (ETA model) | Documented, **deliberately deferred** | ❌ |
 
-**Online since 23 December 2026, with nobody using it yet.** The API and the portal run on Cloud Run with
-an empty Cloud SQL database; the phone apps still point at a local server. The app also runs without any of it: no Maps
+**Online since 23 December 2026, with no real customer yet.** The API and the portal run on Cloud Run with
+Cloud SQL, and the test builds of both phone apps use them. The app also runs without any of it: no Maps
 key means `/api/maps/*` returns 503 and everything else works; FCM left off (`FCM_ENABLED`) means
 Expo Push handles notifications alone; no BigQuery dataset means analytics writes are no-ops and the
 dashboard says so. A portfolio project that only runs against a live cloud account is one nobody can
@@ -94,7 +94,7 @@ and refuses to save a model that fails to beat the Google Maps baseline.
 - [`docs/cloud-run-deployment.md`](docs/cloud-run-deployment.md) — image, cold starts, when to raise `min_instances`
 - [`docs/vertex-ai-eta-model.md`](docs/vertex-ai-eta-model.md) — model design and the deferral
 - [`docs/deploy.md`](docs/deploy.md) — the owner's runbook: PowerShell commands in order, costs with sources, roll-back
-- [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) — build, SBOM, keyless signature, deploy by digest through Workload Identity Federation, smoke test, roll-back; inert until the repository variables are set
+- [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) — build, SBOM, keyless signature, deploy by digest through Workload Identity Federation, smoke test, roll-back; going live is the owner's own run
 - [`infra/gcp/README.md`](infra/gcp/README.md) — earlier provisioning notes and the Maps key setup
 
 ## Key Production Practices

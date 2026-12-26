@@ -55,5 +55,5 @@ driver to an empty pickup, or strand a real customer who thinks a driver is comi
 ## How we know it holds
 
 `apps/api/src/test/unit/review.test.ts` and `apps/api/src/test/integration/review-accounts.int.test.ts`
-(real routes, as `ride_api`). Threat model RV-1 to RV-6. State: **CONFIGURED**. No live system has it, and no
+(real routes, as `ride_api`). Threat model RV-1 to RV-6. State: **CONFIGURED**. The live version has it since 26 December 2026, switched off, and no
 reviewer has used it.

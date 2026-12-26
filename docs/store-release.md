@@ -5,8 +5,8 @@ The owner's runbook for turning the two apps into installable Android apps: **Ka
 
 **State (26 December 2026): test builds exist, nothing is on Google Play.** The `preview` profile is WIRED for
 both apps: Expo builds c85af1a6 (Kasi Move) and 7e74cef3 (Kasi Move Driver), of 24 December, each opened three
-times out of three on an Android emulator, up to the sign-in screen. An earlier Kasi Move build opens on the
-owner's phone. Not tried in an installed app: signing in by SMS, and the map. The `production` profile is
+times out of three on an Android emulator, up to the sign-in screen. On 26 December the owner opened both on a
+phone, and signed in by SMS and saw the map in Kasi Move. Not tried in an installed app: the terms screen, and a whole ride. The `production` profile is
 CONFIGURED, never built. No Google Play account exists.
 
 Steps marked **[account]** need the owner to sign in or create an account; **[money]** costs money;
@@ -46,17 +46,17 @@ The convention is a domain the business controls. If Businesses BlackBox's domai
 These are not configuration; each is work or a decision of its own.
 
 1. **The store version has no live address yet.** The API is online since 23 December 2026, and the `preview`
-   profile points at it (CONFIGURED, no build made): the address is the variable `EXPO_PUBLIC_API_URL` in
+   profile points at it (WIRED: the test builds use it): the address is the variable `EXPO_PUBLIC_API_URL` in
    each Expo project's "preview" environment, kept out of this public repository until launch. The
    `production` profile still holds a placeholder on the reserved `.invalid` domain, so a production build
    refuses to start: give it the final address, a domain of our own if there is to be one, before the first
    upload **[decision]**.
 2. **Google's reviewers' way in is built, and off.** Two test accounts sign in with a fixed code (ADR 0022,
-   CONFIGURED). It needs the owner's yes, a go-live with it in, step 9a, and app builds made after it was
+   CONFIGURED). The live version has it since 26 December 2026. It needs the owner's yes, step 9a, and app builds made after it was
    merged: older ones refuse the reviewers' numbers on the sign-in screen **[decision]**.
-3. **The privacy policy is a draft.** The page is built: `/privacy` on the API's address, and both apps
-   link to it. It stays marked as a draft until the owner sets `privacy_contact` in `terraform.tfvars`
-   (responsible party, address, information officer, email; all printed publicly) **[decision]**.
+3. **The privacy policy is live** (done). `/privacy` on the API's address, and both apps link to it. It names
+   Businesses BlackBox (Pty) Ltd since 26 December 2026, from `privacy_contact` in `terraform.tfvars`, and is no longer
+   marked a draft. An attorney has not read it.
 4. **Account deletion waits for the owner's yes on what is kept.** Built in both apps and at
    `/delete-account` (ADR 0019). The table of what stays, and for how long, is proposed **[decision]**.
 5. **Screenshots.** The words and both banners are ready in `docs/store-listing.md` (approved by the owner,
@@ -64,7 +64,7 @@ These are not configuration; each is work or a decision of its own.
    up, and a ride between them reaches no real person.
 6. **The terms of use are a draft, and nobody is named to read reports.** The rest of what Google asks of apps
    where people write to each other ([user content policy](https://support.google.com/googleplay/android-developer/answer/9876937))
-   is built (23 December 2026, ADR 0021; not deployed, not seen on a phone): the terms are accepted straight
+   is built (ADR 0021; live since 26 December 2026, not seen on a phone): the terms are accepted straight
    after sign-in and the server refuses a new job or message without them, and Report and Block are on every
    ride, order, list and pharmacy order. Google does not say whether writing to a business counts: that it does
    is our cautious reading. Left **[decision]**: the owner and an attorney approve the words of `/terms`

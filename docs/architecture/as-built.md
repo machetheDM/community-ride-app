@@ -18,7 +18,11 @@ network, accounts, secret containers, BigQuery, Artifact Registry, the photo buc
 key was created and stored, the only secret with a value, with daily limits on its APIs. There is no
 database and no running service. The pictures below were drawn before it.
 
-**The one fact that frames everything else: nothing is deployed, and no real person's data is held
+**Update, 26 December 2026: the rest of this file is a picture of 6 December, before anything was online.** Since
+23 December the API, the portal, Cloud SQL and the nightly prune run in GCP, and sign-in codes go out through
+BulkSMS.com. What runs now: [`docs/deploy.md`](../deploy.md) and `AGENTS.md`, "State". Redrawing this file is still to do.
+
+**The one fact that framed everything else on 6 December: nothing is deployed, and no real person's data is held
 anywhere.** The code runs on the owner's laptop and in GitHub Actions.
 The services and the database in `infra/gcp/`, and every deploy step past the first check in
 `.github/workflows/deploy.yml`, have never run (`AGENTS.md`, "State"; `infra/gcp/main.tf:4`).
