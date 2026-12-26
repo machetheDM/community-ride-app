@@ -52,7 +52,7 @@
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
-    "dotenv": "^18.0.9",
+    "dotenv": "^18.0.10",
     "google-auth-library": "^10.9.1",
     "pg": "^8.23.1"
   },
@@ -60,7 +60,7 @@
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "prisma": "^7.8.0",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^5.8.0"
   }
 }
