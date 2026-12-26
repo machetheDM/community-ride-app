@@ -57,6 +57,14 @@
         }
       ],
       [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Geist-ExtraBold.ttf"
+          ]
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "cameraPermission": "Allow Kasi Move to photograph a prescription for the pharmacist.",

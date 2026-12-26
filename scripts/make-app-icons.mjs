@@ -42,7 +42,7 @@ const outputs = (app) => [
   [`${app}/adaptive-foreground.svg`, "adaptive-foreground.png", 1024, false],
   [`${app}/adaptive-background.svg`, "adaptive-background.png", 1024, true],
   [`${app}/adaptive-monochrome.svg`, "adaptive-monochrome.png", 1024, false],
-  // The customer app's splash is the street alone: the app draws the route on from it.
+  // The customer app's splash is the K without its rings: the app moves on from it.
   [app === "customer" ? "customer/splash.svg" : `${app}/mark.svg`, "splash.png", 1024, false],
   [app === "customer" ? "customer/favicon.svg" : `${app}/mark.svg`, "favicon.png", 48, false],
   ["notification.svg", "notification-icon.png", 96, false],

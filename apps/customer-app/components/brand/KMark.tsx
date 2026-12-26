@@ -27,7 +27,7 @@ export function KMark({ size = 40, label, style }: { size?: number; label?: stri
   );
 }
 
-/** The light in the home's door alone, over the same grid: the last thing the splash turns on. */
+/** The light in the home's door alone, over the same grid, for the splash. */
 export function DoorLight() {
   return (
     <Svg width="100%" height="100%" viewBox={`0 0 ${GRID} ${GRID}`}>

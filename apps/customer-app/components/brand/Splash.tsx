@@ -11,25 +11,29 @@ import { AREA } from "@/constants/brand";
 import { color, motion, type } from "@/constants/theme";
 import { DeepGround } from "./DeepGround";
 import { DoorLight } from "./KMark";
-import { DOOR, GRID, HEAD, HOME, NODE, PIN, ROUTE, ROUTE_LENGTH, SIDE_ROAD, START, STREET, TIP } from "./k-route";
+import { GRID, HEAD, HOME, NODE, PIN, ROUTE, ROUTE_LENGTH, SIDE_ROAD, START, STREET, TIP } from "./k-route";
 import { homeLanding, welcomeLanding } from "./placement";
 import { Wordmark } from "./Wordmark";
 
 /**
- * The first second (the owner's choice, 22 December 2026): the logo's route is drawn from the
- * person to a home and the home's light comes on; then the ground lifts and the logo takes its
- * place on the screen underneath. It starts from exactly what the phone's own splash shows (the
- * street and the first stop, `assets/images/splash.png`), so there is no jump between the two.
+ * The first second: a light travels the logo's route from the person to a home, the home answers
+ * and the name rises; then the ground lifts and the logo takes its place on the screen underneath.
+ * It starts from exactly what the phone's own splash shows, the whole K (`assets/images/splash.png`),
+ * so there is no jump between the two. Until 26 December 2026 both started from the street alone and
+ * drew the route on; the phone holds that first picture while it starts, and the owner saw a broken K.
  *
- * It runs while the app loads and never holds it up: the moment the app is `ready` what is left
- * plays seven times faster, and the ground lifts while the screen under it already takes touches.
+ * It runs while the app loads and barely holds it up: the moment the app is `ready` what is left
+ * plays twice as fast (seven times was too quick to see on the owner's phone), and the screen under
+ * it already takes touches.
  * Everything runs on the phone's drawing thread (Reanimated), because the other one is busy
  * starting the app. Under reduce motion the finished logo stands still, then fades.
  */
 const SIZE = 220;
 const INTRO = 1240;
 const LIFT = 420;
-const RUSH = 7;
+const RUSH = 2;
+/** The light on the route: how long it is, on the logo's grid. */
+const GLOW = 90;
 const ease = Easing.bezierFn(...motion.ease);
 const drawEase = Easing.bezierFn(0.45, 0, 0.2, 1);
 
@@ -123,15 +127,14 @@ export function Splash({ ready, to, onShown, onDone }: {
       { scale: 1 + (move.scale - 1) * lift.value },
     ],
   }), [move.x, move.y, move.scale]);
-  const route = useAnimatedProps(() => ({ strokeDashoffset: ROUTE_LENGTH * (1 - drawEase(part(t.value, 140, 520))) }));
+  // Off the start of the route at first, and off its end when it has arrived.
+  const light = useAnimatedProps(() => ({ strokeDashoffset: GLOW + 12 - (ROUTE_LENGTH + GLOW + 24) * drawEase(part(t.value, 120, 620)) }));
   const ring = useAnimatedStyle(() => ({
     opacity: interpolate(pulse.value, [0, 0.35, 1], [0, 0.8, 0]) * (1 - lift.value),
     transform: [{ scale: 0.5 + pulse.value * 0.9 }],
   }));
-  const nodes = useAnimatedStyle(() => ({ opacity: part(t.value, 520, 160) }));
-  const pin = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(part(t.value, 580, 340), [0, 0.6, 1], [0, 1.12, 1]) }] }));
-  const house = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(part(t.value, 760, 260), [0, 0.65, 1], [0, 1.15, 1]) }] }));
-  const lamp = useAnimatedStyle(() => ({ opacity: part(t.value, 1060, 180) }));
+  const pin = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(part(t.value, 600, 340), [0, 0.5, 1], [1, 1.1, 1]) }] }));
+  const house = useAnimatedStyle(() => ({ transform: [{ scale: interpolate(part(t.value, 680, 340), [0, 0.5, 1], [1, 1.18, 1]) }] }));
   const name = useAnimatedStyle(() => ({ transform: [{ translateY: 66 * (1 - ease(part(t.value, 700, 420))) }] }));
   const area = useAnimatedStyle(() => ({ opacity: part(t.value, 1000, 240) }));
   const words = useAnimatedStyle(() => ({ opacity: interpolate(lift.value, [0, 0.35], [1, 0], "clamp"), transform: [{ translateY: -50 * lift.value }] }));
@@ -171,19 +174,13 @@ export function Splash({ ready, to, onShown, onDone }: {
               <Layer>
                 <Path d={STREET} stroke={color.canvas} strokeWidth={112} strokeLinecap="round" />
                 <Path d={SIDE_ROAD} stroke={color.canvas} strokeWidth={112} />
-                <AnimatedPath d={ROUTE} fill="none" stroke={color.deep} strokeWidth={152} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={[ROUTE_LENGTH, ROUTE_LENGTH]} animatedProps={route} />
-                <AnimatedPath d={ROUTE} fill="none" stroke={color.live} strokeWidth={112} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={[ROUTE_LENGTH, ROUTE_LENGTH]} animatedProps={route} />
-                <Circle cx={START.x} cy={START.y} r={56} fill={color.live} />
-              </Layer>
-            </View>
-            <Animated.View style={[StyleSheet.absoluteFill, nodes]}>
-              <Layer>
+                <Path d={ROUTE} fill="none" stroke={color.deep} strokeWidth={152} strokeLinecap="round" strokeLinejoin="round" />
+                <Path d={ROUTE} fill="none" stroke={color.live} strokeWidth={112} strokeLinecap="round" strokeLinejoin="round" />
                 <Path d={ROUTE} fill="none" stroke={color.brandStrong} strokeWidth={16} strokeLinejoin="round" />
                 <Circle cx={NODE.x} cy={NODE.y} r={20} fill={color.brandStrong} />
-              </Layer>
-            </Animated.View>
-            <View style={StyleSheet.absoluteFill}>
-              <Layer>
+                {still ? null : (
+                  <AnimatedPath d={ROUTE} fill="none" stroke={color.canvas} strokeWidth={36} strokeLinejoin="round" strokeDasharray={[GLOW, 2 * ROUTE_LENGTH]} animatedProps={light} />
+                )}
                 <Circle cx={START.x} cy={START.y} r={34} fill={color.deep} />
                 <Circle cx={START.x} cy={START.y} r={15} fill={color.canvas} />
               </Layer>
@@ -197,11 +194,8 @@ export function Splash({ ready, to, onShown, onDone }: {
             <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: [at(HEAD.x), at(HEAD.y), 0] }, house]}>
               <Layer>
                 <Path d={HOME} fill={color.canvas} stroke={color.canvas} strokeWidth={10} strokeLinejoin="round" />
-                <Path d={DOOR} fill={color.brand} />
               </Layer>
-              <Animated.View style={[StyleSheet.absoluteFill, lamp]}>
-                <DoorLight />
-              </Animated.View>
+              <View style={StyleSheet.absoluteFill}><DoorLight /></View>
             </Animated.View>
           </Animated.View>
         </>
