@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import { View, Text, StyleSheet, SectionList, Pressable, RefreshControl, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
@@ -58,35 +58,47 @@ export default function OrdersScreen() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [activeTab, setActiveTab] = useState(0);
+  /** The newest question asked: an older answer that arrives late is dropped. */
+  const asked = useRef(0);
+  /** The tab whose orders are on the screen, once there are any answers. */
+  const shownTab = useRef<number | null>(null);
 
-  const fetchOrders = useCallback(async (isRefresh = false) => {
-    if (!token) { setLoading(false); return; }
-    if (isRefresh) setRefreshing(true); else setLoading(true);
+  const fetchOrders = useCallback(async (how: "first" | "pull" | "quiet") => {
+    if (!token) return; // Still being read from the phone; the next run has it.
+    const mine = ++asked.current;
+    if (how === "pull") setRefreshing(true);
+    if (how === "first") setLoading(true);
     try {
       const tabKey = STATUS_TABS[activeTab].key;
       const params = tabKey !== "ALL" ? `?status=${tabKey.split(",")[0]}` : "";
       const res = await authFetch(`${API_URL}/api/orders${params}`, {
       });
       const json = await res.json();
-      if (json.success) {
-        const allOrders: Order[] = json.data.items;
-        if (tabKey === "ALL") {
-          setOrders(allOrders);
-        } else {
-          const validStatuses = tabKey.split(",");
-          setOrders(allOrders.filter((o) => validStatuses.includes(o.status)));
-        }
-      }
+      if (mine !== asked.current) return;
+      if (!json.success) throw new Error("orders");
+      const allOrders: Order[] = json.data.items;
+      const validStatuses = tabKey.split(",");
+      setOrders(tabKey === "ALL" ? allOrders : allOrders.filter((o) => validStatuses.includes(o.status)));
+      shownTab.current = activeTab;
+      setFailed(false);
     } catch {
-      setOrders([]);
+      if (mine !== asked.current) return;
+      // What is on the screen stays when it was only being brought up to date.
+      if (shownTab.current !== activeTab) { setOrders([]); setFailed(true); }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (mine === asked.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [token, activeTab]);
 
-  useEffect(() => { fetchOrders(); }, [fetchOrders]);
+  // Every time the tab is opened, not only the first: an order placed since then must be here.
+  useFocusEffect(useCallback(() => {
+    void fetchOrders(shownTab.current === activeTab ? "quiet" : "first");
+  }, [fetchOrders, activeTab]));
 
   const formatDate = (iso: string) =>
     new Date(iso).toLocaleDateString("en-ZA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -175,9 +187,16 @@ export default function OrdersScreen() {
           keyExtractor={(item) => item.id}
           renderItem={renderOrder}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => fetchOrders(true)} tintColor={color.ink} />
+            <RefreshControl refreshing={refreshing} onRefresh={() => fetchOrders("pull")} tintColor={color.ink} />
           }
-          ListEmptyComponent={
+          ListEmptyComponent={failed ? (
+            <EmptyState
+              icon="cloud-offline-outline"
+              title="Could not load your orders"
+              body="Check your signal and try again. Orders you placed are safe."
+              action={{ title: "Try again", onPress: () => void fetchOrders("first") }}
+            />
+          ) : (
             <EmptyState
               icon="bag-handle-outline"
               art={filtered ? undefined : <EmptyPicture name="parcel" />}
@@ -185,7 +204,7 @@ export default function OrdersScreen() {
               body={filtered ? "Orders in this state show here." : "Order from a store near you and follow it here, from the kitchen to your door."}
               action={filtered ? undefined : { title: "Browse stores", onPress: () => router.push("/(tabs)/stores" as never) }}
             />
-          }
+          )}
           contentContainerStyle={{ flexGrow: 1, paddingTop: space.sm, paddingBottom: bottom }}
           showsVerticalScrollIndicator={false}
         />

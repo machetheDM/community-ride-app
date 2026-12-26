@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import { View, Text, StyleSheet, Pressable, ScrollView, RefreshControl, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { useSplashGone } from "@/context/SplashContext";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
@@ -71,19 +71,21 @@ export default function HomeScreen() {
         fetch(`${API_URL}/api/stores`),
       ]);
       const rideJson = await rideRes.json();
+      if (!rideJson.success) throw new Error("rides");
       setActiveRide((rideJson.data?.items ?? [])[0] ?? null);
       const storeJson = await storeRes.json();
       if (storeJson.success) setStores(storeJson.data);
       setFailed(false);
     } catch {
-      setActiveRide(null);
+      // A ride already on the screen stays: no signal does not mean no ride.
       setFailed(true);
     } finally {
       setLoading(false);
     }
   }, [token]);
 
-  useEffect(() => { load(); }, [load]);
+  // Every time Home is opened, not only the first: a ride that ended or was cancelled must go.
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
