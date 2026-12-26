@@ -46,6 +46,10 @@ locals {
     # gateway receives a phone number and the code's text, nothing else.
     "bulksms-token-id",
     "bulksms-token-secret",
+    # ADR 0022: the numbers and the fixed code of the two accounts Google's app
+    # reviewers use. Empty until the owner adds a value; mounted only when
+    # review_sign_in_enabled is true.
+    "review-sign-in",
     # No database-prune-url: the pruning job signs in as its own service account,
     # like the API and the portal, as a member of ride_prune (ADR 0012).
   ]
@@ -62,6 +66,8 @@ locals {
     "refresh-token-hash-key",
     "bulksms-token-id",
     "bulksms-token-secret",
+    # The API alone: the portal never takes a review number.
+    "review-sign-in",
   ]
   # The portal signs merchants in with its own codes, keyed by its session secret
   # (threat model OC-8), and keeps its own session. otp-hash-key stays only for the

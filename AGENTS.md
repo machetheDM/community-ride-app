@@ -41,8 +41,8 @@ evidence (a test that fails the build, a measured number, a written decision).
 1. **Honesty over impressiveness.** Never claim a technology that is not wired up. Tag claims
    WIRED, CONFIGURED, DOCS ONLY or PLANNED with a file that proves it (PRACTICES ALL-1).
    The API and the portal have been online on GCP since 23 December 2026 with an empty database: no
-   real users, stores or data. The phone apps' `preview` build profile points at that API; no build has
-   been made, so no phone uses it yet. Say so wherever it matters.
+   real users, stores or data. The phone apps' `preview` builds of 24 December point at that API; they open
+   on an emulator, and nobody has signed in or used the map in one. Say so wherever it matters.
 2. **We never hold customers' money.** Cash or EFT to the operator first, with our fee
    recorded as owed; later, a licensed provider that splits the payout.
 3. **Money is recorded as events.** Fee due, fee paid. Balances are derived, never stored as
@@ -85,6 +85,10 @@ real personal data.
   itself with `named: false`, and the customer adds a note (R2). A plus code is not a name.
 - An OTP request in production with no SMS provider answers 503; it never pretends a code
   was sent. A send BulkSMS refused or did not answer is a 503 too, and the code is burned.
+- Google's app reviewers (ADR 0022): a fixed code is given only to `+27 099 NNN NNN`, a number no network can
+  allocate. Never widen `isReviewPhone` to a range a person can hold, and never write the numbers or the code
+  in the repository. A review account is matched only with the other one (`sameWorld`) and stops before a real
+  shop, agent or passenger (`requireRealAccount`): a new kind of job needs one of the two.
 - The BulkSMS request carries `to` and `body` and nothing else (ADR 0016's exception), is made once
   with a 5-second timeout and **no retry** (a retry is a second paid message), and nothing logs the
   text, the full number, the token or BulkSMS's `detail`. Its keys are `BULKSMS_TOKEN_ID` and
@@ -250,7 +254,7 @@ real personal data.
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK. Named "Kasi Move Driver", package `za.co.businessesblackbox.kasimove.driver` (proposed) |
 | Brand on screens | `apps/*/constants/brand.ts` | — | `BRAND`, `DRIVER_APP_NAME`, `AREA` ("Leeuwfontein & surrounds"); identical in both apps, kept so by `check-app-look.mjs`, which also holds the portal's copy (`apps/merchant-portal/src/lib/brand.ts`) to them. The next township is a change to `AREA` |
 | App artwork | `marketing/brand/kasi-move/*.svg`, `scripts/make-app-icons.mjs`, `apps/*/assets/images/` | — | Icon, adaptive and themed icon, splash, favicon, notification icon and the Play listing icon, drawn from a mark; the customer app's is "the K route" (the owner's choice, 22 December 2026: `docs/ui/kasi-move/new-look/src/app-icons.mjs` writes its SVGs and the wordmark's outlines), the portal wears it too since round 5 (choice A, 23 December 2026; `marketing/brand/kasi-move/portal/` keeps its former icon, not rendered). The driver app keeps the pamphlets' mark with a yellow wheel badge. PNGs rendered with sharp (from Next.js) and committed. Google Play's words are in `docs/store-listing.md` and its banners come from `scripts/make-play-banners.mjs`. Mock-up: `docs/ui/kasi-move/` |
-| Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | CONFIGURED, never built: `development`, `preview` (APK) and `production` (AAB) profiles. The Expo projects `@kasimove/kasi-move` and `@kasimove/kasi-move-driver` exist (23 December 2026; `owner` and `extra.eas.projectId` in each `app.json`); each app has its Android signing keystore on Expo (never delete one: updates need it); no Play account does. `preview` points at the live API through a variable in each Expo project (its address stays out of this public repository), `production` still at a placeholder; the Android Maps key `maps-android` is a variable in both Expo projects, limited to the Maps SDK for Android and these two apps' package ids and certificates (`docs/store-release.md` step 4). A preview or production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
+| Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | `preview` (APK) WIRED: both apps built on Expo from 23 December 2026 and opened on an emulator; `development` and `production` (AAB) CONFIGURED, never built. The Expo projects `@kasimove/kasi-move` and `@kasimove/kasi-move-driver` exist (23 December 2026; `owner` and `extra.eas.projectId` in each `app.json`); each app has its Android signing keystore on Expo (never delete one: updates need it); no Play account does. `preview` points at the live API through a variable in each Expo project (its address stays out of this public repository), `production` still at a placeholder; the Android Maps key `maps-android` is a variable in both Expo projects, limited to the Maps SDK for Android and these two apps' package ids and certificates (`docs/store-release.md` step 4). A preview or production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api`, `ride_portal` and `ride_prune` with per-table grants (`8_db_roles`, ADR 0012) |
 | Database connection | `packages/db/src/connection.ts`, `packages/db/scripts/migrate-job.ts` | — | `@ride/db/connection`: verifies Cloud SQL's server CA, IAM sign-in for the services; the migration job's entry point, with a verifying tunnel for Prisma's engine |
 | Shared crypto and audit | `packages/db/src/{crypto,audit}.ts` | — | `@ride/db/crypto`, `recordAudit` |
@@ -594,7 +598,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   (run 51304539114). 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left:
   the first admin (step 8a), the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region.
-- Decisions are in `docs/adr/` (0001 to 0021). Threat model: 132
+- Decisions are in `docs/adr/` (0001 to 0022). Threat model: 138
   rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -771,6 +775,10 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - R11 (ADR 0018, backlog questions 26 to 30), all the owner's: the relay on GCP, the voice provider with its
   account and money (a new exception to non-negotiable 5), who pays each leg, the limits, and how long
   call records are kept. It needs a development build: Expo Go has no WebRTC.
+- Google's reviewers (ADR 0022, Proposed; RV-1 to RV-6): built, off (`review_sign_in_enabled`), never used by a
+  reviewer. The owner accepts it, runs `docs/store-release.md` step 9a after a go-live that has it, and builds
+  the apps again, because older builds refuse `099…`. Not built: a demo store, pharmacy or Errand Agent, if
+  Google asks to see those to the end.
 - The apps' package ids (`za.co.businessesblackbox.kasimove`, `….driver`) are proposed: the owner
   confirms them, and the Expo and Play accounts, before the first store upload. The privacy
   policy page and account deletion are built (ADR 0019); left for the owner: the four `privacy_contact`

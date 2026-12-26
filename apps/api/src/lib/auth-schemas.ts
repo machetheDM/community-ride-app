@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { normaliseReviewPhone, reviewCodeFor } from "@ride/db/review";
 import { normaliseSaMobile } from "./phone";
 
 /**
@@ -10,12 +11,15 @@ import { normaliseSaMobile } from "./phone";
  * one accepts South African mobiles only and normalises them, so `0821234567` and
  * `+27 82 123 4567` reach the database as the same `+27821234567` and share one
  * send cap and one lockout.
+ *
+ * The one addition: the two numbers Google's reviewers use, while `REVIEW_SIGN_IN` names them
+ * (ADR 0022). Switched off, they are refused with the same words as any other number.
  */
-export const saMobileSchema = z
+export const signInPhoneSchema = z
   .string({ error: "Phone number is required" })
   .max(32, "Enter a South African mobile number, such as 082 123 4567")
   .transform((value, ctx) => {
-    const phone = normaliseSaMobile(value);
+    const phone = normaliseSaMobile(value) ?? reviewPhone(value);
     if (!phone) {
       ctx.addIssue({ code: "custom", message: "Enter a South African mobile number, such as 082 123 4567" });
       return z.NEVER;
@@ -23,8 +27,13 @@ export const saMobileSchema = z
     return phone;
   });
 
+function reviewPhone(value: string): string | null {
+  const phone = normaliseReviewPhone(value);
+  return phone && reviewCodeFor(phone) ? phone : null;
+}
+
 export const otpRequestSchema = z.object({
-  phone: saMobileSchema,
+  phone: signInPhoneSchema,
 });
 
 /**
@@ -37,7 +46,7 @@ export const refreshTokenSchema = z.object({
 });
 
 export const otpVerifySchema = z.object({
-  phone: saMobileSchema,
+  phone: signInPhoneSchema,
   code: z.string({ error: "Enter the 6-digit code" }).regex(/^\d{6}$/, "Enter the 6-digit code"),
 });
 

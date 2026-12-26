@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { ACTIVE_RIDE_STATUSES } from "@ride/db/lifecycle";
 import { blockedWith } from "@ride/db/blocks";
+import { sameWorld } from "@ride/db/review";
 import { prisma } from "@/lib/prisma";
 import { requireMayStart } from "@/lib/start-job";
 import { requireViewer } from "@/lib/actor";
@@ -158,7 +159,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   //
   // Deliberately not awaited into the response path: a slow or failing push must
   // not delay or fail a ride that is already created.
-  notifyAvailableDrivers(ride.id, viewer.userId, pickup.address, fare.total, eta.distanceKm, fare.passengers).catch(() => {
+  notifyAvailableDrivers(ride.id, viewer, pickup.address, fare.total, eta.distanceKm, fare.passengers).catch(() => {
     /* notifyAvailableDrivers already logs; a failed alert never fails a booking */
   });
 
@@ -180,7 +181,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
  */
 async function notifyAvailableDrivers(
   rideId: string,
-  customerId: string,
+  customer: { userId: string; review?: boolean },
   pickupAddress: string,
   fare: number,
   distanceKm: number,
@@ -193,8 +194,8 @@ async function notifyAvailableDrivers(
         isApproved: true,
         vehicle: { isApproved: true },
         // Not a driver who booked it themselves, nor one with a block between them and the customer.
-        userId: { notIn: [customerId, ...(await blockedWith(prisma, customerId))] },
-        user: { pushToken: { not: null }, isActive: true },
+        userId: { notIn: [customer.userId, ...(await blockedWith(prisma, customer.userId))] },
+        user: { pushToken: { not: null }, isActive: true, ...sameWorld(customer.review) },
       },
       select: { user: { select: { pushToken: true } } },
       orderBy: { updatedAt: "desc" },

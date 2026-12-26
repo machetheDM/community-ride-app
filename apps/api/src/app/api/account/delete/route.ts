@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { recordAudit } from "@ride/db";
 import { BLOCK_TEXT, deleteAccount, type DeletionBlock } from "@ride/db/account-deletion";
 import { verifyOtp } from "@ride/db/otp";
+import { isReviewPhone } from "@ride/db/review";
 import { prisma } from "@/lib/prisma";
 import { parseBody } from "@/lib/validate";
 import { accountDeleteSchema } from "@/lib/auth-schemas";
@@ -49,6 +50,14 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   // Never created here, unlike sign-in: a number without an account has nothing to delete.
   const user = await prisma.user.findUnique({ where: { phone }, select: { id: true, role: true } });
   if (!user) return refused(["NOT_FOUND"]);
+  // Deleting works for a reviewer as it does for anyone, from the customer's account. The review
+  // driver is approved by hand, and without it the next reviewer has no way in (ADR 0022, RV-5).
+  if (user.role === "DRIVER" && isReviewPhone(phone)) {
+    return NextResponse.json(
+      { success: false, error: "This review driver account stays open for the next review. To test deletion, use the review customer account." },
+      { status: 409 }
+    );
+  }
 
   const result = await deleteAccount(prisma, user, { channel: from, ip });
   if (!result.deleted) {

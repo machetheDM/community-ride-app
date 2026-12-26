@@ -1,5 +1,6 @@
 import type { PrismaClient } from "./generated/prisma/index";
 import { OWES_FEES } from "./members";
+import { REAL_PEOPLE } from "./review";
 import { OWED_LIMIT_RANDS, owedBalance } from "./trips";
 import {
   SA_OFFSET_MS,
@@ -228,7 +229,7 @@ type Db = Pick<
  */
 export async function jobsBetween(db: Db, from: Date, to: Date): Promise<Job[]> {
   const rides = await db.ride.findMany({
-    where: { status: "COMPLETED", completedAt: { gte: from, lt: to }, driverId: { not: null } },
+    where: { status: "COMPLETED", completedAt: { gte: from, lt: to }, driverId: { not: null }, customer: REAL_PEOPLE },
     select: { id: true, fareEstimate: true, groupDiscountPercent: true, startedAt: true, completedAt: true, driver: { select: { userId: true } } },
   });
   const trips = await db.groupTrip.findMany({
@@ -519,7 +520,7 @@ export const INSIGHT_WINDOW_DAYS = 30;
 export async function ownerInsights(db: Db, now: Date = new Date()): Promise<OwnerInsights> {
   const since = new Date(now.getTime() - INSIGHT_WINDOW_DAYS * DAY_MS);
   const rides = await db.ride.findMany({
-    where: { createdAt: { gte: since, lt: now } },
+    where: { createdAt: { gte: since, lt: now }, customer: REAL_PEOPLE },
     select: { createdAt: true, pickupLat: true, pickupLng: true, acceptedAt: true, status: true },
   });
   const orders = await db.order.findMany({

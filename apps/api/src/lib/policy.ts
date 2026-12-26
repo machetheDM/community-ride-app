@@ -26,6 +26,8 @@ export interface Viewer {
   merchantId?: string | null;
   /** Set only when the role is RIDER and a rider profile exists. */
   riderId?: string | null;
+  /** One of the accounts Google's reviewers use (ADR 0022): kept apart from everyone else. */
+  review?: boolean;
 }
 
 // ─── Rides ────────────────────────────────────────────────────

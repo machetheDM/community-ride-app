@@ -242,6 +242,12 @@ variable "sms_daily_ceiling" {
   }
 }
 
+variable "review_sign_in_enabled" {
+  description = "Let Google's app reviewers sign in with the two numbers and the fixed code in the secret review-sign-in (ADR 0022). Turn on only after that secret has a value (docs/store-release.md, step 9a), or the API's next revision will not start."
+  type        = bool
+  default     = false
+}
+
 variable "maps_account_daily_limits" {
   description = "Google Maps calls one account may cause in a day (threat model RD-13). Keep each at a quarter of the project's own daily limit or less, and raise them together (docs/maps-platform-cost-estimate.md)."
   type = object({

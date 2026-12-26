@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { recordAudit, type Prisma } from "@ride/db";
+import { isReviewPhone, REVIEW_STOP } from "@ride/db/review";
 import { prisma } from "@/lib/prisma";
 import { requireActiveUser, type ActiveUser, type UserRoleName } from "@/lib/auth";
 import { AppError, AuthorizationError, ConcealedRecordError } from "@/lib/errors";
@@ -14,7 +15,7 @@ import type { Viewer } from "@/lib/policy";
  * the driver's powers through it.
  */
 export async function loadViewer(user: ActiveUser): Promise<Viewer> {
-  const viewer: Viewer = { userId: user.userId, role: user.role };
+  const viewer: Viewer = { userId: user.userId, role: user.role, review: isReviewPhone(user.phone) };
   if (user.role === "DRIVER") {
     const driver = await prisma.driver.findUnique({ where: { userId: user.userId }, select: { id: true } });
     viewer.driverId = driver?.id ?? null;
@@ -43,6 +44,11 @@ export function assertRole(viewer: Viewer, ...roles: UserRoleName[]): void {
   if (!roles.includes(viewer.role)) {
     throw new AuthorizationError(`This action requires one of these roles: ${roles.join(", ")}`);
   }
+}
+
+/** For a job that would reach a real shop, agent or passenger: a review account stops here (ADR 0022, RV-4). */
+export function requireRealAccount(viewer: Viewer): void {
+  if (viewer.review) throw new AuthorizationError(REVIEW_STOP);
 }
 
 /**

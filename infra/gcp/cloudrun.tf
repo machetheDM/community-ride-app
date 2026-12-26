@@ -126,7 +126,7 @@ locals {
   # matches the grants in secrets.tf, so a workload cannot mount what it may not read.
   # No database password: the API signs in to Postgres as its own service
   # account (ADR 0012), so its connection settings are plain values in api_env.
-  api_secret_env = {
+  api_secret_env = merge({
     JWT_SECRET             = "jwt-secret"
     GOOGLE_MAPS_SERVER_KEY = "google-maps-server-key"
     ANALYTICS_HASH_SALT    = "analytics-hash-salt"
@@ -138,7 +138,8 @@ locals {
     REFRESH_TOKEN_HASH_KEY = "refresh-token-hash-key"
     BULKSMS_TOKEN_ID       = "bulksms-token-id"
     BULKSMS_TOKEN_SECRET   = "bulksms-token-secret"
-  }
+    # Off by default: without it, the API refuses the reviewers' numbers (ADR 0022).
+  }, var.review_sign_in_enabled ? { REVIEW_SIGN_IN = "review-sign-in" } : {})
   portal_secret_env = {
     PORTAL_SESSION_SECRET = "portal-session-secret"
     OTP_HASH_KEY          = "otp-hash-key"
