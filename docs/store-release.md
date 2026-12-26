@@ -5,8 +5,10 @@ The owner's runbook for turning the two apps into installable Android apps: **Ka
 
 **State (26 December 2026): test builds exist, nothing is on Google Play.** The `preview` profile is WIRED for
 both apps: Expo builds c85af1a6 (Kasi Move) and 7e74cef3 (Kasi Move Driver), of 24 December, each opened three
-times out of three on an Android emulator, up to the sign-in screen. On 26 December the owner opened both on a
-phone, and signed in by SMS and saw the map in Kasi Move. Not tried in an installed app: the terms screen, and a whole ride. The `production` profile is
+times out of three on an Android emulator, up to the sign-in screen. On 26 December an earlier
+Kasi Move build (339aa6c6, of 23 December) signed in by SMS and showed the map on the owner's phone. That one has no
+terms screen, so the live API refuses its bookings: install c85af1a6. Not tried in an installed app: the terms screen,
+and a whole ride. The `production` profile is
 CONFIGURED, never built. No Google Play account exists.
 
 Steps marked **[account]** need the owner to sign in or create an account; **[money]** costs money;
