@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -28,8 +28,11 @@ const ICONS: Record<string, IconName> = {
 
 /**
  * The tab bar as a stretch of route (the owner's choice, 22 December 2026): five stops on one
- * line, and the live green stop travels along it to the tab you press. The page changes at once;
- * the stop only follows.
+ * line, and the live green stop travels along it to the tab you press.
+ *
+ * The stop sets off on the press, and the page is asked for one frame later. Started after the page
+ * was built, as it was until 26 December 2026, the stop had to share the phone with that work, and a
+ * slow phone can skip most of the journey (the likely reason the owner saw no movement).
  */
 export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -39,12 +42,20 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
   const each = (width - 2 * SIDE - 2 * INNER) / state.routes.length;
   const at = useRef(new Animated.Value(state.index)).current;
 
+  const travel = useCallback((to: number) => {
+    if (reduce) { at.setValue(to); return; }
+    Animated.timing(at, { toValue: to, duration: motion.slow, easing: easeOut, useNativeDriver: nativeDriver }).start();
+  }, [at, reduce]);
+
+  // The tab a press is already taking the stop to, until the page has followed.
+  const pressed = useRef<number | null>(null);
   useEffect(() => {
-    if (reduce) { at.setValue(state.index); return; }
-    const a = Animated.timing(at, { toValue: state.index, duration: motion.slow, easing: easeOut, useNativeDriver: nativeDriver });
-    a.start();
-    return () => a.stop();
-  }, [at, state.index, reduce]);
+    if (pressed.current !== null) {
+      if (pressed.current === state.index) pressed.current = null;
+      return;
+    }
+    travel(state.index); // Reached by a link or the back button, not by a press here.
+  }, [state.index, travel]);
 
   // Over the keyboard it would cover the search box's own results.
   if (typing) return null;
@@ -70,7 +81,10 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: BottomTab
             accessibilityState={{ selected: focused }}
             onPress={() => {
               const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-              if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+              if (focused || event.defaultPrevented) return;
+              pressed.current = i;
+              travel(i);
+              requestAnimationFrame(() => navigateToTab(route.key));
             }}
             onLongPress={() => emitter.emit({ type: "tabLongPress", target: route.key })}
           >

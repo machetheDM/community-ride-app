@@ -551,6 +551,9 @@ real personal data.
   `Geist-ExtraBold.ttf` is built in by the `expo-font` plugin (`apps/customer-app/app.json`), and a heading in a row takes
   the free width (`flex: 1`). The phone holds `splash.png` for as long as it starts, so it must be a finished
   picture: the street alone looked like a broken K.
+- A movement started in the same moment as a new screen is skipped on a slow phone: the screen is built on the thread
+  that would draw it. The tab bar's stop starts on the press, before the page is asked for, and a tab's page moves 48 ms
+  after it is built (26 December 2026; measured in a slowed browser, not yet seen on a phone).
 - `useAuth()`'s `token` is null for a moment after a cold start, while the saved sign-in is read. A screen
   that loads at once asks without it, gets a 401, and shows "Authentication required" if that answer lands
   last. Return early while it is null (`if (!token) return;`): a push notification opens a screen this way.
