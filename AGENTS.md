@@ -554,6 +554,9 @@ real personal data.
 - A tab stays mounted, so `useEffect` loads it once and never again: Orders missed an order placed after its first
   visit, and Home kept a ride that was over (fixed 26 December 2026). A tab whose list changes elsewhere loads in
   `useFocusEffect`, keeps what it shows when that fails, and says "could not load", never "none yet".
+- A movement started in the same moment as a new screen is skipped on a slow phone: the screen is built on the thread
+  that would draw it. The tab bar's stop starts on the press, before the page is asked for, and a tab's page moves 48 ms
+  after it is built (26 December 2026; measured in a slowed browser, not yet seen on a phone).
 - `useAuth()`'s `token` is null for a moment after a cold start, while the saved sign-in is read. A screen
   that loads at once asks without it, gets a 401, and shows "Authentication required" if that answer lands
   last. Return early while it is null (`if (!token) return;`): a push notification opens a screen this way.
