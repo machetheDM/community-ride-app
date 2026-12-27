@@ -37,6 +37,7 @@
     "./membership": "./src/membership.ts",
     "./members": "./src/members.ts",
     "./stores": "./src/stores.ts",
+    "./products": "./src/products.ts",
     "./owner": "./src/owner.ts",
     "./errands": "./src/errands.ts",
     "./errand-ops": "./src/errand-ops.ts",

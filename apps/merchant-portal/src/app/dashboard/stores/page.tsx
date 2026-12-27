@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { MapPin, Phone, Store, Star } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
@@ -120,7 +121,14 @@ export default async function StoresPage() {
       header: "On sale",
       align: "center" as const,
       cell: (store: typeof stores[number]) => (
-        <span className="text-ink font-medium text-sm">{store._count.products}</span>
+        <div className="flex flex-col items-center">
+          <span className="text-ink font-medium text-sm">{store._count.products}</span>
+          {store.isPharmacy ? null : (
+            <Link href={`/dashboard/stores/${store.id}`} className="inline-flex items-center min-h-11 px-2 text-sm font-semibold text-brand hover:text-brand-strong" aria-label={`Products of ${store.name}`}>
+              Products
+            </Link>
+          )}
+        </div>
       ),
     },
     {
@@ -183,7 +191,7 @@ export default async function StoresPage() {
 
       <Card className="mt-6">
         <h2 className="text-lg font-semibold text-ink">Add a store</h2>
-        <p className="text-muted text-sm mt-1 mb-5">It starts closed and hidden. Customers see it once it has something on sale and you show it.</p>
+        <p className="text-muted text-sm mt-1 mb-5">It starts closed and hidden. Its owner adds products after signing in, or you do it under Products in the list. Then press Show.</p>
         <ActionForm action={registerStoreAction} fields={storeFields(complexes)} submitLabel="Add store" successMessage="Store added. Its owner can sign in now." />
       </Card>
 

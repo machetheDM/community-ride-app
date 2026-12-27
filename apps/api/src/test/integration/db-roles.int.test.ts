@@ -112,9 +112,19 @@ describe("what the portal's role may not do", () => {
   });
 });
 
+describe("a store's products as the portal's role (migration 9s, threat model OC-10)", () => {
+  it.each([
+    ["show a photo no admin approved", `UPDATE ride."Product" SET "imageUrl" = 'https://example.test/x.jpg'`],
+    ["add a product with such a photo", `INSERT INTO ride."Product" (id, "storeId", name, price, "imageUrl", "updatedAt") VALUES ('x', 'x', 'x', 1, 'x', now())`],
+    ["move a product to another store", `UPDATE ride."Product" SET "storeId" = 'x'`],
+    ["delete a product", `DELETE FROM ride."Product"`],
+  ])("cannot %s", async (_what, sql) => {
+    expect(await asRole("ride_portal", sql)).toMatchObject({ ok: false, code: DENIED });
+  });
+});
+
 describe("cancelling an order as the portal's role (migration 9l)", () => {
-  it("cannot write stock or a delivery itself, but the cancel returns one and ends the other", async () => {
-    expect(await asRole("ride_portal", `UPDATE ride."Product" SET stock = 99`)).toMatchObject({ ok: false, code: DENIED });
+  it("cannot write a delivery itself, but the cancel returns the stock and ends the delivery", async () => {
     expect(await asRole("ride_portal", `UPDATE ride."Delivery" SET status = 'FAILED'`)).toMatchObject({ ok: false, code: DENIED });
 
     const customer = await createUser();
