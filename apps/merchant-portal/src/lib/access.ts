@@ -99,6 +99,7 @@ export const CAPABILITIES = [
   "members.approve",
   "stores.register",
   "stores.approve",
+  "stores.products",
   "fees.record",
   "fees.configure",
   "fees.raise",

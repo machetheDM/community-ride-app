@@ -35,7 +35,7 @@ function Submit({ label, variant }: { label: string; variant: keyof typeof SUBMI
     <button
       type="submit"
       disabled={pending}
-      className={`inline-flex items-center gap-2 ${SUBMIT_CLASS[variant]} disabled:opacity-60 font-semibold text-sm rounded-pill px-5 min-h-11 press`}
+      className={`inline-flex items-center gap-2 ${SUBMIT_CLASS[variant]} disabled:opacity-60 font-semibold text-sm rounded-pill px-5 min-h-11 shrink-0 whitespace-nowrap press`}
     >
       {pending ? "Saving…" : label}
     </button>

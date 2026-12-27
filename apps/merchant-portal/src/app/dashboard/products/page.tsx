@@ -1,4 +1,4 @@
-import { ChevronDown, ImageOff, UserX } from "lucide-react";
+import { ImageOff, UserX } from "lucide-react";
 import { PHOTO_REJECT_REASONS, PHOTOS_PER_PRODUCT, isPhotoRejectReason } from "@ride/db/photos";
 import { prisma } from "@/lib/prisma";
 import { requireMerchant } from "@/lib/session";
@@ -6,6 +6,7 @@ import { photoStore } from "@/lib/photo-store";
 import { moveProductPhoto, removeProductPhoto, uploadProductPhoto } from "@/lib/photo-actions";
 import { ActionForm } from "@/components/ActionForm";
 import { PhotoButton } from "@/components/PhotoButton";
+import { AddProductForm, CardDetails, EditProductForm, SaleButton, SaleState } from "@/components/ProductForms";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -19,8 +20,9 @@ export const dynamic = "force-dynamic";
 const statusLabel: Record<string, string> = { PENDING: "waiting for review", APPROVED: "shown to customers" };
 
 /**
- * A store's products and their photos (backlog R3). Upload, order and remove; a new photo
- * waits for an admin before customers see it. Only this merchant's stores are listed: the
+ * What a store sells: adding a product, changing it, taking it off sale (threat model OC-10),
+ * and its photos (backlog R3). A product is on the menu at once; a new photo waits for an
+ * admin before customers see it. Only this merchant's stores are listed: the
  * merchant id comes from the database on this request, never from the page.
  */
 export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ store?: string | string[] }> }) {
@@ -29,7 +31,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   const photosOn = photoStore() !== null;
 
   const stores = await prisma.store.findMany({
-    where: { merchantId: session.merchantId },
+    // A pharmacy is never a shop front (ADR 0017), so it has no menu to fill.
+    where: { merchantId: session.merchantId, isPharmacy: false },
     orderBy: { createdAt: "asc" },
     select: {
       id: true,
@@ -39,7 +42,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         select: {
           id: true,
           name: true,
+          description: true,
           price: true,
+          stock: true,
           isAvailable: true,
           photos: {
             where: { status: { in: ["PENDING", "APPROVED"] } },
@@ -68,7 +73,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
     <div className="px-4 py-6 sm:px-6 lg:p-8">
       <PageHeader
         title="Products"
-        subtitle={withoutPhoto > 0 ? `${withoutPhoto} ${withoutPhoto === 1 ? "product has" : "products have"} no photo yet. The first photo is the one on your menu.` : stores.some((s) => s.products.length > 0) ? "Every product has a photo. The first one is on your menu." : "What you sell, and the photos customers see."}
+        subtitle={withoutPhoto > 0 ? `${withoutPhoto} ${withoutPhoto === 1 ? "product has" : "products have"} no photo yet. The first photo is the one on your menu.` : stores.some((s) => s.products.length > 0) ? "Every product has a photo. The first one is on your menu." : "Add what you sell. Customers see it as soon as your store is shown and open."}
         action={<StoreFilter stores={stores} selected={selected} path="/dashboard/products" />}
       />
 
@@ -86,22 +91,27 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         </Card>
       ) : null}
 
-      {stores.every((s) => s.products.length === 0) ? (
+      {stores.length === 0 ? (
         <Card>
-          <EmptyState title="No products yet" description="Products you sell appear here, ready for their photos." />
+          <EmptyState title="No store to fill" description="Your store appears here once it is registered." />
         </Card>
       ) : null}
 
       <div className="space-y-8">
         {stores
-          .filter((s) => s.products.length > 0 && (!selected || s.id === selected))
+          .filter((s) => !selected || s.id === selected)
           .map((store) => (
             <section key={store.id} aria-labelledby={`store-${store.id}`}>
               <h2 id={`store-${store.id}`} className="font-display font-extrabold text-[19px] tracking-[-0.025em] text-ink mb-3">
                 {store.name} <span className="font-sans font-normal text-[13px] tracking-normal text-muted">{store.products.length} {store.products.length === 1 ? "product" : "products"}</span>
               </h2>
+              <Card className="mb-4">
+                <h3 className="text-[15px] font-semibold text-ink mb-4">{store.products.length === 0 ? "Add your first product" : "Add a product"}</h3>
+                <AddProductForm storeId={store.id} />
+              </Card>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 items-start">
-                {store.products.map((product) => {
+                {store.products.map((row) => {
+                  const product = { ...row, price: row.price.toFixed(2) };
                   const full = product.photos.length >= PHOTOS_PER_PRODUCT;
                   const reason = rejectedBy.get(product.id);
                   const cover = product.photos[0];
@@ -126,21 +136,21 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                         <h3 className="text-[15px] font-semibold text-ink min-w-0">{product.name}</h3>
                         <span className="font-display font-extrabold text-[17px] tracking-[-0.03em] text-ink tabular-nums whitespace-nowrap">{rand(Number(product.price), true)}</span>
                       </div>
-                      <p className="mt-1 mb-3 flex items-center gap-1.5 text-[13px] text-muted">
-                        <span className={`w-2 h-2 rounded-full ${product.isAvailable ? "bg-ok" : "bg-line-strong"}`} aria-hidden />
-                        {product.isAvailable ? "On sale" : "Not on sale"}
-                      </p>
+                      {product.description ? <p className="mt-1 text-[13px] text-ink-2">{product.description}</p> : null}
+                      <div className="mt-2 mb-4 flex flex-wrap items-center justify-between gap-2">
+                        <SaleState product={product} />
+                        <SaleButton product={product} />
+                      </div>
 
                       {reason && isPhotoRejectReason(reason) ? (
                         <p className="text-xs text-danger mb-3">A photo was turned down: {PHOTO_REJECT_REASONS[reason]}</p>
                       ) : null}
 
-                      <details className="group border-t border-line -mx-4 px-4 -mb-4">
-                        <summary className="flex items-center justify-between h-12 cursor-pointer list-none text-sm font-semibold text-brand hover:text-brand-strong [&::-webkit-details-marker]:hidden">
-                          {product.photos.length === 0 ? "Add a photo" : `Photos, ${product.photos.length} of ${PHOTOS_PER_PRODUCT}`}
-                          <ChevronDown size={16} className="transition-transform group-open:rotate-180" aria-hidden />
-                        </summary>
-                        <div className="pb-4 space-y-4">
+                      <div className="-mb-4">
+                      <CardDetails label="Change name, price or stock">
+                        <EditProductForm product={product} />
+                      </CardDetails>
+                      <CardDetails label={product.photos.length === 0 ? "Add a photo" : `Photos, ${product.photos.length} of ${PHOTOS_PER_PRODUCT}`}>
                       {product.photos.length > 0 ? (
                         <ol className="space-y-3">
                           {product.photos.map((photo, index) => (
@@ -183,8 +193,8 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                       ) : full ? (
                         <p className="text-xs text-muted">This product has {PHOTOS_PER_PRODUCT} photos. Remove one to add another.</p>
                       ) : null}
-                        </div>
-                      </details>
+                      </CardDetails>
+                      </div>
                       </div>
                     </Card>
                   );

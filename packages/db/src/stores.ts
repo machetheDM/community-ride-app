@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { recordAuditStrict } from "./audit";
+import { PLAIN_SHELF } from "./products";
 import type { Actor, StepResult } from "./members";
 import type { PrismaClient } from "./generated/prisma/index";
 
@@ -148,7 +149,8 @@ export async function setStoreKind(
     const from = storeKinds(store.categories);
     if (from.includes(input.kind)) return { ok: false, error: `This store is already under ${input.kind}.` };
     if (from.length > 1) return { ok: false, error: `This store is under ${from.join(" and ")}. Its shelves decide that.` };
-    const shelf = store.categories.find((c) => c.name.toLowerCase() === from[0]?.toLowerCase());
+    // A store marked Other keeps its products on a plain shelf, which becomes the kind's.
+    const shelf = store.categories.find((c) => c.name.toLowerCase() === (from[0] ?? PLAIN_SHELF).toLowerCase());
     if (from.length === 1 && !shelf) return { ok: false, error: `This store is under ${from[0]}. Its shelves decide that.` };
     if (shelf) await tx.storeCategory.updateMany({ where: { id: shelf.id }, data: { name: input.kind } });
     else await tx.storeCategory.create({ data: { storeId: input.storeId, name: input.kind }, select: { id: true } });
