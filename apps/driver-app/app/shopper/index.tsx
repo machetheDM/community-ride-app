@@ -4,10 +4,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { GreenTop } from "@/components/GreenTop";
+import { ProfilePhoto } from "@/components/ProfilePhoto";
 import { Facts, HomeNote, Quiet, RoundButton, WorkHeading } from "@/components/OperatorKit";
 import { Awning } from "@/components/brand/Awning";
 import { headline } from "@/constants/fonts";
 import { count } from "@/lib/count";
+import { maskPhone } from "@/lib/phone";
 import { api } from "@/lib/request";
 import { API_URL } from "@/constants/api";
 import { SHOPPER_SERVICE } from "@/constants/brand";
@@ -174,6 +176,13 @@ export default function ShopperHome() {
         {agent ? (
           <>
             <WorkHeading title="Your account" />
+            <View style={styles.me}>
+              <ProfilePhoto />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={type.title}>{user?.name}</Text>
+                <Text style={[type.body, { color: color.muted }]}>{maskPhone(user?.phone)}</Text>
+              </View>
+            </View>
             <ListGroup>
               <ListRow icon="document-text-outline" title="What you owe" subtitle="Your fees and payments" onPress={() => router.push("/operator" as never)} />
               <ListRow icon="ban-outline" title="Blocked people" subtitle="See who you blocked, and undo it" onPress={() => router.push("/blocked" as never)} />
@@ -193,6 +202,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.deep },
   scroll: { flex: 1, backgroundColor: color.surface },
   content: { paddingBottom: space.xxxl },
+  me: { flexDirection: "row", alignItems: "center", gap: space.lg, paddingHorizontal: space.xl, paddingBottom: space.lg },
   card: { marginHorizontal: space.xl, padding: space.xl, borderRadius: 28, backgroundColor: color.canvas, gap: space.md, ...shadow.card },
   // White on the grey page without a shadow: iOS drops the shadow of a view that clips, and the awning needs the clip.
   list: { marginHorizontal: space.xl, marginBottom: space.md, borderRadius: 26, overflow: "hidden", backgroundColor: color.canvas },

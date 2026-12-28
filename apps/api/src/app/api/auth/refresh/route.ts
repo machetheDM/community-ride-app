@@ -9,6 +9,7 @@ import { ok, unauthorized } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { ACCESS_TOKEN_TTL_SECONDS, signAuthToken } from "@/lib/auth";
 import { logger } from "@/lib/logger";
+import { photoVersion } from "@/lib/profile-photo";
 
 /**
  * Exchanges a refresh token for a new access token and the next refresh token
@@ -77,6 +78,6 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     token,
     refreshToken: result.token,
     expiresIn: ACCESS_TOKEN_TTL_SECONDS,
-    user: { id: user.id, name: user.name, phone: user.phone, role: user.role, avatar: user.avatar },
+    user: { id: user.id, name: user.name, phone: user.phone, role: user.role, avatar: photoVersion(user.avatar) },
   });
 });

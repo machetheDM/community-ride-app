@@ -27,7 +27,6 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   /** Signs out on every device. False when the server could not be reached; the user stays signed in. */
   signOutEverywhere: () => Promise<boolean>;
-  updateUser: (partial: Partial<AuthUser>) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -54,10 +53,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return unsubscribe;
   }, []);
 
-  const updateUser = (partial: Partial<AuthUser>) => {
-    setUser((prev) => (prev ? { ...prev, ...partial } : prev));
-  };
-
   return (
     <AuthContext.Provider
       value={{
@@ -67,7 +62,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signIn: startSession,
         signOut: endSession,
         signOutEverywhere: endSessionEverywhere,
-        updateUser,
       }}
     >
       {children}

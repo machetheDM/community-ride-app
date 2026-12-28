@@ -4,7 +4,7 @@
  *
  * 1. The customer app and the operator app keep identical copies of the theme
  *    (constants/theme.ts), the brand and area (constants/brand.ts), the shared
- *    components (components/ui/), the logo, splash, tab bar and pictures' code and the screens for reports, blocks and the terms. Two copies, not a package, because Metro and the Expo
+ *    components (components/ui/), the logo, splash, tab bar and pictures' code and the screens for reports, blocks, the terms and the profile photo. Two copies, not a package, because Metro and the Expo
  *    web preview resolve app-local files without any workspace configuration. It fails
  *    when a file differs or exists in one app only.
  * 2. No screen writes its own colour: a hex or rgb() literal anywhere in an app outside
@@ -43,6 +43,7 @@ const shared = [
   // The new look's own pieces (the owner's choice for the driver app, 28 December 2026).
   ...["Awning.tsx", "DeepGround.tsx", "KMark.tsx", "NameTag.tsx", "Splash.tsx", "Wordmark.tsx", "k-route.ts", "wordmark-path.ts"].map((f) => `components/brand/${f}`),
   "components/Picture.tsx", "components/TabBar.tsx", "constants/fonts.ts", "constants/pictures.ts", "context/SplashContext.tsx", "hooks/useStatusBar.ts",
+  "components/ProfilePhoto.tsx", "lib/profile-photo.ts",
   "components/TermsGate.tsx", "components/PersonActions.tsx", "lib/reports.ts", "app/report.tsx", "app/blocked.tsx",
 ];
 

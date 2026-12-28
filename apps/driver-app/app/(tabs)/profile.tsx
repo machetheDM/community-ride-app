@@ -4,10 +4,11 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "expo-router";
 import { API_URL } from "@/constants/api";
-import { color, radius, space, type } from "@/constants/theme";
+import { color, space, type } from "@/constants/theme";
 import { AREA, BRAND, DRIVER_APP_NAME, SHOPPER_SERVICE } from "@/constants/brand";
 import { Alert, Badge, ListRow, PageTitle, ListGroup } from "@/components/ui";
 import { maskPhone } from "@/lib/phone";
+import { ProfilePhoto } from "@/components/ProfilePhoto";
 import { useTabBarSpace } from "@/components/TabBar";
 import { headline } from "@/constants/fonts";
 
@@ -46,9 +47,7 @@ export default function DriverProfileScreen() {
         <PageTitle title="Profile" titleStyle={headline} />
 
         <View style={styles.who}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarInitial}>{user?.name?.charAt(0).toUpperCase() ?? "?"}</Text>
-          </View>
+          <ProfilePhoto />
           <View style={{ flex: 1, gap: space.xs }}>
             <Text style={type.title}>{user?.name ?? "Signed out"}</Text>
             <Text style={[type.body, { color: color.muted }]}>{maskPhone(user?.phone)}</Text>
@@ -109,11 +108,6 @@ export default function DriverProfileScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.surface },
   who: { flexDirection: "row", alignItems: "center", gap: space.lg, paddingHorizontal: space.xl, paddingVertical: space.lg },
-  avatar: {
-    width: 64, height: 64, borderRadius: 32, backgroundColor: color.ink,
-    alignItems: "center", justifyContent: "center",
-  },
-  avatarInitial: { fontSize: 26, fontWeight: "800", color: color.onInk },
   group: { ...type.overline, paddingHorizontal: space.xl, marginTop: space.xl, marginBottom: space.sm },
   version: { ...type.caption, textAlign: "center", marginTop: space.xxl },
 });
