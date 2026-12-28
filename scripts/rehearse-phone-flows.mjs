@@ -388,6 +388,9 @@ await step("driver: go offline again", async () => {
 });
 
 // ── 3. Event group trip ──────────────────────────────────────────
+// The rides before it use most of a minute's calls, and the API allows 60 a minute from one address.
+console.log("  (events: waiting a minute so the rate limit starts afresh)");
+await sleep(61_000);
 let event;
 let request;
 await step("customer: see the event and its pickup points", async () => {

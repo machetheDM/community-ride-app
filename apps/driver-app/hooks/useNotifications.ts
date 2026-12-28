@@ -47,11 +47,12 @@ export function useNotifications(token: string | null) {
     });
 
     received.current = Notifications.addNotificationReceivedListener(() => {});
+    // A delivery's screen opens by its order. A job still waiting has no screen: it is on Home.
     tapped.current = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data as Record<string, string>;
       if (data?.screen === "errand" && data.errandId) router.push({ pathname: "/shopper/[id]", params: { id: data.errandId } } as never);
       else if (data?.screen === "errands") router.push("/shopper" as never);
-      else if (data?.deliveryId) router.push({ pathname: "/delivery/[id]", params: { id: data.deliveryId } } as never);
+      else if (data?.screen === "delivery" && data.orderId) router.push({ pathname: "/delivery/[id]", params: { id: data.orderId } } as never);
       else if (data?.rideId && data.screen === "ride") router.push({ pathname: "/ride/[id]", params: { id: data.rideId } });
       else router.push("/(tabs)" as never);
     });
