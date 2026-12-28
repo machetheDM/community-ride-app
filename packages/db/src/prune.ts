@@ -65,8 +65,9 @@ export const PRUNE_RETENTION = {
   rateCounterMs: 0,
   /**
    * When drivers and riders were online: 12 months, so a month can be compared with the same
-   * month a year before. PROPOSED: the owner sets it (POPIA s14). It starts long because a
+   * month a year before. The owner's decision, 28 December 2026 (POPIA s14). It starts long because a
    * shorter period can be set later, while a deleted history cannot be brought back.
+   * The privacy policy states it: change both together.
    */
   onlinePeriodMs: 365 * DAY_MS,
 } as const;

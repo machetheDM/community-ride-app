@@ -108,13 +108,17 @@ real personal data.
 - The database has no public IP (ADR 0009). Do not add one to reach it from a laptop or CI.
 - No app role gets `DELETE`, or `UPDATE` on `LedgerEntry` or `AuditLog` (ADR 0012); the prune's
   role, `ride_prune`, may delete from the four sign-in tables, from `RateCounter` (rows whose
-  window ended, reading only `resetAt`, never the key) and from `OnlinePeriod` (past 12 months, never
+  window ended, reading only `resetAt`, never the key) and from `OnlinePeriod` (past 12 months, the owner's decision of 28 December 2026, never
   reading whose), and nothing else. The reminder
   job's role, `ride_remind`, reads named columns only (no name, phone, address, items or totals). No database
   connection on Cloud Run skips verifying the server: `connection.ts` throws instead. Do not add
   `sslmode=no-verify` or `sslaccept=accept_invalid_certs` back.
 - No service-account key for FCM, and no `FIREBASE_SERVICE_ACCOUNT_JSON`: it signs with
   Application Default Credentials (threat model PU-2). Do not add `cert()` back for convenience.
+- The owner's analytics page shows real numbers only: no demonstration page with made-up data (the owner's
+  decision, 28 December 2026). A part without enough data says how much it has; do not lower a threshold in
+  `ANALYTICS` or `FORECAST` to fill it. Counts under 3 are never shown, a place is a landmark and never an
+  address, and errand orders are never counted (threat model AN-3).
 - When drivers and riders are online is recorded only by `ride.note_online` (`OnlinePeriod`, migration
   `9u_online_periods`, OC-12): times, never a position. `ride_api` can call it and cannot read or write the
   table. Do not count an open period up to now: a phone that went quiet for 15 minutes ended when it was last
@@ -291,6 +295,7 @@ real personal data.
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last runs the migration job, the prune and the first admin |
 | ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
 | Errands (R9, R10) | `packages/db/src/{errands,errand-ops,errand-alerts}.ts`, `apps/api/src/lib/{errands,errand-create,errand-alerts}.ts`, `apps/api/src/app/api/errands`, `apps/api/src/app/api/shopper/account`, `apps/customer-app/app/errand`, `apps/driver-app/app/shopper`, portal `/dashboard/pharmacy` and `/dashboard/errands` | — | ADR 0017, migration `9k_errands`, threat model ER-1 to ER-14. "Errand Agent" (`SHOPPER_SERVICE` in `constants/brand.ts`): role `ERRAND_AGENT`, joined through Members on its own `FeeSchedule` plan (R300, R100 a month). One `Errand` per list or pharmacy order; its delivery is an ordinary `Order` and `Delivery` made by `ride.dispatch_errand`, so dispatch, the handover code and the rider's fee are reused. Goods money goes straight to the agent or pharmacy (`PayeeAccount`, encrypted). Step-1 estimate from `ShopperPrice`; steps 2 and 3 PLANNED. What waits on the pharmacist is `pharmacyTasks` (`errands.ts`): the pharmacy page, the menu's count and the overview read it (`apps/merchant-portal/src/lib/pharmacy-desk.ts`). Settings `ErrandConfig` (R10, R14 from 3 stores, R10 pharmacy fee, R600 limit, 50% deposit) |
+| Owner's analytics | `packages/db/src/{analytics,forecast}.ts`, `apps/merchant-portal/src/app/dashboard/analytics`, `apps/merchant-portal/src/components/analytics` | — | The owner's approved sample, 28 December 2026. Rides or deliveries over 8 weeks from Postgres: when, where and why requests are lost, what to do (a rule), returning customers, a two-week forecast and our share's range. The forecast (`demand-poisson-v1`, `docs/ai/demand-forecast.md`) refuses under 8 full weeks and gives way to "same as last week" when that misses by less. The older BigQuery page is `/dashboard/analytics/warehouse` |
 | Owner's console (R6) | `packages/db/src/{membership,members,owner}.ts`, `apps/merchant-portal/src/app/dashboard/{owner,members,fees}`, `apps/merchant-portal/src/lib/{member-actions,member-forms,offer}.ts`, `apps/api/src/lib/membership.ts` | — | Joining and administration fees as ledger events (`JOINING_FEE_*`, `ADMIN_FEE_*`), the normal plan as `FeeSchedule` versions, offers as `Promotion`, terms copied to `Membership` at approval (migration `9i_membership_fees`, ADR 0015). Going online needs the joining fee paid. `raiseAdminFees` is idempotent per member and month, run from the Fees page; its schedule is PLANNED. Dashboard and three insights are counts and rules (`@ride/db/owner`). Capabilities in `lib/access.ts` (`can`), ADMIN holds all |
 | Adding stores | `packages/db/src/stores.ts`, `apps/merchant-portal/src/app/dashboard/stores`, `apps/merchant-portal/src/lib/store-{actions,form}.ts` | — | An admin adds a store with its owner's sign-in (migration `9m_register_stores`, threat model OC-7). Its kind (`STORE_KINDS`, the customer app's tiles) is the name of its first shelf, a `StoreCategory`: the stores list finds a store by it, and a product on no shelf is never shown, so a products page must give each product one. "Other" has no tile. The kind Pharmacy never sets `isPharmacy`. It starts closed and hidden; an admin shows it once it has something on sale. One login per business: a second shop for an existing owner needs a tick, and a pharmacy's login takes no other shop. PLANNED: a partner pharmacy, and turning a customer's account into an owner's |
 | A store's products | `packages/db/src/products.ts`, `apps/merchant-portal/src/components/ProductForms.tsx`, `apps/merchant-portal/src/lib/product-{actions,form}.ts` | — | A store adds, changes and takes products off sale on `/dashboard/products`; an admin does it for any store on `/dashboard/stores/[id]` (capability `stores.products`; migration `9s_store_products`, threat model OC-10). A new product is on sale at once, on the store's first shelf; a store marked Other gets a plain one (`PLAIN_SHELF`). Stock is optional, and an edit never puts back what an order took (`stockSeen`). `store-products.int.test.ts` goes from a new store and a new rider to a delivered order with no fixture product |
@@ -637,7 +642,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   `/api/health/ready`, `/terms` (a draft), `/privacy`, `/delete-account` and the portal's sign-in page answer 200, and
   `/api/terms` and `/api/blocks` refuse someone who is not signed in. Not tried yet: the portal's new sign-in codes, the
   terms screen on a phone, and a whole ride. No real customer, driver or store uses it.
-- Decisions are in `docs/adr/` (0001 to 0022). Threat model: 141
+- Decisions are in `docs/adr/` (0001 to 0022). Threat model: 142
   rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -837,9 +842,6 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
 - Area and expected numbers: the owner's to supply.
-- How long to keep the times drivers and riders were online: built as 12 months, PROPOSED
-  (`PRUNE_RETENTION.onlinePeriodMs`, the privacy policy). The owner confirms or changes it (POPIA s14);
-  change both together.
 - How long to keep trips, orders and their GPS points (`RideLocation`, `DeliveryLocation`): the
   owner's decision under POPIA s14; nothing prunes them.
 - Database identities and server verification (IN-4, ADR 0012) are tested locally only: confirm
