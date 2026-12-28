@@ -49,6 +49,7 @@ export type NavIcon =
   | "support"
   | "payments"
   | "settings"
+  | "security"
   | "pharmacy"
   | "errands";
 
@@ -85,6 +86,7 @@ export const PORTAL_PAGES: readonly PortalPage[] = [
   { href: "/dashboard/users", label: "Users", icon: "users", access: "admin" },
   { href: "/dashboard/payments", label: "Payments", icon: "payments", access: "admin" },
   { href: "/dashboard/settings", label: "Settings", icon: "settings", access: "admin" },
+  { href: "/dashboard/security", label: "Sign-in security", icon: "security", access: "admin" },
 ];
 
 /**

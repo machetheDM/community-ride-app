@@ -2,8 +2,11 @@ import { describe, it, expect, afterEach } from "@jest/globals";
 import { createHmac } from "node:crypto";
 import {
   PORTAL_SESSION_TTL_SECONDS,
+  PORTAL_TICKET_TTL_SECONDS,
   signPortalSession,
+  signPortalTicket,
   verifyPortalSession,
+  verifyPortalTicket,
 } from "@ride/db/session";
 
 const SECRET = "portal-session-secret-for-tests-0123456789";
@@ -96,5 +99,34 @@ describe("portal session tokens", () => {
     delete env.PORTAL_SESSION_SECRET;
     expect(() => signPortalSession(subject)).toThrow(/PORTAL_SESSION_SECRET is not set/);
     expect(() => verifyPortalSession("v1.a.b")).toThrow(/PORTAL_SESSION_SECRET is not set/);
+  });
+});
+
+describe("the ticket of a sign-in half done (ADR 0023)", () => {
+  const options = { secret: SECRET, now: NOW };
+  const ticket = { purpose: "second-step" as const, userId: "admin_1", tokenVersion: 2 };
+
+  it("is good for its own purpose, and for ten minutes", () => {
+    const token = signPortalTicket(ticket, options);
+    expect(verifyPortalTicket(token, "second-step", options)).toMatchObject(ticket);
+    for (const other of ["set-up", "passed", "replace"] as const) expect(verifyPortalTicket(token, other, options)).toBeNull();
+    const at = (seconds: number) => ({ secret: SECRET, now: NOW + seconds * 1000 });
+    expect(PORTAL_TICKET_TTL_SECONDS).toBe(600);
+    expect(verifyPortalTicket(token, "second-step", at(599))).not.toBeNull();
+    expect(verifyPortalTicket(token, "second-step", at(600))).toBeNull();
+  });
+
+  it("is never a session, nor a session a ticket, even relabelled", () => {
+    const token = signPortalTicket({ ...ticket, purpose: "passed" }, options);
+    const session = signPortalSession({ userId: "admin_1", role: "ADMIN", tokenVersion: 2, secondStep: true }, options);
+    for (const t of [token, token.replace(/^t1/, "v1")]) expect(verifyPortalSession(t, options)).toBeNull();
+    for (const s of [session, session.replace(/^v1/, "t1")]) expect(verifyPortalTicket(s, "passed", options)).toBeNull();
+  });
+
+  it("cannot be altered", () => {
+    const [version, body, signature] = signPortalTicket(ticket, options).split(".");
+    const changed = { ...JSON.parse(Buffer.from(body, "base64url").toString()), purpose: "passed" };
+    const forged = `${version}.${Buffer.from(JSON.stringify(changed)).toString("base64url")}.${signature}`;
+    expect(verifyPortalTicket(forged, "passed", options)).toBeNull();
   });
 });

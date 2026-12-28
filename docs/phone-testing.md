@@ -79,7 +79,7 @@ address, and sign-in is limited to ten requests a minute per address.
 | Scooter rider (deliveries) | `82 000 0003` (Thandi Rider) | Driver app | Red Honda Wave, DEMO 002 |
 | Shop owner (Mama's Kitchen, TownSquare Grocery, Kasi Fashion Hub) | `081 000 0001` (Demo Merchant) | Portal, http://localhost:3001 on the laptop | The portal's sign-in code prints in the portal window |
 | Pharmacist (Pharm24 only) | `081 000 0002` (Demo Pharmacist) | Portal | Sees pharmacy orders, and no other shop's |
-| Admin | `081 000 0000` (Admin User) | Portal | Documents, reports, events |
+| Admin | `081 000 0000` (Admin User) | Portal | Documents, reports, events. The first time, the portal shows a square to scan with an authenticator app: it appears there as "Kasi Move (test)". Seeding a new database starts it afresh |
 
 The portal takes the whole number, with its leading 0. One phone per role is easiest. With fewer phones, sign out (Profile) and sign in with another number.
 

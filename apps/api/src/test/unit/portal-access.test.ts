@@ -19,7 +19,7 @@ const merchant: PortalPrincipal = { role: "MERCHANT", merchantId: "merchant_1" }
 const adminWithoutStore: PortalPrincipal = { role: "ADMIN", merchantId: null };
 const adminWithStore: PortalPrincipal = { role: "ADMIN", merchantId: "merchant_9" };
 
-const ADMIN_PAGES = ["users", "drivers", "riders", "stores", "complexes", "venues", "events", "operators", "reports", "support", "help", "photos", "payments", "settings", "analytics", "owner", "members", "fees", "errands"];
+const ADMIN_PAGES = ["users", "drivers", "riders", "stores", "complexes", "venues", "events", "operators", "reports", "support", "help", "photos", "payments", "settings", "security", "analytics", "owner", "members", "fees", "errands"];
 
 describe("mayOpen", () => {
   it.each(ADMIN_PAGES)("refuses a merchant the %s page", (page) => {

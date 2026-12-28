@@ -209,4 +209,4 @@ portal with it (threat model OC-8). Migration `9r_portal_sign_in_codes`:
 running needs them until its traffic has moved, and again after a roll-back. A later change removes both.
 
 **What this does not close:** the two services share one BulkSMS token, and BulkSMS returns sent texts to
-any token of the account (OC-9).
+any token of the account (OC-9). Closed for admins on 28 December 2026 by a second step no text carries (ADR 0023).

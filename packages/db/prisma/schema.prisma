@@ -135,6 +135,7 @@ model User {
   driverProfile   Driver?
   riderProfile    Rider?
   merchantProfile Merchant?
+  authenticator   AdminAuthenticator?
 
   rides             Ride[]               @relation("CustomerRides")
   orders            Order[]              @relation("CustomerOrders")
@@ -683,6 +684,25 @@ model PortalOtpCode {
 
   @@index([phone, createdAt])
   @@index([createdAt])
+  @@schema("ride")
+}
+
+/// An admin's second step at the portal, an authenticator app (ADR 0023, `@ride/db/admin-authenticator`).
+/// A row means it is set up. `ride_api` holds no right here.
+model AdminAuthenticator {
+  userId          String   @id
+  user            User     @relation(fields: [userId], references: [id])
+  /// The app's secret, encrypted (`encryptField`).
+  secretEnc       String
+  /// The 30-second step of the last code accepted: it, and any earlier one, is refused after that.
+  lastUsedStep    Int
+  /// Hashes of the recovery codes not used yet.
+  recoveryHashes  String[]
+  /// Wrong answers since `windowStartedAt`.
+  failures        Int      @default(0)
+  windowStartedAt DateTime
+  setUpAt         DateTime
+
   @@schema("ride")
 }
 

@@ -30,6 +30,11 @@ export interface PortalSessionPayload {
   role: PortalRole;
   /** Copied from `User.tokenVersion`; bumping that column revokes the session. */
   tokenVersion: number;
+  /**
+   * True when an admin also passed the authenticator app (ADR 0023). The portal refuses an
+   * ADMIN session without it, so no way of starting a session can leave the second step out.
+   */
+  secondStep?: true;
   /** Seconds since the epoch, like a JWT. */
   iat: number;
   exp: number;
@@ -57,7 +62,7 @@ function mac(secret: string, signed: string): Buffer {
 }
 
 export function signPortalSession(
-  subject: { userId: string; role: PortalRole; tokenVersion: number },
+  subject: { userId: string; role: PortalRole; tokenVersion: number; secondStep?: true },
   options: SessionKeyOptions & { ttlSeconds?: number } = {}
 ): string {
   const iat = Math.floor((options.now ?? Date.now()) / 1000);
@@ -65,12 +70,44 @@ export function signPortalSession(
     userId: subject.userId,
     role: subject.role,
     tokenVersion: subject.tokenVersion,
+    ...(subject.secondStep ? { secondStep: true as const } : {}),
     iat,
     exp: iat + (options.ttlSeconds ?? PORTAL_SESSION_TTL_SECONDS),
   };
+  return seal(VERSION, payload, options);
+}
+
+function seal(version: string, payload: object, options: SessionKeyOptions): string {
   const body = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
-  const signed = `${VERSION}.${body}`;
+  const signed = `${version}.${body}`;
   return `${signed}.${mac(secretFrom(options), signed).toString("base64url")}`;
+}
+
+/** The payload under a genuine signature of this version, or null. The version is signed too. */
+function unseal(token: string | undefined | null, wanted: string, options: SessionKeyOptions): unknown {
+  if (!token || token.length > MAX_TOKEN_LENGTH) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts[0] !== wanted) return null;
+  const [version, body, signature] = parts;
+
+  // The secret is resolved outside any try: a missing secret in production must
+  // surface as an error, not be mistaken for a bad cookie and quietly sign
+  // everyone out.
+  const expected = mac(secretFrom(options), `${version}.${body}`);
+  const given = Buffer.from(signature, "base64url");
+  // timingSafeEqual throws on unequal lengths, and the length of a MAC is public.
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+
+  try {
+    return JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function isCurrent(times: { iat: number; exp: number }, options: SessionKeyOptions): boolean {
+  const nowSeconds = Math.floor((options.now ?? Date.now()) / 1000);
+  return times.exp > nowSeconds && times.iat <= nowSeconds + CLOCK_SKEW_SECONDS;
 }
 
 function isPayload(value: unknown): value is PortalSessionPayload {
@@ -82,6 +119,7 @@ function isPayload(value: unknown): value is PortalSessionPayload {
     (v.role === "MERCHANT" || v.role === "ADMIN") &&
     Number.isInteger(v.tokenVersion) &&
     (v.tokenVersion as number) >= 0 &&
+    (v.secondStep === undefined || v.secondStep === true) &&
     Number.isInteger(v.iat) &&
     Number.isInteger(v.exp)
   );
@@ -98,29 +136,70 @@ export function verifyPortalSession(
   token: string | undefined | null,
   options: SessionKeyOptions = {}
 ): PortalSessionPayload | null {
-  if (!token || token.length > MAX_TOKEN_LENGTH) return null;
-  const parts = token.split(".");
-  if (parts.length !== 3 || parts[0] !== VERSION) return null;
-  const [version, body, signature] = parts;
+  const payload = unseal(token, VERSION, options);
+  return isPayload(payload) && isCurrent(payload, options) ? payload : null;
+}
 
-  // The secret is resolved outside any try: a missing secret in production must
-  // surface as an error, not be mistaken for a bad cookie and quietly sign
-  // everyone out.
-  const expected = mac(secretFrom(options), `${version}.${body}`);
-  const given = Buffer.from(signature, "base64url");
-  // timingSafeEqual throws on unequal lengths, and the length of a MAC is public.
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+// ── A sign-in half done (ADR 0023) ──────────────────────────────────────────
 
-  let payload: unknown;
-  try {
-    payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-  } catch {
-    return null;
-  }
-  if (!isPayload(payload)) return null;
+export const PORTAL_TICKET_COOKIE = "portal_step";
+/** Ten minutes, the life of the SMS code before it. */
+export const PORTAL_TICKET_TTL_SECONDS = 10 * 60;
 
-  const nowSeconds = Math.floor((options.now ?? Date.now()) / 1000);
-  if (payload.exp <= nowSeconds) return null;
-  if (payload.iat > nowSeconds + CLOCK_SKEW_SECONDS) return null;
-  return payload;
+/**
+ * What an admin has already proved, between the steps of signing in:
+ *
+ * - `second-step`: the SMS code; the authenticator app's code is still to come.
+ * - `set-up`: the SMS code, and there is no app yet. Carries the new app's secret.
+ * - `passed`: both, with the new recovery codes on the screen.
+ * - `replace`: signed in, and has just shown a code to move to another phone. Carries its secret.
+ */
+export type PortalTicketPurpose = "second-step" | "set-up" | "passed" | "replace";
+
+export interface PortalTicketPayload {
+  purpose: PortalTicketPurpose;
+  userId: string;
+  tokenVersion: number;
+  /** The new app's secret, encrypted: kept by this browser alone until a code confirms it. */
+  secretEnc?: string;
+  iat: number;
+  exp: number;
+}
+
+const TICKET_VERSION = "t1";
+const PURPOSES: readonly string[] = ["second-step", "set-up", "passed", "replace"] satisfies PortalTicketPurpose[];
+
+/** Signed under its own version, so a ticket is never taken for a session, or the reverse. */
+export function signPortalTicket(
+  ticket: { purpose: PortalTicketPurpose; userId: string; tokenVersion: number; secretEnc?: string },
+  options: SessionKeyOptions = {}
+): string {
+  const iat = Math.floor((options.now ?? Date.now()) / 1000);
+  const { purpose, userId, tokenVersion, secretEnc } = ticket;
+  const payload: PortalTicketPayload = { purpose, userId, tokenVersion, secretEnc, iat, exp: iat + PORTAL_TICKET_TTL_SECONDS };
+  return seal(TICKET_VERSION, payload, options);
+}
+
+function isTicket(value: unknown): value is PortalTicketPayload {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    PURPOSES.includes(v.purpose as string) &&
+    typeof v.userId === "string" &&
+    v.userId.length > 0 &&
+    Number.isInteger(v.tokenVersion) &&
+    (v.secretEnc === undefined || typeof v.secretEnc === "string") &&
+    Number.isInteger(v.iat) &&
+    Number.isInteger(v.exp)
+  );
+}
+
+/** A genuine, unexpired ticket for exactly this purpose, or null. The caller loads the user again. */
+export function verifyPortalTicket(
+  token: string | undefined | null,
+  purpose: PortalTicketPurpose,
+  options: SessionKeyOptions = {}
+): PortalTicketPayload | null {
+  const payload = unseal(token, TICKET_VERSION, options);
+  return isTicket(payload) && payload.purpose === purpose && isCurrent(payload, options) ? payload : null;
 }
