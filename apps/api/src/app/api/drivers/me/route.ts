@@ -7,6 +7,7 @@ import { withErrorHandler } from "@/lib/handler";
 import { AuthorizationError, NotFoundError } from "@/lib/errors";
 import { goOnlineRefusal } from "@/lib/policy";
 import { joiningFeeRefusal } from "@/lib/membership";
+import { noteOnline } from "@/lib/online";
 import { driverSelfSelect } from "@/lib/views";
 import { maybeNotifyArrival } from "@/lib/arrival";
 
@@ -81,6 +82,7 @@ export const PATCH = withErrorHandler(async (req: NextRequest) => {
       },
       select: driverSelfSelect,
     });
+    if (body.isOnline !== undefined || stored) await noteOnline(viewer);
 
     // A new position may mean the driver is now close enough to pickup to warn
     // the customer. Fire-and-forget: the location update is the operation being
