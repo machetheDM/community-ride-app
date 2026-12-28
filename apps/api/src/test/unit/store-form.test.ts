@@ -2,7 +2,7 @@ import { describe, it, expect } from "@jest/globals";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { STORE_KINDS, storeKinds } from "@ride/db/stores";
-import { STAND_ALONE, parseStoreApprovalForm, parseStoreForm, parseStoreKindForm } from "../../../../merchant-portal/src/lib/store-form";
+import { STAND_ALONE, parseStoreApprovalForm, parseStoreEditForm, parseStoreForm, parseStoreKindForm } from "../../../../merchant-portal/src/lib/store-form";
 
 /**
  * The admin's "add a store" form, tested from the API suite because the portal
@@ -120,5 +120,33 @@ describe("parseStoreApprovalForm", () => {
     expect(parseStoreApprovalForm({ storeId: "s1", to: "hide" })).toEqual({ ok: true, value: { storeId: "s1", approved: false } });
     expect(parseStoreApprovalForm({ storeId: "s1", to: "true" }).ok).toBe(false);
     expect(parseStoreApprovalForm({ storeId: "a b", to: "show" }).ok).toBe(false);
+  });
+});
+
+describe("parseStoreEditForm", () => {
+  const edit = { storeId: "store_1", address: "Shop 4, 1 Main Road", position: "-24.6, 29.9", openTime: "", closeTime: "", minimumOrder: "", description: "" };
+  const errors = (over: Record<string, unknown>) => {
+    const result = parseStoreEditForm({ ...edit, ...over });
+    return result.ok ? [] : Object.keys(result.errors);
+  };
+
+  it("reads a place as a map copies it, with or without the space", () => {
+    for (const position of ["-24.6, 29.9", "-24.6,29.9", " -24.6  29.9 "]) {
+      expect(parseStoreEditForm({ ...edit, position })).toEqual({
+        ok: true,
+        value: { storeId: "store_1", address: edit.address, position: { lat: -24.6, lng: 29.9 }, minimumOrder: "0", hours: null, description: null, deliveryFee: null },
+      });
+    }
+  });
+
+  it("refuses a place that is swapped, half given, abroad or not numbers", () => {
+    for (const position of ["29.9, -24.6", "-24.6", "", "24.6, 29.9", "-24.6, 29.9, 3", "24°36'S 29°54'E"]) expect(errors({ position })).toEqual(["position"]);
+  });
+
+  it("asks for a fee only when the form had one", () => {
+    expect(errors({ deliveryFee: "" })).toEqual(["deliveryFee"]);
+    expect(errors({ deliveryFee: "501" })).toEqual(["deliveryFee"]);
+    const result = parseStoreEditForm({ ...edit, deliveryFee: "18.50" });
+    expect(result.ok && result.value.deliveryFee).toBe("18.50");
   });
 });

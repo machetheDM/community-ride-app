@@ -4,6 +4,8 @@ import { requireCapability } from "@/lib/session";
 import { rand } from "@/lib/store-figures";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
+import { StoreDetailsForm, storeDetailSelect } from "@/components/StoreDetailsForm";
+import { AddProduct } from "@/components/AddProduct";
 import { AddProductForm, CardDetails, EditProductForm, SaleButton, SaleState } from "@/components/ProductForms";
 
 export const metadata = { title: "A store's products" };
@@ -22,6 +24,8 @@ export default async function StoreProductsPage({ params }: { params: Promise<{ 
       id: true,
       name: true,
       isApproved: true,
+      complexId: true,
+      ...storeDetailSelect,
       products: {
         orderBy: { name: "asc" },
         select: { id: true, name: true, description: true, price: true, stock: true, isAvailable: true },
@@ -44,10 +48,15 @@ export default async function StoreProductsPage({ params }: { params: Promise<{ 
         back={{ href: "/dashboard/stores", label: "All stores" }}
       />
 
-      <Card className="mb-6">
-        <h2 className="text-lg font-semibold text-ink mb-4">{store.products.length === 0 ? "Add the first product" : "Add a product"}</h2>
-        <AddProductForm storeId={store.id} />
+      <Card padding="none" className="mb-6 px-4 [&>details]:border-t-0">
+        <CardDetails label="Change where it is, its hours or delivery fee">
+          <StoreDetailsForm store={store} fee={!store.complexId} />
+        </CardDetails>
       </Card>
+
+      <AddProduct first={store.products.length === 0}>
+        <AddProductForm storeId={store.id} />
+      </AddProduct>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 items-start">
         {store.products.map((row) => {
