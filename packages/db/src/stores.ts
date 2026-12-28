@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { recordAuditStrict } from "./audit";
-import { PLAIN_SHELF } from "./products";
+import { PLAIN_SHELF, type ProductScope } from "./products";
 import type { Actor, StepResult } from "./members";
 import type { PrismaClient } from "./generated/prisma/index";
 
@@ -162,6 +162,77 @@ export async function setStoreKind(
       entityId: input.storeId,
       ip,
       detail: { channel: "portal", from: from[0] ?? null, to: input.kind },
+    });
+    return { ok: true, value: null };
+  });
+}
+
+/** What a store's own page may correct. Never its name, phone, owner or complex. */
+export interface StoreDetails {
+  description: string | null;
+  address: string;
+  position: { lat: number; lng: number };
+  minimumOrder: string;
+  hours: { open: string; close: string } | null;
+  /** Rands as a string. Null leaves it alone; only an admin may send one. */
+  deliveryFee: string | null;
+}
+
+/**
+ * Corrects a store's details (threat model OC-11). A store owner changes their
+ * own store; an admin any store. The delivery fee is an admin's alone: the
+ * rider's pay and our share come out of it, so a shop must not set it to zero.
+ * Orders already placed keep the fee and total they were placed with.
+ */
+export async function editStore(
+  db: Db,
+  scope: ProductScope,
+  input: StoreDetails & { storeId: string },
+  actor: Actor,
+  ip: string | null = null
+): Promise<StepResult<null>> {
+  return db.$transaction(async (tx): Promise<StepResult<null>> => {
+    const mine = { id: input.storeId, ...("merchantId" in scope ? { merchantId: scope.merchantId } : {}) };
+    const before = await tx.store.findFirst({
+      where: mine,
+      select: { complexId: true, description: true, address: true, lat: true, lng: true, minimumOrder: true, openTime: true, closeTime: true, deliveryFee: true, updatedAt: true },
+    });
+    if (!before) return { ok: false, error: "Store not found" };
+    if (input.deliveryFee !== null) {
+      if ("merchantId" in scope) return { ok: false, error: "We set the delivery fee, because the rider is paid from it. Ask us to change it." };
+      if (before.complexId) return { ok: false, error: "The complex sets the delivery fee for its stores. Change it under Complexes." };
+    }
+
+    const after = {
+      description: input.description,
+      address: input.address,
+      ...input.position,
+      minimumOrder: input.minimumOrder,
+      openTime: input.hours?.open ?? null,
+      closeTime: input.hours?.close ?? null,
+      ...(input.deliveryFee === null ? {} : { deliveryFee: input.deliveryFee }),
+    };
+    const money = new Set(["minimumOrder", "deliveryFee"]);
+    const changed = (Object.keys(after) as (keyof typeof after)[]).filter((k) =>
+      money.has(k) ? Number(before[k]) !== Number(after[k]) : before[k] !== after[k]
+    );
+    if (changed.length === 0) return { ok: true, value: null };
+
+    const { count } = await tx.store.updateMany({ where: { ...mine, updatedAt: before.updatedAt }, data: after });
+    if (count === 0) return { ok: false, error: "This store changed at the same moment. Refresh the page and try again." };
+    await recordAuditStrict(tx, {
+      actorUserId: actor.userId,
+      actorRole: actor.role,
+      action: "store.edit",
+      entityType: "Store",
+      entityId: input.storeId,
+      ip,
+      detail: {
+        channel: "portal",
+        changed,
+        ...(changed.includes("lat") || changed.includes("lng") ? { position: { from: [before.lat, before.lng], to: [after.lat, after.lng] } } : {}),
+        ...(changed.includes("deliveryFee") ? { deliveryFee: { from: before.deliveryFee.toFixed(2), to: input.deliveryFee } } : {}),
+      },
     });
     return { ok: true, value: null };
   });

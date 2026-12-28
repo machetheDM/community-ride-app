@@ -210,3 +210,12 @@ running needs them until its traffic has moved, and again after a roll-back. A l
 
 **What this does not close:** the two services share one BulkSMS token, and BulkSMS returns sent texts to
 any token of the account (OC-9).
+
+## Addendum, 28 December 2026: online times
+
+Migration `9u_online_periods` records when drivers and riders are online (threat model OC-12).
+
+- `ride_api` gets `EXECUTE` on `ride.note_online(user)` and nothing on the table: it cannot read the
+  history, and cannot choose a time or a state, because the function reads the online switch itself.
+- `ride_portal` gets `SELECT`, for the owner's dashboard.
+- `ride_prune` gets `DELETE`, and `SELECT` on `"id"` and `"lastSeenAt"` only: it never reads whose it is.

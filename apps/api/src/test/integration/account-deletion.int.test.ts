@@ -13,6 +13,7 @@ import { NextRequest } from "next/server";
 import { GET as deletionInfo } from "@/app/api/account/deletion/route";
 import { POST as deleteRoute } from "@/app/api/account/delete/route";
 import { POST as verifyRoute } from "@/app/api/auth/verify-otp/route";
+import { PATCH as patchDriver } from "@/app/api/drivers/me/route";
 import { __resetRateLimitStore } from "@/lib/rate-limit";
 import { setPhotoStoreForTests } from "@/lib/photo-store";
 import { prisma as apiPrisma } from "@/lib/prisma";
@@ -183,6 +184,34 @@ describe("deleting an account", () => {
       isOnline: false, isApproved: false, currentLat: null, idNumberEnc: null, idNumberHash: null, idNumberLast4: null,
     });
     expect(await prisma.ledgerEntry.count({ where: { operatorUserId: driver.userId } })).toBe(2);
+  });
+
+  // Two migrations meet here: 9t's copy of ride.delete_account returns the photo, 9u's trigger forgets the times.
+  it("takes a driver's photo and the times they were online in one go, and nobody else's", async () => {
+    const people = [await createDriver({ online: false }), await createDriver({ online: false })];
+    const keys: string[] = [];
+    for (const { userId } of people) {
+      const key = newProfilePhotoKey(userId, "image/jpeg");
+      await store.put(key, Buffer.from("test"));
+      await prisma.user.update({ where: { id: userId }, data: { avatar: key } });
+      keys.push(key);
+    }
+    for (const user of people) {
+      for (const isOnline of [true, false, true]) {
+        expect((await call(patchDriver, request("PATCH", "/x", { user, body: { isOnline } }))).status).toBe(200);
+      }
+    }
+    const [leaves, stays] = people;
+    const times = (user: TestUser) => prisma.onlinePeriod.count({ where: { userId: user.userId } });
+    expect([await times(leaves), await times(stays)]).toEqual([2, 2]);
+
+    expect((await remove(leaves)).status).toBe(200);
+
+    expect([await times(leaves), await times(stays)]).toEqual([0, 2]);
+    expect(await store.get(keys[0])).toBeNull();
+    expect(await store.get(keys[1])).not.toBeNull();
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: leaves.userId } })).avatar).toBeNull();
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: stays.userId } })).avatar).toBe(keys[1]);
   });
 
   it("raises no monthly fee for a member who has left", async () => {

@@ -30,7 +30,7 @@ describe("the privacy policy", () => {
   it("changes its date when its words change", () => {
     const words = createHash("sha256").update(JSON.stringify(POLICY_SECTIONS)).digest("hex").slice(0, 12);
     // Changed the words? Put today's date in POLICY_UPDATED, and both new values here.
-    expect({ updated: POLICY_UPDATED, words }).toEqual({ updated: "28 December 2026", words: "95513ef93a09" });
+    expect({ updated: POLICY_UPDATED, words }).toEqual({ updated: "28 December 2026", words: "c78a3fe03321" });
   });
 });
 

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 import { createPrismaClient } from "@ride/db";
-import { registerStore, setStoreApproval, setStoreKind, type RegisterStoreInput } from "@ride/db/stores";
+import { editStore, registerStore, setStoreApproval, setStoreKind, type RegisterStoreInput, type StoreDetails } from "@ride/db/stores";
 import { GET as listStores } from "@/app/api/stores/route";
 import { auditRows, call, createDriver, createProduct, createStore, createUser, fakePhone, prisma, request, type TestUser } from "./helpers";
 import { throwawayDatabaseUrl } from "./guard";
@@ -173,5 +173,50 @@ describe("showing a store to customers", () => {
     expect(await set(false)).toMatchObject({ ok: true });
     expect(await seenByCustomers(storeId)).toBe(false);
     expect((await auditRows(storeId)).map((r) => r.action).sort()).toEqual(["store.approve", "store.hide", "store.register"]);
+  });
+});
+
+describe("correcting a store's details", () => {
+  const details = (over: Partial<StoreDetails> = {}): StoreDetails => ({
+    description: "Kotas and chips",
+    address: "Shop 9, 2 Test Road, Fakecity",
+    position: { lat: -26.21, lng: 28.05 },
+    minimumOrder: "30",
+    hours: { open: "09:00", close: "17:00" },
+    deliveryFee: null,
+    ...over,
+  });
+  const read = (id: string) => prisma.store.findUniqueOrThrow({ where: { id } });
+
+  it("lets an owner correct their own store and nobody else's, audited", async () => {
+    const [mine, other] = [await add(input()), await add(input())];
+    const { merchantId } = await read(mine.storeId);
+    const edit = (storeId: string, over?: Partial<StoreDetails>) => editStore(portal, { merchantId }, { storeId, ...details(over) }, actor());
+
+    expect(await edit(mine.storeId)).toMatchObject({ ok: true });
+    expect(await read(mine.storeId)).toMatchObject({ address: "Shop 9, 2 Test Road, Fakecity", lat: -26.21, lng: 28.05, openTime: "09:00" });
+    // The same details again change nothing, so they leave no second row.
+    expect(await edit(mine.storeId)).toMatchObject({ ok: true });
+    const edits = (await auditRows(mine.storeId)).filter((r) => r.action === "store.edit");
+    expect(edits).toHaveLength(1);
+    expect(edits[0].detail).toMatchObject({ position: { from: [-26.2, 28.04], to: [-26.21, 28.05] } });
+
+    const before = await read(other.storeId);
+    expect(await edit(other.storeId)).toMatchObject({ ok: false });
+    expect(await read(other.storeId)).toEqual(before);
+  });
+
+  it("keeps the delivery fee for an admin, and for a shop on its own", async () => {
+    const { storeId } = await add(input());
+    const { merchantId, deliveryFee } = await read(storeId);
+    expect(await editStore(portal, { merchantId }, { storeId, ...details({ deliveryFee: "0" }) }, actor())).toMatchObject({ ok: false });
+    const kept = await read(storeId);
+    expect(kept.deliveryFee).toEqual(deliveryFee);
+    expect(kept.address).not.toBe(details().address);
+    expect(await editStore(portal, { anyStore: true }, { storeId, ...details({ deliveryFee: "25.50" }) }, actor())).toMatchObject({ ok: true });
+    expect((await read(storeId)).deliveryFee.toFixed(2)).toBe("25.50");
+
+    const inComplex = await createStore({ complex: {} });
+    expect(await editStore(portal, { anyStore: true }, { storeId: inComplex.storeId, ...details({ deliveryFee: "5" }) }, actor())).toMatchObject({ ok: false });
   });
 });

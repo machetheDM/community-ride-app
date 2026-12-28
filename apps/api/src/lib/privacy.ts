@@ -45,6 +45,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
       "A profile photo, only if you add one. We remove the place and time your phone writes into it",
       "Where you are, only while the app is open and only when you use it for a pickup or a delivery place. You can type an address instead",
       "If you drive or deliver: your position while you work with the app open. We never read it when the app is closed",
+      "If you drive or deliver: when you are online, to see at what times we have too few drivers and riders. We delete it after 12 months",
       "Your rides, event trips, orders, delivery addresses and any note you type for the driver, the shop or the rider",
       "If you send a shopping list or a pharmacy order: the list, your messages about it, till slips, and a photo of your prescription if one is needed",
       "What you write to our help team, reports about other people, and the people you block",

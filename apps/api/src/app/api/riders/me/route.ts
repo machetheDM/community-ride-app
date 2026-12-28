@@ -8,6 +8,7 @@ import { AuthorizationError, NotFoundError } from "@/lib/errors";
 import { goOnlineRefusal } from "@/lib/policy";
 import { joiningFeeRefusal } from "@/lib/membership";
 import { maybeNotifyRiderNear } from "@/lib/rider-near";
+import { noteOnline } from "@/lib/online";
 import { riderSelfSelect } from "@/lib/views";
 
 /**
@@ -75,6 +76,7 @@ export const PATCH = withErrorHandler(async (req: NextRequest) => {
       },
       select: riderSelfSelect,
     });
+    if (body.isOnline !== undefined || stored) await noteOnline(viewer);
 
     // Fire-and-forget: the position is what was asked for, and must not wait on a push.
     if (stored) {

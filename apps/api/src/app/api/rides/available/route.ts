@@ -6,6 +6,7 @@ import { assertRole, auditRefusals, requireViewer } from "@/lib/actor";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { AuthorizationError } from "@/lib/errors";
+import { noteOnline } from "@/lib/online";
 import { workRefusal } from "@/lib/policy";
 import { availableRideSelect, presentAvailableRide } from "@/lib/views";
 import { amountDue, loadPricingPolicy } from "@/lib/fare";
@@ -42,6 +43,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
       if (!driver) throw new AuthorizationError("Not a registered driver");
       const refusal = workRefusal(driver);
       if (refusal) throw new AuthorizationError(refusal);
+      await noteOnline(viewer);
 
       const rides = await prisma.ride.findMany({
         where: {

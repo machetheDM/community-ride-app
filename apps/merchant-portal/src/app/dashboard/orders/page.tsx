@@ -9,6 +9,7 @@ import { ACTIVE_STATUSES, ORDER_LABEL, WAITING_STATUSES, firstPhoto, ownOrders }
 import { rand, usualMinutes, waited, waitsLong, windowStart } from "@/lib/store-figures";
 import { businessKind, kindSelect } from "@/lib/business-kind";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { OrderSoundButton } from "@/components/OrderSound";
 import { OrderActions } from "@/components/OrderActions";
 import { BusinessPicture } from "@/components/brand/BusinessPicture";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -75,7 +76,12 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         title="Orders"
         picture={<BusinessPicture kind={kind} className="shrink-0 w-20 md:w-24 h-auto -my-2 -ml-2" />}
         subtitle={active.length === 0 ? "New orders appear here by themselves." : `${active.length} on the go, longest waiting first.${active.some(long) ? ` Amber: more than twice your usual ${Math.round(usual ?? 0)} min.` : " The board updates by itself."}`}
-        action={<StoreFilter stores={stores} selected={storeId ?? null} path="/dashboard/orders" />}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <OrderSoundButton />
+            <StoreFilter stores={stores} selected={storeId ?? null} path="/dashboard/orders" />
+          </div>
+        }
       >
         {/* The stages as stops across the top; from 1024 px each stands over its own column. */}
         <div className="relative mt-8">

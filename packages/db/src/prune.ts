@@ -12,7 +12,8 @@ import type { PrismaClient } from "./generated/prisma/index";
  * later lives in the audit log, which is never pruned here: every sign-in,
  * refresh, reuse and sign-out has its own row there (`auth.*`).
  *
- * Rate counters (`@ride/db/rate-counter`) go once their window has ended.
+ * Rate counters (`@ride/db/rate-counter`) go once their window has ended, and the times a
+ * driver or rider was online after a year.
  *
  * Not pruned, on purpose:
  * - `AuditLog`: the record of who did what. Its retention is a separate decision.
@@ -62,6 +63,13 @@ export const PRUNE_RETENTION = {
    * counter's key can be a client address, so nothing is kept past its use.
    */
   rateCounterMs: 0,
+  /**
+   * When drivers and riders were online: 12 months, so a month can be compared with the same
+   * month a year before. The owner's decision, 28 December 2026 (POPIA s14). It starts long because a
+   * shorter period can be set later, while a deleted history cannot be brought back.
+   * The privacy policy states it: change both together.
+   */
+  onlinePeriodMs: 365 * DAY_MS,
 } as const;
 
 export interface PruneOptions {
@@ -76,6 +84,7 @@ export interface PruneCounts {
   refreshTokens: number;
   refreshFamilies: number;
   rateCounters: number;
+  onlinePeriods: number;
 }
 
 export interface PruneResult {
@@ -87,6 +96,7 @@ export interface PruneResult {
     refreshTokensBefore: string;
     refreshFamiliesEndedBefore: string;
     rateCountersEndedBefore: string;
+    onlinePeriodsBefore: string;
   };
 }
 
@@ -187,6 +197,18 @@ export async function pruneExpired(db: Db, options: PruneOptions = {}): Promise<
   const counters = await db.$executeRaw`
     DELETE FROM "ride"."RateCounter" WHERE "resetAt" < ${counterBefore}`;
 
+  const onlineBefore = new Date(now.getTime() - PRUNE_RETENTION.onlinePeriodMs);
+  const online = await deleteInBatches(
+    () => db.$executeRaw`
+      DELETE FROM "ride"."OnlinePeriod" WHERE "id" IN (
+        SELECT "id" FROM "ride"."OnlinePeriod"
+        WHERE "lastSeenAt" < ${onlineBefore}
+        LIMIT ${batchSize}
+      )`,
+    batchSize,
+    maxBatches
+  );
+
   const result: PruneResult = {
     deleted: {
       otpCodes: otps.deleted,
@@ -194,13 +216,15 @@ export async function pruneExpired(db: Db, options: PruneOptions = {}): Promise<
       refreshTokens: tokens.deleted,
       refreshFamilies: families.deleted,
       rateCounters: counters,
+      onlinePeriods: online.deleted,
     },
-    complete: tokens.complete && families.complete && otps.complete && portalOtps.complete,
+    complete: tokens.complete && families.complete && otps.complete && portalOtps.complete && online.complete,
     cutoffs: {
       otpCodesBefore: otpBefore.toISOString(),
       refreshTokensBefore: tokenBefore.toISOString(),
       refreshFamiliesEndedBefore: familyBefore.toISOString(),
       rateCountersEndedBefore: counterBefore.toISOString(),
+      onlinePeriodsBefore: onlineBefore.toISOString(),
     },
   };
 
@@ -219,6 +243,7 @@ export async function pruneExpired(db: Db, options: PruneOptions = {}): Promise<
         refreshTokens: PRUNE_RETENTION.refreshTokenMs / DAY_MS,
         refreshFamilies: PRUNE_RETENTION.refreshFamilyMs / DAY_MS,
         rateCounters: PRUNE_RETENTION.rateCounterMs / DAY_MS,
+        onlinePeriods: PRUNE_RETENTION.onlinePeriodMs / DAY_MS,
       },
       batchSize,
       maxBatches,

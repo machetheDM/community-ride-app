@@ -161,7 +161,26 @@ model User {
   errandsPaid       Errand[]             @relation("PayeeErrands")
   shopperProfile    ShopperProfile?
   payeeAccount      PayeeAccount?
+  onlinePeriods     OnlinePeriod[]
 
+  @@schema("ride")
+}
+
+/// One stretch of time a driver or scooter rider was online (migration `9u_online_periods`).
+/// Times only, never a position. Written by `ride.note_online` alone, which also holds the rule
+/// for a phone that went quiet; one open period a person (a partial unique index).
+model OnlinePeriod {
+  id         String     @id
+  userId     String
+  user       User       @relation(fields: [userId], references: [id])
+  kind       MemberKind
+  startedAt  DateTime
+  /// When the app was last heard from. An open period counts up to here, not up to now.
+  lastSeenAt DateTime
+  endedAt    DateTime?
+
+  @@index([userId, startedAt])
+  @@index([lastSeenAt])
   @@schema("ride")
 }
 

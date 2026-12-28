@@ -106,6 +106,9 @@ describe("a world of their own (RV-3)", () => {
     const driverSees = await waiting(realDriver);
     expect(driverSees).toContain(realRide.id);
     expect(driverSees).not.toContain(reviewRide.id);
+    // Asking for rides is what records that a driver is online. A reviewer is not one of ours.
+    expect(await prisma.onlinePeriod.count({ where: { userId: realDriver.userId } })).toBe(1);
+    expect(await prisma.onlinePeriod.count({ where: { userId: driver.userId } })).toBe(0);
 
     // Knowing the id is no way round it.
     expect((await move(realRide.id, driver, "ACCEPTED")).status).toBe(409);
