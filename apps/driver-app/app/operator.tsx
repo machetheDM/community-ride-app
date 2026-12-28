@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { Alert } from "@/components/ui";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { OwedMeter, type Owed } from "@/components/OwedMeter";
+import { Alert, Badge, Button, ErrorState, Rise, SkeletonList, TextField } from "@/components/ui";
+import { headline } from "@/constants/fonts";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { DOCUMENT_LABELS, sastDateTime } from "@/lib/group-trips";
 
-import { color, shadow, radius, space } from "@/constants/theme";
+import { color, rands, shadow, space, type } from "@/constants/theme";
+
 interface OperatorDocument {
   kind: string;
   referenceLast4: string;
@@ -20,10 +23,7 @@ interface Documents {
   documents: OperatorDocument[];
 }
 
-interface Statement {
-  owed: number;
-  limit: number;
-  paused: boolean;
+interface Statement extends Owed {
   entries: { id: string; kind: string; amount: number; sourceType: string; note: string | null; createdAt: string }[];
 }
 
@@ -33,23 +33,27 @@ const PAID_KINDS = new Set(["FEE_PAID", "JOINING_FEE_PAID", "ADMIN_FEE_PAID"]);
 function entryLabel(e: { kind: string; sourceType: string }): string {
   switch (e.kind) {
     case "FEE_DUE":
-      return `fee, ${e.sourceType.toLowerCase().replace("_", " ")}`;
+      return `Fee, ${e.sourceType.toLowerCase().replace("_", " ")}`;
     case "FEE_PAID":
-      return "paid";
+      return "Paid";
     case "JOINING_FEE_DUE":
-      return "joining fee";
+      return "Joining fee";
     case "JOINING_FEE_PAID":
-      return "joining fee paid";
+      return "Joining fee paid";
     case "ADMIN_FEE_DUE":
-      return "administration fee";
+      return "Administration fee";
     case "ADMIN_FEE_PAID":
-      return "administration fee paid";
+      return "Administration fee paid";
     default:
-      return "correction";
+      return "Correction";
   }
 }
 
-const STATUS_COLOR = { PENDING: color.warn, VERIFIED: color.brand, REJECTED: color.danger } as const;
+const STATUS = {
+  PENDING: { label: "Being checked", tone: "warn" },
+  VERIFIED: { label: "Checked", tone: "brand" },
+  REJECTED: { label: "Not accepted", tone: "danger" },
+} as const;
 
 /**
  * An operator's documents and fees (docs/PLAN.md 3.7, 3.8).
@@ -110,107 +114,90 @@ export default function OperatorScreen() {
     await load();
   };
 
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={color.brand} />
-      </View>
-    );
+  if (loading) return <View style={styles.container}><SkeletonList rows={4} avatar={false} /></View>;
+  if (!statement && !docs) {
+    return <View style={styles.container}><ErrorState message="We could not read your fees." onRetry={() => void load()} /></View>;
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 48 }}>
-      {statement && (
-        <View style={[styles.card, statement.paused && { borderColor: color.danger, borderWidth: 1 }]}>
-          <Text style={styles.label}>Fees owed</Text>
-          <Text style={[styles.owed, statement.paused && { color: color.danger }]}>R{statement.owed.toFixed(2)}</Text>
-          <Text style={styles.muted}>
-            {statement.paused
-              ? `Over the R${statement.limit} limit: settle it to take new work.`
-              : `New work pauses above R${statement.limit}. Pay by EFT or cash and give the reference to support.`}
+    <ScrollView style={styles.container} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      {statement ? (
+        <OwedMeter owed={statement.owed} limit={statement.limit} paused={statement.paused}>
+          <Text style={styles.note}>
+            {statement.paused ? "Settle it to take new work. " : ""}Pay by EFT or cash and give the reference to support.
           </Text>
-          {statement.entries.slice(0, 15).map((e) => (
-            <View key={e.id} style={styles.entry}>
-              <Text style={styles.muted}>
-                {sastDateTime(e.createdAt)} ·{" "}
-                {entryLabel(e)}
-              </Text>
-              <Text style={{ color: e.kind === "FEE_PAID" ? color.brand : color.ink }}>
-                {PAID_KINDS.has(e.kind) ? "−" : ""}R{e.amount.toFixed(2)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      )}
+          {statement.entries.slice(0, 15).map((e) => {
+            const paid = PAID_KINDS.has(e.kind);
+            return (
+              <View key={e.id} style={styles.entry} accessible>
+                <View style={styles.words}>
+                  <Text style={styles.value}>{entryLabel(e)}</Text>
+                  <Text style={type.label}>{sastDateTime(e.createdAt)}</Text>
+                </View>
+                <Text style={[styles.amount, paid && { color: color.brand }]}>{paid ? "−" : ""}{rands(e.amount)}</Text>
+              </View>
+            );
+          })}
+        </OwedMeter>
+      ) : null}
 
-      {isDriver && docs && (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Documents for event trips</Text>
-          <Text style={styles.muted}>All four must be checked by an admin before you see group trips.</Text>
+      {isDriver && docs ? (
+        <Rise index={3} style={styles.card}>
+          <Text style={styles.cardTitle} accessibilityRole="header">Documents for event trips</Text>
+          <Text style={styles.note}>An admin checks all four before you see event trips.</Text>
           {docs.required.map((kind) => {
             const doc = docs.documents.find((d) => d.kind === kind);
+            const label = DOCUMENT_LABELS[kind] ?? kind;
             return (
               <View key={kind} style={styles.doc}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.value}>{DOCUMENT_LABELS[kind] ?? kind}</Text>
-                    <Text style={styles.muted}>
-                      {doc ? `ending ${doc.referenceLast4}${doc.expiresOn ? ` · expires ${doc.expiresOn.slice(0, 10)}` : ""}` : "Not sent"}
+                <View style={styles.docTop}>
+                  <View style={styles.words}>
+                    <Text style={styles.value}>{label}</Text>
+                    <Text style={type.label}>
+                      {doc ? `Ending ${doc.referenceLast4}${doc.expiresOn ? ` · expires ${doc.expiresOn.slice(0, 10)}` : ""}` : "Not sent"}
                     </Text>
-                    {doc?.status === "REJECTED" && doc.note && <Text style={{ color: color.danger, fontSize: 13 }}>{doc.note}</Text>}
+                    {doc?.status === "REJECTED" && doc.note ? <Text style={styles.refused}>{doc.note}</Text> : null}
                   </View>
-                  {doc ? (
-                    <Text style={{ color: STATUS_COLOR[doc.status], fontWeight: "700", fontSize: 12 }}>{doc.status.toLowerCase()}</Text>
-                  ) : null}
+                  {doc ? <Badge label={STATUS[doc.status].label} tone={STATUS[doc.status].tone} /> : null}
                 </View>
                 {editing === kind ? (
-                  <View style={{ marginTop: 8 }}>
-                    <TextInput
-                      value={reference}
-                      onChangeText={setReference}
-                      autoCapitalize="characters"
-                      placeholder="Document number"
-                      placeholderTextColor={color.subtle}
-                      style={styles.input}
-                    />
-                    <TextInput
-                      value={expires}
-                      onChangeText={setExpires}
-                      placeholder="Expires (2027-03-31), if it does"
-                      placeholderTextColor={color.subtle}
-                      style={[styles.input, { marginTop: 6 }]}
-                    />
-                    <TouchableOpacity style={styles.button} onPress={() => save(kind)} disabled={saving}>
-                      <Text style={styles.buttonText}>{saving ? "Sending…" : "Send for checking"}</Text>
-                    </TouchableOpacity>
+                  <View style={styles.form}>
+                    <TextField label="Document number" value={reference} onChangeText={setReference} autoCapitalize="characters" />
+                    <TextField label="Expiry date" hint="If it has one" value={expires} onChangeText={setExpires} placeholder="2027-03-31" />
+                    <Button title="Send for checking" onPress={() => void save(kind)} loading={saving} />
                   </View>
                 ) : (
-                  <TouchableOpacity onPress={() => setEditing(kind)}>
-                    <Text style={styles.linkText}>{doc ? "Replace" : "Add"}</Text>
-                  </TouchableOpacity>
+                  <Button
+                    title={doc ? "Replace" : "Add"}
+                    accessibilityLabel={`${doc ? "Replace" : "Add"} ${label}`}
+                    variant="secondary"
+                    size="md"
+                    fullWidth={false}
+                    // Each document starts empty: a number typed for one must not be sent for another.
+                    onPress={() => { setReference(""); setExpires(""); setEditing(kind); }}
+                  />
                 )}
               </View>
             );
           })}
-        </View>
-      )}
+        </Rise>
+      ) : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.surface },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.surface },
-  card: { backgroundColor: color.canvas, borderRadius: radius.xl, padding: space.xl, marginBottom: space.lg, ...shadow.card },
-  cardTitle: { color: color.ink, fontWeight: "700", fontSize: 16 },
-  label: { color: color.muted, fontSize: 11, textTransform: "uppercase", fontWeight: "700" },
-  owed: { color: color.ink, fontSize: 32, fontWeight: "900", marginVertical: 4 },
-  muted: { color: color.muted, fontSize: 13, marginTop: 2 },
-  value: { color: color.ink, fontWeight: "600" },
-  entry: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: color.line },
-  doc: { paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: color.line },
-  input: { backgroundColor: color.canvas, borderWidth: 1, borderColor: color.line, borderRadius: 10, padding: 10, color: color.ink },
-  button: { backgroundColor: color.ink, borderRadius: 10, paddingVertical: 12, alignItems: "center", marginTop: 8 },
-  buttonText: { color: color.onInk, fontWeight: "800" },
-  linkText: { color: color.brand, fontWeight: "600", marginTop: 6 },
+  scroll: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
+  card: { backgroundColor: color.canvas, borderRadius: 28, padding: space.xl, ...shadow.card },
+  cardTitle: { ...headline, fontSize: 20, lineHeight: 26, letterSpacing: -0.5, color: color.ink },
+  note: { ...type.label, marginTop: space.sm, marginBottom: space.xs },
+  words: { flex: 1 },
+  value: { ...type.body, fontWeight: "600", color: color.ink },
+  amount: { ...type.body, fontWeight: "700", color: color.ink, fontVariant: ["tabular-nums"] },
+  entry: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  doc: { paddingVertical: space.lg, gap: space.md, alignItems: "flex-start", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
+  docTop: { flexDirection: "row", alignItems: "center", gap: space.md, alignSelf: "stretch" },
+  refused: { ...type.label, color: color.danger },
+  form: { alignSelf: "stretch", gap: space.md },
 });

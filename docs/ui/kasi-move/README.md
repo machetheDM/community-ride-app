@@ -25,9 +25,13 @@ green ground (`#06281d`), in white, live green (`#3fd18f`) and one yellow door (
 written from the logo's own grid by `new-look/src/app-icons.mjs`, which also writes the wordmark's
 outlines for the app.
 
-The driver app and the portal keep the pamphlets' mark (`marketing/pamphlets/delivery.html`): a charcoal
-square (`#1c2128`), a green start dot, a dashed yellow route and a white map pin. The driver app adds a
-yellow badge with a steering wheel, so the two icons tell apart at a glance on one home screen.
+The driver app wears the same K on live green (the owner's choice, 28 December 2026), its route starting at a
+steering wheel, so the two icons tell apart at a glance on one home screen. The screenshots and the launcher
+mock-up in this folder are older and show its former icon: the pamphlets' mark
+(`marketing/pamphlets/delivery.html`) with a yellow wheel badge, kept in `driver/mark.svg` for the Play banners.
+
+`driver-new-look.webp` is the driver app since that day, from the browser preview with demo data: a driver above, a
+scooter rider and an Errand Agent below.
 
 - Sources: `marketing/brand/kasi-move/{customer,driver,portal}/*.svg` and `notification.svg`.
 - Render: `node scripts/make-app-icons.mjs` writes `apps/*/assets/images/*.png` and the Play listing
@@ -40,4 +44,4 @@ yellow badge with a steering wheel, so the two icons tell apart at a glance on o
 ## Not yet seen
 
 On a real launcher or phone: no build has run (`docs/store-release.md`). Long names: some launchers
-cut "Kasi Move Driver" to "Kasi Move…", as the mock-up shows; the badge is what tells the two apart there.
+cut "Kasi Move Driver" to "Kasi Move…", as the mock-up shows; the ground and the wheel are what tell the two apart there.

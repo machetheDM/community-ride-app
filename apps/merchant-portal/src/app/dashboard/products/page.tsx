@@ -6,6 +6,7 @@ import { photoStore } from "@/lib/photo-store";
 import { moveProductPhoto, removeProductPhoto, uploadProductPhoto } from "@/lib/photo-actions";
 import { ActionForm } from "@/components/ActionForm";
 import { PhotoButton } from "@/components/PhotoButton";
+import { AddProduct } from "@/components/AddProduct";
 import { AddProductForm, CardDetails, EditProductForm, SaleButton, SaleState } from "@/components/ProductForms";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
@@ -105,10 +106,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               <h2 id={`store-${store.id}`} className="font-display font-extrabold text-[19px] tracking-[-0.025em] text-ink mb-3">
                 {store.name} <span className="font-sans font-normal text-[13px] tracking-normal text-muted">{store.products.length} {store.products.length === 1 ? "product" : "products"}</span>
               </h2>
-              <Card className="mb-4">
-                <h3 className="text-[15px] font-semibold text-ink mb-4">{store.products.length === 0 ? "Add your first product" : "Add a product"}</h3>
+              <AddProduct first={store.products.length === 0}>
                 <AddProductForm storeId={store.id} />
-              </Card>
+              </AddProduct>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 items-start">
                 {store.products.map((row) => {
                   const product = { ...row, price: row.price.toFixed(2) };

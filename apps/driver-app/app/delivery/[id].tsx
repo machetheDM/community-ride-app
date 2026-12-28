@@ -1,14 +1,18 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Alert, Banner, Button, EmptyState, IconButton, KeyValue, MapCanvas, Rise, RouteCard, Skeleton, SlideUp } from "@/components/ui";
-import { RouteMap } from "@ride/maps-service/native";
+import { Linking, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { RouteMap } from "@ride/maps-service/native";
 import { useAuth } from "@/context/AuthContext";
+import { useJobFee } from "@/hooks/useJobFee";
 import { api, openNavigation } from "@/lib/request";
+import { CashLine, CodePad, DoneScreen, DoorNote, GoButton, JobHeading, JobPerson, JobScreen, StopStrip } from "@/components/JobKit";
 import { PersonActions } from "@/components/PersonActions";
+import { count } from "@/lib/count";
 import { orderFeeSum } from "@/lib/delivery-fee";
-import { color, radius, space, type, rands, shadow } from "@/constants/theme";
+import { color, radius, space, type, rands } from "@/constants/theme";
+import { Alert, Banner, Button, EmptyState, MapCanvas, Sheet, Skeleton, TextField } from "@/components/ui";
+
 /** The order as its assigned rider sees it (GET /api/orders/{id}). */
 interface RiderOrder {
   id: string;
@@ -32,14 +36,6 @@ interface RiderOrder {
   delivery: { id: string; status: string } | null;
 }
 
-const STAGE: Record<string, { title: string; hint: string }> = {
-  ASSIGNED: { title: "Go to the store", hint: "Collect the order once the store has it ready." },
-  PICKED_UP: { title: "Order collected", hint: "Tell the customer you are on your way." },
-  EN_ROUTE: { title: "On the way", hint: "At the door, ask the customer for their 4-digit code." },
-  DELIVERED: { title: "Delivered", hint: "Thank you. This delivery is complete." },
-  FAILED: { title: "Not delivered", hint: "Support will follow up with the customer and the store." },
-};
-
 const STORE_STAGE: Record<string, string> = {
   CONFIRMED: "The store has accepted the order",
   PREPARING: "The store is preparing it",
@@ -53,6 +49,7 @@ const STORE_STAGE: Record<string, string> = {
  * The server owns every rule: it refuses a pickup before the store marks the
  * order ready, and it refuses "delivered" without the customer's code. This
  * screen shows the server's own message when it does, so the rider reads why.
+ * "I am at the door" is this screen's own step: it only brings up the keys for the code.
  */
 export default function RiderDeliveryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -63,6 +60,7 @@ export default function RiderDeliveryScreen() {
   const [missing, setMissing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
+  const [atDoor, setAtDoor] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState("");
@@ -83,6 +81,7 @@ export default function RiderDeliveryScreen() {
   }, [load]);
 
   const status = order?.delivery?.status ?? "";
+  const fee = useJobFee(token, "DELIVERY", order?.delivery?.id, status === "DELIVERED");
   const isActive = status === "ASSIGNED" || status === "PICKED_UP" || status === "EN_ROUTE";
 
   // The store's side changes while the rider waits (preparing, then ready).
@@ -100,6 +99,8 @@ export default function RiderDeliveryScreen() {
     setBusy(false);
     if (!res.ok) {
       setMessage(res.error);
+      setCode("");
+      setReporting(false);
       await load();
       return;
     }
@@ -109,13 +110,15 @@ export default function RiderDeliveryScreen() {
     await load();
   };
 
+  const home = () => router.replace("/(tabs)");
+
   if (loading) {
     return (
-      <SafeAreaView style={styles.page} edges={["bottom"]}>
-        <View style={styles.scroll} accessibilityLabel="Loading the delivery" accessibilityRole="progressbar">
-          <Skeleton height={72} rounded={radius.lg} />
-          <Skeleton height={120} rounded={radius.lg} />
-          <Skeleton height={120} rounded={radius.lg} />
+      <SafeAreaView style={styles.blank}>
+        <View style={styles.pad} accessibilityLabel="Loading the delivery" accessibilityRole="progressbar">
+          <Skeleton height={280} rounded={radius.xl} />
+          <Skeleton height={64} rounded={radius.xl} />
+          <Skeleton height={120} rounded={radius.xl} />
         </View>
       </SafeAreaView>
     );
@@ -123,233 +126,165 @@ export default function RiderDeliveryScreen() {
 
   if (missing || !order || !order.delivery) {
     return (
-      <SafeAreaView style={styles.page} edges={["bottom"]}>
+      <SafeAreaView style={styles.blank}>
         <EmptyState
           icon="cube-outline"
           tone="danger"
           title="Delivery not found"
           body="It may have been cancelled, or taken by another rider."
-          action={{ title: "Back to deliveries", onPress: () => router.replace("/(tabs)") }}
+          action={{ title: "Back to deliveries", onPress: home }}
         />
       </SafeAreaView>
     );
   }
 
-  const stage = STAGE[status] ?? { title: status, hint: "" };
+  const firstName = order.customer.name.split(" ")[0];
+  const people = <PersonActions job="order" id={order.id} person="CUSTOMER" about="CUSTOMER" name={firstName} onBlocked={load} />;
+  const cash = order.paymentMethod === "CASH";
+
+  if (status === "DELIVERED") {
+    return (
+      <DoneScreen
+        picture="parcel"
+        title="Delivered"
+        detail={`${firstName}’s code matched.`}
+        rows={[
+          { label: cash ? "You collected" : `Paid by ${order.paymentMethod.toLowerCase()}`, value: rands(order.total) },
+          { label: "Your delivery fee", value: rands(order.deliveryFee) },
+          ...(fee === null ? [] : [
+            { label: "Our fee, added to what you owe", value: rands(fee) },
+            { label: "You keep from the fee", value: rands(Number(order.deliveryFee) - fee) },
+          ]),
+        ]}
+        action="Find the next one"
+        onAction={home}
+      >
+        {people}
+      </DoneScreen>
+    );
+  }
+
   const toStore = status === "ASSIGNED";
-  const waitingForStore = toStore && order.status !== "READY_FOR_PICKUP";
-
-  // The job in hand is the map (round 3): the store-to-door route behind the job's cards, or a
-  // drawn town when the store's position is not known or the delivery is over.
+  const ready = order.status === "READY_FOR_PICKUP";
+  const door = status === "EN_ROUTE" && atDoor;
   const storeAt = order.store.lat != null && order.store.lng != null ? { lat: order.store.lat, lng: order.store.lng } : null;
+  const storePlace = `${order.store.complex ? `${order.store.complex}, ` : ""}${order.store.address}`;
+  const heading =
+    status === "FAILED" ? { title: "Not delivered", detail: "Support will follow up with the customer and the store." }
+    : toStore ? { title: "Go to the store", detail: `${order.store.name}, ${storePlace}` }
+    : status === "PICKED_UP" ? { title: "Order collected", detail: `Tell ${firstName} you are on your way.` }
+    : door ? { title: `Ask for ${firstName}’s code`, detail: "Four digits, in their app. The delivery cannot be completed without it." }
+    : { title: `Take it to ${firstName}`, detail: order.deliveryAddress };
+
+  const footer = !isActive ? (
+    <GoButton title="Back to deliveries" onPress={home} />
+  ) : toStore ? (
+    <GoButton
+      testID="collected"
+      title={ready ? "I have collected it" : "Waiting for the store"}
+      icon="checkmark"
+      loading={busy}
+      disabled={!ready}
+      onPress={() => move({ status: "PICKED_UP" })}
+    />
+  ) : status === "PICKED_UP" ? (
+    <GoButton testID="on-my-way" title="I am on my way" loading={busy} onPress={() => move({ status: "EN_ROUTE" })} />
+  ) : door ? (
+    <GoButton
+      testID="complete-delivery"
+      title={code.length === 4 ? "Complete delivery" : "Type the 4 digits"}
+      icon="checkmark"
+      loading={busy}
+      disabled={code.length !== 4}
+      onPress={() => move({ status: "DELIVERED", handoverCode: code })}
+    />
+  ) : (
+    <GoButton testID="at-the-door" title="I am at the door" icon="home" onPress={() => setAtDoor(true)} />
+  );
+
   return (
-    <View style={styles.page}>
-      <View style={StyleSheet.absoluteFill}>
-        {storeAt && isActive ? (
+    <>
+      <JobScreen
+        onBack={() => (door ? setAtDoor(false) : router.canGoBack() ? router.back() : home())}
+        onDirections={isActive ? () => openNavigation(toStore
+          ? { lat: order.store.lat, lng: order.store.lng, label: order.store.address }
+          : { lat: order.deliveryLat, lng: order.deliveryLng, label: order.deliveryAddress }) : undefined}
+        // The store-to-door route, or a drawn town when the store's position is not known or the delivery is over.
+        map={storeAt && isActive ? (
           <RouteMap style={StyleSheet.absoluteFill} pickup={storeAt} dropoff={{ lat: order.deliveryLat, lng: order.deliveryLng }} />
-        ) : (
-          <MapCanvas />
-        )}
-      </View>
-    <SafeAreaView style={styles.container} edges={["bottom"]}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.window} pointerEvents="none" />
-          <Rise index={0} style={styles.stageBar}>
-            <Text style={styles.stageTitle}>{stage.title}</Text>
-            <Text style={styles.stageHint}>{stage.hint}</Text>
-          </Rise>
-
-          {/* From the store to the customer, with the step that matters now. */}
-          <Rise index={1}>
-            <RouteCard
-              tone="frost"
-              from={{
-                label: "Collect from",
-                title: order.store.name,
-                detail: `${order.store.complex ? `${order.store.complex} · ` : ""}${order.store.address}`,
-              }}
-              to={{ label: "Deliver to", title: order.customer.name, detail: order.deliveryAddress }}
-            >
-              {isActive ? (
-                <Text style={[styles.storeStage, order.status === "READY_FOR_PICKUP" && styles.storeStageReady]}>
-                  {STORE_STAGE[order.status] ?? order.status}
-                </Text>
-              ) : null}
-              {order.notes ? <Text style={styles.notes}>Note: {order.notes}</Text> : null}
-              {order.addressNote ? <Text style={styles.notes}>At the door: {order.addressNote}</Text> : null}
-              <View style={styles.routeActions}>
-                {toStore ? (
-                  <Button
-                    title="Navigate to the store"
-                    icon="navigate"
-                    variant="outline"
-                    size="md"
-                    fullWidth={false}
-                    style={{ flex: 1 }}
-                    onPress={() => openNavigation({ lat: order.store.lat, lng: order.store.lng, label: order.store.address })}
-                  />
-                ) : null}
-                {status === "PICKED_UP" || status === "EN_ROUTE" ? (
-                  <Button
-                    title="Navigate to the customer"
-                    icon="navigate"
-                    variant="outline"
-                    size="md"
-                    fullWidth={false}
-                    style={{ flex: 1 }}
-                    onPress={() => openNavigation({ lat: order.deliveryLat, lng: order.deliveryLng, label: order.deliveryAddress })}
-                  />
-                ) : null}
-                {order.customer.phone ? (
-                  <IconButton icon="call" label="Call the customer" variant="filled" onPress={() => Linking.openURL(`tel:${order.customer.phone}`)} />
-                ) : null}
-              </View>
-            </RouteCard>
-          </Rise>
-
-          {/* What is in the bag */}
-          <Rise index={2} style={styles.card}>
-            <Text style={styles.label}>Order</Text>
+        ) : <MapCanvas />}
+        tall={door}
+        footer={footer}
+      >
+        {isActive ? <StopStrip stops={["Store", "On the road", "Door"]} at={toStore ? 0 : door ? 2 : 1} picture="parcel" /> : null}
+        <JobHeading title={heading.title} detail={heading.detail} />
+        {message ? <Banner tone="danger" title="That did not go through" body={message} /> : null}
+        {door ? <CodePad code={code} onChange={setCode} /> : null}
+        {isActive && !door ? (
+          <>
+            {toStore ? (
+              <JobPerson
+                name={STORE_STAGE[order.status] ?? order.status}
+                detail={`${count(order.items.reduce((n, i) => n + i.quantity, 0), "item")} for ${firstName}`}
+                picture="parcel"
+              />
+            ) : null}
+            {order.addressNote ? <DoorNote text={order.addressNote} /> : null}
+            {order.notes ? <DoorNote text={order.notes} /> : null}
+            <JobPerson name={order.customer.name} detail={toStore ? order.deliveryAddress : undefined} onCall={order.customer.phone ? () => void Linking.openURL(`tel:${order.customer.phone}`) : undefined} />
+          </>
+        ) : null}
+        <CashLine
+          label={cash ? "Collect in cash" : `Paid by ${order.paymentMethod.toLowerCase()}`}
+          detail={`Your delivery fee: ${rands(order.deliveryFee)}`}
+          amount={rands(order.total)}
+        />
+        {!door && order.items.length > 0 ? (
+          <View style={styles.items}>
+            <Text style={type.label}>In the bag</Text>
             {order.items.map((item) => (
-              <Text key={item.id} style={styles.item}>
-                {item.quantity} × {item.product.name}
-              </Text>
+              <Text key={item.id} style={styles.item}>{item.quantity} × {item.product.name}</Text>
             ))}
-            <View style={styles.totalRow}>
-              <KeyValue
-                label={order.paymentMethod === "CASH" ? "Collect in cash" : `Paid by ${order.paymentMethod.toLowerCase()}`}
-                value={rands(order.total)}
-                strong
-              />
-              <KeyValue label="Your delivery fee" value={rands(order.deliveryFee)} />
-              {orderFeeSum(order) ? (
-                <Text style={[type.caption, { color: color.muted }]}>{orderFeeSum(order)}</Text>
-              ) : null}
-            </View>
-          </Rise>
+            {orderFeeSum(order) ? <Text style={styles.sum}>Delivery fee: {orderFeeSum(order)}</Text> : null}
+          </View>
+        ) : null}
+        {/* Something went wrong on the road */}
+        {status === "PICKED_UP" || status === "EN_ROUTE" ? (
+          <Button title="I could not deliver this order" icon="alert-circle-outline" variant="ghost" size="md" onPress={() => setReporting(true)} testID="could-not-deliver" />
+        ) : null}
+        {people}
+      </JobScreen>
 
-          {message ? (
-            <Banner tone="danger" title="That did not go through" body={message} />
-          ) : null}
-
-          {/* The one next step */}
-          {status === "ASSIGNED" ? (
-            <Button
-              testID="collected"
-              title={waitingForStore ? "Waiting for the store" : "I have collected the order"}
-              icon={waitingForStore ? "time-outline" : "bag-check-outline"}
-              loading={busy}
-              disabled={waitingForStore}
-              onPress={() => move({ status: "PICKED_UP" })}
-            />
-          ) : null}
-
-          {status === "PICKED_UP" ? (
-            <Button testID="on-my-way" title="I am on my way" icon="bicycle" loading={busy} onPress={() => move({ status: "EN_ROUTE" })} />
-          ) : null}
-
-          {status === "EN_ROUTE" ? (
-            <SlideUp style={styles.card}>
-              <Text style={styles.label}>Customer's code</Text>
-              <Text style={styles.muted}>
-                The customer has a 4-digit code in their app. Ask for it at the door; the delivery cannot be completed
-                without it.
-              </Text>
-              <TextInput
-                style={styles.codeInput}
-                value={code}
-                onChangeText={(t) => setCode(t.replace(/\D/g, "").slice(0, 4))}
-                keyboardType="number-pad"
-                maxLength={4}
-                placeholder="• • • •"
-                placeholderTextColor={color.subtle}
-                testID="handover-code-input"
-              />
-              <Button
-                testID="complete-delivery"
-                title="Complete delivery"
-                style={styles.inCard}
-                loading={busy}
-                disabled={code.length !== 4}
-                onPress={() => move({ status: "DELIVERED", handoverCode: code })}
-              />
-            </SlideUp>
-          ) : null}
-
-          {/* Something went wrong on the road */}
-          {status === "PICKED_UP" || status === "EN_ROUTE" ? (
-            reporting ? (
-              <View style={styles.card}>
-                <Text style={styles.label}>What happened?</Text>
-                <TextInput
-                  style={styles.reasonInput}
-                  value={reason}
-                  onChangeText={setReason}
-                  placeholder="e.g. nobody at the address, phone off"
-                  placeholderTextColor={color.subtle}
-                  multiline
-                  maxLength={300}
-                />
-                <Button
-                  title="Mark as not delivered"
-                  variant="danger"
-                  style={styles.inCard}
-                  loading={busy}
-                  disabled={reason.trim().length < 3}
-                  onPress={() =>
-                    Alert.alert("Mark as not delivered?", "Support will follow up. This cannot be undone.", [
-                      { text: "Go back", style: "cancel" },
-                      { text: "Not delivered", style: "destructive", onPress: () => move({ status: "FAILED", failReason: reason.trim() }) },
-                    ])
-                  }
-                />
-                <Button title="Never mind" variant="ghost" size="md" onPress={() => setReporting(false)} />
-              </View>
-            ) : (
-              <Button title="I could not deliver this order" icon="alert-circle-outline" variant="ghost" size="md" onPress={() => setReporting(true)} />
-            )
-          ) : null}
-
-          <PersonActions job="order" id={order.id} person="CUSTOMER" about="CUSTOMER" name={order.customer.name.split(" ")[0]} onBlocked={load} />
-
-          {!isActive ? (
-            <Button title="Back to deliveries" onPress={() => router.replace("/(tabs)")} />
-          ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-    </View>
+      <Sheet
+        visible={reporting}
+        title="What happened?"
+        onClose={() => setReporting(false)}
+        locked={busy}
+        footer={
+          <Button
+            title="Mark as not delivered"
+            variant="danger"
+            loading={busy}
+            disabled={reason.trim().length < 3}
+            onPress={() =>
+              Alert.alert("Mark as not delivered?", "Support will follow up. This cannot be undone.", [
+                { text: "Go back", style: "cancel" },
+                { text: "Not delivered", style: "destructive", onPress: () => move({ status: "FAILED", failReason: reason.trim() }) },
+              ])
+            }
+          />
+        }
+      >
+        <TextField label="In your own words" hint="Such as: nobody at the address, phone off" value={reason} onChangeText={setReason} multiline maxLength={300} />
+      </Sheet>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: color.sunken },
-  container: { flex: 1 },
-  window: { height: 170 },
-  scroll: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
-  stageBar: { backgroundColor: color.ink, borderRadius: radius.xl, padding: space.xl, gap: space.xs },
-  stageTitle: { ...type.title, fontSize: 20, color: color.onInk },
-  stageHint: { ...type.body, fontSize: 14, color: color.onInkMuted },
-  card: {
-    backgroundColor: color.canvas, borderRadius: radius.xl, padding: space.xl, gap: space.sm, ...shadow.card,
-  },
-  label: { ...type.overline },
-  cardTitle: { ...type.heading },
-  muted: { ...type.body, fontSize: 14, color: color.muted },
-  storeStage: { ...type.label, color: color.warn, marginTop: space.xs },
-  storeStageReady: { color: color.brand },
-  inCard: { marginTop: space.sm },
-  routeActions: { flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" },
-  notes: { ...type.body, fontSize: 14, backgroundColor: color.warnSoft, color: color.ink, padding: space.md, borderRadius: radius.md },
+  blank: { flex: 1, backgroundColor: color.surface },
+  pad: { padding: space.xl, gap: space.md },
+  items: { paddingHorizontal: space.xs, gap: 2 },
   item: { ...type.body, color: color.ink },
-  totalRow: { marginTop: space.xs, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: color.line },
-  codeInput: {
-    marginTop: space.sm, height: 64, borderRadius: radius.md, borderWidth: 2, borderColor: color.ink,
-    fontSize: 32, fontWeight: "800", letterSpacing: 12, textAlign: "center", color: color.ink, backgroundColor: color.canvas,
-  },
-  reasonInput: {
-    minHeight: 88, borderRadius: radius.md, borderWidth: 1.5, borderColor: color.line, padding: space.md,
-    fontSize: 16, color: color.ink, textAlignVertical: "top",
-  },
+  sum: { ...type.caption, marginTop: space.xs },
 });

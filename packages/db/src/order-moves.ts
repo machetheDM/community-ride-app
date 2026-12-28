@@ -79,7 +79,7 @@ export async function alertOrderStep(
       }
     } else if (step === "READY_FOR_PICKUP" && delivery?.status === "ASSIGNED" && rider) {
       const ready = readyForRiderAlert(order.store.name);
-      await push.toUser(rider, ready.title, ready.body, { deliveryId: delivery.id, screen: "delivery" });
+      await push.toUser(rider, ready.title, ready.body, { orderId, deliveryId: delivery.id, screen: "delivery" });
     } else if (step === "CANCELLED" && delivery?.failReason === CANCELLED_DELIVERY_REASON && rider) {
       const lost = deliveryLostAlert(delivery.pickedUpAt !== null);
       await push.toUser(rider, lost.title, lost.body, { screen: "deliveries" });
