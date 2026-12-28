@@ -8,11 +8,14 @@ import { color, radius, space, type } from "@/constants/theme";
 import { AREA, BRAND, DRIVER_APP_NAME, SHOPPER_SERVICE } from "@/constants/brand";
 import { Alert, Badge, ListRow, PageTitle, ListGroup } from "@/components/ui";
 import { maskPhone } from "@/lib/phone";
+import { useTabBarSpace } from "@/components/TabBar";
+import { headline } from "@/constants/fonts";
 
 export default function DriverProfileScreen() {
   const { user, signOut, signOutEverywhere } = useAuth();
   const router = useRouter();
   const isRider = user?.role === "RIDER";
+  const tabBar = useTabBarSpace();
 
   const confirmSignOut = () => {
     Alert.alert("Sign out?", "You'll need to verify your number again to sign back in.", [
@@ -39,8 +42,8 @@ export default function DriverProfileScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: space.xxxl }}>
-        <PageTitle title="Profile" />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: tabBar }}>
+        <PageTitle title="Profile" titleStyle={headline} />
 
         <View style={styles.who}>
           <View style={styles.avatar}>
