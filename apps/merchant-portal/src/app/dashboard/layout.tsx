@@ -5,6 +5,7 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { pharmacyDesk } from "@/lib/pharmacy-desk";
 import { prisma } from "@/lib/prisma";
 import { WAITING_STATUSES, ownOrders } from "@/lib/store-orders";
+import { NewOrderBell } from "@/components/OrderSound";
 import { PageSettle } from "@/components/PageSettle";
 
 /**
@@ -19,10 +20,12 @@ import { PageSettle } from "@/components/PageSettle";
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await requireSession();
   // The partner pharmacy alone: its orders in the menu, and how many wait on the pharmacist.
-  const [desk, orders] = await Promise.all([
+  const [desk, orders, fresh] = await Promise.all([
     pharmacyDesk(session),
     // A merchant's orders waiting on the store: the same count as the overview's "need you".
     session.merchantId === null ? 0 : prisma.order.count({ where: { ...ownOrders(session.merchantId), status: { in: [...WAITING_STATUSES] } } }),
+    // Orders nobody has accepted yet: each one rings when it arrives.
+    session.merchantId === null ? [] : prisma.order.findMany({ where: { ...ownOrders(session.merchantId), status: "PENDING" }, select: { id: true }, take: 100 }),
   ]);
   const nav = navFor(session);
   if (!desk) nav.main = nav.main.filter(({ icon }) => icon !== "pharmacy");
@@ -32,6 +35,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <PageSettle />
       {/* The portal has no push: whatever page the store or pharmacist is on, the menu's counts keep up. */}
       {session.merchantId !== null ? <AutoRefresh intervalMs={30_000} /> : null}
+      {session.merchantId !== null ? <NewOrderBell ids={fresh.map((o) => o.id)} /> : null}
       <Sidebar
         name={session.name}
         roleLabel={session.role === "ADMIN" ? "Administrator" : "Merchant"}
