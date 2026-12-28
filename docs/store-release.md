@@ -306,6 +306,7 @@ changes. Data is encrypted in transit: the production build refuses an address t
 | Play category, type | Kasi Move | Kasi Move Driver | Why, and the evidence |
 |---|---|---|---|
 | Location, precise | Collected, optional (an address can be typed) | Collected, required while working | Pickup and drop-off, the driver's position while the app is open (`Ride`, `RideLocation`, `DeliveryLocation`, `Driver.currentLat`; `hooks/useReportPosition.ts`) |
+| App activity, other actions | Not collected | Collected: when the driver or rider is online | `OnlinePeriod` (migration `9u_online_periods`): times only, 12 months. Purpose: analytics |
 | Personal info, name | Collected, optional | Collected | `User.name`; the operator on a trip sees a first name |
 | Personal info, phone number | Collected, required | Collected, required | Sign-in (`User.phone`) |
 | Personal info, address | Collected, for deliveries | Not collected | The delivery address at checkout (`store/[id].tsx`) |

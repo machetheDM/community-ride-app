@@ -107,13 +107,19 @@ real personal data.
   or approves the `production` environment, even though the owner's `gh` sign-in on this laptop could.
 - The database has no public IP (ADR 0009). Do not add one to reach it from a laptop or CI.
 - No app role gets `DELETE`, or `UPDATE` on `LedgerEntry` or `AuditLog` (ADR 0012); the prune's
-  role, `ride_prune`, may delete from the four sign-in tables and from `RateCounter` (rows whose
-  window ended, reading only `resetAt`, never the key), and nothing else. The reminder
+  role, `ride_prune`, may delete from the four sign-in tables, from `RateCounter` (rows whose
+  window ended, reading only `resetAt`, never the key) and from `OnlinePeriod` (past 12 months, never
+  reading whose), and nothing else. The reminder
   job's role, `ride_remind`, reads named columns only (no name, phone, address, items or totals). No database
   connection on Cloud Run skips verifying the server: `connection.ts` throws instead. Do not add
   `sslmode=no-verify` or `sslaccept=accept_invalid_certs` back.
 - No service-account key for FCM, and no `FIREBASE_SERVICE_ACCOUNT_JSON`: it signs with
   Application Default Credentials (threat model PU-2). Do not add `cert()` back for convenience.
+- When drivers and riders are online is recorded only by `ride.note_online` (`OnlinePeriod`, migration
+  `9u_online_periods`, OC-12): times, never a position. `ride_api` can call it and cannot read or write the
+  table. Do not count an open period up to now: a phone that went quiet for 15 minutes ended when it was last
+  heard from, because the switch stays on after someone closes the app. The history is for how many are
+  online at which hour, never for ranking or paying a person.
 - The prune never deletes a used refresh token before it expires (reuse detection needs it), a
   sign-in code inside the 24-hour send cap, or any audit row. Trips and GPS points are not pruned
   until the owner sets their retention.
@@ -269,6 +275,7 @@ real personal data.
 | Alerts at every step | `packages/db/src/{step-alerts,order-moves}.ts`, `apps/api/src/lib/{arrival,rider-near}.ts` | — | `@ride/db/step-alerts` holds the words of every ride, order, delivery and event-trip push, for the API and the portal: no person, address or number, sentence case, no emoji (`step-alerts.test.ts` fails the build). `@ride/db/order-moves` sends an order step's alerts and cancels an order through `ride.cancel_order` (migration `9l_cancel_order`). The rider at the store and near the door come from their position, by straight-line distance, never a Maps call. CONFIGURED: no push has reached a phone yet. A departure reminder is PLANNED (it needs a schedule) |
 | Product photos | `packages/db/src/{photos,photo-store}.ts`, `apps/api/src/app/api/product-photos`, `apps/merchant-portal/src/app/dashboard/{products,photos}`, `apps/merchant-portal/src/lib/photo-actions.ts`, `apps/customer-app/components/ProductPhotos.tsx`, `infra/gcp/photos.tf` | — | Backlog R3. `@ride/db/photos` checks type from bytes, 2 MB, strips EXIF/XMP; `@ride/db/photo-store` is the interface: local disk in development (`.photo-store/` at the root, `PHOTO_STORE_DIR`; refuses production), Cloud Storage with ADC when `PHOTO_STORE=gcs` and `PHOTO_BUCKET` (CONFIGURED, never written to a real bucket). Up to 5 per product, each waits for an admin. Demo photos: `packages/db/prisma/demo-photos/make_photos.py` |
 | Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention and rate counters whose window ended, one `maintenance.prune` audit row per run |
+| Online times | `packages/db/prisma/migrations/9u_online_periods`, `apps/api/src/lib/online.ts` | — | The owner's decision, 28 December 2026. `noteOnline` runs when a driver or rider switches, reports a position or asks for work; Google's reviewers are left out. A driver who navigates in another app goes quiet, so time on a job is read from the job. Deleting an account deletes them (a trigger on `User.deletedAt`). `online-periods.int.test.ts` |
 | Shared rate limits | `packages/db/src/rate-counter.ts`, `apps/api/src/lib/shared-limit.ts` | — | `@ride/db/rate-counter`: a fixed-window counter in Postgres (`RateCounter`, migration `9h_rate_counters`, ADR 0012 addendum), one upsert per hit, so a limit holds across Cloud Run instances. Counts four Maps limits per account a day (40 routes, travel times and geocodes, 75 suggestions, 30 place lookups, 30 arrival checks a driver; settings `MAPS_…_PER_DAY`, Terraform `maps_account_daily_limits`; not counted for the development stand-in) and the sign-in requests per address (`signInAddressLimit`). The in-memory limiters in `rate-limit.ts` stay as burst filters; that module must not import the database, because the proxy imports it |
 | Analytics | `packages/analytics` | — | BigQuery, pseudonymised; no-op when unconfigured |
 | Poster reader | `packages/poster-reader` | — | Gemini on Vertex AI, CONFIGURED (no region chosen, never run); off unless `POSTER_READER_*` are set (ADR 0008). Evaluation in `eval/` (live run in `eval/promptfoo/`, run with `npx` at an exact version, never installed), model card beside it. Also drafts the Facebook post (`src/post-*.ts`), behind its own switch `POST_DRAFT_ENABLED` |
@@ -432,7 +439,8 @@ real personal data.
   `9j_sms_daily_ceiling`, errands are `9k_errands`, cancelling an order is `9l_cancel_order` (`9g_` is unused: it was held for the owner
   console's branch, which landed after `9h` and so took `9i`); adding stores is `9m_register_stores`; deleting an account is `9o_delete_account`;
   the API's rights on `User` are `9p_api_cannot_set_role`; reports, blocks and terms are `9q_reports_blocks_terms`;
-  the portal's sign-in codes are `9r_portal_sign_in_codes`; a store's products are `9s_store_products`; name the next `9t_…`.
+  the portal's sign-in codes are `9r_portal_sign_in_codes`; a store's products are `9s_store_products`; `9t_` is held
+  for the profile photo; online times are `9u_online_periods`; name the next `9v_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -618,7 +626,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   `/api/health/ready`, `/terms` (a draft), `/privacy`, `/delete-account` and the portal's sign-in page answer 200, and
   `/api/terms` and `/api/blocks` refuse someone who is not signed in. Not tried yet: the portal's new sign-in codes, the
   terms screen on a phone, and a whole ride. No real customer, driver or store uses it.
-- Decisions are in `docs/adr/` (0001 to 0022). Threat model: 139
+- Decisions are in `docs/adr/` (0001 to 0022). Threat model: 140
   rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -810,6 +818,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
 - Area and expected numbers: the owner's to supply.
+- How long to keep the times drivers and riders were online: built as 12 months, PROPOSED
+  (`PRUNE_RETENTION.onlinePeriodMs`, the privacy policy). The owner confirms or changes it (POPIA s14);
+  change both together.
 - How long to keep trips, orders and their GPS points (`RideLocation`, `DeliveryLocation`): the
   owner's decision under POPIA s14; nothing prunes them.
 - Database identities and server verification (IN-4, ADR 0012) are tested locally only: confirm

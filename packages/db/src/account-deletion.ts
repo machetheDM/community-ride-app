@@ -42,7 +42,7 @@ export const DELETED_ITEMS = [
   "Your shopping lists, pharmacy orders, their messages, till slips and prescription photos",
   "Your messages to our help team, your notifications, and your reminders and suggestions",
   "The list of people you blocked, and what you wrote in a report about a pharmacy order",
-  "If you drive, deliver or shop for others: your ID number, licence, papers, number plate and bank account",
+  "If you drive, deliver or shop for others: your ID number, licence, papers, number plate, bank account and the times you were online",
 ] as const;
 
 /** What stays, and why. The retention periods are the owner's to confirm (ADR 0019). */

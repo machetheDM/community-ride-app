@@ -75,6 +75,15 @@ async function counter(resetAt: Date) {
   await prisma.rateCounter.create({ data: { scope: "prune.test", key, count: 3, resetAt } });
   return key;
 }
+async function online(userId: string, lastSeenAt: Date, endedAt: Date | null) {
+  const id = hash();
+  await prisma.onlinePeriod.create({
+    data: { id, userId, kind: "DRIVER", startedAt: new Date(lastSeenAt.getTime() - HOUR), lastSeenAt, endedAt },
+  });
+  return id;
+}
+const onlineExists = async (id: string) => (await prisma.onlinePeriod.count({ where: { id } })) === 1;
+
 const counterExists = async (key: string) => (await prisma.rateCounter.count({ where: { scope: "prune.test", key } })) === 1;
 
 describe("prune: retention boundaries", () => {
@@ -131,8 +140,20 @@ describe("prune: retention boundaries", () => {
     ids.counterEnded = await counter(ago(HOUR));
     ids.counterLive = await counter(ahead(HOUR));
 
+    // Online times: a year after the app was last heard from, closed or never closed.
+    const [past, inside] = [ago(PRUNE_RETENTION.onlinePeriodMs + HOUR), ago(PRUNE_RETENTION.onlinePeriodMs - HOUR)];
+    ids.onlinePast = await online(user.userId, past, past);
+    ids.onlineNeverClosed = await online(user.userId, past, null);
+    ids.onlineInside = await online(user.userId, inside, inside);
+
     auditBefore = await prisma.auditLog.count({ where: { action: PRUNE_AUDIT_ACTION } });
     result = await pruneExpired(prisma, { now: NOW });
+  });
+
+  it("deletes online times past a year and keeps the rest", async () => {
+    expect(await onlineExists(ids.onlinePast)).toBe(false);
+    expect(await onlineExists(ids.onlineNeverClosed)).toBe(false);
+    expect(await onlineExists(ids.onlineInside)).toBe(true);
   });
 
   it("deletes sign-in codes past 48 hours and keeps the rest", async () => {
@@ -183,7 +204,7 @@ describe("prune: retention boundaries", () => {
     expect(rows[0].entityType).toBe("Maintenance");
     expect(detail.deleted).toEqual(result.deleted);
     expect(detail.complete).toBe(true);
-    expect(detail.retentionDays).toEqual({ otpCodes: 2, refreshTokens: 7, refreshFamilies: 30, rateCounters: 0 });
+    expect(detail.retentionDays).toEqual({ otpCodes: 2, refreshTokens: 7, refreshFamilies: 30, rateCounters: 0, onlinePeriods: 365 });
     // Ours at least; other files' rows may also have been due.
     expect(result.deleted.otpCodes).toBeGreaterThanOrEqual(2);
     expect(result.deleted.refreshTokens).toBeGreaterThanOrEqual(2);
@@ -193,7 +214,7 @@ describe("prune: retention boundaries", () => {
 
   it("is idempotent: a second run deletes nothing and is still recorded", async () => {
     const again = await pruneExpired(prisma, { now: NOW });
-    expect(again.deleted).toEqual({ otpCodes: 0, portalOtpCodes: 0, refreshTokens: 0, refreshFamilies: 0, rateCounters: 0 });
+    expect(again.deleted).toEqual({ otpCodes: 0, portalOtpCodes: 0, refreshTokens: 0, refreshFamilies: 0, rateCounters: 0, onlinePeriods: 0 });
     expect(again.complete).toBe(true);
     expect(await prisma.auditLog.count({ where: { action: PRUNE_AUDIT_ACTION } })).toBe(auditBefore + 2);
   });
