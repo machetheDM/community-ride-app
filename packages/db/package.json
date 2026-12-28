@@ -39,6 +39,8 @@
     "./stores": "./src/stores.ts",
     "./products": "./src/products.ts",
     "./owner": "./src/owner.ts",
+    "./analytics": "./src/analytics.ts",
+    "./forecast": "./src/forecast.ts",
     "./errands": "./src/errands.ts",
     "./errand-ops": "./src/errand-ops.ts",
     "./errand-alerts": "./src/errand-alerts.ts",
