@@ -243,6 +243,8 @@ real personal data.
   portal's session secret, which the API's service never reads.
 - `ride_portal` never gets a right on `Product.imageUrl` or UPDATE on `Product.storeId`, nor DELETE (OC-10): that
   column is public and would skip the photo approval, and a product nobody sells any more is taken off sale.
+- A store owner never sets the delivery fee (OC-11): the rider's pay and our 30% come out of it, so a shop could
+  offer free delivery at their cost. An admin sets it for a shop on its own; a complex sets it for its stores.
 - `ride_portal` never gets INSERT on `User`: it adds a member only through
   `ride.register_member_user`, which refuses any role but DRIVER, RIDER and ERRAND_AGENT (ADR 0015, OC-1;
   ADR 0017), and a store's owner only through `ride.register_store_owner`, which writes the role itself (OC-7). It never gets INSERT on `Order` or `Delivery`: a sealed pharmacy order's delivery is made by
@@ -265,7 +267,7 @@ real personal data.
 | Customer app | `apps/customer-app` | — | Expo SDK 58, React Native 0.88, React 19.3.0 (exact). Named "Kasi Move", package `za.co.businessesblackbox.kasimove` (proposed, owner to confirm before the first Play upload) |
 | Operator app | `apps/driver-app` | — | Drivers and scooter riders; same SDK. Named "Kasi Move Driver", package `za.co.businessesblackbox.kasimove.driver` (proposed) |
 | Brand on screens | `apps/*/constants/brand.ts` | — | `BRAND`, `DRIVER_APP_NAME`, `AREA` ("Leeuwfontein & surrounds"); identical in both apps, kept so by `check-app-look.mjs`, which also holds the portal's copy (`apps/merchant-portal/src/lib/brand.ts`) to them. The next township is a change to `AREA` |
-| App artwork | `marketing/brand/kasi-move/*.svg`, `scripts/make-app-icons.mjs`, `apps/*/assets/images/` | — | Icon, adaptive and themed icon, splash, favicon, notification icon and the Play listing icon, drawn from a mark; the customer app's is "the K route" (the owner's choice, 22 December 2026: `docs/ui/kasi-move/new-look/src/app-icons.mjs` writes its SVGs and the wordmark's outlines), the portal wears it too since round 5 (choice A, 23 December 2026; `marketing/brand/kasi-move/portal/` keeps its former icon, not rendered). The driver app keeps the pamphlets' mark with a yellow wheel badge. PNGs rendered with sharp (from Next.js) and committed. Google Play's words are in `docs/store-listing.md` and its banners come from `scripts/make-play-banners.mjs`. Mock-up: `docs/ui/kasi-move/` |
+| App artwork | `marketing/brand/kasi-move/*.svg`, `scripts/make-app-icons.mjs`, `apps/*/assets/images/` | — | Icon, adaptive and themed icon, splash, favicon, notification icon and the Play listing icon, drawn from a mark; the customer app's is "the K route" (the owner's choice, 22 December 2026: `docs/ui/kasi-move/new-look/src/app-icons.mjs` writes its SVGs and the wordmark's outlines), the portal wears it too since round 5 (choice A, 23 December 2026; `marketing/brand/kasi-move/portal/` keeps its former icon, not rendered). The driver app wears it on live green, its route starting at a steering wheel (the owner's choice, 28 December 2026), over the same splash; `driver/mark.svg`, the pamphlets' mark, is what the Play banners still draw. PNGs rendered with sharp (from Next.js) and committed. Google Play's words are in `docs/store-listing.md` and its banners come from `scripts/make-play-banners.mjs`. Mock-up: `docs/ui/kasi-move/` |
 | Android builds | `apps/*/eas.json`, `apps/*/app.config.js`, `docs/store-release.md` | — | `preview` (APK) WIRED: both apps built on Expo from 23 December 2026, opened on an emulator; on the owner's phone (26 December) an earlier Kasi Move build (339aa6c6, of 23 December, without the terms screen) signed in by SMS and drew the map; `development` and `production` (AAB) CONFIGURED, never built. The Expo projects `@kasimove/kasi-move` and `@kasimove/kasi-move-driver` exist (23 December 2026; `owner` and `extra.eas.projectId` in each `app.json`); each app has its Android signing keystore on Expo (never delete one: updates need it); no Play account does. `preview` points at the live API through a variable in each Expo project (its address stays out of this public repository), `production` still at a placeholder; the Android Maps key `maps-android` is a variable in both Expo projects, limited to the Maps SDK for Android and these two apps' package ids and certificates (`docs/store-release.md` step 4). A preview or production build fails in `app.config.js` unless `EXPO_PUBLIC_API_URL` is https and not a `.invalid` placeholder |
 | Database | `packages/db` | — | Prisma 7, Postgres schema `ride`, migrations in `prisma/migrations`. Group roles `ride_api`, `ride_portal` and `ride_prune` with per-table grants (`8_db_roles`, ADR 0012) |
 | Database connection | `packages/db/src/connection.ts`, `packages/db/scripts/migrate-job.ts` | — | `@ride/db/connection`: verifies Cloud SQL's server CA, IAM sign-in for the services; the migration job's entry point, with a verifying tunnel for Prisma's engine |
@@ -297,9 +299,11 @@ real personal data.
 | Owner's console (R6) | `packages/db/src/{membership,members,owner}.ts`, `apps/merchant-portal/src/app/dashboard/{owner,members,fees}`, `apps/merchant-portal/src/lib/{member-actions,member-forms,offer}.ts`, `apps/api/src/lib/membership.ts` | — | Joining and administration fees as ledger events (`JOINING_FEE_*`, `ADMIN_FEE_*`), the normal plan as `FeeSchedule` versions, offers as `Promotion`, terms copied to `Membership` at approval (migration `9i_membership_fees`, ADR 0015). Going online needs the joining fee paid. `raiseAdminFees` is idempotent per member and month, run from the Fees page; its schedule is PLANNED. Dashboard and three insights are counts and rules (`@ride/db/owner`). Capabilities in `lib/access.ts` (`can`), ADMIN holds all |
 | Adding stores | `packages/db/src/stores.ts`, `apps/merchant-portal/src/app/dashboard/stores`, `apps/merchant-portal/src/lib/store-{actions,form}.ts` | — | An admin adds a store with its owner's sign-in (migration `9m_register_stores`, threat model OC-7). Its kind (`STORE_KINDS`, the customer app's tiles) is the name of its first shelf, a `StoreCategory`: the stores list finds a store by it, and a product on no shelf is never shown, so a products page must give each product one. "Other" has no tile. The kind Pharmacy never sets `isPharmacy`. It starts closed and hidden; an admin shows it once it has something on sale. One login per business: a second shop for an existing owner needs a tick, and a pharmacy's login takes no other shop. PLANNED: a partner pharmacy, and turning a customer's account into an owner's |
 | A store's products | `packages/db/src/products.ts`, `apps/merchant-portal/src/components/ProductForms.tsx`, `apps/merchant-portal/src/lib/product-{actions,form}.ts` | — | A store adds, changes and takes products off sale on `/dashboard/products`; an admin does it for any store on `/dashboard/stores/[id]` (capability `stores.products`; migration `9s_store_products`, threat model OC-10). A new product is on sale at once, on the store's first shelf; a store marked Other gets a plain one (`PLAIN_SHELF`). Stock is optional, and an edit never puts back what an order took (`stockSeen`). `store-products.int.test.ts` goes from a new store and a new rider to a delivered order with no fixture product |
+| A store's details, and the order sound | `editStore` (`packages/db/src/stores.ts`), `apps/merchant-portal/src/components/{StoreDetailsForm,OrderSound}.tsx`, `apps/merchant-portal/src/lib/chime.ts` | — | A store owner corrects the address, place, hours, smallest order and description on `/dashboard/store`; an admin does it for any store, with a stand-alone shop's delivery fee, on `/dashboard/stores/[id]` (capability `stores.edit`, threat model OC-11). A place is one field, as a map copies it. A new order rings on every portal page, and again each minute until it is accepted; a browser stays silent until the page is tapped once, and the button says so |
 | Customer intelligence (R5) | `packages/db/src/{habits,suggest,remind}.ts`, `apps/api/src/lib/intelligence.ts`, `apps/api/scripts/send-order-reminders.ts`, `apps/customer-app/components/Suggestions.tsx` | — | Rules and counts, never called AI: the reminder (`habit-rule-v1`), Popular now, You might like, the usual weekday ride. Marketing consent `User.marketingConsentAt`, off by default, every change audited. The job runs as role `ride_remind` (migration `9e_customer_intelligence`), off unless `REMINDERS_ENABLED=true`; its schedule is PLANNED. Plan: `docs/ai/customer-intelligence-plan.md` |
 | Look | `apps/*/constants/theme.ts`, `apps/*/components/ui`, `apps/driver-app/components/OperatorKit.tsx`, `apps/merchant-portal/src/app/globals.css`, `scripts/check-app-look.mjs` | — | One palette, type, size, depth and motion scale with measured contrast; shared components (Button, ListRow, Sheet, Skeleton, EmptyState, `Alert` and more). theme.ts and components/ui are identical copies in both apps, and `check-app-look.mjs` (CI lint job) fails on a difference or on any colour literal outside theme.ts. The portal's tokens are Tailwind `@theme` names by role (`text-muted`, `border-line`, `bg-brand`); its shell is a top bar and slide-over menu below `md`, a rail of labelled stops for tablets (`md` to `xl`) and a sidebar from `xl`, all on one green ground with the page as a light sheet on it (round 5, `docs/ui/portal-round-5/README.md`). Motion: `components/ui/Motion.tsx` (apps) and the keyframes in `globals.css` (portal). Review and screenshots: `docs/ui/README.md`, round 2: `docs/ui/round-2-direction.md` |
 | Customer app's new look | `apps/customer-app/components/{brand,TabBar,StoreFront,ShopFront,Tracking,DeliveryPlace,Stepper,Picture,ProductPhotos}*`, `context/{Basket,Splash}Context.tsx`, `app/product/[id].tsx`, `lib/{stores,open-product}.ts`, `constants/{pictures,fonts}.ts` | — | The K route logo, the splash that starts from the whole K and runs a light along its route (Reanimated, on the drawing thread), the green ground, awnings, the tab bar as a route. A basket is per store, in memory, emptied when the person changes. A store, the Errand Agent and the pharmacy share `ShopFront` (`ShopPage` for a form behind one); an order and an errand share `Tracking` (status, code, steps). The 20 pictures are our own 3D renders (scripts in `marketing/brand/kasi-move/3d/`), one named file each in `assets/images/look/`: a new file under the same name shows with no code change (`constants/pictures.ts`, `require.context`), and a missing one falls back to our own drawing or an icon. `check-app-look.mjs` refuses another name or a file over its weight. Headlines are Geist ExtraBold (`assets/fonts`, 25 KB, Latin only); all other text is the phone's own font |
+| Driver app's new look | `apps/driver-app/components/{OperatorKit,JobKit,GreenTop,OwedMeter,MovingVehicle,RiderHome}.tsx`, `apps/api/src/lib/earnings.ts`, `apps/api/src/app/api/operators/me/earnings` | — | The customer app's logo, splash, tab bar, font and nine of its pictures as identical copies (`check-app-look.mjs`), with screens of its own: one switch to go online, a job card, and a job as three stops with one action each. One app for `DRIVER`, `RIDER` and `ERRAND_AGENT`. The bars on Earnings are `GET /api/operators/me/earnings`: 7 South African days and 30 days, sums of finished jobs, never what is owed (that is the ledger's). `MovingVehicle` moves the 3D pictures |
 | Browser preview | `tools/web-preview`, `apps/*/metro.config.js` | 8081, 8082 | `npx expo start --web`; Metro swaps expo-secure-store and react-native-maps for stand-ins on web only. Guide: `docs/demo-guide.md` |
 
 ## Conventions
@@ -381,7 +385,7 @@ real personal data.
   The customer app's new look (the owner's five decisions, 22 December 2026; `check-app-look.mjs` holds
   the ones it can): `deep` is the ground of the splash, the welcome screen, the top of home, the tab bar
   and the basket bar, and on green a button is white. `live` marks three things, the route, the tab you
-  are on and your location; what sits on it is ink. `spark` (yellow) is a small mark only, the light in
+  are on and your location, and in the driver app being online; what sits on it is ink. `spark` (yellow) is a small mark only, the light in
   the logo's home and the basket's count: never a field, a button or a word. The one gradient is the soft
   light on that green ground (`components/brand/DeepGround.tsx`) and in the app icon's artwork.
   Since round 3 (19 December 2026) blur and translucency are part of the look: over a map, panels
@@ -414,12 +418,19 @@ real personal data.
   plays twice as fast once the app is ready, about 1 s, and the screen under it already takes touches), a card opening into its page (400 ms, `useTravel`) and an item
   flying to the basket (480 ms, `useFly`). `useStay` is a row that follows the scroll and stops beside a
   floating back button; it has no time of its own. None of them holds up a tap: the count changes first and the
-  picture follows. Only transform and opacity move, on the native thread. The portal is designed for a tablet either way round (768 to
+  picture follows. In the driver app the 3D pictures move too (the owner's idea, 28 December 2026, `components/MovingVehicle.tsx`):
+  the vehicle drives in when you go online (700 ms) and its engine turns over for a second in every six while you wait, the car or
+  parcel travels to the step you are on (900 ms), and the picture lands when a job is done (720 ms). A movement there says something;
+  do not add one that only decorates. Only transform and opacity move, on the native thread. The portal is designed for a tablet either way round (768 to
   1280 px): on a finger every control is 44 px (`pointer: coarse` in `globals.css`). Before and
   after screenshots and the review: `docs/ui/`.
 
 ## Footguns found the hard way
 
+- A push about a delivery carries `orderId` as well as `deliveryId`: the rider's screen is `/delivery/<order id>`. Until
+  28 December 2026 it opened with the delivery's own id and found nothing. A push about a job not taken yet opens Home.
+- An SVG gradient's id is shared by the whole page in a browser, so a hidden tab's `soft-light` painted the visible one
+  with nothing. `DeepGround` names its own with `useId()`; do the same for any new `Defs`.
 - A store's order is cancelled only through `cancelOrder` (`@ride/db/order-moves`), never by setting
   the status. Until 22 December 2026 a cancel left a rider's delivery ASSIGNED for good, so that rider
   was refused every other job, and a cancel from the portal never gave the stock back.
@@ -631,13 +642,13 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   `/api/health/ready`, `/terms` (a draft), `/privacy`, `/delete-account` and the portal's sign-in page answer 200, and
   `/api/terms` and `/api/blocks` refuse someone who is not signed in. Not tried yet: the portal's new sign-in codes, the
   terms screen on a phone, and a whole ride. No real customer, driver or store uses it.
-- Decisions are in `docs/adr/` (0001 to 0022). Threat model: 141
+- Decisions are in `docs/adr/` (0001 to 0022). Threat model: 142
   rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Online since 23 December 2026: the API and the portal, with an empty database and sign-in SMS held to 20
-  a day (`sms_daily_ceiling`) until launch. Until
-  `9s_store_products` is live there, its portal has no screen that adds a product, so no store can be shown to customers. Its Google APIs have daily limits, set by hand to stay inside the free allowances
+  a day (`sms_daily_ceiling`) until launch. Live since 27 December 2026: commit `98528ec` (go-live run
+  52144226920), with the screens that add a product. No store was shown to customers yet on 28 December. Its Google APIs have daily limits, set by hand to stay inside the free allowances
   (`docs/maps-platform-cost-estimate.md`). No real users or data.
 - Fee (15 December 2026, the owner's decision): 30% of every ride, event trip and delivery fee,
   from `PricingConfig.platformFeePercent` (seed, schema default and the `fare.ts` fallback agree).
@@ -744,8 +755,9 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   product's first approved photo (`photoId`). The 20 pictures (six objects joined the first 14 later that day) are our own 3D renders
   since the same day (#81, the owner's choice), not placeholders; real food is photographed at the stores and uploaded through the portal
   (R3). Pull to refresh is the phone's own, coloured, not the sample's drawn one. Seen in the browser
-  preview only: smoothness on a cheap phone is not judged yet. The driver app and the
-  pamphlets keep the old mark: moving them is the owner's decision (the portal moved in round 5).
+  preview only: smoothness on a cheap phone is not judged yet. The
+  pamphlets keep the old mark: moving them is the owner's decision (the portal moved in round 5, the driver app on
+  28 December 2026).
 
 - Errands, R9 and R10 (20 December 2026, ADR 0017, the owner's decisions): an "Errand Agent" (their
   own team, joined through Members on a R300 / R100 plan) shops one list across a complex's stores,
@@ -786,6 +798,13 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   and the terms of use accepted after sign-in. Seen in the browser previews (`docs/ui/ugc/README.md`); live
   since 26 December 2026, not seen on a phone. An app built before this has no terms screen, so it can sign in but
   start nothing: use the builds of 24 December 2026 (c85af1a6 and 7e74cef3) or later.
+
+- The driver app's new look (28 December 2026, the owner approved the design: "perfect look"): home, ride, delivery,
+  earnings, event trips, documents and the Errand Agent's screens, the K with a steering wheel as its icon, and moving
+  vehicles. The rider types the customer's code on the app's own keys after "I am at the door", a step on screen only.
+  Three faults found on the way and fixed: the "ready for pickup" push opened the wrong page, a rider's errand or
+  pharmacy job was missing from their list, and a refusal to go online was shown as online. Seen in the browser preview
+  only: no app build carries it yet, and Earnings needs this API live before that build is used.
 
 ## Open
 

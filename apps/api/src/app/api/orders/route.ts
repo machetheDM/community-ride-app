@@ -44,8 +44,10 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
   const scope = orderListScope(viewer);
   if (!scope) return ok(paginatedResponse({ items: [], total: 0, page, pageSize }));
 
-  // An errand's delivery order is shown on the errand, not as a store order (ADR 0017).
-  const where = { ...scope, errandId: null, ...(status ? { status } : {}) };
+  // An errand's delivery order is shown on the errand, not as a store order (ADR 0017). Its rider
+  // has only this list to come back to the job by: until 28 December 2026 it was missing here, so
+  // a rider who left the delivery's screen could not find it again.
+  const where = { ...scope, ...(viewer.role === "RIDER" ? {} : { errandId: null }), ...(status ? { status } : {}) };
 
   const [orders, total] = await Promise.all([
     prisma.order.findMany({ where, select: orderSelect, orderBy: { createdAt: "desc" }, skip, take: pageSize }),

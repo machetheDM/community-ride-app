@@ -1,13 +1,18 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
+import { useEarnings } from "@/hooks/useEarnings";
+import { useLightStatusBar } from "@/hooks/useStatusBar";
+import { VEHICLE_PICTURE } from "@/constants/pictures";
+import { useTabBarSpace } from "@/components/TabBar";
 import { positionMessage, useReportPosition } from "@/hooks/useReportPosition";
-import { color, space, rands } from "@/constants/theme";
-import { Alert, Banner, EmptyState, SectionHeader } from "@/components/ui";
-import { CurrentJob, HomeSkeleton, JobCard, OnlineSwitch, OperatorHeader, StatStrip } from "@/components/OperatorKit";
+import { color, rands } from "@/constants/theme";
+import { count } from "@/lib/count";
+import { Alert, EmptyState } from "@/components/ui";
+import { CurrentJob, HomeNote, HomeSkeleton, HomeTop, JobCard, OnlineSwitch, OperatorHeader, Quiet, TodayHero, WorkHeading } from "@/components/OperatorKit";
 
 interface RiderProfile {
   id: string;
@@ -71,6 +76,10 @@ export function RiderHome() {
   const [toggling, setToggling] = useState(false);
   const [accepting, setAccepting] = useState<string | null>(null);
 
+  const { earnings, reload: reloadEarnings } = useEarnings(token);
+  const tabBar = useTabBarSpace();
+  useLightStatusBar();
+
   const online = Boolean(rider?.isOnline);
   const { state: positionState } = useReportPosition("/api/riders/me", token, online);
 
@@ -100,14 +109,16 @@ export function RiderHome() {
   );
 
   const loadAll = useCallback(async () => {
+    // The saved sign-in is still being read: asking now would show "no rider profile".
+    if (!token) return;
+    void reloadEarnings();
     const profile = await loadRider();
     await loadWork(Boolean(profile?.isOnline));
     setLoading(false);
-  }, [loadRider, loadWork]);
+  }, [token, loadRider, loadWork, reloadEarnings]);
 
-  useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+  // On every return as well: a delivery just finished changes today's money and the job in hand.
+  useFocusEffect(useCallback(() => { void loadAll(); }, [loadAll]));
 
   // Refresh while online. A push arrives when a store confirms an order nearby;
   // this covers a phone with notifications off.
@@ -144,23 +155,24 @@ export function RiderHome() {
   };
 
   if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <HomeSkeleton />
-      </SafeAreaView>
-    );
+    return <View style={styles.container}><HomeSkeleton /></View>;
   }
 
   const locationNote = online ? positionMessage(positionState) : null;
   const firstName = (rider?.user.name ?? user?.name ?? "Rider").split(" ")[0];
+  const picture = VEHICLE_PICTURE[rider?.vehicle?.type ?? ""] ?? "vehicleScooter";
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
+        style={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: tabBar }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            tintColor={color.ink}
+            tintColor={color.live}
+            colors={[color.brand]}
             onRefresh={async () => {
               setRefreshing(true);
               await loadAll();
@@ -168,17 +180,29 @@ export function RiderHome() {
             }}
           />
         }
-        contentContainerStyle={styles.scroll}
       >
-        <OperatorHeader
-          name={firstName}
-          detail={
-            rider?.vehicle
-              ? `${rider.vehicle.color} ${rider.vehicle.make} ${rider.vehicle.model} · ${rider.vehicle.licensePlate}`
-              : "Scooter deliveries"
-          }
-          onProfile={() => router.push("/(tabs)/profile" as never)}
-        />
+        <HomeTop>
+          <OperatorHeader
+            name={firstName}
+            detail={
+              rider?.vehicle
+                ? `${rider.vehicle.color} ${rider.vehicle.make} ${rider.vehicle.model} · ${rider.vehicle.licensePlate}`
+                : "Scooter deliveries"
+            }
+            onHelp={() => router.push("/help" as never)}
+          />
+          {rider ? (
+            <>
+              <OnlineSwitch online={online} busy={toggling} onToggle={toggleOnline} onlineHint="Deliveries within 10 km" />
+              <TodayHero
+                figure={earnings ? rands(earnings.today.amount) : "…"}
+                detail={`${earnings ? `${count(earnings.today.jobs, "delivery", "deliveries")} · ` : ""}${rider.rating ? `rated ${rider.rating.toFixed(1)}` : "not rated yet"}`}
+                picture={picture}
+                resting={!online}
+              />
+            </>
+          ) : null}
+        </HomeTop>
 
         {!rider ? (
           <EmptyState
@@ -188,25 +212,10 @@ export function RiderHome() {
           />
         ) : (
           <>
-            <OnlineSwitch
-              online={online}
-              busy={toggling}
-              onToggle={toggleOnline}
-              offlineHint="Go online to see deliveries from stores near you."
-              onlineHint="Deliveries within 10 km show below"
-              locationNote={locationNote}
-            />
-
-            <StatStrip
-              items={[
-                { label: "Delivered", value: String(rider.totalDeliveries ?? 0) },
-                { label: "Rating", value: rider.rating ? rider.rating.toFixed(1) : "New" },
-              ]}
-            />
-
+            {locationNote ? <HomeNote title="No location" body={locationNote} /> : null}
             {active?.delivery ? (
               <>
-                <SectionHeader title="Your delivery" />
+                <WorkHeading title="Your delivery now" />
                 <CurrentJob
                   stage={JOB_STAGE[active.delivery.status] ?? active.delivery.status}
                   title={active.store.name}
@@ -216,34 +225,31 @@ export function RiderHome() {
               </>
             ) : online ? (
               <>
-                <SectionHeader title="Deliveries near you" />
+                <WorkHeading title="Deliveries near you" aside={jobs.length > 0 ? `${jobs.length} waiting` : undefined} />
                 {notice ? (
-                  <Banner tone="warn" title="You cannot take deliveries yet" body={notice} style={styles.inset} />
+                  <HomeNote title="You cannot take deliveries yet" body={notice} />
                 ) : jobs.length === 0 ? (
-                  <EmptyState
-                    icon="cube-outline"
-                    title="Nothing waiting right now"
-                    body="New deliveries within 10 km appear here, and you get a notification when a store confirms one."
-                    compact
-                  />
+                  <Quiet picture="parcel" title="Nothing waiting right now" body="New deliveries within 10 km show here by themselves. Keep the app open." />
                 ) : (
-                  jobs.map((job) => (
+                  jobs.map((job, i) => (
                     <JobCard
                       key={job.id}
+                      index={i}
                       testID={`take-${job.id}`}
                       title={job.store.name}
                       subtitle={`${job.distanceToStoreKm} km to the store`}
                       amount={rands(job.deliveryFee)}
                       stops={[
-                        { label: "Collect", text: `${job.store.complex ? `${job.store.complex} · ` : ""}${job.store.address}` },
+                        { label: "Collect", text: `${job.store.complex ? `${job.store.complex}, ` : ""}${job.store.address}` },
                         {
                           label: "Deliver",
-                          text: `${job.dropoffArea ?? "Area shown once you take it"}${job.storeToDropoffKm !== null ? ` · about ${job.storeToDropoffKm} km` : ""}`,
+                          text: `${job.dropoffArea ?? "Area shown once you take it"}${job.storeToDropoffKm !== null ? `, about ${job.storeToDropoffKm} km` : ""}`,
                         },
                       ]}
                       facts={[
-                        `${job.itemCount} item${job.itemCount === 1 ? "" : "s"}`,
-                        STORE_STAGE[job.orderStatus] ?? job.orderStatus,
+                        { text: count(job.itemCount, "item") },
+                        { text: STORE_STAGE[job.orderStatus] ?? job.orderStatus, good: job.orderStatus === "READY_FOR_PICKUP" },
+                        { icon: "cash-outline", text: "Cash" },
                       ]}
                       action={{
                         title: "Take this delivery",
@@ -256,14 +262,10 @@ export function RiderHome() {
                 )}
               </>
             ) : (
-              <View style={styles.offline}>
-                <EmptyState
-                  icon="moon-outline"
-                  title="You are offline"
-                  body="Stores cannot send you deliveries until you go online. Your earnings and past deliveries are in the tabs below."
-                  compact
-                />
-              </View>
+              <>
+                <WorkHeading title="Not working right now" />
+                <Quiet picture="parcel" title="Go online to see deliveries" body="Stores cannot send you work until you do." />
+              </>
             )}
           </>
         )}
@@ -273,8 +275,6 @@ export function RiderHome() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
-  scroll: { paddingBottom: space.xxxl },
-  inset: { marginHorizontal: space.xl },
-  offline: { marginTop: space.lg },
+  container: { flex: 1, backgroundColor: color.deep },
+  scroll: { flex: 1, backgroundColor: color.surface },
 });

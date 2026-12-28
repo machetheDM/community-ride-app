@@ -385,7 +385,8 @@ export function presentOffer(trip: TripOfferRecord, members: { seats: number; pr
     status: trip.status,
     direction: trip.direction,
     departAt: trip.departAt,
-    event: { title: trip.event.title, startsAt: trip.event.startsAt, venue: trip.event.venue.name },
+    // The venue is public; its position is where a trip back from the event starts.
+    event: { title: trip.event.title, startsAt: trip.event.startsAt, venue: trip.event.venue.name, lat: trip.event.venue.lat, lng: trip.event.venue.lng },
     pickupPoint: { name: trip.pickupPoint.name, address: trip.pickupPoint.address, lat: trip.pickupPoint.lat, lng: trip.pickupPoint.lng },
     distanceKm: Math.round(km * 10) / 10,
     seats: totals.seats,

@@ -4,7 +4,9 @@
  * (marketing/brand/kasi-move). The customer app wears the K route (the owner's choice, 22
  * December 2026; its SVGs are written by docs/ui/kasi-move/new-look/src/app-icons.mjs); the
  * store dashboard wears it too (the owner's choice A, 23 December 2026), from the same SVGs; the
- * driver app keeps the pamphlets' mark (driver/). portal/ holds the dashboard's former icon, not
+ * driver app wears it on live green, starting at a steering wheel (the owner's choice, 28 December
+ * 2026; written by the same script), over the customer app's splash. driver/mark.svg, the
+ * pamphlets' mark, is what the Play banners still draw (make-play-banners.mjs). portal/ holds the dashboard's former icon, not
  * rendered any more, for going back to it. The SVGs are the source; the PNGs are committed so a build needs no rendering step. Run from the
  * repository root after changing a source:
  *
@@ -32,9 +34,8 @@ try {
 
 const root = join(import.meta.dirname, "..");
 const source = join(root, "marketing", "brand", "kasi-move");
-const CHARCOAL = "#1c2128";
-/** Under an opaque icon, where the drawing leaves nothing: each app's own ground (theme.ts `deep`). */
-const GROUND = { customer: "#06281d", driver: CHARCOAL };
+/** Under an opaque icon, where the drawing leaves nothing: each app's own ground (theme.ts `deep` and `live`). */
+const GROUND = { customer: "#06281d", driver: "#3fd18f" };
 
 /** [source file, output file, size in px, opaque] */
 const outputs = (app) => [
@@ -42,9 +43,9 @@ const outputs = (app) => [
   [`${app}/adaptive-foreground.svg`, "adaptive-foreground.png", 1024, false],
   [`${app}/adaptive-background.svg`, "adaptive-background.png", 1024, true],
   [`${app}/adaptive-monochrome.svg`, "adaptive-monochrome.png", 1024, false],
-  // The customer app's splash is the K without its rings: the app moves on from it.
-  [app === "customer" ? "customer/splash.svg" : `${app}/mark.svg`, "splash.png", 1024, false],
-  [app === "customer" ? "customer/favicon.svg" : `${app}/mark.svg`, "favicon.png", 48, false],
+  // Both apps open the same way: the K without its rings, which each app's own splash moves on from.
+  ["customer/splash.svg", "splash.png", 1024, false],
+  [`${app}/favicon.svg`, "favicon.png", 48, false],
   ["notification.svg", "notification-icon.png", 96, false],
 ];
 

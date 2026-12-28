@@ -1,65 +1,45 @@
-import { useCallback, useEffect, useState } from "react";
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator } from "react-native";
+import { useCallback, useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
+import { GreenTop } from "@/components/GreenTop";
+import { OwedMeter, type Owed } from "@/components/OwedMeter";
+import { RowPicture } from "@/components/Picture";
+import { useTabBarSpace } from "@/components/TabBar";
+import { ErrorState, KeyValue, ListGroup, ListRow, Rise, Skeleton } from "@/components/ui";
+import { color, radius, rands, shadow, space } from "@/constants/theme";
 import { useAuth } from "@/context/AuthContext";
+import { useEarnings, type Earnings } from "@/hooks/useEarnings";
+import { count } from "@/lib/count";
 import { api } from "@/lib/request";
-import { color, radius, space, type, shadow } from "@/constants/theme";
-import { BRAND } from "@/constants/brand";
 
-interface Ride {
-  id: string;
-  status: string;
-  fareEstimate: number | string;
-  fareActual: number | string | null;
-  completedAt: string | null;
-}
-interface Statement {
-  owed: number;
-  limit: number;
-  paused: boolean;
-  entries: { id: string; kind: string; amount: number; sourceType: string; createdAt: string }[];
-}
-
-const DAY = 24 * 60 * 60 * 1000;
-
-function startOfToday(): number {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-}
-
-const rand = (n: number) => `R${n.toFixed(2)}`;
+const BAR = 104;
 
 /**
  * What an operator took and what they owe, from the server's records only.
  *
- * Passengers pay the operator directly, so "earned" is the fare of each completed ride
- * (the actual fare when the driver entered one, else the estimate). What is owed comes
- * from the fee ledger (GET /api/operators/me/statement), never from a stored balance.
- * Scooter riders have no fare here: their delivery count comes from the fee rows.
+ * Passengers and customers pay the operator directly, so "earned" is the fares and delivery fees
+ * of finished jobs (GET /api/operators/me/earnings). What is owed comes from the fee ledger
+ * (GET /api/operators/me/statement), never from a stored balance, and is not taken off the figure.
  */
 export default function EarningsScreen() {
   const router = useRouter();
   const { token, user } = useAuth();
-  const isDriver = user?.role === "DRIVER";
-  const [rides, setRides] = useState<Ride[]>([]);
-  const [statement, setStatement] = useState<Statement | null>(null);
-  const [loading, setLoading] = useState(true);
+  const isRider = user?.role === "RIDER";
+  const { earnings, reload } = useEarnings(token);
+  const [statement, setStatement] = useState<Owed | null>(null);
+  const [asked, setAsked] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const tabBar = useTabBarSpace();
 
   const load = useCallback(async () => {
-    const [r, s] = await Promise.all([
-      isDriver ? api<{ items: Ride[] }>(token, "/api/rides?pageSize=100") : Promise.resolve(null),
-      api<Statement>(token, "/api/operators/me/statement"),
-    ]);
-    if (r?.ok && r.data) setRides(r.data.items);
+    if (!token) return;
+    const [, s] = await Promise.all([reload(), api<Owed>(token, "/api/operators/me/statement")]);
     if (s.ok && s.data) setStatement(s.data);
-    setLoading(false);
-  }, [token, isDriver]);
+    setAsked(true);
+  }, [token, reload]);
 
-  useEffect(() => { load(); }, [load]);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -67,116 +47,83 @@ export default function EarningsScreen() {
     setRefreshing(false);
   };
 
-  const today = startOfToday();
-  const done = rides.filter((r) => r.status === "COMPLETED" && r.completedAt);
-  const fareOf = (r: Ride) => Number(r.fareActual ?? r.fareEstimate);
-  const since = (from: number) => done.filter((r) => new Date(r.completedAt!).getTime() >= from);
-  const periods = [
-    { label: "Today", rides: since(today) },
-    { label: "Last 7 days", rides: since(today - 6 * DAY) },
-    { label: "Last 30 days", rides: since(today - 29 * DAY) },
-  ];
-  const week = periods[1].rides;
-  const deliveriesThisWeek = (statement?.entries ?? []).filter(
-    (e) => e.kind === "FEE_DUE" && e.sourceType === "DELIVERY" && new Date(e.createdAt).getTime() >= today - 6 * DAY,
-  ).length;
-
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <ActivityIndicator style={{ flex: 1 }} color={color.ink} />
-      </SafeAreaView>
-    );
-  }
+  const jobs = (n: number) => (isRider ? count(n, "delivery", "deliveries") : count(n, "job"));
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
+        style={styles.scroll}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: space.xxl }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.ink} />}
+        contentContainerStyle={{ paddingBottom: tabBar }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.live} colors={[color.brand]} />}
       >
-        <Text style={styles.title}>Earnings</Text>
+        <GreenTop
+          label={isRider ? "Your delivery fees, last 7 days" : "Your fares, last 7 days"}
+          title={earnings ? rands(earnings.week.amount) : "…"}
+          detail={earnings ? `${jobs(earnings.week.jobs)}, paid to you directly` : undefined}
+        >
+          <View style={{ minHeight: BAR + 66 }}>{earnings ? <WeekBars days={earnings.days} /> : null}</View>
+        </GreenTop>
 
-        <View style={styles.hero}>
-          <Text style={styles.heroLabel}>{isDriver ? "Fares, last 7 days" : "Deliveries, last 7 days"}</Text>
-          <Text style={styles.heroAmount}>
-            {isDriver ? rand(week.reduce((n, r) => n + fareOf(r), 0)) : String(deliveriesThisWeek)}
-          </Text>
-          {isDriver && (
-            <Text style={styles.heroSub}>{week.length} completed {week.length === 1 ? "ride" : "rides"}</Text>
-          )}
-        </View>
+        {earnings ? (
+          <Rise index={1} style={styles.card}>
+            <KeyValue label={`Today, ${jobs(earnings.today.jobs)}`} value={rands(earnings.today.amount)} strong />
+            <KeyValue label={`Last 30 days, ${jobs(earnings.month.jobs)}`} value={rands(earnings.month.amount)} />
+          </Rise>
+        ) : asked ? <ErrorState message="We could not read your earnings." onRetry={load} /> : <View style={styles.wait}><Skeleton height={92} rounded={radius.xl} /></View>}
 
-        {isDriver && (
-          <View style={styles.list}>
-            {periods.map((p, i) => (
-              <View key={p.label} style={[styles.row, i > 0 && styles.rowBorder]}>
-                <View>
-                  <Text style={styles.rowLabel}>{p.label}</Text>
-                  <Text style={styles.rowSub}>{p.rides.length} {p.rides.length === 1 ? "ride" : "rides"}</Text>
-                </View>
-                <Text style={styles.rowAmount}>{rand(p.rides.reduce((n, r) => n + fareOf(r), 0))}</Text>
-              </View>
-            ))}
-          </View>
-        )}
+        {statement ? <OwedMeter {...statement} style={styles.owed} /> : null}
 
-        {statement && (
-          <TouchableOpacity style={styles.owedCard} activeOpacity={0.85} onPress={() => router.push("/operator" as never)}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.owedLabel}>Fees you owe {BRAND}</Text>
-              <Text style={[styles.owedAmount, statement.paused && { color: color.danger }]}>{rand(statement.owed)}</Text>
-              <Text style={styles.rowSub}>
-                {statement.paused
-                  ? `Over the ${rand(statement.limit)} limit: paid work is paused until a payment is recorded.`
-                  : `Paid work pauses above ${rand(statement.limit)}.`}
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={color.ink} />
-          </TouchableOpacity>
-        )}
-
-        <Text style={styles.note}>
-          Passengers and customers pay you directly, in cash or by EFT. Our fee on each job is recorded
-          as owed; when you pay it, an admin records the payment.
-        </Text>
+        <Rise index={3}>
+          <ListGroup style={{ marginTop: space.md }}>
+            <ListRow
+              leading={<RowPicture name="cash" />}
+              title={isRider ? "Your fees and payments" : "Documents and fees"}
+              subtitle="Pay by EFT or cash. We record it, and this line goes back."
+              onPress={() => router.push("/operator" as never)}
+              last
+            />
+          </ListGroup>
+        </Rise>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
+/** Seven days, each bar as tall as its share of the best day; today in live green, every amount written. */
+function WeekBars({ days }: { days: Earnings["days"] }) {
+  const best = Math.max(...days.map((d) => d.amount), 1);
+  return (
+    <View style={styles.bars}>
+      {days.map((d, i) => {
+        const today = i === days.length - 1;
+        // The date is already the South African one; noon keeps it that day in any zone.
+        const at = new Date(`${d.date}T12:00:00Z`);
+        const day = at.toLocaleDateString("en-ZA", { weekday: "short", timeZone: "UTC" });
+        return (
+          <View key={d.date} style={styles.day} accessible accessibilityLabel={`${today ? "Today" : at.toLocaleDateString("en-ZA", { weekday: "long", timeZone: "UTC" })}: ${rands(d.amount)}, ${count(d.jobs, "job")}`}>
+            <Text style={styles.dayValue} numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.1}>{d.amount > 0 ? `R${Math.round(d.amount)}` : "–"}</Text>
+            <View style={[styles.bar, { height: Math.max(4, Math.round((d.amount / best) * BAR)) }, today && styles.barToday]} />
+            <Text style={styles.dayName} numberOfLines={1} maxFontSizeMultiplier={1.1}>{today ? "Today" : day}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
-  title: { ...type.title, paddingHorizontal: space.xl, paddingTop: space.lg },
-  hero: { paddingHorizontal: space.xl, paddingTop: space.xl, paddingBottom: space.lg },
-  heroLabel: type.label,
-  heroAmount: { fontSize: 44, lineHeight: 52, fontWeight: "800", letterSpacing: -1.2, color: color.ink, marginTop: space.xs },
-  heroSub: { ...type.body, color: color.muted },
-  list: {
-    marginHorizontal: space.xl,
-    borderRadius: radius.xl,
-    backgroundColor: color.canvas,
-    paddingHorizontal: space.lg,
-    ...shadow.card,
-  },
-  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: space.lg },
-  rowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
-  rowLabel: { fontSize: 15, fontWeight: "600", color: color.ink },
-  rowSub: { ...type.caption, marginTop: 2 },
-  rowAmount: { fontSize: 17, fontWeight: "700", color: color.ink, fontVariant: ["tabular-nums"] },
-  owedCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.md,
-    marginHorizontal: space.xl,
-    marginTop: space.lg,
-    padding: space.lg,
-    borderRadius: radius.xl,
-    backgroundColor: color.canvas,
-    ...shadow.card,
-  },
-  owedLabel: type.label,
-  owedAmount: { fontSize: 24, fontWeight: "800", color: color.ink, marginTop: 2 },
-  note: { ...type.caption, paddingHorizontal: space.xl, marginTop: space.lg, lineHeight: 18 },
+  container: { flex: 1, backgroundColor: color.deep },
+  scroll: { flex: 1, backgroundColor: color.surface },
+  wait: { paddingHorizontal: space.xl },
+  card: { marginHorizontal: space.xl, marginTop: space.md, padding: space.xl, borderRadius: 28, backgroundColor: color.canvas, ...shadow.card },
+
+  owed: { marginHorizontal: space.xl, marginTop: space.md },
+
+  bars: { flexDirection: "row", alignItems: "flex-end", gap: 9, paddingHorizontal: space.xl + 4, marginTop: space.xl },
+  day: { flex: 1, alignItems: "stretch" },
+  dayValue: { fontSize: 12.5, lineHeight: 17, fontWeight: "700", color: color.canvas, textAlign: "center", fontVariant: ["tabular-nums"] },
+  dayName: { fontSize: 13, lineHeight: 17, fontWeight: "600", color: color.canvas, textAlign: "center" },
+  bar: { marginTop: 5, marginBottom: 7, borderRadius: 8, borderBottomLeftRadius: 4, borderBottomRightRadius: 4, backgroundColor: color.brandSoft, opacity: 0.45 },
+  barToday: { backgroundColor: color.live, opacity: 1 },
 });

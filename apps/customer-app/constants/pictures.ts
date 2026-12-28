@@ -51,6 +51,8 @@ export function pictureFor(name: PictureName): ImageSourcePropType | undefined {
 export const VEHICLE_PICTURE: Record<string, PictureName> = {
   SEDAN: "vehicleSedan",
   MINIVAN: "vehicleMinivan",
+  // The nearest render we have to a minibus.
+  MINIBUS: "vehicleMinivan",
   BAKKIE: "vehicleBakkie",
   SCOOTER: "vehicleScooter",
   BICYCLE: "vehicleBicycle",

@@ -13,6 +13,7 @@ import { DeepGround } from "./DeepGround";
 import { DoorLight } from "./KMark";
 import { GRID, HEAD, HOME, NODE, PIN, ROUTE, ROUTE_LENGTH, SIDE_ROAD, START, STREET, TIP } from "./k-route";
 import { homeLanding, welcomeLanding } from "./placement";
+import { NameTag } from "./NameTag";
 import { Wordmark } from "./Wordmark";
 
 /**
@@ -51,11 +52,13 @@ const Layer = ({ children }: { children: React.ReactNode }) => (
   <Svg width={SIZE} height={SIZE} viewBox={`0 0 ${GRID} ${GRID}`}>{children}</Svg>
 );
 
-export function Splash({ ready, to, onShown, onDone }: {
+export function Splash({ ready, to, tag, onShown, onDone }: {
   /** The app can be used: the session is known, the font is there, the first screen is up. */
   ready: boolean;
   /** The screen underneath, which decides where the ground and the logo land. */
   to: "welcome" | "home" | "other";
+  /** A word beside the name: "Driver" in the driver app. */
+  tag?: string;
   /** Called once this is drawn, so the phone's own splash can go. */
   onShown: () => void;
   onDone: () => void;
@@ -159,7 +162,7 @@ export function Splash({ ready, to, onShown, onDone }: {
 
           <Animated.View style={[styles.words, { top: home.y + SIZE + 6 }, words]}>
             <View style={styles.clip}>
-              <Animated.View style={name}><Wordmark height={44} /></Animated.View>
+              <Animated.View style={[styles.name, name]}><Wordmark height={44} />{tag ? <NameTag text={tag} /> : null}</Animated.View>
             </View>
             <Animated.View style={area}><Text style={styles.area}>{AREA}</Text></Animated.View>
           </Animated.View>
@@ -208,5 +211,6 @@ const styles = StyleSheet.create({
   mark: { position: "absolute", width: SIZE, height: SIZE, transformOrigin: "top left" },
   words: { position: "absolute", left: 0, right: 0, alignItems: "center", gap: 8 },
   clip: { overflow: "hidden", paddingVertical: 4 },
+  name: { flexDirection: "row", alignItems: "center", gap: 10 },
   area: { ...type.bodyStrong, color: color.canvas },
 });
