@@ -28,6 +28,8 @@ let rides: OwnerAnalytics;
 let deliveries: OwnerAnalytics;
 
 beforeAll(async () => {
+  // The page asks when online times were first recorded at all, and files run in any order.
+  await prisma.onlinePeriod.deleteMany();
   const driver = await createDriver({ online: false });
   const driverRow = await prisma.driver.findUniqueOrThrow({ where: { userId: driver.userId } });
   const customer = await createUser("CUSTOMER");
@@ -102,7 +104,7 @@ describe("the owner's analytics, read as the portal's role", () => {
   });
 
   it("wait for two weeks of online times", async () => {
-    // Long before anything was recorded, so other suites' riders cannot change it.
+    // Before anything was recorded.
     expect((await ownerAnalytics(portal, "rides", new Date("2026-01-01T00:00:00Z"))).onRoad).toEqual({ ready: false, days: 0 });
   });
 
