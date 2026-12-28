@@ -6,7 +6,7 @@ export interface TripOffer {
   status: string;
   direction: "TO_EVENT" | "FROM_EVENT";
   departAt: string;
-  event: { title: string; startsAt: string; venue: string };
+  event: { title: string; startsAt: string; venue: string; lat: number; lng: number };
   pickupPoint: { name: string; address: string; lat: number; lng: number };
   distanceKm: number;
   seats: number;

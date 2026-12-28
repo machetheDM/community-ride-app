@@ -4,6 +4,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
+import { useTabBarSpace } from "@/components/TabBar";
+import { headline } from "@/constants/fonts";
 import { color, radius, shadow, space, type, rands } from "@/constants/theme";
 import { Badge, EmptyState, ErrorState, PageTitle, PressScale, Rise, SkeletonList } from "@/components/ui";
 
@@ -26,6 +28,7 @@ interface Order {
   deliveryAddress: string;
   createdAt: string;
   store: { name: string };
+  deliveryFee: number | string;
   delivery: { id: string; status: string } | null;
 }
 
@@ -73,7 +76,10 @@ export default function HistoryScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
+  const tabBar = useTabBarSpace();
+
   const load = useCallback(async () => {
+    if (!token) return;
     if (isRider) {
       const res = await api<{ items: Order[] }>(token, "/api/orders?pageSize=50");
       if (res.ok && res.data) {
@@ -85,7 +91,7 @@ export default function HistoryScreen() {
               title: o.store.name,
               detail: `To ${o.deliveryAddress}`,
               when: when(o.createdAt),
-              amount: null,
+              amount: o.delivery!.status === "DELIVERED" ? rands(o.deliveryFee) : null,
               status: DELIVERY_STATUS[o.delivery!.status] ?? { label: o.delivery!.status, tone: "neutral" },
               open: () => router.push(`/delivery/${o.id}` as never),
             }))
@@ -122,7 +128,7 @@ export default function HistoryScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <PageTitle title="History" subtitle={isRider ? "Deliveries you have taken" : "Rides you have taken"} />
+      <PageTitle title="History" titleStyle={headline} subtitle={isRider ? "Deliveries you have taken" : "Rides you have taken"} />
       {!loaded ? (
         <SkeletonList rows={5} avatar={false} />
       ) : (
@@ -130,7 +136,7 @@ export default function HistoryScreen() {
           data={rows}
           keyExtractor={(r) => r.id}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={color.ink} />}
-          contentContainerStyle={{ flexGrow: 1, paddingBottom: space.xxxl }}
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: tabBar }}
           ListEmptyComponent={
             error ? (
               <ErrorState message={error} onRetry={refresh} />

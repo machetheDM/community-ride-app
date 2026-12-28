@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Alert, Badge, Banner, Button, Rise, RouteCard, SlideUp } from "@/components/ui";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { CodePad } from "@/components/JobKit";
+import { Alert, Badge, Banner, Button, EmptyState, Rise, RouteCard, SkeletonList, SlideUp } from "@/components/ui";
+import { headline } from "@/constants/fonts";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { api, openNavigation } from "@/lib/request";
 import { sastDateTime, type OperatorTrip } from "@/lib/group-trips";
 
-import { color, radius, shadow, size, space, type } from "@/constants/theme";
+import { color, shadow, size, space, type } from "@/constants/theme";
 /** A passenger in these states was booked on this trip, so they can be reported (threat model PL-4). */
 const REPORTABLE = ["BOOKED", "BOARDED", "COMPLETED", "NO_SHOW"];
 
@@ -88,17 +90,11 @@ export default function GroupTripScreen() {
       ]
     );
 
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator color={color.brand} />
-      </View>
-    );
-  }
+  if (loading) return <View style={styles.container}><SkeletonList rows={4} avatar={false} /></View>;
   if (!trip) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.muted}>This trip is not yours, or it has finished.</Text>
+      <View style={styles.container}>
+        <EmptyState icon="calendar-outline" title="Trip not found" body="This trip is not yours, or it has finished." />
       </View>
     );
   }
@@ -108,6 +104,10 @@ export default function GroupTripScreen() {
   const left = new Date(trip.departAt).getTime() <= Date.now();
 
   const toEvent = trip.direction === "TO_EVENT";
+  // Where the passengers get on: the pickup point, or the venue on the way back.
+  const start = toEvent
+    ? { name: trip.pickupPoint.name, lat: trip.pickupPoint.lat, lng: trip.pickupPoint.lng, label: trip.pickupPoint.address }
+    : { name: trip.event.venue, lat: trip.event.lat, lng: trip.event.lng, label: trip.event.venue };
   const pickup = { label: "Pickup", title: trip.pickupPoint.name, detail: trip.pickupPoint.address };
   const venue = { label: toEvent ? "The event" : "From the event", title: trip.event.title, detail: trip.event.venue };
 
@@ -124,13 +124,13 @@ export default function GroupTripScreen() {
           from={toEvent ? pickup : venue}
           to={toEvent ? venue : { ...pickup, label: "Drop-off" }}
         >
-          <Text style={styles.value}>Leaves {sastDateTime(trip.departAt)} from {trip.pickupPoint.name}</Text>
+          <Text style={styles.value}>Leaves {sastDateTime(trip.departAt)} from {start.name}</Text>
           <Button
-            title="Directions to the pickup point"
+            title={toEvent ? "Directions to the pickup point" : "Directions to the event"}
             icon="navigate"
             variant="outline"
             size="md"
-            onPress={() => openNavigation({ lat: trip.pickupPoint.lat, lng: trip.pickupPoint.lng, label: trip.pickupPoint.address })}
+            onPress={() => openNavigation(start)}
           />
         </RouteCard>
       </Rise>
@@ -178,19 +178,10 @@ export default function GroupTripScreen() {
           <Text style={styles.cardTitle}>Board a passenger</Text>
           <Text style={styles.muted}>Type the 4-digit code on their phone.</Text>
           <View style={styles.row}>
-            <TextInput
-              value={code}
-              onChangeText={(t) => setCode(t.replace(/\D/g, "").slice(0, 4))}
-              keyboardType="number-pad"
-              maxLength={4}
-              placeholder="0000"
-              placeholderTextColor={color.subtle}
-              style={styles.codeInput}
-              accessibilityLabel="Passenger's boarding code"
-            />
-            <Button title="Board this passenger" onPress={board} loading={busy} variant="secondary" />
+            <CodePad code={code} onChange={(next) => { setCode(next); setMessage(null); }} />
+            <Button title="Board this passenger" onPress={board} loading={busy} disabled={code.length < 4} variant="secondary" />
           </View>
-          {message && <Text style={{ color: message.ok ? color.brand : color.danger, marginTop: space.sm }}>{message.text}</Text>}
+          {message ? <Banner tone={message.ok ? "brand" : "danger"} title={message.text} /> : null}
         </SlideUp>
       )}
 
@@ -206,11 +197,10 @@ export default function GroupTripScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.surface },
   scroll: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.surface, padding: space.xl },
-  title: { ...type.title },
+  title: { ...headline, fontSize: 28, lineHeight: 33, letterSpacing: -1, color: color.ink },
   muted: { ...type.body, fontSize: 14, color: color.muted, marginTop: 2 },
-  card: { backgroundColor: color.canvas, borderRadius: radius.xl, padding: space.xl, gap: space.xs, ...shadow.card },
-  cardTitle: { ...type.heading, marginBottom: space.xs },
+  card: { backgroundColor: color.canvas, borderRadius: 28, padding: space.xl, gap: space.xs, ...shadow.card },
+  cardTitle: { ...headline, fontSize: 20, lineHeight: 26, letterSpacing: -0.5, color: color.ink, marginBottom: space.xs },
   passenger: {
     flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space.md,
     paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line,
@@ -219,16 +209,4 @@ const styles = StyleSheet.create({
   reportLink: { minHeight: size.touch, justifyContent: "center" },
   reportText: { color: color.danger, fontSize: 13, fontWeight: "700" },
   row: { gap: space.sm, marginTop: space.md },
-  codeInput: {
-    height: size.field,
-    backgroundColor: color.canvas,
-    borderWidth: 1.5,
-    borderColor: color.line,
-    borderRadius: radius.md,
-    paddingHorizontal: space.md,
-    color: color.ink,
-    fontSize: 24,
-    letterSpacing: 8,
-    textAlign: "center",
-  },
 });

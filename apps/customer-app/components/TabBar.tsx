@@ -24,10 +24,14 @@ const ICONS: Record<string, IconName> = {
   events: "ticket-outline",
   orders: "bag-handle-outline",
   profile: "person-outline",
+  // The driver app's own.
+  trips: "ticket-outline",
+  earnings: "cash-outline",
+  history: "time-outline",
 };
 
 /**
- * The tab bar as a stretch of route (the owner's choice, 22 December 2026): five stops on one
+ * The tab bar as a stretch of route (the owner's choice, 22 December 2026): each tab is a stop on one
  * line, and the live green stop travels along it to the tab you press.
  *
  * The stop sets off on the press, and the page is asked for one frame later. Started after the page
