@@ -108,7 +108,7 @@ real personal data.
 - The database has no public IP (ADR 0009). Do not add one to reach it from a laptop or CI.
 - No app role gets `DELETE`, or `UPDATE` on `LedgerEntry` or `AuditLog` (ADR 0012); the prune's
   role, `ride_prune`, may delete from the four sign-in tables, from `RateCounter` (rows whose
-  window ended, reading only `resetAt`, never the key) and from `OnlinePeriod` (past 12 months, never
+  window ended, reading only `resetAt`, never the key) and from `OnlinePeriod` (past 12 months, the owner's decision of 28 December 2026, never
   reading whose), and nothing else. The reminder
   job's role, `ride_remind`, reads named columns only (no name, phone, address, items or totals). No database
   connection on Cloud Run skips verifying the server: `connection.ts` throws instead. Do not add
@@ -842,9 +842,6 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - `TRUST_PROXY_HOPS=1` follows Google's documentation for Cloud Run; log the raw header once
   after the first deploy to confirm it.
 - Area and expected numbers: the owner's to supply.
-- How long to keep the times drivers and riders were online: built as 12 months, PROPOSED
-  (`PRUNE_RETENTION.onlinePeriodMs`, the privacy policy). The owner confirms or changes it (POPIA s14);
-  change both together.
 - How long to keep trips, orders and their GPS points (`RideLocation`, `DeliveryLocation`): the
   owner's decision under POPIA s14; nothing prunes them.
 - Database identities and server verification (IN-4, ADR 0012) are tested locally only: confirm
