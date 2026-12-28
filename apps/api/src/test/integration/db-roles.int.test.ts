@@ -194,8 +194,8 @@ describe("what the API's role may not do", () => {
     expect(await asRole("ride_api", insertUser("CUSTOMER"))).toEqual({ ok: true });
   });
 
-  it("can change the four things about a user that its routes change", async () => {
-    const sql = `UPDATE ride."User" SET "fcmToken" = 'x', "pushProvider" = 'expo', "marketingConsentAt" = now(),
+  it("can change the five things about a user that its routes change", async () => {
+    const sql = `UPDATE ride."User" SET "fcmToken" = 'x', "pushProvider" = 'expo', "marketingConsentAt" = now(), "avatar" = NULL,
                  "tokenVersion" = "tokenVersion" + 1, "updatedAt" = now()`;
     expect(await asRole("ride_api", sql)).toEqual({ ok: true });
   });

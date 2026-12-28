@@ -13,6 +13,7 @@ import { withErrorHandler } from "@/lib/handler";
 import { issueRefreshFamily } from "@ride/db/refresh";
 import { ACCESS_TOKEN_TTL_SECONDS, signAuthToken } from "@/lib/auth";
 import { logger } from "@/lib/logger";
+import { photoVersion } from "@/lib/profile-photo";
 
 /**
  * One message for a wrong code, an expired or burned code, and a locked phone.
@@ -90,6 +91,6 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     token,
     refreshToken: refresh.token,
     expiresIn: ACCESS_TOKEN_TTL_SECONDS,
-    user: { id: user.id, name: user.name, phone: user.phone, role: user.role, avatar: user.avatar },
+    user: { id: user.id, name: user.name, phone: user.phone, role: user.role, avatar: photoVersion(user.avatar) },
   });
 });

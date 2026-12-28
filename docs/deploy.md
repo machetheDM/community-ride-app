@@ -477,6 +477,10 @@ privacy_contact = {
 The same `terraform apply` gives the API the right to store till slips and prescription photos, which it
 did not have before 23 December 2026 (`photos.tf`): run it before the first Errand Agent works.
 
+Since 28 December 2026 it also gives the API the right to store people's profile photos, under `people/` in the
+same bucket. Run it before the version with migration `9t_profile_photos` goes live: until then the app answers
+"We could not save your photo" and nothing else is affected.
+
 ## 11. Build on every push to main
 
 Only once a manual deploy has worked:

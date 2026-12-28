@@ -10,7 +10,7 @@ import { maskPhone } from "@/lib/phone";
 import { otpVerifyPhoneLimiter } from "@/lib/rate-limit";
 import { signInAddressLimit } from "@/lib/shared-limit";
 import { getClientIp } from "@/lib/client-ip";
-import { photoStore } from "@/lib/photo-store";
+import { removePhotoFile } from "@/lib/photo-store";
 import { ok, unauthorized } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { logger } from "@/lib/logger";
@@ -73,24 +73,8 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
     return refused(result.blocks);
   }
 
-  // The account is gone whatever happens to a file. One that could not be removed leaves its key
-  // in the audit log, or nothing in the database would know the photo exists.
-  for (const key of result.photoKeys) {
-    try {
-      const store = photoStore();
-      if (!store) throw new Error("no photo store");
-      await store.remove(key);
-    } catch (error) {
-      logger.error(`Account deletion left a photo behind: ${error instanceof Error ? error.message : "unknown"}`);
-      await recordAudit(prisma, {
-        actorUserId: user.id,
-        action: "account.delete.photo_left",
-        entityType: "User",
-        entityId: user.id,
-        detail: { key },
-      });
-    }
-  }
+  // The account is gone whatever happens to a file.
+  for (const key of result.photoKeys) await removePhotoFile(key, user.id, "account.delete");
   logger.info(`Account ${user.id} deleted by its owner`);
   return ok({ deleted: true });
 });

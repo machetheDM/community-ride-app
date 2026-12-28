@@ -6,7 +6,7 @@ import path from "node:path";
 import { encryptField, keyedHash } from "@ride/db/crypto";
 import { DELETION_BLOCKS } from "@ride/db/account-deletion";
 import { raiseAdminFees } from "@ride/db/membership";
-import { LocalDiskPhotoStore, newErrandPhotoKey } from "@ride/db/photo-store";
+import { LocalDiskPhotoStore, newErrandPhotoKey, newProfilePhotoKey } from "@ride/db/photo-store";
 import { issueRefreshFamily } from "@ride/db/refresh";
 import { OWED_SIGN, owedBalance, type LedgerKindName } from "@ride/db/trips";
 import { NextRequest } from "next/server";
@@ -89,9 +89,11 @@ describe("deleting an account", () => {
   it("leaves no trace of a customer who used everything", async () => {
     const customer = await createUser("CUSTOMER", `Test ${SECRET}`);
     const id = customer.userId;
+    const faceKey = newProfilePhotoKey(id, "image/jpeg");
+    await store.put(faceKey, Buffer.from("test"));
     await prisma.user.update({
       where: { id },
-      data: { email: `${SECRET}@example.test`, avatar: SECRET, pushToken: `ExponentPushToken[${SECRET}]`, marketingConsentAt: new Date() },
+      data: { email: `${SECRET}@example.test`, avatar: faceKey, pushToken: `ExponentPushToken[${SECRET}]`, marketingConsentAt: new Date() },
     });
     const driver = await createDriver();
     const ride = await createRide(id, { status: "COMPLETED", driverId: driver.driverId, pickupAddress: `1 ${SECRET} Street`, pickupNote: SECRET });
@@ -152,6 +154,8 @@ describe("deleting an account", () => {
     expect((await prisma.ride.findUniqueOrThrow({ where: { id: ride.id } })).pickupLat).toBe(-26.21);
     expect(await store.get(slipKey)).toBeNull();
     expect(await store.get(scriptKey)).toBeNull();
+    expect(await store.get(faceKey)).toBeNull();
+    expect((await prisma.user.findUniqueOrThrow({ where: { id } })).avatar).toBeNull();
 
     // The sale and the record of the request stay, without the person.
     expect(await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ customerId: id, deliveryAddress: "Removed" });

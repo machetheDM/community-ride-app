@@ -27,6 +27,7 @@ export interface AuthUser {
   name: string;
   phone: string;
   role: string;
+  /** The profile photo's version, or null without one: never an address (`lib/profile-photo.ts`). */
   avatar: string | null;
 }
 
@@ -101,6 +102,14 @@ export async function startSession(session: Session): Promise<void> {
   await store(session);
   current = session;
   publish();
+}
+
+/** Changes what this phone holds about the person, such as the photo they just chose; never a token. */
+export async function updateSessionUser(partial: Partial<Pick<AuthUser, "avatar">>): Promise<void> {
+  if (!current) return;
+  current = { ...current, user: { ...current.user, ...partial } };
+  publish();
+  await SecureStore.setItemAsync(KEYS.user, JSON.stringify(current.user));
 }
 
 /** Ends the session on this phone only, without telling the server. */

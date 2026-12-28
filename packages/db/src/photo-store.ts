@@ -4,7 +4,7 @@ import path from "node:path";
 import { photoExtension, type PhotoType } from "./photos";
 
 /**
- * Where product photos' bytes live (backlog R3). Two implementations behind one interface:
+ * Where photos' bytes live: products (backlog R3), errands and people's own profile photos. Two implementations behind one interface:
  *
  * - **GcsPhotoStore**, Google Cloud Storage. CONFIGURED only: the bucket exists but no
  *   service runs, so it has never written to it. It signs with Application Default Credentials, never
@@ -28,9 +28,10 @@ export interface PhotoStore {
 
 /**
  * products/<product id>/<32 hex>.<ext>, or errands/<errand id>/<32 hex>.<ext> for till slips
- * and scripts (ADR 0017): nothing from the upload's name ever reaches a key.
+ * and scripts (ADR 0017), or people/<user id>/<32 hex>.<ext> for a person's own profile photo:
+ * nothing from the upload's name ever reaches a key.
  */
-const KEY_PATTERN = /^(products|errands)\/[A-Za-z0-9_-]{1,64}\/[a-f0-9]{32}\.(jpg|png|webp)$/;
+const KEY_PATTERN = /^(products|errands|people)\/[A-Za-z0-9_-]{1,64}\/[a-f0-9]{32}\.(jpg|png|webp)$/;
 
 export function isPhotoKey(key: string): boolean {
   return KEY_PATTERN.test(key);
@@ -46,6 +47,13 @@ export function newPhotoKey(productId: string, type: PhotoType): string {
 export function newErrandPhotoKey(errandId: string, type: PhotoType): string {
   const key = `errands/${errandId}/${randomBytes(16).toString("hex")}.${photoExtension(type)}`;
   if (!isPhotoKey(key)) throw new Error("Errand id cannot form a photo key");
+  return key;
+}
+
+/** A key for a person's own profile photo. */
+export function newProfilePhotoKey(userId: string, type: PhotoType): string {
+  const key = `people/${userId}/${randomBytes(16).toString("hex")}.${photoExtension(type)}`;
+  if (!isPhotoKey(key)) throw new Error("User id cannot form a photo key");
   return key;
 }
 
