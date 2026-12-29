@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { maskPhone } from "@/lib/phone";
@@ -85,6 +86,7 @@ export default function DeleteAccountScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+      <PageGround scene="homes" />
       <ScreenHeader title="Delete my account" onBack={() => router.back()} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">

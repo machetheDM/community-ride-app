@@ -3,6 +3,7 @@ import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } fr
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
+import { PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { api, sastDateTime } from "@/lib/request";
@@ -62,6 +63,7 @@ export default function EventsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
+      <PageGround scene="gather" />
       <FlatList
         data={loaded ? events : []}
         keyExtractor={(e) => e.id}

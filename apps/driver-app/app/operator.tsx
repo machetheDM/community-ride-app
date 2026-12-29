@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { OnGround, PageGround } from "@/components/brand/PageGround";
 import { OwedMeter, type Owed } from "@/components/OwedMeter";
 import { Alert, Badge, Button, ErrorState, Rise, SkeletonList, TextField } from "@/components/ui";
 import { headline } from "@/constants/fonts";
@@ -114,12 +115,13 @@ export default function OperatorScreen() {
     await load();
   };
 
-  if (loading) return <View style={styles.container}><SkeletonList rows={4} avatar={false} /></View>;
+  if (loading) return <View style={styles.container}><PageGround scene="homes" /><SkeletonList rows={4} avatar={false} /></View>;
   if (!statement && !docs) {
-    return <View style={styles.container}><ErrorState message="We could not read your fees." onRetry={() => void load()} /></View>;
+    return <View style={styles.container}><PageGround scene="homes" /><ErrorState message="We could not read your fees." onRetry={() => void load()} /></View>;
   }
 
   return (
+    <OnGround scene="homes">
     <ScrollView style={styles.container} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
       {statement ? (
         <OwedMeter owed={statement.owed} limit={statement.limit} paused={statement.paused}>
@@ -183,11 +185,12 @@ export default function OperatorScreen() {
         </Rise>
       ) : null}
     </ScrollView>
+    </OnGround>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
+  container: { flex: 1 },
   scroll: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
   card: { backgroundColor: color.canvas, borderRadius: 28, padding: space.xl, ...shadow.card },
   cardTitle: { ...headline, fontSize: 20, lineHeight: 26, letterSpacing: -0.5, color: color.ink },

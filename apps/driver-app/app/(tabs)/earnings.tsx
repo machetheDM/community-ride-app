@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
+import { OnGround } from "@/components/brand/PageGround";
 import { GreenTop } from "@/components/GreenTop";
 import { OwedMeter, type Owed } from "@/components/OwedMeter";
 import { RowPicture } from "@/components/Picture";
@@ -51,6 +52,7 @@ export default function EarningsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
+      <OnGround scene="road">
       <ScrollView
         style={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -86,6 +88,7 @@ export default function EarningsScreen() {
           </ListGroup>
         </Rise>
       </ScrollView>
+      </OnGround>
     </SafeAreaView>
   );
 }
@@ -114,7 +117,7 @@ function WeekBars({ days }: { days: Earnings["days"] }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.deep },
-  scroll: { flex: 1, backgroundColor: color.surface },
+  scroll: { flex: 1 },
   wait: { paddingHorizontal: space.xl },
   card: { marginHorizontal: space.xl, marginTop: space.md, padding: space.xl, borderRadius: 28, backgroundColor: color.canvas, ...shadow.card },
 

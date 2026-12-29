@@ -1,6 +1,7 @@
 import React from "react";
 import { Linking, View, Text, StyleSheet, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "expo-router";
 import { API_URL } from "@/constants/api";
@@ -43,6 +44,7 @@ export default function DriverProfileScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
+      <PageGround scene="homes" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: tabBar }}>
         <PageTitle title="Profile" titleStyle={headline} />
 

@@ -3,6 +3,7 @@ import { Linking, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { RouteMap } from "@ride/maps-service/native";
+import { PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { useJobFee } from "@/hooks/useJobFee";
 import { api, openNavigation } from "@/lib/request";
@@ -115,6 +116,7 @@ export default function RiderDeliveryScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.blank}>
+        <PageGround scene="road" />
         <View style={styles.pad} accessibilityLabel="Loading the delivery" accessibilityRole="progressbar">
           <Skeleton height={280} rounded={radius.xl} />
           <Skeleton height={64} rounded={radius.xl} />
@@ -127,6 +129,7 @@ export default function RiderDeliveryScreen() {
   if (missing || !order || !order.delivery) {
     return (
       <SafeAreaView style={styles.blank}>
+        <PageGround scene="road" />
         <EmptyState
           icon="cube-outline"
           tone="danger"

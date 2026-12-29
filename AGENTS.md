@@ -311,7 +311,7 @@ real personal data.
 | A store's details, and the order sound | `editStore` (`packages/db/src/stores.ts`), `apps/merchant-portal/src/components/{StoreDetailsForm,OrderSound}.tsx`, `apps/merchant-portal/src/lib/chime.ts` | — | A store owner corrects the address, place, hours, smallest order and description on `/dashboard/store`; an admin does it for any store, with a stand-alone shop's delivery fee, on `/dashboard/stores/[id]` (capability `stores.edit`, threat model OC-11). A place is one field, as a map copies it. A new order rings on every portal page, and again each minute until it is accepted; a browser stays silent until the page is tapped once, and the button says so |
 | Customer intelligence (R5) | `packages/db/src/{habits,suggest,remind}.ts`, `apps/api/src/lib/intelligence.ts`, `apps/api/scripts/send-order-reminders.ts`, `apps/customer-app/components/Suggestions.tsx` | — | Rules and counts, never called AI: the reminder (`habit-rule-v1`), Popular now, You might like, the usual weekday ride. Marketing consent `User.marketingConsentAt`, off by default, every change audited. The job runs as role `ride_remind` (migration `9e_customer_intelligence`), off unless `REMINDERS_ENABLED=true`; its schedule is PLANNED. Plan: `docs/ai/customer-intelligence-plan.md` |
 | Look | `apps/*/constants/theme.ts`, `apps/*/components/ui`, `apps/driver-app/components/OperatorKit.tsx`, `apps/merchant-portal/src/app/globals.css`, `scripts/check-app-look.mjs` | — | One palette, type, size, depth and motion scale with measured contrast; shared components (Button, ListRow, Sheet, Skeleton, EmptyState, `Alert` and more). theme.ts and components/ui are identical copies in both apps, and `check-app-look.mjs` (CI lint job) fails on a difference or on any colour literal outside theme.ts. The portal's tokens are Tailwind `@theme` names by role (`text-muted`, `border-line`, `bg-brand`); its shell is a top bar and slide-over menu below `md`, a rail of labelled stops for tablets (`md` to `xl`) and a sidebar from `xl`, all on one green ground with the page as a light sheet on it (round 5, `docs/ui/portal-round-5/README.md`). Motion: `components/ui/Motion.tsx` (apps) and the keyframes in `globals.css` (portal). Review and screenshots: `docs/ui/README.md`, round 2: `docs/ui/round-2-direction.md` |
-| Customer app's new look | `apps/customer-app/components/{brand,TabBar,StoreFront,ShopFront,Tracking,DeliveryPlace,Stepper,Picture,ProductPhotos}*`, `context/{Basket,Splash}Context.tsx`, `app/product/[id].tsx`, `lib/{stores,open-product}.ts`, `constants/{pictures,fonts}.ts` | — | The K route logo, the splash that starts from the whole K and runs a light along its route (Reanimated, on the drawing thread), the green ground, awnings, the tab bar as a route. A basket is per store, in memory, emptied when the person changes. A store, the Errand Agent and the pharmacy share `ShopFront` (`ShopPage` for a form behind one); an order and an errand share `Tracking` (status, code, steps). The 20 pictures are our own 3D renders (scripts in `marketing/brand/kasi-move/3d/`), one named file each in `assets/images/look/`: a new file under the same name shows with no code change (`constants/pictures.ts`, `require.context`), and a missing one falls back to our own drawing or an icon. `check-app-look.mjs` refuses another name or a file over its weight. Headlines are Geist ExtraBold (`assets/fonts`, 25 KB, Latin only); all other text is the phone's own font |
+| Customer app's new look | `apps/customer-app/components/{brand,TabBar,StoreFront,ShopFront,Tracking,DeliveryPlace,Stepper,Picture,ProductPhotos}*`, `context/{Basket,Splash}Context.tsx`, `app/product/[id].tsx`, `lib/{stores,open-product}.ts`, `constants/{pictures,fonts}.ts` | — | The K route logo, the opening (`components/brand/Splash.tsx`: from the whole K, down its route and back, on the drawing thread), the faded township behind every page (`components/brand/{PageGround.tsx,scenes.ts}`), the green ground, awnings, the tab bar as a route. A basket is per store, in memory, emptied when the person changes. A store, the Errand Agent and the pharmacy share `ShopFront` (`ShopPage` for a form behind one); an order and an errand share `Tracking` (status, code, steps). The 20 pictures are our own 3D renders (scripts in `marketing/brand/kasi-move/3d/`), one named file each in `assets/images/look/`: a new file under the same name shows with no code change (`constants/pictures.ts`, `require.context`), and a missing one falls back to our own drawing or an icon. `check-app-look.mjs` refuses another name or a file over its weight. Headlines are Geist ExtraBold (`assets/fonts`, 25 KB, Latin only); all other text is the phone's own font |
 | Driver app's new look | `apps/driver-app/components/{OperatorKit,JobKit,GreenTop,OwedMeter,MovingVehicle,RiderHome}.tsx`, `apps/api/src/lib/earnings.ts`, `apps/api/src/app/api/operators/me/earnings` | — | The customer app's logo, splash, tab bar, font and nine of its pictures as identical copies (`check-app-look.mjs`), with screens of its own: one switch to go online, a job card, and a job as three stops with one action each. One app for `DRIVER`, `RIDER` and `ERRAND_AGENT`. The bars on Earnings are `GET /api/operators/me/earnings`: 7 South African days and 30 days, sums of finished jobs, never what is owed (that is the ledger's). `MovingVehicle` moves the 3D pictures |
 | Browser preview | `tools/web-preview`, `apps/*/metro.config.js` | 8081, 8082 | `npx expo start --web`; Metro swaps expo-secure-store and react-native-maps for stand-ins on web only. Guide: `docs/demo-guide.md` |
 
@@ -397,6 +397,10 @@ real personal data.
   are on and your location, and in the driver app being online; what sits on it is ink. `spark` (yellow) is a small mark only, the light in
   the logo's home and the basket's count: never a field, a button or a word. The one gradient is the soft
   light on that green ground (`components/brand/DeepGround.tsx`) and in the app icon's artwork.
+  No page of the apps is plain (the owner's request, 29 December 2026): its first child is `PageGround`, or the
+  page is wrapped in `OnGround`, with the scene that fits (`homes`, `shops`, `road`, `gather`). Faded only: words pass
+  over it, so `traceFar`, `traceNear` and `traceRoute` hold 4.5:1 under them (not `warn`: a warning stands on a card).
+  `check-app-look.mjs` fails a plain page and a tone too dark. A page with a live map keeps its map.
   Since round 3 (19 December 2026) blur and translucency are part of the look: over a map, panels
   are `FrostPanel` (expo-blur, `color.frost` with a `frostEdge` bevel, text contrast measured at the
   worst case), and where no live map shows, `MapCanvas` draws an abstract town. Pictures of vehicles
@@ -423,10 +427,10 @@ real personal data.
   (`components/ui/Motion.tsx`, which check `useReduceMotion()`), never a bare `Animated` call; in
   the portal from the `page-enter`, `sheet-enter`, `press`, `lift` and `count-pop` classes and React's
   `<ViewTransition>` (a card that changes column travels there), which `prefers-reduced-motion` stops.
-  The portal has no animation library and needs none: ask before adding one. Three moments are longer (22 December 2026): the splash (up to 1.7 s with its lift; it
-  plays twice as fast once the app is ready, about 1 s, and the screen under it already takes touches), a card opening into its page (400 ms, `useTravel`) and an item
+  The portal has no animation library and needs none: ask before adding one. Three moments are longer (22 December 2026): the opening (2.5 s and a
+  0.46 s lift, played in full on a clock that a late frame cannot skip; a tap makes it four times as fast), a card opening into its page (400 ms, `useTravel`) and an item
   flying to the basket (480 ms, `useFly`). `useStay` is a row that follows the scroll and stops beside a
-  floating back button; it has no time of its own. None of them holds up a tap: the count changes first and the
+  floating back button; it has no time of its own. The last two hold up no tap: the count changes first and the
   picture follows. In the driver app the 3D pictures move too (the owner's idea, 28 December 2026, `components/MovingVehicle.tsx`):
   the vehicle drives in when you go online (700 ms) and its engine turns over for a second in every six while you wait, the car or
   parcel travels to the step you are on (900 ms), and the picture lands when a job is done (720 ms). A movement there says something;
@@ -590,6 +594,9 @@ real personal data.
   `Geist-ExtraBold.ttf` is built in by the `expo-font` plugin (`apps/customer-app/app.json`), and a heading in a row takes
   the free width (`flex: 1`). The phone holds `splash.png` for as long as it starts, so it must be a finished
   picture: the street alone looked like a broken K.
+- An opening nobody sees: until 29 December 2026 the splash was a small light on a finished logo, played twice as fast
+  once the app was ready, partly under the 400 ms in which Android fades its own splash out. The owner saw nothing move.
+  An opening changes the whole picture, waits for the app, and hides the phone's splash quickly (`setOptions`, 120 ms).
 - A tab stays mounted, so `useEffect` loads it once and never again: Orders missed an order placed after its first
   visit, and Home kept a ride that was over (fixed 26 December 2026). A tab whose list changes elsewhere loads in
   `useFocusEffect`, keeps what it shows when that fails, and says "could not load", never "none yet".
@@ -820,7 +827,13 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   pharmacy job was missing from their list, and a refusal to go online was shown as online. Seen in the browser preview
   only: no app build carries it yet. The API that Earnings needs is live since 29 December 2026.
 
-- Profile photos (28 December 2026, the owner's request): both apps, seen only by the person. Tests against
+- The opening and the pages' ground (29 December 2026, the owner's request after trying the builds): in both apps the K
+  folds away, the view follows a light through the streets, the pin bursts open and the logo travels to the top left; and
+  every page stands on faded streets and a township. Seen in the browser previews only: how smooth it is on a phone is
+  not judged yet, and no app build carries it.
+- Profile photos (28 December 2026, the owner's request): both apps, seen only by the person. Until 29 December 2026 the
+  API refused MERCHANT and ADMIN, who sign in to the apps too: the owner, an admin, could not save one. Fixed in code,
+  not live yet. Tests against
   Postgres; seen in the browser previews only, so the phone's camera and cropping are not tried. The API's part is
   live since 29 December 2026, and `terraform apply` gave it its right on `people/` in the photo bucket that day. No app
   build has the button yet.

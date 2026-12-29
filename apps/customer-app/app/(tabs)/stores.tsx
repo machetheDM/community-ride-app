@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, FlatList, Pressable, TextInput, RefreshControl,
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { PageGround } from "@/components/brand/PageGround";
 import { StoreFront } from "@/components/StoreFront";
 import { useTabBarSpace } from "@/components/TabBar";
 import { headline } from "@/constants/fonts";
@@ -10,7 +11,7 @@ import { shortRands } from "@/lib/stores";
 import { API_URL } from "@/constants/api";
 
 import { color, radius, size, space, type, shadow } from "@/constants/theme";
-import { RowPicture } from "@/components/Picture";
+import { EmptyPicture, RowPicture } from "@/components/Picture";
 import { EmptyState, ListGroup, ListRow, PageTitle, Rise, Skeleton } from "@/components/ui";
 import { PHARMACY_SERVICE, SHOPPER_SERVICE } from "@/constants/brand";
 const CATEGORIES = ["All", "Food", "Grocery", "Pharmacy", "Fashion", "Hardware"];
@@ -88,6 +89,7 @@ export default function StoresScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
+      <PageGround scene="shops" />
       <PageTitle title="Stores" subtitle="Food, groceries and more, delivered by local riders." titleStyle={headline} />
       <View style={styles.header}>
         <View style={styles.searchBar}>
@@ -143,6 +145,7 @@ export default function StoresScreen() {
           ListEmptyComponent={
             <EmptyState
               icon={search ? "search-outline" : "storefront-outline"}
+              art={search ? undefined : <EmptyPicture name="basket" />}
               title={search ? `Nothing found for "${search}"` : activeCategory !== "All" ? `No ${activeCategory.toLowerCase()} stores yet` : "No stores here yet"}
               body={search ? "Try a shorter word, or a store's name." : "Approved stores in your area show up here."}
               action={search || activeCategory !== "All" ? { title: "Show all stores", onPress: () => { setSearch(""); setActiveCategory("All"); } } : undefined}

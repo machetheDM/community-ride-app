@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Linking, View, Text, StyleSheet, ScrollView, Switch } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { color, space, type } from "@/constants/theme";
@@ -69,6 +70,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
+      <PageGround scene="homes" />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottom }}>
         <PageTitle title="Profile" titleStyle={headline} />
 

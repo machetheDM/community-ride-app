@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { RouteMap } from "@ride/maps-service/native";
+import { PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
@@ -147,6 +148,7 @@ export default function OrderScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <PageGround scene="road" />
         <View style={styles.scroll} accessibilityLabel="Loading your order" accessibilityRole="progressbar">
           <Skeleton height={76} rounded={radius.xl} />
           <Skeleton height={150} rounded={radius.xl} />
@@ -160,6 +162,7 @@ export default function OrderScreen() {
   if (!order) {
     return (
       <SafeAreaView style={styles.container} edges={["bottom"]}>
+        <PageGround scene="road" />
         <EmptyState
           icon="receipt-outline"
           tone="danger"
@@ -182,6 +185,7 @@ export default function OrderScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["bottom"]}>
+      <PageGround scene="road" />
       <ScrollView contentContainerStyle={styles.scroll}>
         <Rise index={0}>
           <StatusPanel title={headline(order)} off={cancelled} moving={order.status === "OUT_FOR_DELIVERY" && delivery?.status !== "FAILED"}>

@@ -3,6 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
+import { PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { api, sastDateTime } from "@/lib/request";
 import { PHARMACY_SERVICE, SHOPPER_SERVICE } from "@/constants/brand";
@@ -37,6 +38,7 @@ export default function ErrandsScreen() {
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
+      <PageGround scene="shops" />
       <View style={styles.bar}><IconButton icon="arrow-back" label="Back" onPress={() => router.back()} variant="plain" /></View>
       <PageTitle title="Your errands" titleStyle={headline} />
       <ScrollView

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Animated, View, Text, StyleSheet, Pressable, RefreshControl, ScrollView, useWindowDimensions, type FlatList, type ViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { PageGround } from "@/components/brand/PageGround";
 import { RowPicture } from "@/components/Picture";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { API_URL } from "@/constants/api";
@@ -124,6 +125,7 @@ export default function StoreDetailScreen() {
   if (loading) {
     return (
       <View style={styles.container}>
+        <PageGround scene="shops" />
         <View accessibilityLabel="Loading the store" accessibilityRole="progressbar"><ShopFront name=" " about=" "><View style={{ height: 31 }} /></ShopFront></View>
         <View style={[styles.row, { paddingTop: space.xxxl, flexWrap: "wrap" }]}>
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} width={cardWidth} height={cardWidth * 1.35} rounded={radius.xl} />)}
@@ -136,6 +138,7 @@ export default function StoreDetailScreen() {
   if (!store) {
     return (
       <View style={[styles.container, { paddingTop: edge + space.xxxl }]}>
+        <PageGround scene="shops" />
         <EmptyState
           icon="storefront-outline"
           title="This store is not available"
@@ -155,6 +158,7 @@ export default function StoreDetailScreen() {
 
   return (
     <View style={styles.container}>
+      <PageGround scene="shops" />
       <Animated.FlatList
         ref={shelf}
         onScroll={stay.onScroll}

@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 import { Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
+import { OnGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { GreenTop } from "@/components/GreenTop";
 import { ProfilePhoto } from "@/components/ProfilePhoto";
@@ -78,6 +79,7 @@ export default function ShopperHome() {
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
+      <OnGround scene="shops">
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -194,13 +196,14 @@ export default function ShopperHome() {
           </>
         ) : null}
       </ScrollView>
+      </OnGround>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.deep },
-  scroll: { flex: 1, backgroundColor: color.surface },
+  scroll: { flex: 1 },
   content: { paddingBottom: space.xxxl },
   me: { flexDirection: "row", alignItems: "center", gap: space.lg, paddingHorizontal: space.xl, paddingBottom: space.lg },
   card: { marginHorizontal: space.xl, padding: space.xl, borderRadius: 28, backgroundColor: color.canvas, gap: space.md, ...shadow.card },

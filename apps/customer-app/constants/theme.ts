@@ -71,6 +71,15 @@ export const color = {
   /** The drawn map's streets and blocks, on `sunken`. Decoration only. */
   street: "#FFFFFF",
   block: "#E2E1DB",
+  /**
+   * The faded township behind the pages (components/brand/PageGround.tsx; the owner's request, 29
+   * December 2026): hills, then buildings and ground, then its route. Decoration that words pass
+   * over: ink2, muted, brand and danger are 4.5:1 or more on each, which check-app-look.mjs measures.
+   * `warn` is not, so a warning stands on a card.
+   */
+  traceFar: "#EAF0EA",
+  traceNear: "#D9E8DF",
+  traceRoute: "#C9EEDB",
 } as const;
 
 export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 40 } as const;
@@ -117,15 +126,16 @@ export const shadow = {
  * shows the end state at once when the phone's "reduce motion" setting is on.
  *
  * Three movements may take longer than `slow` (the owner's decision, 22 December 2026): the
- * splash, which plays while the app loads (`splash` at most), a card opening into its page
- * (`travel`), and an item flying to the basket (`fly`). None of them holds up a tap.
+ * opening (`splash`, played in full when the app starts since 29 December 2026; a tap hurries it), a
+ * card opening into its page (`travel`), and an item flying to the basket (`fly`). The last two
+ * never hold up a tap.
  */
 export const motion = {
   fast: 120,
   base: 200,
   slow: 320,
   stagger: 40,
-  splash: 1300,
+  splash: 2500,
   travel: 400,
   fly: 480,
   ease: [0.2, 0, 0, 1] as const,

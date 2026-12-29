@@ -29,6 +29,9 @@
  *    show, and a heavy file costs customers data.
  * 8. The portal's logo outlines, heading font and 3D renders are the customer app's own files, but for three
  *    larger renders of its tiles; no other picture may sit beside them.
+ * 9. No page is plain grey (the owner's request, 29 December 2026): an app file that lays the page
+ *    colour over a whole page lays the faded township on it too (components/brand/PageGround.tsx),
+ *    and words that may pass over the township hold 4.5:1 on each of its tones.
  *
  *   node scripts/check-app-look.mjs
  */
@@ -41,7 +44,7 @@ const shared = [
   "constants/theme.ts", "constants/brand.ts", "components/ui",
   // Reporting, blocking and the terms (ADR 0021): one behaviour, so one wording, in both apps.
   // The new look's own pieces (the owner's choice for the driver app, 28 December 2026).
-  ...["Awning.tsx", "DeepGround.tsx", "KMark.tsx", "NameTag.tsx", "Splash.tsx", "Wordmark.tsx", "k-route.ts", "wordmark-path.ts"].map((f) => `components/brand/${f}`),
+  ...["Awning.tsx", "DeepGround.tsx", "KMark.tsx", "NameTag.tsx", "PageGround.tsx", "scenes.ts", "Splash.tsx", "Wordmark.tsx", "k-route.ts", "wordmark-path.ts"].map((f) => `components/brand/${f}`),
   "components/Picture.tsx", "components/TabBar.tsx", "constants/fonts.ts", "constants/pictures.ts", "context/SplashContext.tsx", "hooks/useStatusBar.ts",
   "components/ProfilePhoto.tsx", "lib/profile-photo.ts",
   "components/TermsGate.tsx", "components/PersonActions.tsx", "lib/reports.ts", "app/report.tsx", "app/blocked.tsx",
@@ -237,9 +240,26 @@ for (const file of files(join(root, LOOK))) {
   else if (statSync(file).size > limits.get(name) * 1024) problems.push(`${LOOK}/${name}: ${Math.ceil(statSync(file).size / 1024)} KB, over its ${limits.get(name)} KB limit`);
 }
 
+/** Not a page: the boxes a delivery code is typed into, on a white card. */
+const PLAIN = new Set(["apps/driver-app/components/JobKit.tsx"]);
+for (const file of apps.flatMap((app) => ["app", "components"].flatMap((d) => files(join(root, app, d))))) {
+  const rel = relative(root, file).replace(/\\/g, "/");
+  if (!rel.endsWith(".tsx") || PLAIN.has(rel)) continue;
+  const text = read(file);
+  const page = text.split("\n").some((line) => /\bflex: 1\b/.test(line) && /backgroundColor: color\.surface\b/.test(line));
+  if (page && !/<(PageGround|OnGround)\b/.test(text)) problems.push(`${rel}: a plain page; put <PageGround /> first on it (components/brand/PageGround.tsx)`);
+}
+const theme = Object.fromEntries([...read(join(root, apps[0], "constants/theme.ts")).matchAll(/^ {2}(\w+): "(#[0-9A-Fa-f]{6})"/gm)].map((m) => [m[1], m[2]]));
+for (const tone of ["surface", "traceFar", "traceNear", "traceRoute"]) {
+  for (const ink of ["ink", "ink2", "muted", "brand", "danger"]) {
+    const ratio = theme[tone] && theme[ink] ? contrast(theme[ink], theme[tone]) : 0;
+    if (ratio < 4.5) problems.push(`constants/theme.ts: ${ink} on ${tone} is ${ratio.toFixed(2)}:1, under 4.5:1; words pass over the page's ground`);
+  }
+}
+
 if (problems.length) {
   console.error(`The apps' look has drifted (${problems.length}):`);
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log(`Theme and components/ui are identical in ${apps.join(" and ")}, no screen writes its own colour, the green ground's soft light is the apps' only gradient, the portal's others are its approved blends with readable text at every stop, yellow stays a small mark, the green top is the portal's only dark field, its logo, font and pictures are the customer app's or our own renders, and every picture is in its slot and under its weight.`);
+console.log(`Theme and components/ui are identical in ${apps.join(" and ")}, no screen writes its own colour, no page is plain, the green ground's soft light is the apps' only gradient, the portal's others are its approved blends with readable text at every stop, yellow stays a small mark, the green top is the portal's only dark field, its logo, font and pictures are the customer app's or our own renders, and every picture is in its slot and under its weight.`);
