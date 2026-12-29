@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { LogIn, MessageSquare } from "lucide-react";
+import { LogIn, MessageSquare, ShieldCheck } from "lucide-react";
 import { signIn, type SignInState } from "@/lib/actions";
+import { AppCodeInput, RecoveryCodeList, SetUpSquare } from "@/components/SecondStep";
 
 const inputClass =
   "w-full bg-canvas border border-line-strong focus:border-ink rounded-xl px-4 h-12 text-base text-ink placeholder-muted outline-none transition-colors";
@@ -14,7 +15,7 @@ function SubmitButton({
   busy,
   icon: Icon,
 }: {
-  intent: "send" | "verify";
+  intent: "send" | "verify" | "app-code" | "set-up" | "finish";
   idle: string;
   busy: string;
   icon: typeof LogIn;
@@ -52,13 +53,79 @@ function Message({ state }: { state: SignInState }) {
   return null;
 }
 
+const restartClass = "min-h-11 text-sm text-muted hover:text-ink";
+
+/** An admin's second step: the code their app shows, or a recovery code when the phone is gone. */
+function SecondStepForm({ state, formAction }: { state: SignInState; formAction: (form: FormData) => void }) {
+  const [recovery, setRecovery] = useState(false);
+  return (
+    <form action={formAction} className="space-y-4">
+      <AppCodeInput
+        id="app-code"
+        recovery={recovery}
+        label={recovery ? "One of your recovery codes" : "Code from your authenticator app"}
+      />
+      <Message state={state} />
+      <SubmitButton intent="app-code" idle="Sign in" busy="Checking…" icon={LogIn} />
+      <div className="flex flex-wrap items-center justify-between gap-x-4 text-sm">
+        <button type="button" onClick={() => setRecovery(!recovery)} className="min-h-11 font-semibold text-brand hover:text-brand-strong">
+          {recovery ? "Use the app instead" : "I don't have my phone"}
+        </button>
+        <button type="submit" name="intent" value="restart" formNoValidate className={restartClass}>
+          Start again
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** The first time an admin signs in: the app is set up before anything opens. */
+function SetUpForm({ state, formAction }: { state: SignInState; formAction: (form: FormData) => void }) {
+  if (!state.setUp) return null;
+  return (
+    <form action={formAction} className="space-y-4">
+      <div className="text-sm text-ink-2 space-y-1.5">
+        <p className="font-semibold text-ink">Admins also need an authenticator app</p>
+        <p>Install Google Authenticator, or another one, on your phone. In the app, press + and scan this square.</p>
+      </div>
+      <SetUpSquare setUp={state.setUp} />
+      <AppCodeInput id="set-up-code" label="The 6-digit code the app now shows" />
+      <Message state={state} />
+      <SubmitButton intent="set-up" idle="Turn it on" busy="Checking…" icon={ShieldCheck} />
+      <button type="submit" name="intent" value="restart" formNoValidate className={restartClass}>
+        Start again
+      </button>
+    </form>
+  );
+}
+
+function RecoveryCodesForm({ state, formAction }: { state: SignInState; formAction: (form: FormData) => void }) {
+  return (
+    <form action={formAction} className="space-y-4">
+      <div className="text-sm text-ink-2 space-y-1.5">
+        <p className="font-semibold text-ink">Save these recovery codes now</p>
+        <p>
+          If you lose your phone, one of them lets you in. Each works once, and you will not see them again. Keep them on
+          paper or in a password manager, not only on this phone.
+        </p>
+      </div>
+      <RecoveryCodeList codes={state.recoveryCodes ?? []} />
+      <SubmitButton intent="finish" idle="I have saved them" busy="Opening…" icon={LogIn} />
+    </form>
+  );
+}
+
 /**
- * Two steps on one action: the phone number, then the 6-digit code sent to it.
- * The step lives in the action's returned state, so the server decides when the
+ * The steps on one action: the phone number, then the 6-digit code sent to it, then
+ * an admin's authenticator app. The step lives in the action's returned state, so the server decides when the
  * code step is shown and the browser holds nothing but the number typed.
  */
 export function LoginForm() {
   const [state, formAction] = useActionState<SignInState, FormData>(signIn, { step: "phone" });
+
+  if (state.step === "second-step") return <SecondStepForm state={state} formAction={formAction} />;
+  if (state.step === "set-up") return <SetUpForm state={state} formAction={formAction} />;
+  if (state.step === "recovery-codes") return <RecoveryCodesForm state={state} formAction={formAction} />;
 
   if (state.step === "code" && state.phone) {
     return (

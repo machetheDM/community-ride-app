@@ -245,6 +245,9 @@ real personal data.
 - The portal's sign-in codes are its own (`portalOtpStore`, table `PortalOtpCode`, migration `9r_portal_sign_in_codes`,
   OC-8): `ride_api` gets no right on that table, and the portal never checks a code from `OtpCode`. Their key is the
   portal's session secret, which the API's service never reads.
+- An admin's portal session needs `secondStep` (ADR 0023): `loadSession` refuses one without it. Do not add a way round
+  the authenticator app, a "remember this browser" or a reset in the portal: a lost phone is a recovery code, then the
+  owner's job (`docs/deploy.md` step 8b). `ride_api` gets no right on `AdminAuthenticator`, and no app role gets DELETE.
 - `ride_portal` never gets a right on `Product.imageUrl` or UPDATE on `Product.storeId`, nor DELETE (OC-10): that
   column is public and would skip the photo approval, and a product nobody sells any more is taken off sale.
 - A store owner never sets the delivery fee (OC-11): the rider's pay and our 30% come out of it, so a shop could
@@ -297,6 +300,7 @@ real personal data.
 | Infrastructure | `infra/gcp` | — | Terraform, **first apply 22 December 2026** (project `community-ride-prod`, state in `backend.tf`'s bucket): budget, services, accounts, WIF, network, secret containers, BigQuery, Artifact Registry, photo bucket. **Since 23 December 2026:** Cloud SQL (ADR 0009), Cloud Run (API, portal, migration and prune jobs), the uptime check and two alerts. The prune's timer is in `europe-west1` (`scheduler_region`): Cloud Scheduler is not offered in `africa-south1` |
 | Deploy | `.github/workflows/deploy.yml` | — | The variables and the `production` reviewer are set, WIRED: on 23 December 2026 it built, scanned and signed the images, migrated, tested the new versions without traffic and moved all traffic to them (run 51304539114, "deployed digest equals built digest" for both). A roll-back has not been exercised. Since ADR 0020 it takes two runs, `build` and the owner's `go live`, WIRED: gone live that way on 23 December (run 51362819219) and on 26 December 2026 (run 51977080598, commit `ba5ce47`, the version that is live). Pushes to `main` skip it until `DEPLOY_ENABLED` is `true`, and then only build. Runbook: `docs/deploy.md` |
 | First admin | `packages/db/src/first-admin.ts`, `packages/db/scripts/first-admin.ts` | — | `@ride/db/first-admin`: the only way an admin is made, run once by the owner on a new database with the migration job's image (`docs/deploy.md` step 8a, threat model OC-6). Refuses while an admin exists; corrects a mistyped number only until that admin has signed in |
+| Admin's second step | `packages/db/src/{totp,admin-authenticator}.ts`, `packages/db/scripts/reset-admin-authenticator.ts`, `apps/merchant-portal/src/lib/{second-step,security-actions}.ts`, `apps/merchant-portal/src/app/dashboard/security` | — | ADR 0023, migration `9v_admin_authenticator`, threat model OC-9. After the SMS code an admin shows a code from an authenticator app; the first sign-in sets it up. Between the steps a signed ticket (`signPortalTicket`, ten minutes) says what was proved. Tests of a signed-in admin start from `adminWithApp` in `portal-harness.ts` |
 | Images | `apps/api/Dockerfile`, `apps/merchant-portal/Dockerfile`, `packages/db/Dockerfile` | — | Built from the repo root; the last runs the migration job, the prune and the first admin |
 | ML | `scripts/train_eta_model.py`, `scripts/train_habit_model.py` | — | Wait for 200 trips, and 200 customers with 8 weeks of orders; the second's refusal is tested in CI (`scripts/tests/`) |
 | Errands (R9, R10) | `packages/db/src/{errands,errand-ops,errand-alerts}.ts`, `apps/api/src/lib/{errands,errand-create,errand-alerts}.ts`, `apps/api/src/app/api/errands`, `apps/api/src/app/api/shopper/account`, `apps/customer-app/app/errand`, `apps/driver-app/app/shopper`, portal `/dashboard/pharmacy` and `/dashboard/errands` | — | ADR 0017, migration `9k_errands`, threat model ER-1 to ER-14. "Errand Agent" (`SHOPPER_SERVICE` in `constants/brand.ts`): role `ERRAND_AGENT`, joined through Members on its own `FeeSchedule` plan (R300, R100 a month). One `Errand` per list or pharmacy order; its delivery is an ordinary `Order` and `Delivery` made by `ride.dispatch_errand`, so dispatch, the handover code and the rider's fee are reused. Goods money goes straight to the agent or pharmacy (`PayeeAccount`, encrypted). Step-1 estimate from `ShopperPrice`; steps 2 and 3 PLANNED. What waits on the pharmacist is `pharmacyTasks` (`errands.ts`): the pharmacy page, the menu's count and the overview read it (`apps/merchant-portal/src/lib/pharmacy-desk.ts`). Settings `ErrandConfig` (R10, R14 from 3 stores, R10 pharmacy fee, R600 limit, 50% deposit) |
@@ -461,7 +465,8 @@ real personal data.
   console's branch, which landed after `9h` and so took `9i`); adding stores is `9m_register_stores`; deleting an account is `9o_delete_account`;
   the API's rights on `User` are `9p_api_cannot_set_role`; reports, blocks and terms are `9q_reports_blocks_terms`;
   the portal's sign-in codes are `9r_portal_sign_in_codes`; a store's products are `9s_store_products`; profile photos are
-  `9t_profile_photos`; online times are `9u_online_periods`; name the next `9v_…`.
+  `9t_profile_photos`; online times are `9u_online_periods`; an admin's authenticator app is
+  `9v_admin_authenticator`; name the next `9w_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -647,7 +652,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   `/api/health/ready`, `/terms` (a draft), `/privacy`, `/delete-account` and the portal's sign-in page answer 200, and
   `/api/terms` and `/api/blocks` refuse someone who is not signed in. Not tried yet: the portal's new sign-in codes, the
   terms screen on a phone, and a whole ride. No real customer, driver or store uses it.
-- Decisions are in `docs/adr/` (0001 to 0022). Threat model: 148
+- Decisions are in `docs/adr/` (0001 to 0023). Threat model: 149
   rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -824,8 +829,10 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 
 - Profile photos: may the other side of a running job see one, and does an admin check it first? The owner's
   decision. The proposal: drivers, riders and Errand Agents after an admin's approval; customers' stay private.
-- An admin's portal code can be read back from BulkSMS by whoever holds the API's token (threat model OC-9): the owner's
-  choice of a second step for admins, or a separate BulkSMS account for the portal, before the first real customer.
+- An admin's number can still sign in to the apps' API with an SMS code alone, where ADMIN reads every ride, order and
+  driver (threat model OC-13). The owner's decision: the API treats an admin as a customer. Before the first real customer.
+- The admin's authenticator app (ADR 0023): the owner sets it up at the first sign-in after it goes live, at once. Not
+  tried yet with a real app on a real phone.
 - Reports, blocks and terms (ADR 0021), the owner's: who reads reports and how fast (proposed: threats the same
   day, the rest within two days; the apps promise no time); the words of `/terms`, with an attorney,
   "18 or older" among them.

@@ -27,7 +27,12 @@ beforeEach(() => {
 });
 
 const cookieFor = (user: { id: string; role: "MERCHANT" | "ADMIN"; tokenVersion: number }) =>
-  signPortalSession({ userId: user.id, role: user.role, tokenVersion: user.tokenVersion });
+  signPortalSession({
+    userId: user.id,
+    role: user.role,
+    tokenVersion: user.tokenVersion,
+    secondStep: user.role === "ADMIN" ? true : undefined,
+  });
 
 describe("the portal's getSession", () => {
   it("returns the merchant id from the database, not from the cookie", async () => {
@@ -68,6 +73,13 @@ describe("the portal's getSession", () => {
     const user = db.addUser({ phone: "+27810000000", role: "ADMIN" });
     cookieValue = cookieFor({ id: user.id, role: "ADMIN", tokenVersion: 0 });
     await expect(getSession()).resolves.toMatchObject({ role: "ADMIN", merchantId: null });
+  });
+
+  it("refuses an admin session that does not say the authenticator app was shown", async () => {
+    // Every admin session made before ADR 0023, and any made by code that forgets the step.
+    const user = db.addUser({ phone: "+27810000000", role: "ADMIN" });
+    cookieValue = signPortalSession({ userId: user.id, role: "ADMIN", tokenVersion: 0 });
+    await expect(getSession()).resolves.toBeNull();
   });
 
   it("refuses a merchant with no merchant profile, and anyone with no cookie", async () => {

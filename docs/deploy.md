@@ -421,6 +421,22 @@ have signed in; the name is in the command's output:
 gcloud run jobs executions delete EXECUTION_NAME --region africa-south1
 ```
 
+## 8b. An admin who has lost the phone and the recovery codes: the owner
+
+An admin signs in with the SMS code and a code from an authenticator app (ADR 0023). With the old phone,
+or one recovery code, a new phone is set up in the portal under **Sign-in security**. Only with neither, run
+this, with the last four digits of that admin's number:
+
+```powershell
+gcloud run jobs execute community-ride-migrate --region africa-south1 --args="/repo/node_modules/.bin/tsx,scripts/reset-admin-authenticator.ts" --update-env-vars="ADMIN_PHONE_LAST4=XXXX" --wait
+```
+
+It removes the app, ends that admin's sessions and writes an audit row; the log says
+`[reset-admin-authenticator] done`. **Then sign in at once**: until a new app is set up, the SMS code alone is
+enough to do it. It refuses, and changes nothing, unless the digits name exactly one admin.
+
+State: tested against Postgres and run on a laptop; never run on Google Cloud (DOCS ONLY there).
+
 ## 9. The poster reader's region: your decision, and POPIA s72
 
 The reader stays **off** until you choose. On 26 November 2026 Google's Gemini locations page

@@ -53,6 +53,8 @@ async function loadSession(): Promise<PortalSession | null> {
   if (user.tokenVersion !== payload.tokenVersion) return null;
   if (user.role !== payload.role) return null;
   if (user.role !== "MERCHANT" && user.role !== "ADMIN") return null;
+  // An admin's session counts only when it says the authenticator app was shown (ADR 0023).
+  if (user.role === "ADMIN" && !payload.secondStep) return null;
 
   const merchantId = user.merchantProfile?.id ?? null;
   if (user.role === "MERCHANT" && !merchantId) return null;
@@ -68,7 +70,7 @@ async function loadSession(): Promise<PortalSession | null> {
 export const getSession = cache(loadSession);
 
 /** The cookie the portal sets: never readable by script, HTTPS-only in production. */
-function cookieOptions() {
+export function cookieOptions() {
   return {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -77,12 +79,20 @@ function cookieOptions() {
   };
 }
 
-/** Call only from a Server Action: cookies cannot be set while a page renders. */
-export async function startSession(user: { id: string; role: PortalRole; tokenVersion: number }): Promise<void> {
+/**
+ * Call only from a Server Action: cookies cannot be set while a page renders. An admin's session
+ * without `secondStep` is refused on the next request (`loadSession`).
+ */
+export async function startSession(user: {
+  id: string;
+  role: PortalRole;
+  tokenVersion: number;
+  secondStep?: true;
+}): Promise<void> {
   const store = await cookies();
   store.set(
     PORTAL_SESSION_COOKIE,
-    signPortalSession({ userId: user.id, role: user.role, tokenVersion: user.tokenVersion }),
+    signPortalSession({ userId: user.id, role: user.role, tokenVersion: user.tokenVersion, secondStep: user.secondStep }),
     { ...cookieOptions(), maxAge: PORTAL_SESSION_TTL_SECONDS }
   );
 }

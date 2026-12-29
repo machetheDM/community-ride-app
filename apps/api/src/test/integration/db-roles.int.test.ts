@@ -190,6 +190,11 @@ describe("what the API's role may not do", () => {
     ["write a portal sign-in code", `INSERT INTO ride."PortalOtpCode" (id, phone, "codeHash", "expiresAt") VALUES ('x', 'x', 'x', now())`],
     ["change a portal sign-in code", `UPDATE ride."PortalOtpCode" SET "codeHash" = 'x'`],
     ["delete a portal sign-in code", `DELETE FROM ride."PortalOtpCode"`],
+    // An admin's authenticator app from a hijacked API (migration 9v, threat model OC-9).
+    ["read an admin's authenticator", `SELECT "userId" FROM ride."AdminAuthenticator" LIMIT 1`],
+    ["set up an admin's authenticator", `INSERT INTO ride."AdminAuthenticator" VALUES ('x', 'x', 0, '{}', 0, now(), now())`],
+    ["change an admin's authenticator", `UPDATE ride."AdminAuthenticator" SET "secretEnc" = 'x'`],
+    ["remove an admin's authenticator", `DELETE FROM ride."AdminAuthenticator"`],
     // Taking over an admin's account from a hijacked API (migration 9p, threat model OC-6).
     ["make a user an admin", `UPDATE ride."User" SET role = 'ADMIN'`],
     ["give an admin's account another phone", `UPDATE ride."User" SET phone = '+27000000000'`],
