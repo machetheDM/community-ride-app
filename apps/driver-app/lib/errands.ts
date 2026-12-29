@@ -47,8 +47,8 @@ export interface Errand {
 
 export const ERRAND_STATUS: Record<Errand["status"], { label: string; tone: "neutral" | "brand" | "warn" | "danger" | "info" | "ink" }> = {
   REQUESTED: { label: "Waiting", tone: "warn" },
-  ACCEPTED: { label: "Pay the deposit", tone: "info" },
-  DEPOSIT_CONFIRMED: { label: "Being prepared", tone: "brand" },
+  ACCEPTED: { label: "Waiting for the deposit", tone: "info" },
+  DEPOSIT_CONFIRMED: { label: "Shopping now", tone: "brand" },
   PACKED: { label: "On its way", tone: "brand" },
   DELIVERED: { label: "Delivered", tone: "neutral" },
   CANCELLED: { label: "Cancelled", tone: "neutral" },
@@ -59,5 +59,5 @@ export const ITEM_STATUS: Record<ErrandItem["status"], string> = {
   PENDING: "To find",
   FOUND: "Found",
   NOT_FOUND: "Not found",
-  ASKED: "Question for you",
+  ASKED: "Waiting for the answer",
 };

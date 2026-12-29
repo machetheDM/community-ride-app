@@ -17,6 +17,7 @@ import { DeepGround } from "@/components/brand/DeepGround";
 import { KMark } from "@/components/brand/KMark";
 import { homeLanding } from "@/components/brand/placement";
 import { Picture } from "@/components/Picture";
+import { OwnFace } from "@/components/ProfilePhoto";
 import { StoreFront, type StoreCardData } from "@/components/StoreFront";
 import { Suggestions } from "@/components/Suggestions";
 import { useTabBarSpace } from "@/components/TabBar";
@@ -125,12 +126,12 @@ export default function HomeScreen() {
           </View>
           <Round icon="chatbubble-ellipses-outline" label="Help" onPress={() => router.push("/help" as never)} />
           <Pressable
-            style={({ pressed }) => [styles.round, styles.avatar, pressed && styles.pressed]}
+            style={({ pressed }) => pressed && styles.pressed}
             onPress={() => router.push("/(tabs)/profile" as never)}
             accessibilityRole="button"
             accessibilityLabel="Your profile"
           >
-            <Text style={styles.avatarText}>{user?.name?.charAt(0).toUpperCase() ?? "?"}</Text>
+            <OwnFace size={46} tone="soft" />
           </Pressable>
         </View>
 
@@ -310,8 +311,6 @@ const styles = StyleSheet.create({
   round: {
     width: 46, height: 46, borderRadius: radius.pill, backgroundColor: color.canvas, alignItems: "center", justifyContent: "center",
   },
-  avatar: { backgroundColor: color.brandSoft },
-  avatarText: { fontSize: 18, fontWeight: "800", color: color.brandStrong },
   pressed: { transform: [{ scale: 0.94 }] },
   where: { flexDirection: "row", gap: space.md, paddingHorizontal: space.xl, paddingTop: space.lg },
   whereTo: {

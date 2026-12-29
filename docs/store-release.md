@@ -306,6 +306,7 @@ changes. Data is encrypted in transit: the production build refuses an address t
 | Play category, type | Kasi Move | Kasi Move Driver | Why, and the evidence |
 |---|---|---|---|
 | Location, precise | Collected, optional (an address can be typed) | Collected, required while working | Pickup and drop-off, the driver's position while the app is open (`Ride`, `RideLocation`, `DeliveryLocation`, `Driver.currentLat`; `hooks/useReportPosition.ts`) |
+| App activity, other actions | Not collected | Collected: when the driver or rider is online | `OnlinePeriod` (migration `9u_online_periods`): times only, 12 months. Purpose: analytics |
 | Personal info, name | Collected, optional | Collected | `User.name`; the operator on a trip sees a first name |
 | Personal info, phone number | Collected, required | Collected, required | Sign-in (`User.phone`) |
 | Personal info, address | Collected, for deliveries | Not collected | The delivery address at checkout (`store/[id].tsx`) |
@@ -316,7 +317,7 @@ changes. Data is encrypted in transit: the production build refuses an address t
 | App activity, app interactions | Collected: finished and cancelled trips and orders | Same | BigQuery, on since the API went online (`BIGQUERY_DATASET`, `cloudrun.tf`): salted ids, areas of about 1 km, 400 days (`packages/analytics`). Purpose: analytics |
 | App activity, in-app search history | Not stored | Not stored | Support chat questions are not stored (ADR 0013) |
 | Device or other IDs | Collected: the push token | Collected: the push token | `api/users/push-token`, for trip and order notifications |
-| Photos | Collected: a prescription photo, only if the order needs one | Collected: till slips | `expo-image-picker`, camera only (ADR 0017). Private store, no public address; a prescription is deleted once the order is sealed, declined or cancelled |
+| Photos | Collected, optional: a profile photo; a prescription photo, only if the order needs one | Collected: till slips. Optional: a profile photo | `expo-image-picker`: the camera, and for a profile photo also the phone's own picker, which hands over the one picture chosen and needs no photo permission. Private store, no public address. Only the person sees their profile photo (`api/users/photo`); it is deleted when changed, removed or with the account. A prescription is deleted once the order is sealed, declined or cancelled (ADR 0017) |
 | Health info | Collected: a pharmacy order's text and messages | Not collected | `Errand.requestEnc`, `ErrandMessage.bodyEnc`, encrypted, read by the customer and the pharmacy only (POPIA s26). Our team sees one message of the pharmacist's only if the customer sends it with a report (ADR 0021) |
 | Financial info, payment info | Shown, not collected: the payee's account | Collected: an Errand Agent's bank account | `PayeeAccount`, encrypted (ADR 0017) |
 | Files, contacts, calendar, audio | Not collected | Not collected | No such permission |

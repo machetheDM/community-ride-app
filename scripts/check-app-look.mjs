@@ -4,7 +4,7 @@
  *
  * 1. The customer app and the operator app keep identical copies of the theme
  *    (constants/theme.ts), the brand and area (constants/brand.ts), the shared
- *    components (components/ui/) and the screens for reports, blocks and the terms. Two copies, not a package, because Metro and the Expo
+ *    components (components/ui/), the logo, splash, tab bar and pictures' code and the screens for reports, blocks, the terms and the profile photo. Two copies, not a package, because Metro and the Expo
  *    web preview resolve app-local files without any workspace configuration. It fails
  *    when a file differs or exists in one app only.
  * 2. No screen writes its own colour: a hex or rgb() literal anywhere in an app outside
@@ -12,7 +12,7 @@
  * 3. No gradient anywhere in the apps or the portal (a gradient class, CSS gradient or
  *    LinearGradient), outside comments. One exception, the owner's decisions of 22 December 2026
  *    (customer app) and 23 December 2026 (portal): the soft light on the deep green ground, drawn
- *    once in each one's components/brand/DeepGround.tsx from `deepLight` to `deep`. `deepLight` is
+ *    once in each app's components/brand/DeepGround.tsx from `deepLight` to `deep`. `deepLight` is
  *    used nowhere else. In the portal the owner then asked for blended cards and panes (23 December
  *    2026): its approved blends are named tokens in globals.css, listed in BLENDS below with the
  *    text that sits on each, which must hold 4.5:1 (3:1 for an icon) at every stop. The shop
@@ -24,7 +24,7 @@
  * 6. Yellow (`spark`) stays a small mark (the owner's decision, 22 December 2026): only the logo's
  *    light and the basket's count use it, and in the portal the count of what waits in the menu, so
  *    it can never become a field, a button or a word.
- * 7. Each generated picture in the customer app sits in its named slot (constants/pictures.ts) and
+ * 7. Each generated picture in the customer app (the driver app's are copies of some of them) sits in its named slot (constants/pictures.ts) and
  *    under its weight (docs/ui/kasi-move/new-look/image-prompts.md): a misspelled name would never
  *    show, and a heavy file costs customers data.
  * 8. The portal's logo outlines, heading font and 3D renders are the customer app's own files, but for three
@@ -40,6 +40,10 @@ const apps = ["apps/customer-app", "apps/driver-app"];
 const shared = [
   "constants/theme.ts", "constants/brand.ts", "components/ui",
   // Reporting, blocking and the terms (ADR 0021): one behaviour, so one wording, in both apps.
+  // The new look's own pieces (the owner's choice for the driver app, 28 December 2026).
+  ...["Awning.tsx", "DeepGround.tsx", "KMark.tsx", "NameTag.tsx", "Splash.tsx", "Wordmark.tsx", "k-route.ts", "wordmark-path.ts"].map((f) => `components/brand/${f}`),
+  "components/Picture.tsx", "components/TabBar.tsx", "constants/fonts.ts", "constants/pictures.ts", "context/SplashContext.tsx", "hooks/useStatusBar.ts",
+  "components/ProfilePhoto.tsx", "lib/profile-photo.ts",
   "components/TermsGate.tsx", "components/PersonActions.tsx", "lib/reports.ts", "app/report.tsx", "app/blocked.tsx",
 ];
 
@@ -90,7 +94,7 @@ for (const app of apps) {
 
 const GRADIENT = /gradient/i;
 /** The one gradient the look allows, and the only place its lighter green may be used. */
-const GROUND = "apps/customer-app/components/brand/DeepGround.tsx";
+const GROUND = apps.map((app) => `${app}/components/brand/DeepGround.tsx`);
 /** The same ground in the portal, and the two files that may lay it down. */
 const PORTAL_GROUND = "apps/merchant-portal/src/components/brand/DeepGround.tsx";
 const PORTAL_GROUND_USERS = ["apps/merchant-portal/src/components/ui/PageHeader.tsx", "apps/merchant-portal/src/app/login/page.tsx"];
@@ -118,7 +122,7 @@ const BLENDS = {
 };
 const AWNING = "apps/merchant-portal/src/components/brand/Awning.tsx";
 /** The two small marks that may be yellow: the light in the logo's home and the basket's count. */
-const SPARK = ["apps/customer-app/components/brand/KMark.tsx", "apps/customer-app/components/brand/CountBadge.tsx"];
+const SPARK = ["apps/customer-app/components/brand/KMark.tsx", "apps/customer-app/components/brand/CountBadge.tsx", "apps/driver-app/components/brand/KMark.tsx"];
 const PORTAL_SPARK = ["apps/merchant-portal/src/components/brand/KMark.tsx", "apps/merchant-portal/src/components/ui/CountBadge.tsx"];
 const portal = "apps/merchant-portal/src";
 const scanned = [
@@ -131,14 +135,14 @@ for (const file of scanned.flatMap((dir) => files(dir))) {
   const lines = read(file).split("\n");
   lines.forEach((line, i) => {
     if (/^\s*(\*|\/\/|\/\*)/.test(line)) return;
-    if (GRADIENT.test(line) && ![GROUND, PORTAL_GROUND, AWNING].includes(rel) && !(rel === PORTAL_TOKENS && BLENDS[line.match(/^  --blend-([a-z]+): /)?.[1]])) {
-      problems.push(`${rel}:${i + 1}: a gradient; ${rel.startsWith(portal) ? `the portal's are the approved blends, tokens in ${PORTAL_TOKENS}` : `the look has one, in ${GROUND}`}`);
+    if (GRADIENT.test(line) && ![...GROUND, PORTAL_GROUND, AWNING].includes(rel) && !(rel === PORTAL_TOKENS && BLENDS[line.match(/^  --blend-([a-z]+): /)?.[1]])) {
+      problems.push(`${rel}:${i + 1}: a gradient; ${rel.startsWith(portal) ? `the portal's are the approved blends, tokens in ${PORTAL_TOKENS}` : `the look has one, in ${GROUND[0]}`}`);
     }
     if (rel.endsWith("constants/theme.ts")) return;
-    if (/\bdeepLight\b/.test(line) && rel !== GROUND) problems.push(`${rel}:${i + 1}: deepLight is the soft light on the green ground and nothing else`);
+    if (/\bdeepLight\b/.test(line) && !GROUND.includes(rel)) problems.push(`${rel}:${i + 1}: deepLight is the soft light on the green ground and nothing else`);
     if (/\bcolor\.spark\b/.test(line) && !SPARK.includes(rel)) problems.push(`${rel}:${i + 1}: yellow is a small mark in the logo and the basket count, never a field, a button or a word`);
   });
-  if (rel === GROUND) {
+  if (GROUND.includes(rel)) {
     const text = lines.join("\n");
     const stops = [...text.matchAll(/stopColor=\{([^}]+)\}/g)].map((m) => m[1]);
     if ((text.match(/<RadialGradient\b/g) ?? []).length !== 1 || /LinearGradient/.test(text) || stops.join() !== "color.deepLight,color.deep") {
@@ -191,17 +195,20 @@ for (const [name, texts] of Object.entries(BLENDS)) {
   }
 }
 
-/** What the portal copied from the customer app: Next.js cannot import a file from outside its own app. */
+/** What the portal copied from the customer app (Next.js cannot import a file from outside its own app), and the driver app's font. */
 const COPIES = [
   ["apps/customer-app/components/brand/k-route.ts", "apps/merchant-portal/src/components/brand/k-route.ts"],
   ["apps/customer-app/assets/fonts/Geist-ExtraBold.ttf", "apps/merchant-portal/src/fonts/Geist-ExtraBold.ttf"],
+  ["apps/customer-app/assets/fonts/Geist-ExtraBold.ttf", "apps/driver-app/assets/fonts/Geist-ExtraBold.ttf"],
+  // Every picture the driver app holds is the customer app's own file.
+  ...files(join(root, "apps/driver-app/assets/images/look")).map((f) => `assets/images/look/${relative(join(root, "apps/driver-app/assets/images/look"), f)}`).map((f) => [`apps/customer-app/${f}`, `apps/driver-app/${f}`]),
   ["apps/customer-app/assets/images/look/13-vehicle-scooter.png", "apps/merchant-portal/src/images/scooter.png"],
   ["apps/customer-app/assets/images/look/15-object-basket.png", "apps/merchant-portal/src/images/basket.png"],
   ["apps/customer-app/assets/images/look/16-object-pharmacy-bag.png", "apps/merchant-portal/src/images/pharmacy-bag.png"],
   ["apps/customer-app/assets/images/look/17-object-parcel.png", "apps/merchant-portal/src/images/parcel.png"],
 ];
 for (const [from, to] of COPIES) {
-  const same = existsSync(join(root, to)) && (from.endsWith(".ts") ? read(join(root, from)) === read(join(root, to)) : readFileSync(join(root, from)).equals(readFileSync(join(root, to))));
+  const same = existsSync(join(root, from)) && existsSync(join(root, to)) && (from.endsWith(".ts") ? read(join(root, from)) === read(join(root, to)) : readFileSync(join(root, from)).equals(readFileSync(join(root, to))));
   if (!same) problems.push(`${to}: not the same as ${from}; copy it again`);
 }
 

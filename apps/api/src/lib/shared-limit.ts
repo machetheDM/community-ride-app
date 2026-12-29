@@ -162,6 +162,18 @@ export async function mayCheckArrival(driverId: string): Promise<boolean> {
 }
 
 /**
+ * New profile photos for one account, a day (threat model PP-3). Each is up to 2 MB sent to us and
+ * a write to storage; ten is more than anyone choosing a picture needs.
+ */
+export const PROFILE_PHOTOS_PER_DAY = 10;
+export const profilePhotoLimit = sharedLimit({
+  scope: "profile.photo",
+  windowMs: DAY_MS,
+  maxRequests: PROFILE_PHOTOS_PER_DAY,
+  refusal: (s) => `You have changed your photo many times today. ${tryAgain(s)}`,
+});
+
+/**
  * Sign-in requests per client address, a minute: the same ten as the proxy's
  * `authLimiter`, counted for the whole service. The proxy's copy still sheds a
  * burst on one instance before it reaches the database; this one stops a caller

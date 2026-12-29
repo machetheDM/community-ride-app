@@ -88,7 +88,7 @@ export const rideSelect = {
       // it out as `location` to the ride's own customer and nowhere else.
       currentLat: true,
       currentLng: true,
-      user: { select: { name: true, phone: true, avatar: true } },
+      user: { select: { name: true, phone: true } },
       vehicle: { select: { type: true, make: true, model: true, color: true, licensePlate: true } },
     },
   },
@@ -175,7 +175,6 @@ export function presentRide(ride: RideRecord, relation: RideRelation, { dial = f
               user: {
                 name: driver.user.name,
                 ...(dial ? { phone: driver.user.phone } : {}),
-                avatar: driver.user.avatar,
               },
               vehicle: driver.vehicle,
               // Where the car is, while it is coming for or carrying this customer:
@@ -189,7 +188,7 @@ export function presentRide(ride: RideRecord, relation: RideRelation, { dial = f
           : {
               id: driver.id,
               rating: driver.rating,
-              user: { name: driver.user.name, avatar: driver.user.avatar },
+              user: { name: driver.user.name },
               vehicle: driver.vehicle
                 ? {
                     type: driver.vehicle.type,
@@ -221,7 +220,7 @@ export function presentRide(ride: RideRecord, relation: RideRelation, { dial = f
       ? {
           id: driver.id,
           rating: driver.rating,
-          user: { name: driver.user.name, phone: driver.user.phone, avatar: driver.user.avatar },
+          user: { name: driver.user.name, phone: driver.user.phone },
           vehicle: driver.vehicle,
         }
       : null,
@@ -293,7 +292,7 @@ export const driverAdminSelect = {
   idNumberLast4: true,
   createdAt: true,
   updatedAt: true,
-  user: { select: { id: true, name: true, phone: true, avatar: true } },
+  user: { select: { id: true, name: true, phone: true } },
   vehicle: {
     select: {
       id: true,
@@ -323,7 +322,7 @@ export const driverSelfSelect = {
   idNumberLast4: true,
   // No phone: the driver's own number is on their profile from the session, and
   // no screen of this response shows or dials it (R11 interim).
-  user: { select: { name: true, avatar: true } },
+  user: { select: { name: true } },
   vehicle: {
     select: { type: true, make: true, model: true, year: true, color: true, licensePlate: true, isApproved: true },
   },
@@ -598,7 +597,7 @@ export const riderSelfSelect = {
   rating: true,
   totalDeliveries: true,
   idNumberLast4: true,
-  user: { select: { name: true, avatar: true } },
+  user: { select: { name: true } },
   vehicle: { select: { type: true, make: true, model: true, color: true, licensePlate: true, isApproved: true } },
 } satisfies Prisma.RiderSelect;
 

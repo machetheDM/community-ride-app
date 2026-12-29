@@ -1,15 +1,21 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { StyleSheet, ScrollView, RefreshControl, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
+import { count } from "@/lib/count";
+import { api } from "@/lib/request";
 import { authFetch } from "@/lib/session";
+import { useEarnings } from "@/hooks/useEarnings";
+import { useLightStatusBar } from "@/hooks/useStatusBar";
+import { VEHICLE_PICTURE } from "@/constants/pictures";
+import { useTabBarSpace } from "@/components/TabBar";
 import { RiderHome } from "@/components/RiderHome";
 import { positionMessage, useReportPosition } from "@/hooks/useReportPosition";
 import { color, space, rands, type } from "@/constants/theme";
-import { Alert, Banner, Button, EmptyState, SectionHeader, Sheet } from "@/components/ui";
-import { CurrentJob, HomeSkeleton, JobCard, OnlineSwitch, OperatorHeader, StatStrip } from "@/components/OperatorKit";
+import { Alert, Button, EmptyState, Sheet } from "@/components/ui";
+import { CurrentJob, HomeNote, HomeSkeleton, HomeTop, JobCard, OnlineSwitch, OperatorHeader, Quiet, TodayHero, WorkHeading } from "@/components/OperatorKit";
 
 const RIDE_STAGE: Record<string, string> = {
   ACCEPTED: "Go to the pickup",
@@ -28,7 +34,7 @@ interface DriverProfile {
   rating: number;
   totalRides: number;
   user: { name: string };
-  vehicle: { make: string; model: string; color: string; licensePlate: string } | null;
+  vehicle: { type: string; make: string; model: string; color: string; licensePlate: string } | null;
 }
 
 /**
@@ -79,6 +85,9 @@ function DriverDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const { earnings, reload: reloadEarnings } = useEarnings(token);
+  const tabBar = useTabBarSpace();
+  useLightStatusBar();
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Without a reported position the API cannot say how far a pickup is, and the
@@ -118,11 +127,14 @@ function DriverDashboard() {
   }, [token]);
 
   const loadAll = useCallback(async () => {
-    await Promise.all([fetchDriver(), fetchRides()]);
+    // No token yet: the saved sign-in is still being read, and an empty answer is not "no profile".
+    if (!token) return;
+    await Promise.all([fetchDriver(), fetchRides(), reloadEarnings()]);
     setLoading(false);
-  }, [fetchDriver, fetchRides]);
+  }, [token, fetchDriver, fetchRides, reloadEarnings]);
 
-  useEffect(() => { loadAll(); }, [loadAll]);
+  // On every return as well: a trip just finished changes today's money and the job in hand.
+  useFocusEffect(useCallback(() => { void loadAll(); }, [loadAll]));
 
   // Poll for new requests while online.
   useEffect(() => {
@@ -135,19 +147,16 @@ function DriverDashboard() {
   const toggleOnline = async (value: boolean) => {
     if (!driver) return;
     setToggling(true);
-    setDriver({ ...driver, isOnline: value });
-    try {
-      await authFetch(`${API_URL}/api/drivers/me`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isOnline: value }),
-      });
-      if (value) fetchRides();
-    } catch {
-      setDriver({ ...driver, isOnline: !value });
-    } finally {
-      setToggling(false);
+    const res = await api<DriverProfile>(token, "/api/drivers/me", { method: "PATCH", body: { isOnline: value } });
+    setToggling(false);
+    // The server says who may work: a joining fee not yet paid, or no approval. Until 28 December
+    // 2026 this screen showed "online" whatever it answered, and no request ever came.
+    if (!res.ok) {
+      Alert.alert(value ? "You cannot go online yet" : "Could not go offline", res.error ?? "Try again.");
+      return;
     }
+    setDriver({ ...driver, isOnline: value });
+    if (value) void fetchRides();
   };
 
   const [accepting, setAccepting] = useState<string | null>(null);
@@ -183,28 +192,39 @@ function DriverDashboard() {
   }, [loadAll]);
 
   if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <HomeSkeleton />
-      </SafeAreaView>
-    );
+    return <View style={styles.container}><HomeSkeleton /></View>;
   }
 
   const isOnline = driver?.isOnline ?? false;
   const firstName = (driver?.user.name ?? user?.name ?? "Driver").split(" ")[0];
+  const vehicle = driver?.vehicle;
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <ScrollView
+        style={styles.scroll}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.ink} />}
+        contentContainerStyle={{ paddingBottom: tabBar }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={color.live} colors={[color.brand]} />}
       >
-        <OperatorHeader
-          name={firstName}
-          detail={driver?.vehicle ? `${driver.vehicle.color} ${driver.vehicle.make} ${driver.vehicle.model} · ${driver.vehicle.licensePlate}` : "Rides near you"}
-          onProfile={() => router.push("/(tabs)/profile" as never)}
-        />
+        <HomeTop>
+          <OperatorHeader
+            name={firstName}
+            detail={vehicle ? `${vehicle.color} ${vehicle.make} ${vehicle.model} · ${vehicle.licensePlate}` : "Rides near you"}
+            onHelp={() => router.push("/help" as never)}
+          />
+          {driver ? (
+            <>
+              <OnlineSwitch online={isOnline} busy={toggling} onToggle={toggleOnline} onlineHint="Ride requests show below" />
+              <TodayHero
+                figure={earnings ? rands(earnings.today.amount) : "…"}
+                detail={`${earnings ? `${count(earnings.today.jobs, "job")} · ` : ""}${driver.rating ? `rated ${driver.rating.toFixed(1)}` : "not rated yet"}`}
+                picture={VEHICLE_PICTURE[vehicle?.type ?? ""] ?? "vehicleSedan"}
+                resting={!isOnline}
+              />
+            </>
+          ) : null}
+        </HomeTop>
 
         {!driver ? (
           <EmptyState
@@ -215,33 +235,13 @@ function DriverDashboard() {
         ) : (
           <>
             {!driver.isApproved ? (
-              <Banner
-                tone="warn"
-                title="Waiting for approval"
-                body="An admin checks your documents before you can take rides."
-                style={styles.inset}
-              />
+              <HomeNote title="Waiting for approval" body="An admin checks your documents before you can take rides." />
             ) : null}
-
-            <OnlineSwitch
-              online={isOnline}
-              busy={toggling}
-              onToggle={toggleOnline}
-              offlineHint="Go online to see ride requests near you."
-              onlineHint="Ride requests near you show below"
-              locationNote={locationNote}
-            />
-
-            <StatStrip
-              items={[
-                { label: "Rides", value: String(driver.totalRides ?? 0) },
-                { label: "Rating", value: driver.rating ? driver.rating.toFixed(1) : "New" },
-              ]}
-            />
+            {locationNote ? <HomeNote title="No location" body={locationNote} /> : null}
 
             {activeRide && (
               <>
-                <SectionHeader title="Current trip" />
+                <WorkHeading title="Your trip now" />
                 <CurrentJob
                   stage={RIDE_STAGE[activeRide.status] ?? activeRide.status}
                   title={activeRide.customer.name}
@@ -252,44 +252,49 @@ function DriverDashboard() {
               </>
             )}
 
-            <SectionHeader title="Ride requests" />
             {!isOnline ? (
-              <EmptyState
-                icon="moon-outline"
-                title="You are offline"
-                body="Customers cannot send you rides until you go online."
-                compact
-              />
-            ) : rides.length === 0 ? (
-              <EmptyState
-                icon="radio-outline"
-                title="Waiting for requests"
-                body="New ride requests near you appear here by themselves. Keep the app open."
-                compact
-              />
+              <>
+                <WorkHeading title="Not working right now" />
+                <Quiet picture="cash" title="Go online to see ride requests" body="Customers cannot send you rides until you do." />
+              </>
             ) : (
-              rides.map((ride) => (
-                <JobCard
-                  key={ride.id}
-                  testID={`accept-${ride.id}`}
-                  title={ride.pickupDistanceKm !== null ? `${ride.pickupDistanceKm} km to pickup` : "Nearby"}
-                  subtitle={`${VEHICLE_LABEL[ride.vehicleType] ?? ride.vehicleType} · ${
-                    (ride.passengers ?? 1) > 1 ? `${ride.passengers} people · ` : ""
-                  }${Number(ride.distanceKm).toFixed(1)} km trip · cash`}
-                  amount={rands(ride.fareEstimate)}
-                  /* Suburbs only until the ride is accepted; the address comes with it (RD-7). */
-                  stops={[
-                    { label: "Pickup", text: ride.pickupArea ?? "Area shown once you accept" },
-                    { label: "Drop-off", text: ride.dropoffArea ?? "Area shown once you accept" },
-                  ]}
-                  action={{
-                    title: "Accept ride",
-                    onPress: () => (ride.groupDiscount ? setChoosing(ride) : acceptRide(ride.id)),
-                    loading: accepting === ride.id,
-                    disabled: accepting !== null && accepting !== ride.id,
-                  }}
-                />
-              ))
+              <>
+                <WorkHeading title="Ride requests" aside={rides.length > 0 ? `${rides.length} near you` : undefined} />
+                {rides.length === 0 ? (
+                  <Quiet
+                    picture={VEHICLE_PICTURE[vehicle?.type ?? ""] ?? "vehicleSedan"}
+                    title="Waiting for requests"
+                    body="New ones near you show here by themselves. Keep the app open."
+                  />
+                ) : (
+                  rides.map((ride, i) => (
+                    <JobCard
+                      key={ride.id}
+                      index={i}
+                      testID={`accept-${ride.id}`}
+                      title={ride.pickupDistanceKm !== null ? `${ride.pickupDistanceKm} km to pickup` : "Nearby"}
+                      subtitle={`${Number(ride.distanceKm).toFixed(1)} km trip`}
+                      amount={rands(ride.fareEstimate)}
+                      /* Suburbs only until the ride is accepted; the address comes with it (RD-7). */
+                      stops={[
+                        { label: "Pickup", text: ride.pickupArea ?? "Area shown once you accept" },
+                        { label: "Drop-off", text: ride.dropoffArea ?? "Area shown once you accept" },
+                      ]}
+                      facts={[
+                        { icon: "person-outline", text: count(ride.passengers ?? 1, "person", "people") },
+                        { text: VEHICLE_LABEL[ride.vehicleType] ?? ride.vehicleType },
+                        { icon: "cash-outline", text: "Cash" },
+                      ]}
+                      action={{
+                        title: "Accept ride",
+                        onPress: () => (ride.groupDiscount ? setChoosing(ride) : acceptRide(ride.id)),
+                        loading: accepting === ride.id,
+                        disabled: accepting !== null && accepting !== ride.id,
+                      }}
+                    />
+                  ))
+                )}
+              </>
             )}
           </>
         )}
@@ -333,7 +338,6 @@ function DriverDashboard() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
-  scroll: { paddingBottom: space.xxxl },
-  inset: { marginHorizontal: space.xl, marginTop: space.lg },
+  container: { flex: 1, backgroundColor: color.deep },
+  scroll: { flex: 1, backgroundColor: color.surface },
 });

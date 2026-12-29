@@ -32,7 +32,7 @@ This is `docs/PLAN.md` Phase 5. Claims are tagged (PRACTICES ALL-1):
 | Spans to Cloud Trace | CONFIGURED; tests prove it is off by default | `packages/telemetry`, `apps/api/src/test/unit/telemetry.test.ts` |
 | Budget alert | APPLIED, 22 December 2026: $25 a month; no alert seen arriving | `infra/gcp/main.tf` |
 | Uptime check with an email alert (5.5) | APPLIED, on `/api/health/ready`; no alert seen arriving | `infra/gcp/monitoring.tf` |
-| Deploy workflow: digest, SBOM, keyless signature, smoke test (5.3) | WIRED since 23 December 2026 (run 51304539114), and in two runs, build then go live, on 26 December (runs 51963757150 and 51977080598); its roll-back has not been exercised | `.github/workflows/deploy.yml` |
+| Deploy workflow: digest, SBOM, keyless signature, smoke test (5.3) | WIRED since 23 December 2026 (run 51304539114), and in two runs, build then go live, on 26 December (runs 51963757150 and 51977080598) and 27 December (runs 52142460142 and 52144226920); its roll-back has not been exercised | `.github/workflows/deploy.yml` |
 | The owner's apply, plan output and first bill (5.4) | First apply done, 22 December 2026; the first bill is still to come | step 4 |
 | Audit logs for data reads; Security Command Center (5.5) | DOCS ONLY | step 12 |
 | Timed restore drill (5.6) | PLANNED | step 13 |
@@ -492,6 +492,10 @@ privacy_contact = {
 
 The same `terraform apply` gives the API the right to store till slips and prescription photos, which it
 did not have before 23 December 2026 (`photos.tf`): run it before the first Errand Agent works.
+
+Since 28 December 2026 it also gives the API the right to store people's profile photos, under `people/` in the
+same bucket. Run it before the version with migration `9t_profile_photos` goes live: until then the app answers
+"We could not save your photo" and nothing else is affected.
 
 ## 11. Build on every push to main
 

@@ -23,7 +23,7 @@ others:
    confirms it, and is only then stored, so nobody's half-finished set-up becomes the admin's.
 3. **A set-up is never replaced by a sign-in.** Moving to another phone asks for a code from the present
    app, or a recovery code, on the page "Sign-in security". So do new recovery codes.
-4. **The API has no right on the table** (`AdminAuthenticator`, migration `9t_admin_authenticator`). The secret
+4. **The API has no right on the table** (`AdminAuthenticator`, migration `9v_admin_authenticator`). The secret
    is encrypted there and the recovery codes are hashes. No app role may delete a row.
 5. **Five wrong answers in fifteen minutes** stop even the right one until the time has passed. Each code
    works once. Only somebody who already has the SMS code reaches this step, so a stranger cannot use it to
@@ -58,7 +58,7 @@ others:
 
 **What this does not close:** an admin's number can still sign in to the *phone apps'* API with an SMS code
 alone, and there the ADMIN role reads every ride, order and driver, and can move an order's status (threat
-model OC-11, open). Neither app has a screen for it.
+model OC-13, open). Neither app has a screen for it.
 
 ## How we know it holds
 

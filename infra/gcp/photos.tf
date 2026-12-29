@@ -45,6 +45,18 @@ resource "google_storage_bucket_iam_member" "api_manages_errand_photos" {
   }
 }
 
+# A person's own profile photo, which the API stores, replaces and deletes. Only under people/.
+resource "google_storage_bucket_iam_member" "api_manages_profile_photos" {
+  bucket = google_storage_bucket.product_photos.name
+  role   = "roles/storage.objectUser"
+  member = "serviceAccount:${google_service_account.api.email}"
+
+  condition {
+    title      = "profile-photos-only"
+    expression = "resource.name.startsWith(\"projects/_/buckets/${google_storage_bucket.product_photos.name}/objects/people/\")"
+  }
+}
+
 # The portal writes uploads, reads them for review, and deletes removed and rejected ones.
 resource "google_storage_bucket_iam_member" "portal_manages_photos" {
   bucket = google_storage_bucket.product_photos.name

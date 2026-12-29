@@ -8,7 +8,7 @@ import { DELETED_ITEMS, KEPT_ITEMS, LEAVES_LATER } from "@ride/db/account-deleti
  */
 
 /** The day the words below last changed. A test fails when they change and this does not. */
-export const POLICY_UPDATED = "23 December 2026";
+export const POLICY_UPDATED = "28 December 2026";
 
 export interface PrivacyContact {
   responsibleParty: string;
@@ -42,8 +42,10 @@ export const POLICY_SECTIONS: PolicySection[] = [
     title: "What we collect",
     list: [
       "Your phone number, to sign you in with a code. Your name, if you give it",
+      "A profile photo, only if you add one. We remove the place and time your phone writes into it",
       "Where you are, only while the app is open and only when you use it for a pickup or a delivery place. You can type an address instead",
       "If you drive or deliver: your position while you work with the app open. We never read it when the app is closed",
+      "If you drive or deliver: when you are online, to see at what times we have too few drivers and riders. We delete it after 12 months",
       "Your rides, event trips, orders, delivery addresses and any note you type for the driver, the shop or the rider",
       "If you send a shopping list or a pharmacy order: the list, your messages about it, till slips, and a photo of your prescription if one is needed",
       "What you write to our help team, reports about other people, and the people you block",
@@ -78,6 +80,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
     list: [
       "The driver, rider or Errand Agent on your job sees your first name and what they need to do it. They can call you while the job is active, and the phone then shows your number",
       "You see the first name and vehicle of the person on your job",
+      "Your profile photo is shown only to you, in the app. Changing or removing it deletes the old one",
       "The shop or pharmacy sees the order you placed with it",
       "If you report someone on a ride, delivery or shopping list for an offensive message, our team also gets what they wrote to you on that job. They are not told who reported them",
       "Google Cloud runs our servers and database in Johannesburg. Google Maps receives the places you search for and the points of a trip, to find addresses and routes",

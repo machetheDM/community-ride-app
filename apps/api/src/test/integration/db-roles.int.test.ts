@@ -123,6 +123,24 @@ describe("a store's products as the portal's role (migration 9s, threat model OC
   });
 });
 
+describe("when drivers and riders are online (migration 9u, threat model OC-12)", () => {
+  it.each([
+    ["ride_api", "read the history", `SELECT 1 FROM ride."OnlinePeriod" LIMIT 1`],
+    ["ride_api", "write a time itself", `UPDATE ride."OnlinePeriod" SET "endedAt" = now()`],
+    ["ride_portal", "change a time", `UPDATE ride."OnlinePeriod" SET "endedAt" = now()`],
+    ["ride_portal", "record a time", `SELECT ride.note_online('x')`],
+    ["ride_prune", "read who was online", `SELECT "userId" FROM ride."OnlinePeriod" LIMIT 1`],
+    ["ride_remind", "read the history", `SELECT 1 FROM ride."OnlinePeriod" LIMIT 1`],
+  ])("%s cannot %s", async (role, _what, sql) => {
+    expect(await asRole(role, sql)).toMatchObject({ ok: false, code: DENIED });
+  });
+
+  it("lets the API note it, and the portal read it", async () => {
+    expect(await asRole("ride_api", `SELECT ride.note_online('nobody')`)).toEqual({ ok: true });
+    expect(await asRole("ride_portal", `SELECT 1 FROM ride."OnlinePeriod" LIMIT 1`)).toEqual({ ok: true });
+  });
+});
+
 describe("cancelling an order as the portal's role (migration 9l)", () => {
   it("cannot write a delivery itself, but the cancel returns the stock and ends the delivery", async () => {
     expect(await asRole("ride_portal", `UPDATE ride."Delivery" SET status = 'FAILED'`)).toMatchObject({ ok: false, code: DENIED });
@@ -172,7 +190,7 @@ describe("what the API's role may not do", () => {
     ["write a portal sign-in code", `INSERT INTO ride."PortalOtpCode" (id, phone, "codeHash", "expiresAt") VALUES ('x', 'x', 'x', now())`],
     ["change a portal sign-in code", `UPDATE ride."PortalOtpCode" SET "codeHash" = 'x'`],
     ["delete a portal sign-in code", `DELETE FROM ride."PortalOtpCode"`],
-    // An admin's authenticator app from a hijacked API (migration 9t, threat model OC-9).
+    // An admin's authenticator app from a hijacked API (migration 9v, threat model OC-9).
     ["read an admin's authenticator", `SELECT "userId" FROM ride."AdminAuthenticator" LIMIT 1`],
     ["set up an admin's authenticator", `INSERT INTO ride."AdminAuthenticator" VALUES ('x', 'x', 0, '{}', 0, now(), now())`],
     ["change an admin's authenticator", `UPDATE ride."AdminAuthenticator" SET "secretEnc" = 'x'`],
@@ -199,8 +217,8 @@ describe("what the API's role may not do", () => {
     expect(await asRole("ride_api", insertUser("CUSTOMER"))).toEqual({ ok: true });
   });
 
-  it("can change the four things about a user that its routes change", async () => {
-    const sql = `UPDATE ride."User" SET "fcmToken" = 'x', "pushProvider" = 'expo', "marketingConsentAt" = now(),
+  it("can change the five things about a user that its routes change", async () => {
+    const sql = `UPDATE ride."User" SET "fcmToken" = 'x', "pushProvider" = 'expo', "marketingConsentAt" = now(), "avatar" = NULL,
                  "tokenVersion" = "tokenVersion" + 1, "updatedAt" = now()`;
     expect(await asRole("ride_api", sql)).toEqual({ ok: true });
   });
@@ -248,12 +266,13 @@ describe("what the prune's role may not do", () => {
 });
 
 describe("the grants as a whole", () => {
-  it("give no role TRUNCATE, REFERENCES or TRIGGER, and DELETE only to the prune, on the four sign-in tables and the rate counters", async () => {
+  it("give no role TRUNCATE, REFERENCES or TRIGGER, and DELETE only to the prune, on the four sign-in tables, the rate counters and online times", async () => {
     const rows = await prisma.$queryRaw<{ grantee: string; table_name: string; privilege_type: string }[]>`
       SELECT grantee, table_name, privilege_type FROM information_schema.role_table_grants
       WHERE grantee IN ('ride_api', 'ride_portal', 'ride_prune', 'ride_remind') AND privilege_type NOT IN ('SELECT', 'INSERT', 'UPDATE')
       ORDER BY grantee, table_name, privilege_type`;
     expect(rows).toEqual([
+      { grantee: "ride_prune", table_name: "OnlinePeriod", privilege_type: "DELETE" },
       { grantee: "ride_prune", table_name: "OtpCode", privilege_type: "DELETE" },
       { grantee: "ride_prune", table_name: "PortalOtpCode", privilege_type: "DELETE" },
       { grantee: "ride_prune", table_name: "RateCounter", privilege_type: "DELETE" },

@@ -14,7 +14,7 @@ import type { PrismaClient } from "./generated/prisma/index";
  * - **A row means it is set up.** A secret not yet confirmed is never stored here: it stays with
  *   the browser that is setting it up (`signPortalTicket`), so a stranger's half-finished
  *   set-up can never become the owner's.
- * - **The API holds no right on the table** (migration `9t_admin_authenticator`). The secret is
+ * - **The API holds no right on the table** (migration `9v_admin_authenticator`). The secret is
  *   encrypted as well, so a copy of the database alone gives nothing away.
  * - **Five wrong answers** in fifteen minutes, app codes and recovery codes together, and even
  *   the right one is refused until the time has passed.

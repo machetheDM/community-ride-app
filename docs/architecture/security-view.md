@@ -22,6 +22,7 @@ identifier, or an allegation about a person), **Personal** (POPIA personal infor
 | Operator document numbers (licence, permit) | Personal | `OperatorDocument.referenceEnc`, `referenceLast4` | API decrypts; admins see the last four |
 | Trip report notes | Special (an allegation) | `TripReport.noteEnc`, encrypted; kept out of the audit log | Admins on `/dashboard/reports`, decrypted by the portal (ADR 0011) |
 | Phone numbers, names, email addresses | Personal | `User`; erased when the person deletes the account (ADR 0019) | The person; admins; the operator on a booked trip sees a first name |
+| Profile photo (a face) | Personal | The private photo bucket, under `people/`; its key in `User.avatar`; deleted when changed, removed or with the account | The person only (`api/users/photo`) |
 | Pickup and drop-off points, live positions | Personal (movement) | `Ride`, `RideLocation`, `DeliveryLocation`, `Driver.currentLat` | The trip's own passenger and operator; admins |
 | Vehicle plate | Personal | `Vehicle` | Passengers only from `PLATE_WINDOW_HOURS` before departure (`packages/db/src/reports.ts`) |
 | Handover, check-in and share codes | Credential (narrow) | `handoverCodeEnc`, `checkInCodeEnc` encrypted; `shareTokenHash` hashed | The parties to that trip or order |

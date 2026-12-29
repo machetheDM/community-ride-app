@@ -139,6 +139,9 @@ describe("a shopper errand", () => {
     const deliveryId = (await prisma.delivery.findFirstOrThrow({ where: { order: { errandId: id } } })).id;
     expect(waiting.text).toContain(deliveryId);
     expect((await post(acceptDelivery, "/x", rider, { id: deliveryId })).status).toBe(200);
+    // The rider's own list is how they come back to the job after leaving its screen.
+    const riders = items(await call(listOrders, request("GET", "/api/orders", as(rider))));
+    expect(riders.map((o) => (o.delivery as { id: string }).id)).toContain(deliveryId);
     for (const status of ["PICKED_UP", "EN_ROUTE"]) {
       expect((await call(moveDelivery, request("PATCH", "/x", { user: rider, body: { status } }), { id: deliveryId })).status).toBe(200);
     }

@@ -122,7 +122,7 @@ describe("the rider hears the store", () => {
     expect((await setOrder(orderId, store.merchant, "READY_FOR_PICKUP")).status).toBe(200);
 
     expect(titlesTo(tokens.rider)).toEqual(["Ready to collect"]);
-    expect(sentPushes.find((p) => p.tokens.includes(tokens.rider))?.data).toEqual({ deliveryId, screen: "delivery" });
+    expect(sentPushes.find((p) => p.tokens.includes(tokens.rider))?.data).toEqual({ orderId, deliveryId, screen: "delivery" });
     expect(sentPushes.find((p) => p.tokens.includes(tokens.customer))?.body).toBe("Your rider can collect it now.");
   });
 

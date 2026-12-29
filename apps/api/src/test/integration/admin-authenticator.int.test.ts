@@ -7,7 +7,7 @@ import { adminWithApp, appCode, closePortal, codeFromPortal, cookieJar, enter, f
 
 /**
  * An admin's second step at the portal (ADR 0023, threat model OC-9, migration
- * 9t_admin_authenticator), through the portal's real server actions as `ride_portal`.
+ * 9v_admin_authenticator), through the portal's real server actions as `ride_portal`.
  */
 
 type Security = typeof import("../../../../merchant-portal/src/lib/security-actions");

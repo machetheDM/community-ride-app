@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useId } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
 import { color } from "@/constants/theme";
@@ -26,6 +26,8 @@ export const groundHeight = (edge: number, dip = 0, road = false) => Math.ceil(e
  */
 export const DeepGround = React.memo(function DeepGround({ width, edge, dip = 0, road = false }: Props) {
   const height = groundHeight(edge, dip, road);
+  // Its own name: in a browser two tabs' drawings share one page, and a hidden one's light paints nothing.
+  const light = `soft-light-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const shape = `M0 0H${width}V${edge}Q${width / 2} ${edge + dip} 0 ${edge}Z`;
   const curve = `M-24 ${edge - 17}Q${width / 2} ${edge + dip + 2} ${width + 24} ${edge - 17}`;
   const onCurve = (x: number) => {
@@ -44,12 +46,12 @@ export const DeepGround = React.memo(function DeepGround({ width, edge, dip = 0,
     <View style={[StyleSheet.absoluteFill, { height }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Svg width={width} height={height}>
         <Defs>
-          <RadialGradient id="soft-light" gradientUnits="userSpaceOnUse" cx={width * 0.58} cy={edge * 0.68} rx={width * 1.12} ry={width * 1.12} fx={width * 0.58} fy={edge * 0.68}>
+          <RadialGradient id={light} gradientUnits="userSpaceOnUse" cx={width * 0.58} cy={edge * 0.68} rx={width * 1.12} ry={width * 1.12} fx={width * 0.58} fy={edge * 0.68}>
             <Stop offset={0} stopColor={color.deepLight} />
             <Stop offset={1} stopColor={color.deep} />
           </RadialGradient>
         </Defs>
-        <Path d={shape} fill="url(#soft-light)" />
+        <Path d={shape} fill={`url(#${light})`} />
         <Path d={dots} stroke={color.live} strokeOpacity={0.2} strokeWidth={2.4} strokeLinecap="round" strokeDasharray={[0.01, DOT_GAP]} fill="none" />
         {road ? (
           <>

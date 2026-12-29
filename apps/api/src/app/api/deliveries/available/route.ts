@@ -5,6 +5,7 @@ import { assertRole, auditRefusals, requireViewer } from "@/lib/actor";
 import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { AuthorizationError, ConflictError, NotFoundError } from "@/lib/errors";
+import { noteOnline } from "@/lib/online";
 import { riderWorkRefusal } from "@/lib/policy";
 import { availableDeliverySelect, presentAvailableDelivery } from "@/lib/views";
 import { DISPATCHABLE_ORDER_STATUSES, DISPATCH_RADIUS_KM } from "@/lib/delivery";
@@ -45,6 +46,7 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 
     const refusal = riderWorkRefusal(rider);
     if (refusal) throw new AuthorizationError(refusal);
+    await noteOnline(viewer);
     if (rider.currentLat === null || rider.currentLng === null) {
       throw new ConflictError("Share your location to see deliveries near you");
     }
