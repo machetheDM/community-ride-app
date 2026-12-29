@@ -33,6 +33,7 @@ import {
   Gauge,
   IdCard,
   ReceiptText,
+  UserRoundCheck,
 } from "lucide-react";
 import { signOut, signOutEverywhere } from "@/lib/actions";
 import { AREA, BRAND } from "@/lib/brand";
@@ -49,6 +50,7 @@ const icons: Record<NavIcon, React.ElementType> = {
   store: Store,
   products: Package,
   photos: Images,
+  faces: UserRoundCheck,
   analytics: BarChart3,
   owner: Gauge,
   members: IdCard,

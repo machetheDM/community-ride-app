@@ -66,10 +66,14 @@ export function PhotoRejectForm({
   action,
   photoId,
   reasons,
+  label = "Or reject because",
+  button = "Reject",
 }: {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   photoId: string;
   reasons: { value: string; label: string }[];
+  label?: string;
+  button?: string;
 }) {
   const [state, formAction] = useActionState<FormState, FormData>(action, {});
   const error = state.errors?.reason ?? state.error;
@@ -77,7 +81,7 @@ export function PhotoRejectForm({
     <form action={formAction} className="space-y-2">
       <input type="hidden" name="photoId" value={photoId} />
       <label className="block">
-        <span className="block text-xs font-medium text-muted mb-1.5">Or reject because</span>
+        <span className="block text-xs font-medium text-muted mb-1.5">{label}</span>
         <select
           name="reason"
           required
@@ -96,7 +100,7 @@ export function PhotoRejectForm({
         </select>
       </label>
       <div className="flex items-center gap-3">
-        <Inner label="Reject" pendingLabel="Rejecting…" tone="danger" />
+        <Inner label={button} pendingLabel="Saving…" tone="danger" />
         {error ? (
           <span role="alert" className="text-xs text-danger">
             {error}

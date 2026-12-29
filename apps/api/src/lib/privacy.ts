@@ -8,7 +8,7 @@ import { DELETED_ITEMS, KEPT_ITEMS, LEAVES_LATER } from "@ride/db/account-deleti
  */
 
 /** The day the words below last changed. A test fails when they change and this does not. */
-export const POLICY_UPDATED = "28 December 2026";
+export const POLICY_UPDATED = "29 December 2026";
 
 export interface PrivacyContact {
   responsibleParty: string;
@@ -61,6 +61,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
     list: [
       "To sign you in, and to arrange and price your rides, trips and deliveries",
       "To tell you when something happens on a ride or order",
+      "To show you and the other person on a job who to look for, if you add a photo",
       "To keep people safe, stop misuse and look into reports",
       "To keep records of the fees between us and our drivers, riders and Errand Agents",
       "To count how the service is used, under a code in place of your identity",
@@ -80,7 +81,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
     list: [
       "The driver, rider or Errand Agent on your job sees your first name and what they need to do it. They can call you while the job is active, and the phone then shows your number",
       "You see the first name and vehicle of the person on your job",
-      "Your profile photo is shown only to you, in the app. Changing or removing it deletes the old one",
+      "If you add a profile photo, our team checks it first. Then the other person on your ride, order or shopping list sees it in the app, only while the job is running. The people on an event trip, shops, the pharmacy and anyone you send a trip link to do not see it. A photo you added before this stays private until you add it again. Changing or removing a photo deletes the old one",
       "The shop or pharmacy sees the order you placed with it",
       "If you report someone on a ride, delivery or shopping list for an offensive message, our team also gets what they wrote to you on that job. They are not told who reported them",
       "Google Cloud runs our servers and database in Johannesburg. Google Maps receives the places you search for and the points of a trip, to find addresses and routes",

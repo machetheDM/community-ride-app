@@ -159,3 +159,20 @@ export function movedOrder(ids: readonly string[], photoId: string, direction: "
   [next[index], next[target]] = [next[target]!, next[index]!];
   return next;
 }
+
+/**
+ * Why an admin will not show a person's own photo to the people on their jobs (threat model PP-6).
+ * The person reads it as the end of "We cannot show this photo:", so it says what to do instead.
+ */
+export const PROFILE_PHOTO_REFUSALS = {
+  NOT_CLEAR: "your face is not clear in it. Take one from the front, in good light.",
+  NOT_THEM: "it does not look like a photo of you alone.",
+  CHILD: "a child is in it.",
+  OFFENSIVE: "it could offend or frighten the people on your jobs.",
+  TEXT: "it carries a phone number, an advert or other words.",
+} as const;
+export type ProfilePhotoRefusal = keyof typeof PROFILE_PHOTO_REFUSALS;
+
+export function isProfilePhotoRefusal(value: unknown): value is ProfilePhotoRefusal {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(PROFILE_PHOTO_REFUSALS, value);
+}

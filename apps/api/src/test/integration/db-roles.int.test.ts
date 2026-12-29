@@ -141,6 +141,20 @@ describe("when drivers and riders are online (migration 9u, threat model OC-12)"
   });
 });
 
+describe("what an admin said about a profile photo (migration 9w, threat model PP-7)", () => {
+  it.each([
+    ["ride_api", "approve a photo", `INSERT INTO ride."ProfilePhotoCheck" ("userId", "photoKey", decision, "checkedById", "checkedAt") VALUES ('x', 'x', 'APPROVED', 'x', now())`],
+    ["ride_api", "turn a refusal round", `UPDATE ride."ProfilePhotoCheck" SET decision = 'APPROVED'`],
+    ["ride_api", "use the portal's way in", `SELECT ride.check_profile_photo('x', 'x', 'x', true, NULL)`],
+    ["ride_api", "read which admin checked", `SELECT "checkedById" FROM ride."ProfilePhotoCheck" LIMIT 1`],
+    ["ride_portal", "write a decision itself", `UPDATE ride."ProfilePhotoCheck" SET decision = 'APPROVED'`],
+    ["ride_portal", "put someone's photo up for them", `UPDATE ride."User" SET "avatarForJobsAt" = now()`],
+    ["ride_remind", "read it", `SELECT 1 FROM ride."ProfilePhotoCheck" LIMIT 1`],
+  ])("%s cannot %s", async (role, _what, sql) => {
+    expect(await asRole(role, sql)).toMatchObject({ ok: false, code: DENIED });
+  });
+});
+
 describe("cancelling an order as the portal's role (migration 9l)", () => {
   it("cannot write a delivery itself, but the cancel returns the stock and ends the delivery", async () => {
     expect(await asRole("ride_portal", `UPDATE ride."Delivery" SET status = 'FAILED'`)).toMatchObject({ ok: false, code: DENIED });
@@ -212,8 +226,8 @@ describe("what the API's role may not do", () => {
     expect(await asRole("ride_api", insertUser("CUSTOMER"))).toEqual({ ok: true });
   });
 
-  it("can change the five things about a user that its routes change", async () => {
-    const sql = `UPDATE ride."User" SET "fcmToken" = 'x', "pushProvider" = 'expo', "marketingConsentAt" = now(), "avatar" = NULL,
+  it("can change the six things about a user that its routes change", async () => {
+    const sql = `UPDATE ride."User" SET "fcmToken" = 'x', "pushProvider" = 'expo', "marketingConsentAt" = now(), "avatar" = NULL, "avatarForJobsAt" = NULL,
                  "tokenVersion" = "tokenVersion" + 1, "updatedAt" = now()`;
     expect(await asRole("ride_api", sql)).toEqual({ ok: true });
   });

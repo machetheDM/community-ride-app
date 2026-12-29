@@ -156,10 +156,14 @@ real personal data.
 - The pamphlets in this public repository never carry a real phone number or a WhatsApp QR code:
   they are placeholders, filled from the git-ignored `marketing/pamphlets/contacts.local.json` into
   the ignored `print/` (the owner's decision, 19 December 2026).
-- A profile photo (`User.avatar`) is a face, so personal information: only the person sees it, through
-  `/api/users/photo`, which takes no id. `avatar` in a sign-in answer is a version, never the key; do not read
-  it in `views.ts` or give the photo an address. Showing it to the other side of a job, and an admin's check
-  before that, is the owner's decision (threat model 5.10).
+- A profile photo (`User.avatar`) is a face, so personal information. The person sees their own through
+  `/api/users/photo`, which takes no id. The other person on a job sees it through `/api/job-photo`, which takes the
+  job, only while it runs and only once an admin approved that very photo (the owner's decisions, 29 December 2026;
+  threat model 5.10). `avatar` in a sign-in answer is a version, never the key; do not read it in `views.ts` or give
+  the photo an address. Never on a waiting list, a share link or an event trip (a rival can take a seat to learn an
+  operator's face), nor to a shop or the pharmacist. `ride_api` cannot approve (`ProfilePhotoCheck` is SELECT only);
+  the portal does it through `ride.check_profile_photo` alone. A photo without `avatarForJobsAt` was given when the
+  app said "only you see this": never show it, and do not backfill that column.
 - No app screen shows anyone's full phone number, the person's own included: the last four digits at most
   (`maskPhone`, `apps/*/lib/phone.ts`); the owner's decision, 21 December 2026 (R11). Only the portal's
   admin-only pages show one. The API sends the other side's number only from `GET /api/rides/:id` and
@@ -240,8 +244,8 @@ real personal data.
   pharmacy (ER-14). A new errand step adds its event there. No errand order goes to analytics. The pharmacy
   page prints no phone number: `CallCustomer` fetches it on the press, while the call is waiting.
 - Only the owner of `User` (the migration job, and the `SECURITY DEFINER` functions) creates anyone but a
-  customer or changes a role; `ride_api` updates six columns of it and never the phone (migrations
-  `9p_api_cannot_set_role` and `9t_profile_photos`, OC-6). A route that must change another column adds that column's grant alone.
+  customer or changes a role; `ride_api` updates seven columns of it and never the phone (migrations
+  `9p_api_cannot_set_role`, `9t_profile_photos` and `9w_photo_on_jobs`, OC-6). A route that must change another column adds that column's grant alone.
 - The portal's sign-in codes are its own (`portalOtpStore`, table `PortalOtpCode`, migration `9r_portal_sign_in_codes`,
   OC-8): `ride_api` gets no right on that table, and the portal never checks a code from `OtpCode`. Their key is the
   portal's session secret, which the API's service never reads.
@@ -284,7 +288,7 @@ real personal data.
 | Push | `packages/push-service` | — | Expo and FCM. FCM signs with Application Default Credentials, never a key (PU-2); off unless `FCM_ENABLED=true` |
 | Alerts at every step | `packages/db/src/{step-alerts,order-moves}.ts`, `apps/api/src/lib/{arrival,rider-near}.ts` | — | `@ride/db/step-alerts` holds the words of every ride, order, delivery and event-trip push, for the API and the portal: no person, address or number, sentence case, no emoji (`step-alerts.test.ts` fails the build). `@ride/db/order-moves` sends an order step's alerts and cancels an order through `ride.cancel_order` (migration `9l_cancel_order`). The rider at the store and near the door come from their position, by straight-line distance, never a Maps call. CONFIGURED: no push has reached a phone yet. A departure reminder is PLANNED (it needs a schedule) |
 | Product photos | `packages/db/src/{photos,photo-store}.ts`, `apps/api/src/app/api/product-photos`, `apps/merchant-portal/src/app/dashboard/{products,photos}`, `apps/merchant-portal/src/lib/photo-actions.ts`, `apps/customer-app/components/ProductPhotos.tsx`, `infra/gcp/photos.tf` | — | Backlog R3. `@ride/db/photos` checks type from bytes, 2 MB, strips EXIF/XMP; `@ride/db/photo-store` is the interface: local disk in development (`.photo-store/` at the root, `PHOTO_STORE_DIR`; refuses production), Cloud Storage with ADC when `PHOTO_STORE=gcs` and `PHOTO_BUCKET` (CONFIGURED, never written to a real bucket). Up to 5 per product, each waits for an admin. Demo photos: `packages/db/prisma/demo-photos/make_photos.py` |
-| Profile photos | `apps/api/src/lib/profile-photo.ts`, `apps/api/src/app/api/users/photo`, `apps/*/components/ProfilePhoto.tsx`, `apps/*/lib/profile-photo.ts` | — | Take, choose, change or remove a photo on the profile (an Errand Agent's is on their list page). Reuses `@ride/db/photos` and `photo-store`, key `people/<user id>/…` in `User.avatar` (migration `9t_profile_photos`, a CHECK holds it to the person's own folder). The apps cut it to 512 px (`expo-image-manipulator`) and hold it in memory. `removePhotoFile` deletes files for this and for account deletion. The two app files are identical copies (`check-app-look.mjs`) |
+| Profile photos | `apps/api/src/lib/profile-photo.ts`, `apps/api/src/app/api/users/photo`, `apps/*/components/ProfilePhoto.tsx`, `apps/*/lib/profile-photo.ts` | — | Take, choose, change or remove a photo on the profile (an Errand Agent's is on their list page). Reuses `@ride/db/photos` and `photo-store`, key `people/<user id>/…` in `User.avatar` (migration `9t_profile_photos`, a CHECK holds it to the person's own folder). The apps cut it to 512 px (`expo-image-manipulator`) and hold it in memory. `removePhotoFile` deletes files for this and for account deletion. The two app files are identical copies (`check-app-look.mjs`) On a running job the other person sees it (`readJobPhoto`, `/api/job-photo`, `PersonFace`), once an admin has approved it on `/dashboard/profile-photos` (`ProfilePhotoCheck`, migration `9w_photo_on_jobs`); `/api/users/photo/standing` tells the person where that stands |
 | Pruning | `packages/db/src/prune.ts`, `packages/db/scripts/prune.ts`, `infra/gcp/prune.tf` | — | `@ride/db/prune`. Nightly Cloud Run job on the migration image, started by Cloud Scheduler; deletes expired sign-in codes and refresh tokens past retention and rate counters whose window ended, one `maintenance.prune` audit row per run |
 | Online times | `packages/db/prisma/migrations/9u_online_periods`, `apps/api/src/lib/online.ts` | — | The owner's decision, 28 December 2026. `noteOnline` runs when a driver or rider switches, reports a position or asks for work; Google's reviewers are left out. A driver who navigates in another app goes quiet, so time on a job is read from the job. Deleting an account deletes them (a trigger on `User.deletedAt`). `online-periods.int.test.ts` |
 | Shared rate limits | `packages/db/src/rate-counter.ts`, `apps/api/src/lib/shared-limit.ts` | — | `@ride/db/rate-counter`: a fixed-window counter in Postgres (`RateCounter`, migration `9h_rate_counters`, ADR 0012 addendum), one upsert per hit, so a limit holds across Cloud Run instances. Counts four Maps limits per account a day (40 routes, travel times and geocodes, 75 suggestions, 30 place lookups, 30 arrival checks a driver; settings `MAPS_…_PER_DAY`, Terraform `maps_account_daily_limits`; not counted for the development stand-in) and the sign-in requests per address (`signInAddressLimit`). The in-memory limiters in `rate-limit.ts` stay as burst filters; that module must not import the database, because the proxy imports it |
@@ -461,7 +465,8 @@ real personal data.
   console's branch, which landed after `9h` and so took `9i`); adding stores is `9m_register_stores`; deleting an account is `9o_delete_account`;
   the API's rights on `User` are `9p_api_cannot_set_role`; reports, blocks and terms are `9q_reports_blocks_terms`;
   the portal's sign-in codes are `9r_portal_sign_in_codes`; a store's products are `9s_store_products`; profile photos are
-  `9t_profile_photos`; online times are `9u_online_periods`; name the next `9v_…`.
+  `9t_profile_photos`; online times are `9u_online_periods`; profile photos on a job are `9w_photo_on_jobs`
+  (`9v_` is held for the admin's authenticator app); name the next `9x_…`.
   `migration-order.test.ts` fails the build otherwise. A local database that recorded
   `10_platform_fee_30` needs that row renamed in `public._prisma_migrations`.
 - Jest finds no tests in a checkout whose path contains a dot folder (the agent worktrees
@@ -647,7 +652,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   `/api/health/ready`, `/terms` (a draft), `/privacy`, `/delete-account` and the portal's sign-in page answer 200, and
   `/api/terms` and `/api/blocks` refuse someone who is not signed in. Not tried yet: the portal's new sign-in codes, the
   terms screen on a phone, and a whole ride. No real customer, driver or store uses it.
-- Decisions are in `docs/adr/` (0001 to 0022). Threat model: 148
+- Decisions are in `docs/adr/` (0001 to 0022). Threat model: 150
   rows DONE, 6 OPEN, 7 PLANNED.
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
@@ -816,10 +821,14 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   live, `terraform apply` must give the API its right on `people/` in the photo bucket, and the API must be live
   before an app build that has the button.
 
+- Profile photos on a job (29 December 2026, the owner's two answers: "people on the job", and an admin checks
+  everyone's): approve, refuse with a reason, or take down on `/dashboard/profile-photos`; the other person's face on
+  the ride, delivery, order and errand screens while the job runs; the profile says whether the photo is waiting,
+  shown or refused. Migration `9w_photo_on_jobs`, threat model PP-1, PP-6 to PP-8. Photos added before this must be
+  added again. Seen in the browser previews only; the API and the portal must be live before an app build with it.
+
 ## Open
 
-- Profile photos: may the other side of a running job see one, and does an admin check it first? The owner's
-  decision. The proposal: drivers, riders and Errand Agents after an admin's approval; customers' stay private.
 - An admin's portal code can be read back from BulkSMS by whoever holds the API's token (threat model OC-9): the owner's
   choice of a second step for admins, or a separate BulkSMS account for the portal, before the first real customer.
 - Reports, blocks and terms (ADR 0021), the owner's: who reads reports and how fast (proposed: threats the same

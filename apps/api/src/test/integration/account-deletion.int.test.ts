@@ -193,7 +193,8 @@ describe("deleting an account", () => {
     for (const { userId } of people) {
       const key = newProfilePhotoKey(userId, "image/jpeg");
       await store.put(key, Buffer.from("test"));
-      await prisma.user.update({ where: { id: userId }, data: { avatar: key } });
+      await prisma.user.update({ where: { id: userId }, data: { avatar: key, avatarForJobsAt: new Date() } });
+      await prisma.profilePhotoCheck.create({ data: { userId, photoKey: key, decision: "APPROVED", checkedById: "test-admin", checkedAt: new Date() } });
       keys.push(key);
     }
     for (const user of people) {
@@ -210,7 +211,9 @@ describe("deleting an account", () => {
     expect([await times(leaves), await times(stays)]).toEqual([0, 2]);
     expect(await store.get(keys[0])).toBeNull();
     expect(await store.get(keys[1])).not.toBeNull();
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: leaves.userId } })).avatar).toBeNull();
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: leaves.userId } })).toMatchObject({ avatar: null, avatarForJobsAt: null });
+    // The admin's check names the file, so it goes too (9w's trigger).
+    expect((await prisma.profilePhotoCheck.findMany({ where: { userId: { in: people.map((p) => p.userId) } } })).map((c) => c.userId)).toEqual([stays.userId]);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: stays.userId } })).avatar).toBe(keys[1]);
   });
 

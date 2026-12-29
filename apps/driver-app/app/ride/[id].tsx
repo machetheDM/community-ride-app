@@ -211,7 +211,7 @@ export default function DriverRideScreen() {
       {step && !toDropoff && ride.pickupNote ? <DoorNote text={ride.pickupNote} /> : null}
       {step ? (
         <>
-          <JobPerson name={ride.customer.name} detail={count(ride.passengers ?? 1, "passenger")} onCall={ride.customer.phone ? () => void Linking.openURL(`tel:${ride.customer.phone}`) : undefined} />
+          <JobPerson face={{ job: "RIDE", id: ride.id }} name={ride.customer.name} detail={count(ride.passengers ?? 1, "passenger")} onCall={ride.customer.phone ? () => void Linking.openURL(`tel:${ride.customer.phone}`) : undefined} />
           <CashLine
             label={ride.paymentMethod === "CASH" ? "Collect in cash" : ride.paymentMethod}
             detail={discount ? `${discount.discountPercent}% group discount, was ${rands(discount.fare)}` : undefined}

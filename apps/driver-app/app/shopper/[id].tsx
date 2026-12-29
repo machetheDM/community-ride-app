@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { Awning } from "@/components/brand/Awning";
 import { GreenTop } from "@/components/GreenTop";
+import { JobPerson } from "@/components/JobKit";
 import { PersonActions } from "@/components/PersonActions";
 import { SHOPPER_SERVICE } from "@/constants/brand";
 import { headline } from "@/constants/fonts";
@@ -243,6 +244,9 @@ export default function ShopList() {
           </View>
           {errand.acceptedAt ? (
             <View style={styles.notes}>
+              {errand.customer && ["ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED"].includes(errand.status) ? (
+                <JobPerson face={{ job: "ERRAND", id: errand.id, about: "CUSTOMER" }} name={errand.customer.name} detail="You shop for them" />
+              ) : null}
               <PersonActions job="errand" id={errand.id} person="CUSTOMER" about="CUSTOMER" name={errand.customer?.name ?? "the customer"} onBlocked={load} />
             </View>
           ) : null}
