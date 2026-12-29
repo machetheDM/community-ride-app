@@ -247,7 +247,7 @@ for (const file of apps.flatMap((app) => ["app", "components"].flatMap((d) => fi
   if (!rel.endsWith(".tsx") || PLAIN.has(rel)) continue;
   const text = read(file);
   const page = text.split("\n").some((line) => /\bflex: 1\b/.test(line) && /backgroundColor: color\.surface\b/.test(line));
-  if (page && !/<(PageGround|OnGround)\b/.test(text)) problems.push(`${rel}: a plain page; put <PageGround /> first on it (components/brand/PageGround.tsx)`);
+  if (page && !/<(PageGround|OnGround)\b/.test(text)) problems.push(`${rel}: a plain page; put PageGround first on it (components/brand/PageGround.tsx)`);
 }
 const theme = Object.fromEntries([...read(join(root, apps[0], "constants/theme.ts")).matchAll(/^ {2}(\w+): "(#[0-9A-Fa-f]{6})"/gm)].map((m) => [m[1], m[2]]));
 for (const tone of ["surface", "traceFar", "traceNear", "traceRoute"]) {
