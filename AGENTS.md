@@ -643,7 +643,7 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   (run 51304539114). 5.1 done (6 December 2026): `docs/architecture/` (as built, target, why, security view,
   48 gaps; pictures redrawn by `docs/architecture/render-diagrams.sh`). Left:
   the owner's first bill (5.4), 5.5, 5.6 and Vertex AI region. The first admin was made on 23 December 2026 (step 8a).
-- Live since 26 December 2026: commit `ba5ce47` (run 51977080598), with migrations `9p`, `9q` and `9r`. Checked after it:
+- Went live on 26 December 2026: commit `ba5ce47` (run 51977080598), with migrations `9p`, `9q` and `9r`. Checked after it:
   `/api/health/ready`, `/terms` (a draft), `/privacy`, `/delete-account` and the portal's sign-in page answer 200, and
   `/api/terms` and `/api/blocks` refuse someone who is not signed in. Not tried yet: the portal's new sign-in codes, the
   terms screen on a phone, and a whole ride. No real customer, driver or store uses it.
@@ -652,8 +652,12 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Online since 23 December 2026: the API and the portal, with an empty database and sign-in SMS held to 20
-  a day (`sms_daily_ceiling`) until launch. Live since 27 December 2026: commit `98528ec` (go-live run
-  52144226920), with the screens that add a product. No store was shown to customers yet on 28 December. Its Google APIs have daily limits, set by hand to stay inside the free allowances
+  a day (`sms_daily_ceiling`) until launch. Live since 29 December 2026: commit `85b3ca2` (build run 52374943717, go-live run
+  52561086140), with migrations `9t` and `9u`: store improvements, the owner's analytics, online times and profile photos.
+  Checked after it: `/api/health/ready`, `/privacy` (names the photo and the online times), `/terms`, `/delete-account` and the
+  portal's sign-in page answer 200, the photo route refuses someone who is not signed in, and no error was logged. Not tried
+  on the live system: the analytics page signed in, and saving a photo. Before it: `98528ec` (27 December, run 52144226920).
+  No store was shown to customers yet on 28 December. Its Google APIs have daily limits, set by hand to stay inside the free allowances
   (`docs/maps-platform-cost-estimate.md`). No real users or data.
 - Fee (15 December 2026, the owner's decision): 30% of every ride, event trip and delivery fee,
   from `PricingConfig.platformFeePercent` (seed, schema default and the `fare.ts` fallback agree).
@@ -809,12 +813,12 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   vehicles. The rider types the customer's code on the app's own keys after "I am at the door", a step on screen only.
   Three faults found on the way and fixed: the "ready for pickup" push opened the wrong page, a rider's errand or
   pharmacy job was missing from their list, and a refusal to go online was shown as online. Seen in the browser preview
-  only: no app build carries it yet, and Earnings needs this API live before that build is used.
+  only: no app build carries it yet. The API that Earnings needs is live since 29 December 2026.
 
 - Profile photos (28 December 2026, the owner's request): both apps, seen only by the person. Tests against
-  Postgres; seen in the browser previews only, so the phone's camera and cropping are not tried. Before it goes
-  live, `terraform apply` must give the API its right on `people/` in the photo bucket, and the API must be live
-  before an app build that has the button.
+  Postgres; seen in the browser previews only, so the phone's camera and cropping are not tried. The API's part is
+  live since 29 December 2026, and `terraform apply` gave it its right on `people/` in the photo bucket that day. No app
+  build has the button yet.
 
 ## Open
 
