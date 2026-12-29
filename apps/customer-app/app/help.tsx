@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { color, radius, shadow, size, space, type } from "@/constants/theme";
@@ -128,6 +129,7 @@ export default function HelpScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+      <PageGround scene="homes" />
       <ScreenHeader title="Help" onBack={() => router.back()} />
       <View style={styles.tabs} accessibilityRole="tablist">
         {(["ask", "questions"] as const).map((t) => (

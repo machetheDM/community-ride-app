@@ -27,11 +27,18 @@ export function KMark({ size = 40, label, style }: { size?: number; label?: stri
   );
 }
 
-/** The light in the home's door alone, over the same grid, for the splash. */
-export function DoorLight() {
-  return (
-    <Svg width="100%" height="100%" viewBox={`0 0 ${GRID} ${GRID}`}>
-      <Path d={DOOR} fill={color.spark} />
-    </Svg>
-  );
-}
+/** The part of the grid the home stands in, for the two pieces below. */
+export const HOME_BOX = { x: 600, y: 220, width: 160, height: 136 } as const;
+const homeBox = `${HOME_BOX.x} ${HOME_BOX.y} ${HOME_BOX.width} ${HOME_BOX.height}`;
+
+/** The home alone, for the splash. */
+export const HomeShape = () => (
+  <Svg width="100%" height="100%" viewBox={homeBox}>
+    <Path d={HOME} fill={color.canvas} stroke={color.canvas} strokeWidth={10} strokeLinejoin="round" />
+  </Svg>
+);
+
+/** The light in its door alone, which the splash switches on. */
+export const DoorLight = () => (
+  <Svg width="100%" height="100%" viewBox={homeBox}><Path d={DOOR} fill={color.spark} /></Svg>
+);

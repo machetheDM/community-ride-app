@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { OnGround, PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { api, sastDateTime } from "@/lib/request";
 import {
@@ -78,12 +79,14 @@ export default function ReportScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
+        <PageGround scene="homes" />
         <ActivityIndicator color={color.brand} />
       </View>
     );
   }
 
   return (
+    <OnGround scene="homes">
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
       <View style={styles.danger}>
         <Ionicons name="warning" size={18} color={color.danger} />
@@ -178,11 +181,12 @@ export default function ReportScreen() {
         </>
       )}
     </ScrollView>
+    </OnGround>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
+  container: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.surface, padding: 24 },
   title: { color: color.ink, fontSize: 22, fontWeight: "800", marginTop: 16 },
   muted: { color: color.muted, fontSize: 13, marginTop: 4, lineHeight: 19 },

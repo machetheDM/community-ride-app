@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import { PageGround } from "@/components/brand/PageGround";
 import { Awning } from "@/components/brand/Awning";
 import { Picture } from "@/components/Picture";
 import { useStay } from "@/components/ui";
@@ -58,6 +59,7 @@ export function ShopPage({ name, about, picture, facts, onBack, children }: { na
   const stay = useStay(front, strip, 0);
   return (
     <View style={styles.page}>
+      <PageGround scene="shops" />
       <Animated.ScrollView
         onScroll={stay.onScroll}
         scrollEventThrottle={16}

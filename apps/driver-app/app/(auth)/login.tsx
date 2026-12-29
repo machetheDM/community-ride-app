@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { DeepGround } from "@/components/brand/DeepGround";
+import { PageGround } from "@/components/brand/PageGround";
 import { KMark } from "@/components/brand/KMark";
 import { NameTag } from "@/components/brand/NameTag";
 import { Wordmark } from "@/components/brand/Wordmark";
@@ -81,6 +82,7 @@ export default function LoginScreen() {
         if (!Keyboard.isVisible?.() && h > 0) setHeight(h);
       }}
     >
+      <PageGround scene="road" />
       <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: lift }] }]}>
         <DeepGround width={window.width} edge={landing.edge} dip={landing.dip} road />
 
@@ -174,7 +176,7 @@ function useKeyboardLift() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: color.canvas, overflow: "hidden" },
+  page: { flex: 1, overflow: "hidden" },
   lockup: { position: "absolute", flexDirection: "row", alignItems: "center", gap: 7 },
   headBox: { position: "absolute", left: space.xl + 4 },
   head: { ...headline, fontSize: 52, lineHeight: 52, letterSpacing: -2.2, color: color.canvas },
@@ -185,8 +187,8 @@ const styles = StyleSheet.create({
   title: { ...headline, fontSize: 24, lineHeight: 29, letterSpacing: -0.7, color: color.ink, textAlign: "center" },
   area: { ...type.body, color: color.muted, textAlign: "center", marginBottom: space.md },
   field: {
-    flexDirection: "row", alignItems: "center", height: 58, borderRadius: radius.pill, backgroundColor: color.surface,
-    paddingHorizontal: 22, marginBottom: space.md, borderWidth: 2, borderColor: color.surface,
+    flexDirection: "row", alignItems: "center", height: 58, borderRadius: radius.pill, backgroundColor: color.canvas,
+    paddingHorizontal: 22, marginBottom: space.md, borderWidth: 2, borderColor: color.lineStrong,
   },
   fieldOn: { borderColor: color.ink },
   prefix: { fontSize: 17, fontWeight: "700", color: color.ink },

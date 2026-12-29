@@ -36,7 +36,7 @@ export function EmptyState({ icon, art, title, body, action, tone = "neutral", c
         <Button
           title={action.title}
           onPress={action.onPress}
-          variant={danger ? "outline" : "secondary"}
+          variant="outline"
           size="md"
           fullWidth={false}
           style={styles.emptyAction}

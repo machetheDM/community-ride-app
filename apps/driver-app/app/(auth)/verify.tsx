@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ActivityIndicator } from "react-native";
+import { PageGround } from "@/components/brand/PageGround";
 import { Alert } from "@/components/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { TextInputInstance } from "react-native";
@@ -93,6 +94,7 @@ export default function VerifyScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <PageGround scene="homes" />
       <KeyboardAvoidingView style={styles.inner} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <TouchableOpacity style={styles.back} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={22} color={color.muted} />

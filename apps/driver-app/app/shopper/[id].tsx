@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { OnGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { Awning } from "@/components/brand/Awning";
@@ -117,6 +118,7 @@ export default function ShopList() {
   return (
     <View style={styles.page}>
       <SafeAreaView style={styles.page} edges={["top"]}>
+        <OnGround scene="shops">
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={{ paddingBottom: shopping ? 130 + insets.bottom : space.xxxl + insets.bottom }}
@@ -247,6 +249,7 @@ export default function ShopList() {
             </View>
           ) : null}
         </ScrollView>
+        </OnGround>
       </SafeAreaView>
 
       {shopping ? (
@@ -305,7 +308,7 @@ function Line({ item, customer, open, onOpen, children }: { item: ErrandItem; cu
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: color.deep },
-  scroll: { flex: 1, backgroundColor: color.surface },
+  scroll: { flex: 1 },
   content: { padding: space.lg },
   notes: { paddingHorizontal: space.xl, gap: space.md, marginTop: space.md },
   card: { marginHorizontal: space.xl, marginTop: space.md, padding: space.xl, borderRadius: 26, backgroundColor: color.canvas, ...shadow.card },

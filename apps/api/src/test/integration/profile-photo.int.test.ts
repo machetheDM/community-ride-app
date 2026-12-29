@@ -105,14 +105,21 @@ describe("a person's own profile photo", () => {
     expect((await bytes(one)).equals(await bytes(two))).toBe(false);
   });
 
-  it("is refused without a session, to a suspended account and to the portal's roles", async () => {
+  it("is refused without a session, and to a suspended account", async () => {
     expect((await read()).status).toBe(401);
     expect((await put(undefined, jpeg())).status).toBe(401);
     const suspended = await createUser();
     await put(suspended, jpeg());
     await prisma.user.update({ where: { id: suspended.userId }, data: { isActive: false } });
     expect((await read(suspended)).status).toBe(401);
-    for (const role of ["MERCHANT", "ADMIN"] as const) expect((await put(await createUser(role), jpeg())).status).toBe(403);
+  });
+
+  it("is for a shop owner and an admin too, who use the apps like anybody else", async () => {
+    for (const role of ["MERCHANT", "ADMIN"] as const) {
+      const person = await createUser(role);
+      expect((await put(person, jpeg())).status).toBe(200);
+      expect((await read(person)).status).toBe(200);
+    }
   });
 
   it("is not shown to the other side of a job, and no key leaves the API", async () => {

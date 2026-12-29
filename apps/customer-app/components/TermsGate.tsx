@@ -3,6 +3,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-na
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, useSegments } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { onTermsRequired } from "@/lib/session";
@@ -81,6 +82,7 @@ export function TermsGate({ app }: { app: "customer" | "driver" }) {
 
   return (
     <View style={styles.cover} accessibilityViewIsModal testID="terms-gate">
+      <PageGround scene="homes" />
       <SafeAreaView style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={type.display} accessibilityRole="header">{terms.before ? "Our terms have changed" : "Before you start"}</Text>
