@@ -397,6 +397,10 @@ async function main() {
   // items, 5% more for each further item, up to 60%. Only the "Delivery" row is read; both rows
   // carry it so neither shows a value that differs from the schema default.
   const ITEM_DISCOUNT = { itemDiscountTwoPercent: 40, itemDiscountStepPercent: 5, itemDiscountMaxPercent: 60 };
+  // The demo shows everything; the real database starts with both off (ADR 0024).
+  for (const service of ["RIDES", "EVENT_TRIPS"]) {
+    await prisma.serviceSwitch.upsert({ where: { service }, update: { isOn: true }, create: { service, isOn: true } });
+  }
   await prisma.pricingConfig.upsert({
     where: { id: "pricing-standard" },
     // The fee, the group discount (R1) and the delivery item discount (R4) are set again on every

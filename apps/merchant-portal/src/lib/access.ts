@@ -111,6 +111,7 @@ export const CAPABILITIES = [
   "owner.dashboard",
   "errands.configure",
   "errands.close",
+  "services.switch",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 

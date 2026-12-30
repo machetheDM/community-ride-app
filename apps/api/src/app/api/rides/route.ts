@@ -4,6 +4,7 @@ import { blockedWith } from "@ride/db/blocks";
 import { sameWorld } from "@ride/db/review";
 import { prisma } from "@/lib/prisma";
 import { requireMayStart } from "@/lib/start-job";
+import { requireService } from "@/lib/services";
 import { requireViewer } from "@/lib/actor";
 import { parseBody, rideCreateSchema } from "@/lib/validate";
 import { ok, created } from "@/lib/response";
@@ -85,6 +86,7 @@ async function resolveEndpoint(
 export const POST = withErrorHandler(async (req: NextRequest) => {
   const viewer = await requireViewer(req);
   const body = await parseBody(req, rideCreateSchema);
+  await requireService("RIDES");
   // Before any billed call: accepted terms, and no hold by our team (ADR 0021).
   await requireMayStart(viewer.userId);
 

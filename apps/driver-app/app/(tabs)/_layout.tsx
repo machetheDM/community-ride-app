@@ -1,5 +1,6 @@
 import { Redirect, Tabs } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
+import { useServices } from "@/context/ServicesContext";
 import { TabBar } from "@/components/TabBar";
 import { useReduceMotion } from "@/components/ui";
 import { easeOut } from "@/components/ui/Motion";
@@ -13,6 +14,7 @@ const BUILD = 48;
 export default function TabLayout() {
   const { user } = useAuth();
   const reduce = useReduceMotion();
+  const { eventTrips } = useServices();
   // An Errand Agent shops; the trip and delivery tabs are not theirs (R9, ADR 0017).
   if (user?.role === "ERRAND_AGENT") return <Redirect href={"/shopper" as never} />;
   return (
@@ -32,8 +34,8 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: "Home" }} />
-      {/* Event trips are for drivers; a scooter rider never has the tab. */}
-      <Tabs.Protected guard={user?.role !== "RIDER"}>
+      {/* Event trips are for drivers; a scooter rider never has the tab, and nobody has it while they are off (ADR 0024). */}
+      <Tabs.Protected guard={eventTrips && user?.role !== "RIDER"}>
         <Tabs.Screen name="trips" options={{ title: "Events" }} />
       </Tabs.Protected>
       <Tabs.Screen name="earnings" options={{ title: "Earnings" }} />

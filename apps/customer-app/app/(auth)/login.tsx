@@ -18,6 +18,7 @@ import { API_URL } from "@/constants/api";
 import { AREA } from "@/constants/brand";
 import { headline } from "@/constants/fonts";
 import { color, motion, radius, space, type } from "@/constants/theme";
+import { useServices } from "@/context/ServicesContext";
 import { useSplashGone } from "@/context/SplashContext";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
 import { toSaMobile } from "@/lib/phone";
@@ -36,6 +37,7 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [focused, setFocused] = useState(false);
   const shown = useSplashGone();
+  const { rides } = useServices();
   useLightStatusBar();
 
   // Measured before the keyboard is ever up: a phone that shrinks the window for it must not
@@ -131,7 +133,7 @@ export default function LoginScreen() {
 
             <Rise index={2} style={[styles.formBox, { top: formTop }]}>
               <View style={styles.form} onLayout={(e) => { formBottom.current = formTop + e.nativeEvent.layout.height; }}>
-                <Text style={styles.title} maxFontSizeMultiplier={1.2}>Rides, food and shopping</Text>
+                <Text style={styles.title} maxFontSizeMultiplier={1.2}>{rides ? "Rides, food and shopping" : "Food and shopping"}</Text>
                 <Text style={styles.area}>{AREA}</Text>
                 <View style={[styles.field, focused && styles.fieldOn]}>
                   <Text style={styles.prefix}>+27</Text>

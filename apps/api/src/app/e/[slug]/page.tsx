@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { servicesOn } from "@ride/db/services";
 import { prisma } from "@/lib/prisma";
 import { countVisit, pickupOptions, presentPublicEvent, publicEventSelect } from "@/lib/events";
 
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const event = await loadEvent(slug);
   if (!event) return { title: "Event not found", robots: { index: false } };
 
-  const description = `${sast(event.startsAt)} at ${event.venue.name}. Need a ride? Book a seat on a group trip.`;
+  const description = `${sast(event.startsAt)} at ${event.venue.name}.${(await servicesOn(prisma)).EVENT_TRIPS ? " Need a ride? Book a seat on a group trip." : ""}`;
   const image = event.posterSha256 ? `${SITE}/api/events/${event.slug}/poster` : undefined;
   return {
     title: event.title,
@@ -74,6 +75,7 @@ export default async function EventPage({
   await countVisit(event.id, (await headers()).get("user-agent"), Array.isArray(query.src) ? query.src[0] : query.src);
 
   const shown = presentPublicEvent(event);
+  const tripsOpen = (await servicesOn(prisma)).EVENT_TRIPS;
   const points = pickupOptions(
     event.venue,
     await prisma.pickupPoint.findMany({
@@ -102,7 +104,7 @@ export default async function EventPage({
       {shown.ticketInfo && <p className="text-slate-400 text-sm mt-2">Tickets: {shown.ticketInfo}</p>}
       {shown.description && <p className="text-slate-300 mt-4 whitespace-pre-line leading-relaxed">{shown.description}</p>}
 
-      <section className="mt-8 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-5">
+      {tripsOpen && <section className="mt-8 rounded-2xl border border-amber-500/40 bg-amber-500/5 p-5">
         <h2 className="text-xl font-bold">Need a ride there?</h2>
         <p className="text-slate-300 mt-2 text-sm leading-relaxed">
           Say how many seats you need, from where, and what you can pay per seat. We put people leaving from the same
@@ -134,7 +136,7 @@ export default async function EventPage({
         <p className="text-slate-500 text-xs mt-3 text-center">
           Seats are booked in the app, signed in with your phone number. Pay the operator on the day.
         </p>
-      </section>
+      </section>}
 
       <p className="text-slate-600 text-xs mt-8">
         This page counts how many times it is opened from each link, and nothing about who opened it.

@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
+import { useServices } from "@/context/ServicesContext";
 import { API_URL } from "@/constants/api";
 import { color, space, type } from "@/constants/theme";
 import { BRAND_WITH_AREA } from "@/constants/brand";
@@ -18,6 +19,7 @@ import { maskPhone } from "@/lib/phone";
 export default function ProfileScreen() {
   const router = useRouter();
   const bottom = useTabBarSpace();
+  const { eventTrips } = useServices();
   const { user, token, signOut, signOutEverywhere } = useAuth();
   // Marketing consent (POPIA s69): off until the customer turns it on (backlog R5).
   // Null while it loads, so the switch never shows a guess.
@@ -84,8 +86,8 @@ export default function ProfileScreen() {
 
         <Text style={styles.group}>Your activity</Text>
         <ListGroup>
-          <ListRow icon="bag-handle-outline" title="Your orders" subtitle="Food and shopping, past and on the way" onPress={() => router.push("/(tabs)/orders" as never)} />
-          <ListRow icon="ticket-outline" title="Event trips" subtitle="Seats you asked for on group trips" onPress={() => router.push("/(tabs)/events" as never)} last />
+          <ListRow icon="bag-handle-outline" title="Your orders" subtitle="Food and shopping, past and on the way" onPress={() => router.push("/(tabs)/orders" as never)} last={!eventTrips} />
+          {eventTrips ? <ListRow icon="ticket-outline" title="Event trips" subtitle="Seats you asked for on group trips" onPress={() => router.push("/(tabs)/events" as never)} last /> : null}
         </ListGroup>
 
         <Text style={styles.group}>Help</Text>
@@ -98,7 +100,7 @@ export default function ProfileScreen() {
             icon="notifications-outline"
             iconTone={consent ? "brand" : "neutral"}
             title="Reminders and suggestions"
-            subtitle="A reminder when you usually order, and suggestions from your own orders and rides"
+            subtitle="A reminder when you usually order, and suggestions from your own orders"
             right={
               <Switch
                 value={consent === true}

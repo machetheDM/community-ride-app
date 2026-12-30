@@ -32,6 +32,8 @@ decision gets a new record at the time it is made.
 | [0020](0020-private-before-the-first-customers.md) | The repository goes private before the first real customers, with a separate showcase | Accepted; not carried out yet | 23 Dec 2026 |
 | [0021](0021-reporting-blocking-and-terms.md) | People can report and block wherever they write to each other, and accept the terms of use first | Accepted; the words of the terms are a draft | 23 Dec 2026 |
 | [0022](0022-a-way-in-for-googles-reviewers.md) | Google's app reviewers sign in with a fixed code, on numbers nobody can own, in a world of their own | Proposed; built, off | — |
+| [0023](0023-an-authenticator-app-for-admins.md) | An admin also shows a code from an authenticator app | Accepted | 28 Dec 2026 |
+| [0024](0024-deliveries-first-rides-behind-a-switch.md) | Deliveries launch first; rides and event trips each have a switch, off until there are drivers | Accepted | 30 Dec 2026 |
 
 ## Template
 

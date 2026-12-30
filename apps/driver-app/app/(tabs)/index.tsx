@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
 import { OnGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
+import { useServices } from "@/context/ServicesContext";
 import { API_URL } from "@/constants/api";
 import { count } from "@/lib/count";
 import { api } from "@/lib/request";
@@ -80,6 +81,7 @@ export default function Home() {
 function DriverDashboard() {
   const router = useRouter();
   const { user, token } = useAuth();
+  const { rides: ridesOpen } = useServices();
   const [driver, setDriver] = useState<DriverProfile | null>(null);
   const [rides, setRides] = useState<AvailableRide[]>([]);
   const [activeRide, setActiveRide] = useState<ActiveRide | null>(null);
@@ -238,6 +240,9 @@ function DriverDashboard() {
           <>
             {!driver.isApproved ? (
               <HomeNote title="Waiting for approval" body="An admin checks your documents before you can take rides." />
+            ) : null}
+            {!ridesOpen ? (
+              <HomeNote title="Rides are not open yet" body="Customers can order deliveries for now. Your account stays as it is, and requests show here once rides open." />
             ) : null}
             {locationNote ? <HomeNote title="No location" body={locationNote} /> : null}
 
