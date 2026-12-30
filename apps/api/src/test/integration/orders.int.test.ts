@@ -28,6 +28,7 @@ afterAll(async () => {
 const setStatus = (id: string, user: TestUser | undefined, body: unknown) =>
   call(patchOrderStatus, request("PATCH", `/api/orders/${id}/status`, { user, body }), { id });
 
+const HOME = { deliveryAddress: "12 Test Street, Testville", deliveryLat: -26.201, deliveryLng: 28.041 };
 const order = (user: TestUser, body: unknown) => call(placeOrder, request("POST", "/api/orders", { user, body }));
 
 describe("hole 1: the order list", () => {
@@ -179,7 +180,7 @@ describe("threat model finding 11: placing an order", () => {
 
     const res = await order(customer, {
       storeId: cheap.storeId,
-      deliveryAddress: "12 Test Street, Testville",
+      ...HOME,
       items: [{ productId: foreign.id, quantity: 1 }],
     });
 
@@ -195,7 +196,7 @@ describe("threat model finding 11: placing an order", () => {
 
     const res = await order(customer, {
       storeId: closed.storeId,
-      deliveryAddress: "12 Test Street, Testville",
+      ...HOME,
       items: [{ productId: product.id, quantity: 1 }],
     });
 
@@ -209,7 +210,7 @@ describe("threat model finding 11: placing an order", () => {
     const product = await createProduct(storeId, { stock: 2 });
     const body = (quantity: number) => ({
       storeId,
-      deliveryAddress: "12 Test Street, Testville",
+      ...HOME,
       items: [{ productId: product.id, quantity }],
     });
 
@@ -226,7 +227,7 @@ describe("threat model finding 11: placing an order", () => {
 
     const res = await order(customer, {
       storeId,
-      deliveryAddress: "12 Test Street, Testville",
+      ...HOME,
       items: [
         { productId: dime.id, quantity: 1 },
         { productId: twenty.id, quantity: 1 },
@@ -247,7 +248,7 @@ describe("threat model finding 11: placing an order", () => {
 
     const res = await order(customer, {
       storeId,
-      deliveryAddress: "12 Test Street, Testville",
+      ...HOME,
       items: [{ productId: product.id, quantity: 3 }],
     });
     await setStatus(data(res).id as string, customer, { status: "CANCELLED" });

@@ -11,7 +11,8 @@ import {
   itemDiscountPercent,
   HANDOVER_MAX_ATTEMPTS,
   newHandoverCode,
-  outsideZoneRefusal,
+  priceDistance,
+  unseenFeeRefusal,
   revealHandoverCode,
   type StoreForPricing,
 } from "@/lib/delivery";
@@ -74,14 +75,37 @@ describe("a store's delivery fee and zone", () => {
     expect(String(deliveryFeeFor({ ...inComplex, complex: { ...complex, isActive: false } }))).toBe("25.00");
   });
 
-  it("refuses an address beyond the complex's radius and accepts one inside it", () => {
-    expect(outsideZoneRefusal(inComplex, { lat: -26.21, lng: 28.05 })).toBeNull();
-    expect(outsideZoneRefusal(inComplex, { lat: -26.0, lng: 28.04 })).toMatch(/22\.\d km from the complex; deliveries go up to 5 km/);
+  const STEPS = { freeKm: 3, feePerKm: "5.00", maxKm: 6 };
+  /** A point this many km due south of the store: a degree is 111.195 km on the sphere `haversineKm` uses. */
+  const south = (km: number) => ({ lat: -26.2 - km / 111.195, lng: 28.04 });
+  const wide = { ...inComplex, complex: { ...complex, deliveryRadiusKm: 30 } };
+
+  it("adds the owner's R5 for each km, or part of one, past 3 km", () => {
+    const table: [number, string][] = [[0, "0.00"], [2.9, "0.00"], [2.999, "0.00"], [3.01, "5.00"], [3.99, "5.00"], [4.2, "10.00"], [5.99, "15.00"]];
+    for (const [km, fee] of table) expect(priceDistance(standAlone, south(km), STEPS)).toMatchObject({ fee, refusal: null });
   });
 
-  it("puts no radius on a stand-alone store or an inactive complex", () => {
-    expect(outsideZoneRefusal(standAlone, { lat: -25.0, lng: 28.0 })).toBeNull();
-    expect(outsideZoneRefusal({ ...inComplex, complex: { ...complex, isActive: false } }, { lat: -25.0, lng: 28.0 })).toBeNull();
+  it("stops at the limit for a store on its own and for a complex with a wider radius", () => {
+    expect(priceDistance(standAlone, south(6.02), STEPS).refusal).toBe("This address is 6.1 km from the store; deliveries go up to 6 km");
+    expect(priceDistance(wide, south(6.02), STEPS).refusal).toBe("This address is 6.1 km from the complex; deliveries go up to 6 km");
+    expect(priceDistance({ ...inComplex, complex: { ...complex, isActive: false } }, south(6.02), STEPS).refusal).toMatch(/from the store/);
+  });
+
+  it("keeps a complex's own shorter radius", () => {
+    expect(priceDistance(inComplex, south(4.9), STEPS).refusal).toBeNull();
+    expect(priceDistance(inComplex, south(5.1), STEPS).refusal).toMatch(/go up to 5 km/);
+  });
+
+  it("adds the distance once, after the items' discount", () => {
+    expect(itemDeliveryFee("10.00", 2, { twoPercent: 40, stepPercent: 5, maxPercent: 60 }, "10.00")).toMatchObject({ distanceFee: "10.00", fee: "22.00" });
+  });
+
+  it("refuses to charge a fee the customer was not shown", () => {
+    expect(unseenFeeRefusal("22.00", "10.00", "22.00")).toBeNull();
+    expect(unseenFeeRefusal("22.00", "10.00", "12.00")).toMatch(/costs R22\.00 now/);
+    expect(unseenFeeRefusal("22.00", "10.00", undefined)).toMatch(/Update the app/);
+    // An app from before the distance fee, where there is none to show.
+    expect(unseenFeeRefusal("12.00", "0.00", undefined)).toBeNull();
   });
 });
 
@@ -117,7 +141,7 @@ describe("the delivery fee by number of items (backlog R4)", () => {
       [6, 60, "43.20"],
     ];
     for (const [items, discount, fee] of table) {
-      expect(itemDeliveryFee(18, items, steps)).toEqual({ baseFee: "18.00", items, discountPercent: discount, fee });
+      expect(itemDeliveryFee(18, items, steps)).toEqual({ baseFee: "18.00", items, discountPercent: discount, distanceFee: "0.00", fee });
     }
   });
 

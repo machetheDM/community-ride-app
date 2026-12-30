@@ -8,6 +8,8 @@ export interface DeliveryFeeBreakdown {
   baseFee: string | number | { toString(): string };
   items: number;
   discountPercent: number;
+  /** The part for distance, added once; null on orders from before it was charged. */
+  distanceFee?: string | number | { toString(): string } | null;
   fee: string | number | { toString(): string };
 }
 
@@ -17,11 +19,12 @@ function shortRands(value: DeliveryFeeBreakdown["baseFee"]): string {
   return Number.isInteger(n) ? `R${n}` : `R${n.toFixed(2)}`;
 }
 
-/** The sum as the customer reads it: "R18 × 3 items, 45% off = R29.70". */
+/** The sum as the customer reads it: "R18 × 3 items, 45% off + R5 for distance = R34.70". */
 export function deliveryFeeSum(b: DeliveryFeeBreakdown): string {
   const items = `${b.items} item${b.items === 1 ? "" : "s"}`;
   const off = b.discountPercent > 0 ? `, ${Number(b.discountPercent.toFixed(2))}% off` : "";
-  return `${shortRands(b.baseFee)} × ${items}${off} = R${Number(String(b.fee)).toFixed(2)}`;
+  const far = b.distanceFee && Number(String(b.distanceFee)) > 0 ? ` + ${shortRands(b.distanceFee)} for distance` : "";
+  return `${shortRands(b.baseFee)} × ${items}${off}${far} = R${Number(String(b.fee)).toFixed(2)}`;
 }
 
 /**
@@ -33,6 +36,7 @@ export function orderFeeBreakdown(order: {
   deliveryBaseFee?: string | number | { toString(): string } | null;
   deliveryItemCount?: number | null;
   deliveryDiscountPercent?: number | null;
+  deliveryDistanceFee?: string | number | { toString(): string } | null;
 }): DeliveryFeeBreakdown | null {
   if (order.deliveryBaseFee == null || order.deliveryItemCount == null || order.deliveryDiscountPercent == null) {
     return null;
@@ -41,6 +45,7 @@ export function orderFeeBreakdown(order: {
     baseFee: order.deliveryBaseFee,
     items: order.deliveryItemCount,
     discountPercent: order.deliveryDiscountPercent,
+    distanceFee: order.deliveryDistanceFee,
     fee: order.deliveryFee,
   };
 }

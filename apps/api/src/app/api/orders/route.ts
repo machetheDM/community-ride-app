@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { Prisma, recordAuditStrict } from "@ride/db";
+import { loadDistanceSteps } from "@ride/db/delivery-distance";
 import { prisma } from "@/lib/prisma";
 import { requireMayStart } from "@/lib/start-job";
 import { auditRefusals, requireRealAccount, requireViewer } from "@/lib/actor";
@@ -10,7 +11,7 @@ import { getPagination, paginatedResponse } from "@/lib/pagination";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { orderListScope, orderRelation, storeOrderRefusal } from "@/lib/policy";
 import { orderSelect, presentOrder } from "@/lib/views";
-import { countItems, deliveryFeeFor, itemDeliveryFee, newHandoverCode, outsideZoneRefusal } from "@/lib/delivery";
+import { countItems, deliveryFeeFor, itemDeliveryFee, newHandoverCode, priceDistance, unseenFeeRefusal } from "@/lib/delivery";
 import { loadItemDiscount } from "@/lib/delivery-pricing";
 import { geocodeCached, withMaps } from "@/lib/maps";
 import { chargeMaps } from "@/lib/shared-limit";
@@ -81,11 +82,10 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
  *   stock taken, and no stock taken without its order.
  *
  * Phase 2 (PLAN.md 2.2, 2.5):
- * - A store in a shopping complex charges the complex's delivery fee and delivers
- *   only inside its radius. The drop-off is the point the app sent, or the
- *   typed address geocoded when it sent none (503 without a Maps key, as booking
- *   a ride does); an order the rider could not sensibly reach is refused at
- *   checkout. A stand-alone store keeps its own fee and has no radius.
+ * - A store in a shopping complex charges the complex's delivery fee; a store on its
+ *   own keeps its own. Both deliver up to a distance, and the last kilometres cost
+ *   more (`priceDistance`). The drop-off is the point the app sent, or the typed
+ *   address geocoded when it sent none (503 without a Maps key, as booking a ride does).
  * - The delivery fee is the store's fee × the number of items (each unit) × (1 −
  *   the discount from the "Delivery" pricing row), and the order keeps how it
  *   was worked out (backlog R4).
@@ -112,13 +112,8 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
         const storeRefusal = storeOrderRefusal(store);
         if (storeRefusal) throw new ConflictError(storeRefusal);
 
-        if (store.complex?.isActive) {
-          // Null only if the store joined a complex between the read in
-          // deliveryPoint and this one; asking again is the honest answer.
-          if (!dropoff) throw new ValidationError("We could not place this address on the map; check it and try again");
-          const zone = outsideZoneRefusal(store, dropoff);
-          if (zone) throw new ValidationError(zone, { deliveryAddress: [zone] });
-        }
+        const distance = priceDistance(store, dropoff, await loadDistanceSteps(tx));
+        if (distance.refusal) throw new ValidationError(distance.refusal, { deliveryAddress: [distance.refusal] });
 
         const ids = body.items.map((item) => item.productId);
         const products = await tx.product.findMany({
@@ -168,7 +163,9 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 
         // The fee grows with the items, at a falling rate (backlog R4). Worked out here
         // from the database alone; the client never sends a fee.
-        const priced = itemDeliveryFee(deliveryFeeFor(store), countItems(body.items), await loadItemDiscount(tx));
+        const priced = itemDeliveryFee(deliveryFeeFor(store), countItems(body.items), await loadItemDiscount(tx), distance.fee);
+        const unseen = unseenFeeRefusal(priced.fee, priced.distanceFee, body.shownDeliveryFee);
+        if (unseen) throw new ConflictError(unseen);
         const deliveryFee = new Prisma.Decimal(priced.fee);
         const total = subtotal.add(deliveryFee);
         const handover = newHandoverCode();
@@ -182,10 +179,11 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
             deliveryBaseFee: new Prisma.Decimal(priced.baseFee),
             deliveryItemCount: priced.items,
             deliveryDiscountPercent: priced.discountPercent,
+            deliveryDistanceFee: new Prisma.Decimal(priced.distanceFee),
             total,
             deliveryAddress: body.deliveryAddress,
-            deliveryLat: dropoff?.lat ?? 0,
-            deliveryLng: dropoff?.lng ?? 0,
+            deliveryLat: dropoff.lat,
+            deliveryLng: dropoff.lng,
             notes: body.notes,
             paymentMethod: body.paymentMethod,
             items: { create: lines },
@@ -206,6 +204,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
             items: lines.length,
             deliveryFee: priced.fee,
             deliveryDiscountPercent: priced.discountPercent,
+            deliveryDistanceFee: priced.distanceFee,
           },
         });
 
@@ -217,34 +216,22 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 });
 
 /**
- * The drop-off point: the one the app sent (an autocomplete selection, exact), or
- * for a store in an active complex, the typed address geocoded, because the zone
- * check needs a point. A stand-alone store without a point gets none, as before.
+ * The drop-off point: the one the app sent (chosen on the map, exact), or the typed address geocoded,
+ * because the distance needs a point.
  *
  * `withMaps` turns a missing Maps key into a 503, and the geocode cache means a
  * repeated address costs one billable call, not one per order.
  */
 async function deliveryPoint(userId: string, body: {
-  storeId: string;
   deliveryAddress: string;
   deliveryLat?: number;
   deliveryLng?: number;
-}): Promise<{ lat: number; lng: number } | null> {
+}): Promise<{ lat: number; lng: number }> {
+  const { deliveryLat: lat, deliveryLng: lng } = body;
   // 0,0 is the placeholder the customer app sent for "no point" until November
-  // 2026 (a spot in the Gulf of Guinea). Taken as a real point, the zone check
-  // would refuse every order from a complex as thousands of km away.
-  const sentPoint =
-    typeof body.deliveryLat === "number" &&
-    typeof body.deliveryLng === "number" &&
-    !(body.deliveryLat === 0 && body.deliveryLng === 0);
-  if (sentPoint) {
-    return { lat: body.deliveryLat as number, lng: body.deliveryLng as number };
-  }
-  const store = await prisma.store.findUnique({
-    where: { id: body.storeId },
-    select: { complex: { select: { isActive: true } } },
-  });
-  if (!store?.complex?.isActive) return null;
+  // 2026 (a spot in the Gulf of Guinea). Taken as a real point, every order would
+  // be refused as thousands of km away.
+  if (lat !== undefined && lng !== undefined && !(lat === 0 && lng === 0)) return { lat, lng };
   // A billed call like booking's, under the same per-account limits (RD-13).
   await chargeMaps(userId);
   const found = await withMaps(() => geocodeCached(body.deliveryAddress));

@@ -7,6 +7,7 @@ import { SHOPPER_SERVICE } from "@/constants/brand";
 import { color, radius, rands, shadow, space, type } from "@/constants/theme";
 import { headline } from "@/constants/fonts";
 import { Awning } from "@/components/brand/Awning";
+import { distanceNote, type DistanceQuote, type DistanceRule } from "@/components/DeliveryFeeQuote";
 import { DeliveryPlace } from "@/components/DeliveryPlace";
 import { useDeliveryPlace } from "@/hooks/useDeliveryPlace";
 import { Fact, ShopPage } from "@/components/ShopFront";
@@ -50,6 +51,8 @@ interface Quote {
   shopperFee: string;
   deliveryFee: string;
   overLimit: string | null;
+  distance: DistanceQuote | null;
+  rule: DistanceRule;
   notice: string;
 }
 
@@ -75,6 +78,8 @@ export default function ShopScreen() {
   const place = useDeliveryPlace();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Goes up when the server says the fee is not the one on this screen, to ask for it again. */
+  const [asked, setAsked] = useState(0);
   const [config, setConfig] = useState<Config | null>(null);
   useLightStatusBar();
 
@@ -115,12 +120,12 @@ export default function ShopScreen() {
     if (!complexId || lines.length === 0) { setLastQuote(null); return; }
     let live = true;
     const t = setTimeout(async () => {
-      const res = await api<Quote>(token, "/api/errands/quote", { method: "POST", body: body() });
+      const res = await api<Quote>(token, "/api/errands/quote", { method: "POST", body: { ...body(), ...place.point } });
       if (live && res.ok) { setQuote(res.data); setLastQuote(res.data); }
     }, 400);
     // An answer for a list that has changed since is dropped, or its total could stand for the new one.
     return () => { live = false; clearTimeout(t); };
-  }, [token, complexId, lines, body]);
+  }, [token, complexId, lines, body, place.point, asked]);
 
   function addLine(storeId: string) {
     const name = (draft[storeId] ?? "").trim();
@@ -134,14 +139,15 @@ export default function ShopScreen() {
   }
 
   async function send() {
-    if (!place.point) return;
+    if (!place.point || !quote) return;
     setBusy(true);
     setError(null);
     const res = await api<Errand>(token, "/api/errands", {
       method: "POST",
-      body: { kind: "SHOPPER", ...body(), deliveryAddress: place.text, deliveryLat: place.point.lat, deliveryLng: place.point.lng, addressNote: place.note.trim() || undefined },
+      body: { kind: "SHOPPER", ...body(), shownDeliveryFee: quote.deliveryFee, deliveryAddress: place.text, deliveryLat: place.point.lat, deliveryLng: place.point.lng, addressNote: place.note.trim() || undefined },
     });
     setBusy(false);
+    if (!res.ok) setAsked((n) => n + 1);
     if (!res.ok || !res.data) return setError(res.error);
     router.replace({ pathname: "/errand/[id]", params: { id: res.data.id } });
   }
@@ -239,7 +245,10 @@ export default function ShopScreen() {
                     ? <KeyValue label="Goods, from our last records" value={rands(shown.goodsEstimate)} rolls={Number(shown.goodsEstimate)} />
                     : <KeyValue label="Goods" value="No price yet" />}
                   <KeyValue label="Shopping fee" value={rands(shown.shopperFee)} rolls={Number(shown.shopperFee)} />
-                  <KeyValue label="Delivery, paid to the rider" value={rands(shown.deliveryFee)} rolls={Number(shown.deliveryFee)} />
+                  {shown.distance?.refusal
+                    ? <KeyValue label="Delivery, paid to the rider" value="Too far" />
+                    : <KeyValue label="Delivery, paid to the rider" value={rands(shown.deliveryFee)} rolls={Number(shown.deliveryFee)} />}
+                  {!shown.distance?.refusal && distanceNote(shown.distance, shown.rule) ? <Text style={type.caption}>{distanceNote(shown.distance, shown.rule)}</Text> : null}
                   <KeyValue label="Deposit to the Errand Agent" value={shown.depositDue ? rands(shown.depositDue) : "Once priced"} strong />
                   <Text style={[type.caption, styles.notice]}>{shown.notice}</Text>
                   {shown.unpricedLines.length > 0 ? (
@@ -259,6 +268,7 @@ export default function ShopScreen() {
         {lines.length > 0 ? (
           <Card tone="raised" style={{ gap: space.md, zIndex: 30 }}>
             <Text style={[type.heading, headline]} accessibilityRole="header">Where to</Text>
+            {quote?.distance?.refusal ? <Banner tone="danger" title={quote.distance.refusal} /> : null}
             <DeliveryPlace place={place} near={complex?.stores[0]} />
           </Card>
         ) : null}
@@ -269,7 +279,7 @@ export default function ShopScreen() {
             title="Send to an Errand Agent"
             onPress={send}
             loading={busy}
-            disabled={!quote || Boolean(quote.overLimit) || !place.point || !place.text.trim()}
+            disabled={!quote || Boolean(quote.overLimit) || Boolean(quote.distance?.refusal) || !place.point || !place.text.trim()}
             fullWidth
           />
         ) : null}

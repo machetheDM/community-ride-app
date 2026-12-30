@@ -56,7 +56,8 @@
     "./report-ops": "./src/report-ops.ts",
     "./review": "./src/review.ts",
     "./review-accounts": "./src/review-accounts.ts",
-    "./services": "./src/services.ts"
+    "./services": "./src/services.ts",
+    "./delivery-distance": "./src/delivery-distance.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

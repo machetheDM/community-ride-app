@@ -23,7 +23,7 @@ export function StoreFront({ store, onPress, stripes = 8, detail, style }: {
   detail?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const facts = [store.categories[0]?.name, `${shortRands(store.deliveryFee)} delivery`, detail].filter(Boolean).join(" · ");
+  const facts = [store.categories[0]?.name, `delivery from ${shortRands(store.deliveryFee)}`, detail].filter(Boolean).join(" · ");
   return (
     <PressScale
       onPress={onPress}

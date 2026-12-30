@@ -330,12 +330,12 @@ describe("a store in a shopping complex", () => {
     expect(await prisma.order.count({ where: { customerId: customer.userId } })).toBe(0);
   });
 
-  it("leaves a stand-alone store with its own fee and no radius", async () => {
+  it("leaves a stand-alone store with its own fee", async () => {
     const customer = await createUser();
     const { storeId } = await createStore();
     const product = await createProduct(storeId, { price: "40.00" });
 
-    const res = await order(customer, storeId, product.id, { lat: -26.0, lng: 28.04 });
+    const res = await order(customer, storeId, product.id, { lat: -26.21, lng: 28.05 });
 
     expect(res.status).toBe(201);
     expect(data(res)).toMatchObject({ deliveryFee: "15", total: "55" });
@@ -450,18 +450,18 @@ describe("an order sent without a delivery point", () => {
 
     const res = await orderAt(customer, storeId, product.id, { deliveryLat: 0, deliveryLng: 0 });
 
-    // No point means the address must be geocoded for the zone check, and this
+    // No point means the address must be geocoded for the distance, and this
     // suite has no Maps key: 503, the answer booking a ride gives. Not 400
     // "outside the delivery zone".
     expect(res.status).toBe(503);
   });
 
-  it("still places an order at a stand-alone store, which has no zone to check", async () => {
+  it("asks the same of a stand-alone store: the distance is part of its fee", async () => {
     const customer = await createUser();
     const { storeId } = await createStore();
     const product = await createProduct(storeId);
 
-    expect((await orderAt(customer, storeId, product.id, { deliveryLat: 0, deliveryLng: 0 })).status).toBe(201);
-    expect((await orderAt(customer, storeId, product.id, {})).status).toBe(201);
+    expect((await orderAt(customer, storeId, product.id, { deliveryLat: 0, deliveryLng: 0 })).status).toBe(503);
+    expect((await orderAt(customer, storeId, product.id, {})).status).toBe(503);
   });
 });

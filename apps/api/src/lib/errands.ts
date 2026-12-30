@@ -27,6 +27,7 @@ import { detectPhotoType, sanitizePhoto } from "@ride/db/photos";
 import { newErrandPhotoKey, type PhotoStore } from "@ride/db/photo-store";
 import { revealHandoverCode } from "@/lib/delivery";
 import { firstName } from "@/lib/policy";
+import { shownFeeSchema } from "@/lib/validate";
 
 /**
  * The API's side of shopper and pharmacy errands (backlog R9 and R10, ADR 0017): the
@@ -78,10 +79,16 @@ export const listLineSchema = z.object({
 
 const listSchema = z.array(listLineSchema).min(1, "Add at least one item").max(40, "At most 40 items on one list");
 
-export const errandQuoteSchema = z.object({ complexId: z.string().min(1), items: listSchema });
+/** `lat` and `lng` once the customer has chosen where it goes: the distance is part of the fee. */
+export const errandQuoteSchema = z.object({
+  complexId: z.string().min(1),
+  items: listSchema,
+  lat: z.number().min(-90).max(90).optional(),
+  lng: z.number().min(-180).max(180).optional(),
+});
 
 export const errandCreateSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("SHOPPER"), complexId: z.string().min(1), items: listSchema, ...point }),
+  z.object({ kind: z.literal("SHOPPER"), complexId: z.string().min(1), items: listSchema, shownDeliveryFee: shownFeeSchema, ...point }),
   z.object({
     kind: z.literal("PHARMACY"),
     request: z.string().trim().min(3, "Say what you need").max(1000),
