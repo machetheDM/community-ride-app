@@ -1,5 +1,7 @@
+import { ACTIVE_TRIP_STATUSES } from "@ride/db/lifecycle";
 import type { ReportAboutName, ReportSideName } from "@ride/db/reports";
 import { prisma } from "@/lib/prisma";
+import { isActiveDelivery } from "@/lib/delivery";
 import { ConcealedRecordError, ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import type { Viewer } from "@/lib/policy";
 
@@ -27,6 +29,8 @@ export interface OtherPerson {
   wrote: string | null;
   /** A pharmacy order: anything written on it is health data. */
   pharmacy: boolean;
+  /** This person's part in the job has started and is not over: when a face may be shown (PP-1). */
+  running: boolean;
 }
 
 const lines = (parts: (string | null | undefined)[]): string | null => {
@@ -38,12 +42,12 @@ export async function rideOther(viewer: Viewer, id: string): Promise<OtherPerson
   const ride = await prisma.ride.findUnique({
     where: { id },
     select: {
-      customerId: true, driverId: true, createdAt: true, acceptedAt: true, pickupNote: true, cancelReason: true, cancelledBy: true,
+      status: true, customerId: true, driverId: true, createdAt: true, acceptedAt: true, pickupNote: true, cancelReason: true, cancelledBy: true,
       driver: { select: { userId: true } },
     },
   });
   if (!ride) throw new NotFoundError("Ride");
-  const base = { rideId: id, orderId: null, errandId: null, at: ride.acceptedAt ?? ride.createdAt, pharmacy: false };
+  const base = { rideId: id, orderId: null, errandId: null, at: ride.acceptedAt ?? ride.createdAt, pharmacy: false, running: ACTIVE_TRIP_STATUSES.includes(ride.status) };
   const reason = (by: string) => (ride.cancelledBy === by ? ride.cancelReason : null);
   if (ride.customerId === viewer.userId) {
     if (!ride.driver) throw new ConflictError("There is no driver on this ride yet");
@@ -55,6 +59,8 @@ export async function rideOther(viewer: Viewer, id: string): Promise<OtherPerson
   throw new ConcealedRecordError("Ride");
 }
 
+const isDelivering = (delivery: { status: string } | null | undefined): boolean => Boolean(delivery && isActiveDelivery(delivery.status));
+
 async function orderOther(viewer: Viewer, id: string, who: PersonOnJob): Promise<OtherPerson> {
   const order = await prisma.order.findUnique({
     where: { id },
@@ -62,12 +68,12 @@ async function orderOther(viewer: Viewer, id: string, who: PersonOnJob): Promise
       customerId: true, errandId: true, createdAt: true, notes: true, cancelReason: true, cancelledBy: true,
       errand: { select: { addressNote: true } },
       store: { select: { merchant: { select: { userId: true } } } },
-      delivery: { select: { riderId: true, failReason: true, rider: { select: { userId: true } } } },
+      delivery: { select: { status: true, riderId: true, failReason: true, rider: { select: { userId: true } } } },
     },
   });
   if (!order) throw new NotFoundError("Order");
-  const base = { rideId: null, orderId: id, errandId: null, at: order.createdAt, pharmacy: false };
   const { delivery } = order;
+  const base = { rideId: null, orderId: id, errandId: null, at: order.createdAt, pharmacy: false, running: isDelivering(delivery) };
   if (order.customerId === viewer.userId) {
     if (order.errandId) throw new ConflictError("Open the list or the pharmacy order to do this");
     if (who === "STORE") {
@@ -84,23 +90,26 @@ async function orderOther(viewer: Viewer, id: string, who: PersonOnJob): Promise
   throw new ConcealedRecordError("Order");
 }
 
+/** From taking the list until it is delivered, cancelled or declined. */
+const AGENT_AT_WORK: readonly string[] = ["ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED"];
+
 async function errandOther(viewer: Viewer, id: string, who: PersonOnJob): Promise<OtherPerson> {
   const errand = await prisma.errand.findUnique({
     where: { id },
     select: {
-      kind: true, customerId: true, payeeUserId: true, createdAt: true,
+      kind: true, status: true, customerId: true, payeeUserId: true, createdAt: true,
       items: { orderBy: { position: "asc" }, select: { name: true, question: true, answer: true } },
-      order: { select: { delivery: { select: { failReason: true, rider: { select: { userId: true } } } } } },
+      order: { select: { delivery: { select: { status: true, failReason: true, rider: { select: { userId: true } } } } } },
     },
   });
   if (!errand) throw new NotFoundError("Errand");
   const pharmacy = errand.kind === "PHARMACY";
-  const base = { rideId: null, orderId: null, errandId: id, at: errand.createdAt, pharmacy };
+  const base = { rideId: null, orderId: null, errandId: id, at: errand.createdAt, pharmacy, running: AGENT_AT_WORK.includes(errand.status) };
   if (errand.customerId === viewer.userId) {
     if (who === "RIDER") {
       const delivery = errand.order?.delivery;
       if (!delivery?.rider) throw new ConflictError("There is no rider on this order yet");
-      return { ...base, userId: delivery.rider.userId, about: "RIDER", side: "PASSENGER", wrote: pharmacy ? null : lines([delivery.failReason]) };
+      return { ...base, userId: delivery.rider.userId, running: isDelivering(delivery), about: "RIDER", side: "PASSENGER", wrote: pharmacy ? null : lines([delivery.failReason]) };
     }
     if (who !== "PAYEE") throw new ValidationError("Choose who this is about", { about: ["The rider, or who took your order"] });
     if (!errand.payeeUserId) throw new ConflictError("Nobody has taken this list yet");

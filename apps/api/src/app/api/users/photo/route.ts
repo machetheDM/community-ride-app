@@ -9,8 +9,8 @@ import { profilePhotoLimit } from "@/lib/shared-limit";
 import { parseBody } from "@/lib/validate";
 
 /**
- * The signed-in person's own profile photo (threat model PP-1 to PP-6). There is no id in the
- * address on purpose: nobody can ask for another person's.
+ * The signed-in person's own profile photo (threat model PP-1 to PP-8). There is no id in the
+ * address on purpose. The other person's on a running job is `/api/job-photo`, which takes the job.
  */
 export const GET = withErrorHandler(async (req: NextRequest) => {
   const user = await requireActiveUser(req, ...PROFILE_PHOTO_ROLES);
@@ -22,8 +22,8 @@ export const GET = withErrorHandler(async (req: NextRequest) => {
 export const PUT = withErrorHandler(async (req: NextRequest) => {
   const user = await requireActiveUser(req, ...PROFILE_PHOTO_ROLES);
   await profilePhotoLimit(user.userId);
-  const { image } = await parseBody(req, profilePhotoSchema);
-  return ok(await setProfilePhoto(user, image));
+  const { image, forJobs } = await parseBody(req, profilePhotoSchema);
+  return ok(await setProfilePhoto(user, image, forJobs));
 });
 
 export const DELETE = withErrorHandler(async (req: NextRequest) => {

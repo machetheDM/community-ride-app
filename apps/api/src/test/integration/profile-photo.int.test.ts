@@ -10,32 +10,15 @@ import { setPhotoStoreForTests } from "@/lib/photo-store";
 import { photoVersion } from "@/lib/profile-photo";
 import { PROFILE_PHOTOS_PER_DAY } from "@/lib/shared-limit";
 import { auditRows, call, createDriver, createRide, createRider, createUser, data, prisma, request, type TestUser } from "./helpers";
+import { jpeg, PLACE } from "./photo-helpers";
 
 /**
- * A person's own profile photo (threat model PP-1 to PP-6), through the routes as `ride_api`.
+ * A person's own profile photo (threat model PP-1 to PP-8; the other side's view: job-photo.int.test.ts), through the routes as `ride_api`.
  * The picture is a drawn grey square with a planted GPS note, never a person.
  */
 
 const root = mkdtempSync(path.join(tmpdir(), "ride-profile-photo-it-"));
 const store = new LocalDiskPhotoStore(root, { NODE_ENV: "test" });
-const PLACE = "GPS-26.2041,28.0473";
-
-/** The smallest file the metadata stripper accepts as a JPEG, with an EXIF segment naming a place. */
-function jpeg(mark = 0): Buffer {
-  const segment = (marker: number, body: Buffer) => {
-    const head = Buffer.from([0xff, marker, 0, 0]);
-    head.writeUInt16BE(body.length + 2, 2);
-    return Buffer.concat([head, body]);
-  };
-  return Buffer.concat([
-    Buffer.from([0xff, 0xd8]),
-    segment(0xe1, Buffer.from(`Exif\0\0${PLACE}`, "latin1")),
-    segment(0xdb, Buffer.alloc(65, 1)),
-    segment(0xc0, Buffer.from([8, 0, 1, 0, 1, 1, 1, 0x11, 0])),
-    segment(0xda, Buffer.from([1, 1, 0, 0, 63, 0])),
-    Buffer.from([mark, 0x12, 0x34, 0xff, 0xd9]),
-  ]);
-}
 
 const put = (user: TestUser | undefined, image: Buffer) =>
   call(setRoute, request("PUT", "/api/users/photo", { user, body: { image: image.toString("base64") } }));
@@ -122,7 +105,7 @@ describe("a person's own profile photo", () => {
     }
   });
 
-  it("is not shown to the other side of a job, and no key leaves the API", async () => {
+  it("is in no answer about a job, and no key leaves the API", async () => {
     const customer = await createUser();
     const driver = await createDriver();
     for (const person of [customer, driver]) await put(person, jpeg());

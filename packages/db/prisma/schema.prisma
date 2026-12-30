@@ -102,6 +102,9 @@ model User {
   // response carries it (`photoVersion`, apps/api/src/lib/profile-photo.ts). A CHECK keeps it
   // under the person's own folder (migration 9t_profile_photos).
   avatar        String?
+  // When they put it up knowing that the people on their jobs may see it. Null: only they see it.
+  // Emptied with the photo by a trigger (migration 9w_photo_on_jobs).
+  avatarForJobsAt DateTime?
   role          UserRole @default(CUSTOMER)
   isVerified    Boolean  @default(false)
   isActive      Boolean  @default(true)
@@ -163,6 +166,29 @@ model User {
   shopperProfile    ShopperProfile?
   payeeAccount      PayeeAccount?
   onlinePeriods     OnlinePeriod[]
+  photoCheck        ProfilePhotoCheck?
+
+  @@schema("ride")
+}
+
+enum ProfilePhotoDecision {
+  APPROVED
+  REJECTED
+
+  @@schema("ride")
+}
+
+/// What an admin said about a person's profile photo (threat model PP-6, PP-7). It counts only for
+/// the photo it names, and a trigger deletes it when the photo changes. Written only through
+/// `ride.check_profile_photo`: no app role may write this table (migration 9w_photo_on_jobs).
+model ProfilePhotoCheck {
+  userId      String               @id
+  user        User                 @relation(fields: [userId], references: [id])
+  photoKey    String
+  decision    ProfilePhotoDecision
+  reason      String?
+  checkedById String
+  checkedAt   DateTime
 
   @@schema("ride")
 }

@@ -10,6 +10,7 @@ import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
 import { color, radius, shadow, space, type, rands } from "@/constants/theme";
 import { PersonActions } from "@/components/PersonActions";
+import { PersonFace } from "@/components/ProfilePhoto";
 import { Badge, Button, Card, EmptyState, FrostPanel, IconButton, KeyValue, MapCanvas, PulseDot, Rise, RollNumber, RouteCard, RouteFill, RouteRunner, Skeleton, SlideUp, Alert } from "@/components/ui";
 
 const STAGES = ["REQUESTED", "ACCEPTED", "DRIVER_ARRIVED", "IN_PROGRESS", "COMPLETED"];
@@ -241,9 +242,7 @@ export default function RideDetailScreen() {
           <FrostPanel style={styles.frostCard}>
             <Text style={styles.overline}>Your driver</Text>
             <View style={styles.driverRow}>
-              <View style={styles.driverAvatar}>
-                <Text style={styles.driverAvatarText}>{ride.driver.user.name.charAt(0).toUpperCase()}</Text>
-              </View>
+              <PersonFace face={live ? { job: "RIDE", id: ride.id } : null} name={ride.driver.user.name} size={56} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={type.heading}>{ride.driver.user.name}</Text>
                 {ride.driver.vehicle && (
@@ -347,11 +346,6 @@ const styles = StyleSheet.create({
   stepLabelDone: { color: color.onInk, fontWeight: "700" },
   overline: { ...type.overline, marginBottom: space.xs },
   driverRow: { flexDirection: "row", alignItems: "center", gap: space.md },
-  driverAvatar: {
-    width: 52, height: 52, borderRadius: 26, backgroundColor: color.surface,
-    alignItems: "center", justifyContent: "center",
-  },
-  driverAvatarText: { fontSize: 20, fontWeight: "800", color: color.ink },
   plate: {
     alignSelf: "flex-start", marginTop: space.md, paddingHorizontal: space.md, paddingVertical: space.xs,
     borderRadius: radius.sm, borderWidth: 1.5, borderColor: color.ink,

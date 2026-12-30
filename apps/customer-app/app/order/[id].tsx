@@ -13,6 +13,7 @@ import { color, radius, shadow, space, type, rands } from "@/constants/theme";
 import { RowPicture } from "@/components/Picture";
 import { Button, EmptyState, KeyValue, Skeleton, Alert, Rise, RouteCard } from "@/components/ui";
 import { PersonActions } from "@/components/PersonActions";
+import { PersonFace } from "@/components/ProfilePhoto";
 import { CodeCard, StatusPanel, StepRail } from "@/components/Tracking";
 
 /** The order as its customer sees it (GET /api/orders/{id}). */
@@ -48,6 +49,9 @@ interface CustomerOrder {
 }
 
 const STEPS = ["PENDING", "CONFIRMED", "PREPARING", "READY_FOR_PICKUP", "OUT_FOR_DELIVERY", "DELIVERED"] as const;
+
+/** While the rider has this order: when the server may send their photo. */
+const RIDER_ON_JOB: readonly string[] = ["ASSIGNED", "PICKED_UP", "EN_ROUTE"];
 
 const STEP_LABEL: Record<string, string> = {
   PENDING: "Order placed",
@@ -227,9 +231,9 @@ export default function OrderScreen() {
           <Rise index={3} style={styles.card}>
             <Text style={styles.label}>Your rider</Text>
             <View style={styles.riderRow}>
-              <View style={styles.avatar}>
-                <Ionicons name="bicycle" size={18} color={color.brand} />
-              </View>
+              <PersonFace face={RIDER_ON_JOB.includes(delivery?.status ?? "") ? { job: "ORDER", id: order.id, about: "RIDER" } : null} name={rider.name} size={56}>
+                <Ionicons name="bicycle" size={24} color={color.brand} />
+              </PersonFace>
               <View style={{ flex: 1 }}>
                 <Text style={styles.cardTitle}>{rider.name}</Text>
                 {rider.vehicle ? (
@@ -294,9 +298,5 @@ const styles = StyleSheet.create({
   map: { height: 200 },
   mapNote: { ...type.label, color: color.ink2, padding: space.md },
   riderRow: { flexDirection: "row", alignItems: "center", gap: space.md, marginTop: space.xs },
-  avatar: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: color.brandSoft,
-    alignItems: "center", justifyContent: "center",
-  },
   totalRow: { marginTop: space.xs, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: color.line },
 });

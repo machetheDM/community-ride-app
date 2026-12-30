@@ -234,7 +234,7 @@ export default function RiderDeliveryScreen() {
             ) : null}
             {order.addressNote ? <DoorNote text={order.addressNote} /> : null}
             {order.notes ? <DoorNote text={order.notes} /> : null}
-            <JobPerson name={order.customer.name} detail={toStore ? order.deliveryAddress : undefined} onCall={order.customer.phone ? () => void Linking.openURL(`tel:${order.customer.phone}`) : undefined} />
+            <JobPerson face={{ job: "ORDER", id: order.id, about: "CUSTOMER" }} name={order.customer.name} detail={toStore ? order.deliveryAddress : undefined} onCall={order.customer.phone ? () => void Linking.openURL(`tel:${order.customer.phone}`) : undefined} />
           </>
         ) : null}
         <CashLine

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect } from "expo-router";
@@ -7,10 +7,13 @@ import { api } from "@/lib/request";
 import { authFetch, subscribe, updateSessionUser } from "@/lib/session";
 
 /**
- * The signed-in person's own profile photo. `user.avatar` is the photo's version, not an address:
+ * Profile photos: the person's own, and the other person's on a running job.
+ *
+ * `user.avatar` is the photo's version, not an address:
  * it says that there is a photo and changes with it. The picture itself is fetched with the
  * person's session and kept in memory only, until they sign out. The camera and the cutting to size
- * leave their working copies in the app's own cache folder, which other apps cannot read.
+ * leave their working copies in the app's own cache folder, which other apps cannot read. Another
+ * person's photo is held by the screen that shows it and goes with it.
  */
 
 /** The shorter side, in pixels: sharp in the largest circle that shows it, and well under 100 KB to send. */
@@ -20,6 +23,19 @@ let held: { version: string; uri: string } | null = null;
 subscribe((session) => {
   if (!session?.user.avatar) held = null;
 });
+
+/** A photo from our API as something `Image` can show, or null when there is none to show. */
+async function fetchPhoto(path: string): Promise<string | null> {
+  const res = await authFetch(`${API_URL}${path}`).catch(() => null);
+  if (res?.status !== 200) return null; // 204: there is none to show
+  const blob = await res.blob();
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(blob);
+  });
+}
 
 /** The photo as something `Image` can show, or null: none yet, still loading, or no signal. */
 export function useOwnPhoto(version: string | null | undefined): string | null {
@@ -33,22 +49,61 @@ export function useOwnPhoto(version: string | null | undefined): string | null {
       return;
     }
     let gone = false;
-    void (async () => {
-      const res = await authFetch(`${API_URL}/api/users/photo`).catch(() => null);
-      if (!res?.ok) return;
-      const blob = await res.blob();
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (gone) return;
-        held = { version, uri: String(reader.result) };
-        setPhoto(held);
-      };
-      reader.readAsDataURL(blob);
-    })();
+    void fetchPhoto("/api/users/photo").then((uri) => {
+      if (gone || !uri) return;
+      held = { version, uri };
+      setPhoto(held);
+    });
     return () => { gone = true; };
   }, [version]));
 
   return version && photo?.version === version ? photo.uri : null;
+}
+
+/** The other person on one of your jobs. A ride has one; an order or an errand says which. */
+export interface JobFace {
+  job: "RIDE" | "ORDER" | "ERRAND";
+  id: string;
+  about?: "RIDER" | "PAYEE" | "CUSTOMER";
+}
+
+/**
+ * Their photo, or null: the server sends one only while the job runs, once our team has checked it,
+ * and never says why there is none. Pass null once the job is over, so the face goes too.
+ */
+export function useJobPhoto(face: JobFace | null): string | null {
+  const [photo, setPhoto] = useState<{ path: string; uri: string } | null>(null);
+  const path = face ? `/api/job-photo?job=${face.job}&id=${encodeURIComponent(face.id)}${face.about ? `&about=${face.about}` : ""}` : null;
+  const have = photo !== null && photo.path === path;
+
+  useFocusEffect(useCallback(() => {
+    if (!path || have) return;
+    let gone = false;
+    void fetchPhoto(path).then((uri) => {
+      if (!gone && uri) setPhoto({ path, uri });
+    });
+    return () => { gone = true; };
+  }, [path, have]));
+
+  return have ? photo.uri : null;
+}
+
+/** Whether the people on your jobs see your photo yet. */
+export type PhotoStanding = { state: "NONE" | "PRIVATE" | "WAITING" | "SHOWN" } | { state: "REFUSED"; reason: string };
+
+/** Asked for while `open`. Null while it is loading or could not be read: never guessed. */
+export function usePhotoStanding(token: string | null, open: boolean, version: string | null | undefined): PhotoStanding | null {
+  const [standing, setStanding] = useState<PhotoStanding | null>(null);
+  useEffect(() => {
+    setStanding(null);
+    if (!open || !version) return;
+    let gone = false;
+    void api<PhotoStanding>(token, "/api/users/photo/standing").then((res) => {
+      if (!gone && res.ok && res.data) setStanding(res.data);
+    });
+    return () => { gone = true; };
+  }, [token, open, version]);
+  return standing;
 }
 
 export type PhotoSource = "camera" | "library";
@@ -77,7 +132,7 @@ export async function changePhoto(token: string | null, source: PhotoSource, onC
   }
   if (!base64) return { done: false, title: "That photo could not be used", message: "Try another one." };
 
-  const res = await api<{ avatar: string }>(token, "/api/users/photo", { method: "PUT", body: { image: base64 } });
+  const res = await api<{ avatar: string }>(token, "/api/users/photo", { method: "PUT", body: { image: base64, forJobs: true } });
   if (!res.ok || !res.data) return { done: false, title: "Photo not saved", message: res.error ?? "Try again." };
   held = { version: res.data.avatar, uri: `data:image/jpeg;base64,${base64}` };
   await updateSessionUser({ avatar: res.data.avatar });

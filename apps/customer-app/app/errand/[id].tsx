@@ -14,6 +14,7 @@ import {
   Alert, Banner, Button, Card, ErrorState, KeyValue, ListGroup, ListRow, Rise, ScreenHeader, SectionHeader, Skeleton, SlideUp, TextField,
 } from "@/components/ui";
 import { PersonActions } from "@/components/PersonActions";
+import { PersonFace } from "@/components/ProfilePhoto";
 import { CodeCard, StatusPanel, StepRail } from "@/components/Tracking";
 import { headline } from "@/constants/fonts";
 import { ERRAND_ORDER, ERRAND_STATUS, ERRAND_STEPS, isOver, ITEM_STATUS, type Errand, type ErrandItem } from "@/lib/errands";
@@ -140,6 +141,9 @@ export default function ErrandScreen() {
   const failedDelivery = errand.delivery?.status === "FAILED" && errand.status === "PACKED";
   // Someone else has the next move: a route runs under the words. Not while it is the customer's.
   const moving = !failedDelivery && ["REQUESTED", "DEPOSIT_CONFIRMED", "PACKED"].includes(errand.status);
+  // Who is on it now, face included: the server sends a photo for the same steps and no others.
+  const agentAtWork = errand.kind === "SHOPPER" && ["ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED"].includes(errand.status);
+  const riderOnJob = ["ASSIGNED", "PICKED_UP", "EN_ROUTE"].includes(errand.delivery?.status ?? "");
   const waitingForAgent = errand.kind === "SHOPPER" && errand.status === "REQUESTED";
 
   return (
@@ -196,6 +200,31 @@ export default function ErrandScreen() {
           <CodeCard label="Your handover code" code={errand.delivery.handoverCode}>
             Give it to {errand.delivery.rider?.name ?? "the rider"} at the door, once you have the bags.
           </CodeCard>
+        ) : null}
+
+        {agentAtWork || riderOnJob ? (
+          <Rise index={1}>
+            <Card tone="raised" style={{ gap: space.md }}>
+              {agentAtWork ? (
+                <View style={styles.person}>
+                  <PersonFace face={{ job: "ERRAND", id: errand.id, about: "PAYEE" }} name={errand.payee?.name ?? "Errand Agent"} size={48} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={type.bodyStrong}>{errand.payee?.name ?? "Your Errand Agent"}</Text>
+                    <Text style={type.caption}>Shops your list</Text>
+                  </View>
+                </View>
+              ) : null}
+              {riderOnJob && errand.delivery?.rider ? (
+                <View style={styles.person}>
+                  <PersonFace face={{ job: "ERRAND", id: errand.id, about: "RIDER" }} name={errand.delivery.rider.name} size={48} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={type.bodyStrong}>{errand.delivery.rider.name}</Text>
+                    <Text style={type.caption}>Brings it to your door</Text>
+                  </View>
+                </View>
+              ) : null}
+            </Card>
+          </Rise>
         ) : null}
 
         {errand.payee ? (
@@ -351,6 +380,7 @@ const styles = StyleSheet.create({
   line: { ...type.body, fontSize: 14, color: color.ink2 },
   muted: { color: color.muted },
   steps: { gap: space.sm },
+  person: { flexDirection: "row", alignItems: "center", gap: space.md },
   section: { paddingHorizontal: 0, marginTop: space.lg, marginBottom: 0 },
   sectionTitle: { ...headline, fontSize: 20, letterSpacing: -0.6 },
   slip: { width: "100%", height: 280, borderRadius: radius.xl, backgroundColor: color.sunken },

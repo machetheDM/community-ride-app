@@ -7,7 +7,7 @@ import { PhotoButton, PhotoRejectForm } from "@/components/PhotoButton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 
-export const metadata = { title: "Photo review" };
+export const metadata = { title: "Product photos" };
 export const dynamic = "force-dynamic";
 
 const reasonOptions = Object.entries(PHOTO_REJECT_REASONS).map(([value, label]) => ({ value, label }));
@@ -38,7 +38,7 @@ export default async function PhotoReviewPage() {
   return (
     <div className="px-4 py-6 sm:px-6 lg:p-8">
       <PageHeader
-        title="Photo review"
+        title="Product photos"
         subtitle={`${total} ${total === 1 ? "photo is" : "photos are"} waiting. Customers see a photo only after it is approved here.`}
       />
 

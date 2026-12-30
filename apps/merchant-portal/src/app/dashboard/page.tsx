@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { ShoppingBag, Store as StoreIcon, ArrowRight, Users, Car, Bike, FileCheck2, Flag, CalendarDays, CheckCircle2, Images, LifeBuoy, BookOpenCheck } from "lucide-react";
+import { ShoppingBag, Store as StoreIcon, ArrowRight, Users, Car, Bike, FileCheck2, Flag, CalendarDays, CheckCircle2, Images, LifeBuoy, BookOpenCheck, UserRoundCheck } from "lucide-react";
 import { REAL_PEOPLE } from "@ride/db/review";
 import { prisma } from "@/lib/prisma";
 import { requireSession, type PortalSession } from "@/lib/session";
+import { photosWaitingFor } from "@/lib/profile-photos";
 import { startOfSaDay } from "@/lib/store-figures";
 import { MerchantOverview } from "./MerchantOverview";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -27,7 +28,7 @@ export default async function Overview() {
 async function AdminOverview({ session }: { session: PortalSession }) {
   const startOfDay = startOfSaDay(new Date());
 
-  const [customers, drivers, riders, stores, ordersToday, ridesToday, docsWaiting, openReports, storesWaiting, draftEvents, photosWaiting, ticketsWaiting, draftArticles] =
+  const [customers, drivers, riders, stores, ordersToday, ridesToday, docsWaiting, openReports, storesWaiting, draftEvents, photosWaiting, facesWaiting, ticketsWaiting, draftArticles] =
     await Promise.all([
       prisma.user.count({ where: { role: "CUSTOMER", ...REAL_PEOPLE } }),
       prisma.driver.count({ where: { user: REAL_PEOPLE } }),
@@ -40,6 +41,7 @@ async function AdminOverview({ session }: { session: PortalSession }) {
       prisma.store.count({ where: { isApproved: false } }),
       prisma.event.count({ where: { status: "DRAFT" } }),
       prisma.productPhoto.count({ where: { status: "PENDING" } }),
+      prisma.user.count({ where: photosWaitingFor(session.userId) }),
       prisma.supportTicket.count({ where: { status: "OPEN" } }),
       prisma.helpArticle.count({ where: { status: "DRAFT" } }),
     ]);
@@ -53,6 +55,7 @@ async function AdminOverview({ session }: { session: PortalSession }) {
     { count: draftArticles, one: "help article to approve", many: "help articles to approve", href: "/dashboard/help", icon: BookOpenCheck },
     { count: storesWaiting, one: "store waiting for approval", many: "stores waiting for approval", href: "/dashboard/stores", icon: StoreIcon },
     { count: photosWaiting, one: "product photo to review", many: "product photos to review", href: "/dashboard/photos", icon: Images },
+    { count: facesWaiting, one: "profile photo to check", many: "profile photos to check", href: "/dashboard/profile-photos", icon: UserRoundCheck },
     { count: draftEvents, one: "event still a draft", many: "events still drafts", href: "/dashboard/events", icon: CalendarDays },
   ].filter((t) => t.count > 0);
 

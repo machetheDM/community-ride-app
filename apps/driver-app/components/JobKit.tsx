@@ -8,8 +8,10 @@ import { color, radius, shadow, space, type } from "@/constants/theme";
 import { DeepGround } from "@/components/brand/DeepGround";
 import { Landing, StripRider, STRIP_ROOM } from "@/components/MovingVehicle";
 import { Picture } from "@/components/Picture";
+import { PersonFace } from "@/components/ProfilePhoto";
 import { PressScale, Rise, RouteFill, SlideUp } from "@/components/ui";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
+import type { JobFace } from "@/lib/profile-photo";
 import { RoundButton } from "./OperatorKit";
 
 /**
@@ -96,11 +98,11 @@ export function JobHeading({ title, detail }: { title: string; detail?: string }
 }
 
 /** Who or what to look for: a person with a call button, or the parcel. The number is dialled, never shown (R11). */
-export function JobPerson({ name, detail, onCall, picture }: { name: string; detail?: string; /** Only while the server sends a number to dial. The number itself never reaches this row. */ onCall?: () => void; picture?: PictureName }) {
+export function JobPerson({ name, detail, onCall, picture, face = null }: { name: string; detail?: string; /** The job this person is on, while it runs: their checked photo takes the letter's place. */ face?: JobFace | null; /** Only while the server sends a number to dial. The number itself never reaches this row. */ onCall?: () => void; picture?: PictureName }) {
   return (
     <View style={styles.person}>
       {picture ? <Picture name={picture} width={56} height={50}>{null}</Picture> : (
-        <View style={styles.initial}><Text style={styles.initialText}>{name.charAt(0).toUpperCase()}</Text></View>
+        <PersonFace face={face} name={name} size={50} />
       )}
       <View style={{ flex: 1 }}>
         <Text style={styles.personName} numberOfLines={1}>{name}</Text>
@@ -263,8 +265,6 @@ const styles = StyleSheet.create({
   title: { ...headline, fontSize: 28, lineHeight: 33, letterSpacing: -1.1, color: color.ink },
   detail: { ...type.body, marginTop: 2 },
   person: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: 22, backgroundColor: color.surface },
-  initial: { width: 48, height: 48, borderRadius: 24, backgroundColor: color.brandSoft, alignItems: "center", justifyContent: "center" },
-  initialText: { fontSize: 19, fontWeight: "800", color: color.brandStrong },
   personName: { fontSize: 16, lineHeight: 21, fontWeight: "700", color: color.ink },
   personDetail: { fontSize: 13.5, lineHeight: 18, color: color.muted },
   note: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: 14, paddingVertical: 11, borderRadius: radius.lg, backgroundColor: color.warnSoft },
