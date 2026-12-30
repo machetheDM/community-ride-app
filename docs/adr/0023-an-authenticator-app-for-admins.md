@@ -67,5 +67,5 @@ model OC-13, open). Neither app has a screen for it.
 reads the texts, a set-up begun before the admin's, the API's role refused, and the job. With the old
 sign-in put back on purpose, 15 of its 16 tests fail. `totp.test.ts` uses the RFCs' own test vectors.
 Seen in a browser on 28 December 2026 at desktop and phone width, with a separate QR reader and code
-calculator in place of the app. **Not tried yet:** a real authenticator app on a real phone, and the live
-system.
+calculator in place of the app. Live since 30 December 2026 (run 52792546425), and the
+owner set up a real app on it that day. **Not tried yet:** a recovery code, and the job for a lost phone.
