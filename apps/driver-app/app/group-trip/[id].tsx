@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { OnGround, PageGround } from "@/components/brand/PageGround";
 import { CodePad } from "@/components/JobKit";
 import { Alert, Badge, Banner, Button, EmptyState, Rise, RouteCard, SkeletonList, SlideUp } from "@/components/ui";
 import { headline } from "@/constants/fonts";
@@ -90,10 +91,11 @@ export default function GroupTripScreen() {
       ]
     );
 
-  if (loading) return <View style={styles.container}><SkeletonList rows={4} avatar={false} /></View>;
+  if (loading) return <View style={styles.container}><PageGround scene="gather" /><SkeletonList rows={4} avatar={false} /></View>;
   if (!trip) {
     return (
       <View style={styles.container}>
+        <PageGround scene="gather" />
         <EmptyState icon="calendar-outline" title="Trip not found" body="This trip is not yours, or it has finished." />
       </View>
     );
@@ -112,6 +114,7 @@ export default function GroupTripScreen() {
   const venue = { label: toEvent ? "The event" : "From the event", title: trip.event.title, detail: trip.event.venue };
 
   return (
+    <OnGround scene="gather">
     <ScrollView style={styles.container} contentContainerStyle={styles.scroll}>
       <Rise index={0}>
         <Text style={styles.title}>
@@ -191,11 +194,12 @@ export default function GroupTripScreen() {
         </Rise>
       )}
     </ScrollView>
+    </OnGround>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
+  container: { flex: 1 },
   scroll: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
   title: { ...headline, fontSize: 28, lineHeight: 33, letterSpacing: -1, color: color.ink },
   muted: { ...type.body, fontSize: 14, color: color.muted, marginTop: 2 },

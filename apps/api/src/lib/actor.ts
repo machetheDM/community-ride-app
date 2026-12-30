@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { recordAudit, type Prisma } from "@ride/db";
 import { isReviewPhone, REVIEW_STOP } from "@ride/db/review";
 import { prisma } from "@/lib/prisma";
-import { requireActiveUser, type ActiveUser, type UserRoleName } from "@/lib/auth";
+import { NOT_FOR_THIS_ACCOUNT, requireActiveUser, type ActiveUser, type UserRoleName } from "@/lib/auth";
 import { AppError, AuthorizationError, ConcealedRecordError } from "@/lib/errors";
 import type { Viewer } from "@/lib/policy";
 
@@ -42,7 +42,7 @@ export async function requireViewer(req: NextRequest, ...roles: UserRoleName[]):
  */
 export function assertRole(viewer: Viewer, ...roles: UserRoleName[]): void {
   if (!roles.includes(viewer.role)) {
-    throw new AuthorizationError(`This action requires one of these roles: ${roles.join(", ")}`);
+    throw new AuthorizationError(NOT_FOR_THIS_ACCOUNT);
   }
 }
 

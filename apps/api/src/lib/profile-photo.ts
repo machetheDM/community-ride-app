@@ -23,8 +23,11 @@ import { prisma } from "@/lib/prisma";
  * photo is replaced or removed and when the account is deleted (`ride.delete_account`).
  */
 
-/** Who uses the apps, and so has a profile to put a photo on. */
-export const PROFILE_PHOTO_ROLES: UserRoleName[] = ["CUSTOMER", "DRIVER", "RIDER", "ERRAND_AGENT"];
+/**
+ * Who uses the apps, and so has a profile to put a photo on. A shop owner and an admin order and
+ * ride like anybody else: leaving them out refused the owner's own photo (29 December 2026).
+ */
+export const PROFILE_PHOTO_ROLES: UserRoleName[] = ["CUSTOMER", "DRIVER", "RIDER", "ERRAND_AGENT", "MERCHANT", "ADMIN"];
 
 /** Base64, as till slips are sent. The real limit is on the bytes: 2 MB, in `sanitizePhoto`. */
 export const profilePhotoSchema = z.object({

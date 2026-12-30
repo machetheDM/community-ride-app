@@ -13,8 +13,10 @@ import { Splash } from "@/components/brand/Splash";
 import { FONT_FILES } from "@/constants/fonts";
 import { color } from "@/constants/theme";
 
-// The phone's own splash (the street and the first stop) stays until ours is drawn over it.
+// The phone's own splash (the whole K, still) stays until ours is drawn over it.
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// Android fades that picture out over ours; its usual 400 ms hid the start of the opening.
+SplashScreen.setOptions({ duration: 120, fade: true });
 
 function NavigationGuard() {
   const { user, token, isLoading } = useAuth();
@@ -33,9 +35,9 @@ function NavigationGuard() {
 }
 
 /**
- * The splash over the first screen (components/brand/Splash.tsx). It lifts as soon as the session
- * is known, the headline font is there and the right screen is underneath; if any of them fails
- * it still lifts, because each of them always settles.
+ * The splash over the first screen (components/brand/Splash.tsx). It plays once the session is known,
+ * the headline font is there and the right screen is underneath; if any of them fails it still
+ * plays and lifts, because each of them always settles. The first screen's own entrance waits for the lift.
  */
 function Start({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
@@ -44,15 +46,17 @@ function Start({ children }: { children: React.ReactNode }) {
   const [done, setDone] = useState(false);
   const inAuth = segments[0] === "(auth)";
   const ready = !isLoading && (fontReady || Boolean(fontFailed)) && (user ? !inAuth : inAuth);
-  const [leaving, setLeaving] = useState(false);
-  useEffect(() => { if (ready) setLeaving(true); }, [ready]);
+  // Once ready it stays so: a sign-in that changes under the splash must not stop it half way.
+  const [wasReady, setWasReady] = useState(false);
+  useEffect(() => { if (ready) setWasReady(true); }, [ready]);
+  const [lifting, setLifting] = useState(false);
   const hideNative = useCallback(() => { SplashScreen.hideAsync().catch(() => {}); }, []);
   const at = segments as readonly string[];
   const to = inAuth ? "welcome" : at[0] === "(tabs)" && (at[1] ?? "index") === "index" ? "home" : "other";
   return (
-    <SplashGoneProvider gone={leaving}>
+    <SplashGoneProvider gone={lifting}>
       {children}
-      {done ? null : <Splash ready={leaving} to={to} tag="Driver" onShown={hideNative} onDone={() => setDone(true)} />}
+      {done ? null : <Splash ready={wasReady} to={to} tag="Driver" onShown={hideNative} onLift={() => setLifting(true)} onDone={() => setDone(true)} />}
     </SplashGoneProvider>
   );
 }

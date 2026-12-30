@@ -3,7 +3,7 @@ import { ShoppingBag, Store as StoreIcon, ArrowRight, Users, Car, Bike, FileChec
 import { REAL_PEOPLE } from "@ride/db/review";
 import { prisma } from "@/lib/prisma";
 import { requireSession, type PortalSession } from "@/lib/session";
-import { PHOTO_WAITING } from "@/lib/profile-photos";
+import { photosWaitingFor } from "@/lib/profile-photos";
 import { startOfSaDay } from "@/lib/store-figures";
 import { MerchantOverview } from "./MerchantOverview";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -41,7 +41,7 @@ async function AdminOverview({ session }: { session: PortalSession }) {
       prisma.store.count({ where: { isApproved: false } }),
       prisma.event.count({ where: { status: "DRAFT" } }),
       prisma.productPhoto.count({ where: { status: "PENDING" } }),
-      prisma.user.count({ where: PHOTO_WAITING }),
+      prisma.user.count({ where: photosWaitingFor(session.userId) }),
       prisma.supportTicket.count({ where: { status: "OPEN" } }),
       prisma.helpArticle.count({ where: { status: "DRAFT" } }),
     ]);

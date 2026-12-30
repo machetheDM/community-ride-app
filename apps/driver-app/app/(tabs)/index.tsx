@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { StyleSheet, ScrollView, RefreshControl, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
+import { OnGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { count } from "@/lib/count";
@@ -201,6 +202,7 @@ function DriverDashboard() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
+      <OnGround scene="road">
       <ScrollView
         style={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -299,6 +301,7 @@ function DriverDashboard() {
           </>
         )}
       </ScrollView>
+      </OnGround>
 
       <Sheet
         visible={choosing !== null}
@@ -339,5 +342,5 @@ function DriverDashboard() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.deep },
-  scroll: { flex: 1, backgroundColor: color.surface },
+  scroll: { flex: 1 },
 });

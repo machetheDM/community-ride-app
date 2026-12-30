@@ -4,6 +4,7 @@ import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { PageGround } from "@/components/brand/PageGround";
 import { CountBadge } from "@/components/brand/CountBadge";
 import { DeliveryFeeLine, useDeliveryQuote } from "@/components/DeliveryFeeQuote";
 import { PhotoGallery, ProductPicture, productPhotoUrl, type ProductPhotoRef } from "@/components/ProductPhotos";
@@ -83,6 +84,7 @@ export default function ProductScreen() {
   if (!product && !loading) {
     return (
       <View style={[styles.gone, { paddingTop: insets.top + space.xxxl }]}>
+        <PageGround scene="shops" />
         <EmptyState
           icon="fast-food-outline"
           title="This is not on the menu now"

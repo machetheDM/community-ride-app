@@ -3,12 +3,27 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { recordAuditStrict } from "@ride/db";
+import { checkSecondStep, setUpAuthenticator } from "@ride/db/admin-authenticator";
 import { canTransitionOrder, type OrderStatus } from "@ride/db/lifecycle";
 import { alertOrderStep, cancelOrder } from "@ride/db/order-moves";
 import { issueOtp, maskPhone, normaliseSaMobile, portalOtpStore, smsTransportFromEnv, SmsSendError, verifyOtp } from "@ride/db/otp";
 import { signOutEverywhere as signOutEverywhereInDb } from "@ride/db/refresh";
 import { prisma } from "./prisma";
 import { endSession, sessionFor, startSession } from "./session";
+import {
+  CODE_REFUSED,
+  drawSetUp,
+  dropTicket,
+  giveTicket,
+  readTicket,
+  SET_UP_REFUSED,
+  startSecondStep,
+  STEP_EXPIRED,
+  ticketAdmin,
+  ticketSecret,
+  TOO_MANY_CODES,
+  type AppSetUp,
+} from "./second-step";
 import { auditPortal, requestIp } from "./audit";
 import { isMerchantSettableOrderStatus } from "./access";
 import { parseComplexForm } from "./complex-form";
@@ -25,11 +40,15 @@ import { sendPushToMany, sendPushToUser } from "./notifications";
 // ── Sign-in ─────────────────────────────────────────────────────────────────
 
 export interface SignInState {
-  step: "phone" | "code";
+  /** An admin has three more: their app's code, or setting the app up and then the recovery codes (ADR 0023). */
+  step: "phone" | "code" | "second-step" | "set-up" | "recovery-codes";
   /** Normalised, echoed into the second step's hidden field. */
   phone?: string;
   error?: string;
   notice?: string;
+  setUp?: AppSetUp;
+  /** Shown once, straight after the set-up; only their hashes are kept. */
+  recoveryCodes?: string[];
 }
 
 const INVALID_PHONE = "Enter a South African mobile number, such as 082 123 4567.";
@@ -101,6 +120,12 @@ async function checkCode(phone: string, code: string): Promise<SignInState> {
     return { step: "code", phone, error: SIGN_IN_FAILED };
   }
 
+  // An admin is not in yet: a text message can be read by others (threat model OC-9).
+  if (user.role === "ADMIN") {
+    const setUp = await startSecondStep({ id: user.id, phone, tokenVersion: user.tokenVersion });
+    return setUp ? { step: "set-up", setUp } : { step: "second-step" };
+  }
+
   await startSession({ id: user.id, role: user.role, tokenVersion: user.tokenVersion });
   await auditPortal({
     actorUserId: user.id,
@@ -112,22 +137,97 @@ async function checkCode(phone: string, code: string): Promise<SignInState> {
   redirect("/dashboard");
 }
 
+/** The end of an admin's sign-in, whichever way the second step was passed. */
+async function letAdminIn(admin: { id: string; tokenVersion: number }, secondStep: string, to = "/dashboard"): Promise<never> {
+  await startSession({ id: admin.id, role: "ADMIN", tokenVersion: admin.tokenVersion, secondStep: true });
+  await dropTicket();
+  await auditPortal({
+    actorUserId: admin.id,
+    actorRole: "ADMIN",
+    action: "portal.signin.ok",
+    entityType: "User",
+    entityId: admin.id,
+    detail: { secondStep },
+  });
+  redirect(to);
+}
+
+/** Who is half-way through signing in, from their ticket. Never from the form. */
+async function halfWay(purpose: "second-step" | "set-up" | "passed") {
+  const ticket = await readTicket(purpose);
+  const admin = ticket && (await ticketAdmin(ticket));
+  return ticket && admin ? { ticket, admin } : null;
+}
+
+async function checkAppCode(code: string): Promise<SignInState> {
+  const at = await halfWay("second-step");
+  if (!at) return { step: "phone", error: STEP_EXPIRED };
+  const result = await checkSecondStep(prisma, { userId: at.admin.id, code });
+  if (!result.ok) {
+    await auditPortal({
+      actorUserId: at.admin.id,
+      actorRole: "ADMIN",
+      action: "portal.signin.fail",
+      entityType: "User",
+      entityId: at.admin.id,
+      detail: { reason: `second_step_${result.reason}` },
+    });
+    return { step: "second-step", error: result.reason === "locked" ? TOO_MANY_CODES : CODE_REFUSED };
+  }
+  // A recovery code usually means a lost phone: straight to where a new one is set up.
+  return letAdminIn(at.admin, result.used, result.used === "recovery_code" ? "/dashboard/security" : "/dashboard");
+}
+
+async function confirmSetUp(code: string): Promise<SignInState> {
+  const at = await halfWay("set-up");
+  if (!at) return { step: "phone", error: STEP_EXPIRED };
+  const secret = ticketSecret(at.ticket);
+  const result = await setUpAuthenticator(prisma, { userId: at.admin.id, secret, code });
+  if (!result.ok) {
+    // Set up in another tab meanwhile: this one's app was never the admin's.
+    if (result.reason === "already_set_up") return { step: "phone", error: STEP_EXPIRED };
+    return { step: "set-up", setUp: drawSetUp(secret, at.admin.phone), error: SET_UP_REFUSED };
+  }
+  await auditPortal({
+    actorUserId: at.admin.id,
+    actorRole: "ADMIN",
+    action: "admin.authenticator.set_up",
+    entityType: "User",
+    entityId: at.admin.id,
+  });
+  // The session waits for "I have saved them": with one, the sign-in page would leave for the
+  // dashboard at once and take the only sight of the recovery codes with it.
+  await giveTicket({ purpose: "passed", userId: at.admin.id, tokenVersion: at.admin.tokenVersion });
+  return { step: "recovery-codes", recoveryCodes: result.recoveryCodes };
+}
+
 /**
- * The two-step sign-in form's single action: `intent` is `send` (phone, or resend),
- * `verify` (phone and code) or `restart` (use a different number).
+ * The sign-in form's single action: `intent` is `send` (phone, or resend), `verify` (phone
+ * and code) or `restart` (use a different number). An admin goes on with `app-code`, or with
+ * `set-up` and `finish` the first time.
  */
 export async function signIn(_prev: SignInState, formData: FormData): Promise<SignInState> {
   const intent = String(formData.get("intent") ?? "");
-  if (intent === "restart") return { step: "phone" };
+  if (intent === "restart") {
+    await dropTicket();
+    return { step: "phone" };
+  }
+  // These three read the person from the signed ticket, so they come before any phone number.
+  const typed = String(formData.get("code") ?? "").slice(0, 40).replace(/\s+/g, "");
+  if (intent === "app-code") return checkAppCode(typed);
+  if (intent === "set-up") return confirmSetUp(typed);
+  if (intent === "finish") {
+    const at = await halfWay("passed");
+    return at ? letAdminIn(at.admin, "set_up") : { step: "phone", error: STEP_EXPIRED };
+  }
 
   const phone = normaliseSaMobile(String(formData.get("phone") ?? "").slice(0, 32));
   if (!phone) return { step: "phone", error: INVALID_PHONE };
 
   if (intent === "send") return sendCode(phone);
   if (intent === "verify") {
-    const code = String(formData.get("code") ?? "").replace(/\s+/g, "");
-    if (!/^\d{6}$/.test(code)) return { step: "code", phone, error: "Enter the 6-digit code from the SMS." };
-    return checkCode(phone, code);
+    if (!/^\d{6}$/.test(typed)) return { step: "code", phone, error: "Enter the 6-digit code from the SMS." };
+    return checkCode(phone, typed);
   }
   return { step: "phone" };
 }

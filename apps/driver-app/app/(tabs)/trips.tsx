@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
+import { OnGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { GreenTop } from "@/components/GreenTop";
 import { HomeNote, JobCard, Quiet, WorkHeading } from "@/components/OperatorKit";
@@ -106,6 +107,7 @@ export default function TripsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
+      <OnGround scene="gather">
       <ScrollView
         style={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -193,13 +195,14 @@ export default function TripsScreen() {
           <ListRow icon="document-text-outline" title="Documents and fees" subtitle="Four papers an admin checks before event trips" onPress={() => router.push("/operator" as never)} last />
         </ListGroup>
       </ScrollView>
+      </OnGround>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.deep },
-  scroll: { flex: 1, backgroundColor: color.surface },
+  scroll: { flex: 1 },
   refusal: { marginTop: space.md },
   mine: { marginHorizontal: space.xl, marginBottom: space.md, padding: 18, borderRadius: 28, backgroundColor: color.canvas, ...shadow.card },
   mineTitle: { ...headline, fontSize: 18, lineHeight: 23, letterSpacing: -0.4, color: color.ink },

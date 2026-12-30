@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { OnGround, PageGround } from "@/components/brand/PageGround";
 import { Alert, Button, Rise, RouteCard, SlideUp } from "@/components/ui";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -74,6 +75,7 @@ export default function TripScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
+        <PageGround scene="road" />
         <ActivityIndicator color={color.brand} />
       </View>
     );
@@ -81,6 +83,7 @@ export default function TripScreen() {
   if (!trip) {
     return (
       <View style={styles.center}>
+        <PageGround scene="road" />
         <Text style={styles.muted}>This trip is not one of yours.</Text>
       </View>
     );
@@ -94,6 +97,7 @@ export default function TripScreen() {
   const venue = { label: toEvent ? "The event" : "From the event", title: trip.event.title, detail: trip.event.venue };
 
   return (
+    <OnGround scene="road">
     <ScrollView style={styles.container} contentContainerStyle={styles.scroll}>
       <Rise index={0}>
         <Text style={[styles.status, { color: status.color }]}>{status.label}</Text>
@@ -188,6 +192,7 @@ export default function TripScreen() {
         )}
       </Rise>
     </ScrollView>
+    </OnGround>
   );
 }
 
@@ -204,7 +209,7 @@ function Row({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; lab
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
+  container: { flex: 1 },
   scroll: { padding: space.xl, paddingBottom: space.xxxl, gap: space.md },
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.surface, padding: space.xl },
   status: { ...type.overline },

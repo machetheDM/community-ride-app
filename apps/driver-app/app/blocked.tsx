@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import type { ReportAbout } from "@/lib/reports";
@@ -66,6 +67,7 @@ export default function BlockedScreen() {
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
+      <PageGround scene="homes" />
       <ScreenHeader title="Blocked people" onBack={() => router.back()} />
       <ScrollView contentContainerStyle={styles.content}>
         {failed ? (

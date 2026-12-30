@@ -34,6 +34,7 @@ import {
   IdCard,
   ReceiptText,
   UserRoundCheck,
+  ShieldCheck,
 } from "lucide-react";
 import { signOut, signOutEverywhere } from "@/lib/actions";
 import { AREA, BRAND } from "@/lib/brand";
@@ -68,6 +69,7 @@ const icons: Record<NavIcon, React.ElementType> = {
   users: Users,
   payments: CreditCard,
   settings: Settings,
+  security: ShieldCheck,
   pharmacy: Pill,
   errands: ShoppingBasket,
 };

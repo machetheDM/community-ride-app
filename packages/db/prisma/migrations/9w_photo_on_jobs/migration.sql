@@ -7,7 +7,8 @@
 --    ride_api can only read it, so a fault in the API cannot approve a face.
 -- 3. A photo that changes or goes takes its check with it, so an approval never covers another
 --    picture. This also covers an account's deletion, which empties "avatar" (ride.delete_account
---    is unchanged).
+--    is unchanged). A photo written without a new consent has none: the version before this one
+--    writes "avatar" alone, so after a roll-back the consent of the last photo would stay behind.
 -- 4. ride_portal writes only through ride.check_profile_photo, which holds the rules: a real
 --    admin, never on their own photo, and only the photo they were looking at.
 --
@@ -37,7 +38,7 @@ SET search_path = "ride", pg_temp
 AS $fn$
 BEGIN
   DELETE FROM "ride"."ProfilePhotoCheck" WHERE "userId" = NEW."id";
-  IF NEW."avatar" IS NULL THEN
+  IF NEW."avatar" IS NULL OR NEW."avatarForJobsAt" IS NOT DISTINCT FROM OLD."avatarForJobsAt" THEN
     NEW."avatarForJobsAt" := NULL;
   END IF;
   RETURN NEW;

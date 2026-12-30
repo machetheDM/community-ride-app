@@ -2,6 +2,8 @@ import { useCallback, useState } from "react";
 import { FlatList, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
+import { PageGround } from "@/components/brand/PageGround";
+import { EmptyPicture } from "@/components/Picture";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { useTabBarSpace } from "@/components/TabBar";
@@ -128,6 +130,7 @@ export default function HistoryScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
+      <PageGround scene="road" />
       <PageTitle title="History" titleStyle={headline} subtitle={isRider ? "Deliveries you have taken" : "Rides you have taken"} />
       {!loaded ? (
         <SkeletonList rows={5} avatar={false} />
@@ -143,6 +146,7 @@ export default function HistoryScreen() {
             ) : (
               <EmptyState
                 icon="time-outline"
+                art={<EmptyPicture name={isRider ? "vehicleScooter" : "vehicleSedan"} />}
                 title={isRider ? "No deliveries yet" : "No rides yet"}
                 body={isRider ? "Deliveries you take show here, with how they ended." : "Rides you accept show here, with what each paid."}
               />

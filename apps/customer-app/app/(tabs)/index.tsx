@@ -14,6 +14,7 @@ import type { PictureName } from "@/constants/pictures";
 import { color, radius, shadow, size, space, type } from "@/constants/theme";
 import { Banner, Card, PressScale, PulseDot, Rise, SectionHeader, Skeleton, SlideUp, VehicleArt } from "@/components/ui";
 import { DeepGround } from "@/components/brand/DeepGround";
+import { OnGround } from "@/components/brand/PageGround";
 import { KMark } from "@/components/brand/KMark";
 import { homeLanding } from "@/components/brand/placement";
 import { Picture } from "@/components/Picture";
@@ -102,8 +103,9 @@ export default function HomeScreen() {
     router.push({ pathname: "/(tabs)/stores", params: category ? { category } : {} } as never);
 
   return (
-    // The ground's colour behind everything: it is what shows under the clock and above a pull.
+    // The green ground's colour under the clock; the faded township behind the page itself.
     <View style={[styles.container, { paddingTop: insets.top }]}>
+      <OnGround scene="homes">
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: bottom }]}
@@ -263,6 +265,7 @@ export default function HomeScreen() {
           )}
         </View>
       </ScrollView>
+      </OnGround>
     </View>
   );
 }
@@ -302,7 +305,7 @@ function Promo({ width, tone, kicker, title, button, onPress, art }: {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.deep },
-  content: { backgroundColor: color.surface, flexGrow: 1 },
+  content: { flexGrow: 1 },
   header: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.xl, paddingTop: 2 },
   mark: { marginLeft: -6, marginRight: -4 },
   hello: { ...headline, fontSize: 21, lineHeight: 26, letterSpacing: -0.5, color: color.canvas },

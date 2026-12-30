@@ -11,7 +11,8 @@
     "db:seed": "npx tsx prisma/seed.ts",
     "model-cost": "tsx scripts/model-cost.ts",
     "prune": "tsx scripts/prune.ts",
-    "first-admin": "tsx scripts/first-admin.ts"
+    "first-admin": "tsx scripts/first-admin.ts",
+    "reset-admin-authenticator": "tsx scripts/reset-admin-authenticator.ts"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -28,6 +29,8 @@
     "./event-posts": "./src/event-posts.ts",
     "./prune": "./src/prune.ts",
     "./first-admin": "./src/first-admin.ts",
+    "./totp": "./src/totp.ts",
+    "./admin-authenticator": "./src/admin-authenticator.ts",
     "./rate-counter": "./src/rate-counter.ts",
     "./photos": "./src/photos.ts",
     "./photo-store": "./src/photo-store.ts",

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, SectionList, Pressable, RefreshControl, ScrollV
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
+import { PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { authFetch } from "@/lib/session";
@@ -153,6 +154,7 @@ export default function OrdersScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
+      <PageGround scene="shops" />
       <PageTitle title="Orders" titleStyle={headline} />
 
       <ScrollView

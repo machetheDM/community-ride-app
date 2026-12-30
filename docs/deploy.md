@@ -32,7 +32,7 @@ This is `docs/PLAN.md` Phase 5. Claims are tagged (PRACTICES ALL-1):
 | Spans to Cloud Trace | CONFIGURED; tests prove it is off by default | `packages/telemetry`, `apps/api/src/test/unit/telemetry.test.ts` |
 | Budget alert | APPLIED, 22 December 2026: $25 a month; no alert seen arriving | `infra/gcp/main.tf` |
 | Uptime check with an email alert (5.5) | APPLIED, on `/api/health/ready`; no alert seen arriving | `infra/gcp/monitoring.tf` |
-| Deploy workflow: digest, SBOM, keyless signature, smoke test (5.3) | WIRED since 23 December 2026 (run 51304539114), and in two runs, build then go live, on 26 December (runs 51963757150 and 51977080598), 27 December (runs 52142460142 and 52144226920) and 29 December (runs 52374943717 and 52561086140); its roll-back has not been exercised | `.github/workflows/deploy.yml` |
+| Deploy workflow: digest, SBOM, keyless signature, smoke test (5.3) | WIRED since 23 December 2026 (run 51304539114), and in two runs, build then go live, on 26 December (runs 51963757150 and 51977080598), 27 December (runs 52142460142 and 52144226920), 29 December (runs 52374943717 and 52561086140) and 30 December (runs 52789394164 and 52792546425); its roll-back has not been exercised | `.github/workflows/deploy.yml` |
 | The owner's apply, plan output and first bill (5.4) | First apply done, 22 December 2026; the first bill is still to come | step 4 |
 | Audit logs for data reads; Security Command Center (5.5) | DOCS ONLY | step 12 |
 | Timed restore drill (5.6) | PLANNED | step 13 |
@@ -420,6 +420,22 @@ have signed in; the name is in the command's output:
 ```powershell
 gcloud run jobs executions delete EXECUTION_NAME --region africa-south1
 ```
+
+## 8b. An admin who has lost the phone and the recovery codes: the owner
+
+An admin signs in with the SMS code and a code from an authenticator app (ADR 0023). With the old phone,
+or one recovery code, a new phone is set up in the portal under **Sign-in security**. Only with neither, run
+this, with the last four digits of that admin's number:
+
+```powershell
+gcloud run jobs execute community-ride-migrate --region africa-south1 --args="/repo/node_modules/.bin/tsx,scripts/reset-admin-authenticator.ts" --update-env-vars="ADMIN_PHONE_LAST4=XXXX" --wait
+```
+
+It removes the app, ends that admin's sessions and writes an audit row; the log says
+`[reset-admin-authenticator] done`. **Then sign in at once**: until a new app is set up, the SMS code alone is
+enough to do it. It refuses, and changes nothing, unless the digits name exactly one admin.
+
+State: tested against Postgres and run on a laptop; never run on Google Cloud (DOCS ONLY there).
 
 ## 9. The poster reader's region: your decision, and POPIA s72
 

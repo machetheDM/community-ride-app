@@ -125,6 +125,9 @@ export function getAuthUser(req: NextRequest): AuthPayload | null {
   return decoded as AuthPayload;
 }
 
+/** The apps show this as it is, so it names no role (the owner met the list of them on 29 December 2026). */
+export const NOT_FOR_THIS_ACCOUNT = "Your account cannot do this. If you think it should, ask us in Help.";
+
 export function requireAuth(req: NextRequest): AuthPayload {
   const user = getAuthUser(req);
   if (!user) throw new AuthenticationError();
@@ -134,7 +137,7 @@ export function requireAuth(req: NextRequest): AuthPayload {
 export function requireRole(req: NextRequest, ...roles: string[]): AuthPayload {
   const user = requireAuth(req);
   if (roles.length > 0 && !roles.includes(user.role)) {
-    throw new AuthorizationError(`This action requires one of these roles: ${roles.join(", ")}`);
+    throw new AuthorizationError(NOT_FOR_THIS_ACCOUNT);
   }
   return user;
 }
@@ -172,7 +175,7 @@ export async function requireActiveUser(req: NextRequest, ...roles: UserRoleName
     throw new AuthenticationError();
   }
   if (roles.length > 0 && !roles.includes(user.role)) {
-    throw new AuthorizationError(`This action requires one of these roles: ${roles.join(", ")}`);
+    throw new AuthorizationError(NOT_FOR_THIS_ACCOUNT);
   }
   return { userId: user.id, phone: user.phone, role: user.role };
 }

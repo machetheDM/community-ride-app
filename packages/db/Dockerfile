@@ -49,6 +49,8 @@ COPY --chown=migrator:nodejs packages/db/scripts/prune.ts ./packages/db/scripts/
 COPY --chown=migrator:nodejs packages/db/scripts/migrate-job.ts ./packages/db/scripts/migrate-job.ts
 # The first admin, run once by hand on a new database (docs/deploy.md step 8a).
 COPY --chown=migrator:nodejs packages/db/scripts/first-admin.ts ./packages/db/scripts/first-admin.ts
+# An admin who lost their authenticator app and recovery codes, run by hand (step 8b, ADR 0023).
+COPY --chown=migrator:nodejs packages/db/scripts/reset-admin-authenticator.ts ./packages/db/scripts/reset-admin-authenticator.ts
 # The accounts Google's app reviewers use, run by hand (ADR 0022).
 COPY --chown=migrator:nodejs packages/db/scripts/review-accounts.ts ./packages/db/scripts/review-accounts.ts
 

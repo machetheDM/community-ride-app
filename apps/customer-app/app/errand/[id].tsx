@@ -3,6 +3,7 @@ import { Image, RefreshControl, ScrollView, StyleSheet, Text, View } from "react
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { api, sastDateTime } from "@/lib/request";
 import { authFetch } from "@/lib/session";
@@ -131,8 +132,8 @@ export default function ErrandScreen() {
   }
 
   const title = errand?.kind === "PHARMACY" ? PHARMACY_SERVICE : SHOPPER_SERVICE;
-  if (failed) return <SafeAreaView style={styles.page}><ScreenHeader title={title} onBack={() => router.back()} /><ErrorState message={failed} onRetry={load} /></SafeAreaView>;
-  if (!errand) return <SafeAreaView style={styles.page}><ScreenHeader title={title} onBack={() => router.back()} /><View style={styles.content} accessibilityLabel="Loading your errand" accessibilityRole="progressbar"><Skeleton height={84} rounded={radius.xl} /><Skeleton height={210} rounded={radius.xl} /><Skeleton height={170} rounded={radius.xl} /></View></SafeAreaView>;
+  if (failed) return <SafeAreaView style={styles.page}><PageGround scene="shops" /><ScreenHeader title={title} onBack={() => router.back()} /><ErrorState message={failed} onRetry={load} /></SafeAreaView>;
+  if (!errand) return <SafeAreaView style={styles.page}><PageGround scene="shops" /><ScreenHeader title={title} onBack={() => router.back()} /><View style={styles.content} accessibilityLabel="Loading your errand" accessibilityRole="progressbar"><Skeleton height={84} rounded={radius.xl} /><Skeleton height={210} rounded={radius.xl} /><Skeleton height={170} rounded={radius.xl} /></View></SafeAreaView>;
 
   const status = ERRAND_STATUS[errand.status];
   const open = !isOver(errand);
@@ -147,6 +148,7 @@ export default function ErrandScreen() {
 
   return (
     <SafeAreaView style={styles.page} edges={["top"]}>
+      <PageGround scene="shops" />
       <ScreenHeader title={title} onBack={() => router.back()}/>
       <ScrollView
         contentContainerStyle={styles.content}

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
 import { auditAdminRead } from "@/lib/audit";
 import { approveProfilePhoto, rejectProfilePhoto } from "@/lib/profile-photo-actions";
-import { PHOTO_SHOWN, PHOTO_WAITING } from "@/lib/profile-photos";
+import { ownPhotoWaiting, PHOTO_SHOWN, photosWaitingFor } from "@/lib/profile-photos";
 import { PhotoButton, PhotoRejectForm } from "@/components/PhotoButton";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
@@ -13,26 +13,30 @@ export const metadata = { title: "Profile photos" };
 export const dynamic = "force-dynamic";
 
 const reasonOptions = Object.entries(PROFILE_PHOTO_REFUSALS).map(([value, text]) => ({ value, label: text.charAt(0).toUpperCase() + text.slice(1) }));
-const ROLE: Record<string, string> = { CUSTOMER: "Customer", DRIVER: "Driver", RIDER: "Scooter rider", ERRAND_AGENT: "Errand Agent" };
+const ROLE: Record<string, string> = { CUSTOMER: "Customer", DRIVER: "Driver", RIDER: "Scooter rider", ERRAND_AGENT: "Errand Agent", MERCHANT: "Shop owner", ADMIN: "Admin" };
 const person = { id: true, name: true, role: true, avatar: true, avatarForJobsAt: true } as const;
 
 /**
  * The profile photos waiting for our team (the owner's decision, 29 December 2026; threat model
  * PP-6, PP-7), oldest first, then the newest ones already shown, so one can be taken down. Until
- * a photo is approved only its owner sees it.
+ * a photo is approved only its owner sees it. The admin's own waits for another admin, so it is
+ * shown without buttons and not counted.
  */
 export default async function ProfilePhotosPage({ searchParams }: { searchParams: Promise<{ name?: string | string[] }> }) {
   const session = await requireAdmin();
   const { name: asked } = await searchParams;
   const name = typeof asked === "string" ? asked.trim().slice(0, 60) : "";
-  const [waiting, total, anyShown, shown] = await Promise.all([
-    prisma.user.findMany({ where: PHOTO_WAITING, orderBy: { avatarForJobsAt: "asc" }, take: 48, select: person }),
-    prisma.user.count({ where: PHOTO_WAITING }),
+  const [own, waiting, total, anyShown, shown] = await Promise.all([
+    prisma.user.findFirst({ where: ownPhotoWaiting(session.userId), select: person }),
+    prisma.user.findMany({ where: photosWaitingFor(session.userId), orderBy: { avatarForJobsAt: "asc" }, take: 48, select: person }),
+    prisma.user.count({ where: photosWaitingFor(session.userId) }),
     prisma.user.count({ where: PHOTO_SHOWN }),
     prisma.user.findMany({ where: { ...PHOTO_SHOWN, ...(name ? { name: { contains: name, mode: "insensitive" } } : {}) }, orderBy: { photoCheck: { checkedAt: "desc" } }, take: 24, select: person }),
   ]);
 
-  await auditAdminRead(session, "ProfilePhoto", waiting.length + shown.length);
+  await auditAdminRead(session, "ProfilePhoto", waiting.length + shown.length + (own ? 1 : 0));
+
+  const ownNote = <p className="text-sm text-ink-2">Another admin must check your own photo.</p>;
 
   const face = (p: (typeof waiting)[number], children: React.ReactNode) => (
     <li key={p.id}>
@@ -70,14 +74,16 @@ export default async function ProfilePhotosPage({ searchParams }: { searchParams
       </Card>
 
       {waiting.length === 0 ? (
-        <Card>
+        <Card className="mb-4">
           <div className="flex items-center gap-3 text-sm text-ink-2">
             <CheckCircle2 size={18} className="text-ok" aria-hidden />
-            Nothing waiting. Every photo has been checked.
+            {own ? "Nothing waiting for you." : "Nothing waiting. Every photo has been checked."}
           </div>
         </Card>
-      ) : (
+      ) : null}
+      {waiting.length > 0 || own ? (
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
+          {own ? face(own, ownNote) : null}
           {waiting.map((p) =>
             face(
               p,
@@ -88,7 +94,7 @@ export default async function ProfilePhotosPage({ searchParams }: { searchParams
             ),
           )}
         </ul>
-      )}
+      ) : null}
 
       {anyShown > 0 ? (
         <section className="mt-10">
@@ -103,7 +109,7 @@ export default async function ProfilePhotosPage({ searchParams }: { searchParams
           </form>
           {shown.length === 0 ? <p className="text-sm text-ink-2">Nobody with that name has a photo shown.</p> : null}
           <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
-            {shown.map((p) => face(p, <PhotoRejectForm action={rejectProfilePhoto} photoId={p.avatar ?? ""} reasons={reasonOptions} label="Take it down because" button="Take down" />))}
+            {shown.map((p) => face(p, p.id === session.userId ? ownNote : <PhotoRejectForm action={rejectProfilePhoto} photoId={p.avatar ?? ""} reasons={reasonOptions} label="Take it down because" button="Take down" />))}
           </ul>
         </section>
       ) : null}

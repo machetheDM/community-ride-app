@@ -2,11 +2,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "@jest/glo
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { LocalDiskPhotoStore } from "@ride/db/photo-store";
+import { LocalDiskPhotoStore, newProfilePhotoKey } from "@ride/db/photo-store";
 import { GET as jobPhotoRoute } from "@/app/api/job-photo/route";
 import { DELETE as removeRoute, PUT as setRoute } from "@/app/api/users/photo/route";
 import { GET as standingRoute } from "@/app/api/users/photo/standing/route";
 import { setPhotoStoreForTests } from "@/lib/photo-store";
+import { ownPhotoWaiting, photosWaitingFor } from "../../../../merchant-portal/src/lib/profile-photos";
 import { portalClient, shopper } from "./errand-helpers";
 import { call, createDriver, createOrder, createRide, createRider, createStore, createUser, data, prisma, request, type TestUser } from "./helpers";
 import { jpeg } from "./photo-helpers";
@@ -78,16 +79,26 @@ describe("on a ride", () => {
     const driver = await shown(await createDriver(), 2);
     const ride = await createRide(customer.userId, { status: "ACCEPTED", driverId: driver.driverId });
     const waiting = await createRide(customer.userId, { status: "REQUESTED" });
-    const [stranger, rival] = [await createUser(), await createDriver()];
+    const [stranger, rival, outsider] = [await createUser(), await createDriver(), await createUser("ADMIN")];
 
-    for (const viewer of [stranger, rival]) expect((await see(viewer, `job=RIDE&id=${ride.id}`)).status).toBe(404);
+    // An admin uses the apps like anybody else: the role opens no job they are not on.
+    for (const viewer of [stranger, rival, outsider]) expect((await see(viewer, `job=RIDE&id=${ride.id}`)).status).toBe(404);
     // A driver reading the waiting list has no part in the job yet.
     expect((await see(rival, `job=RIDE&id=${waiting.id}`)).status).toBe(404);
     expect((await see(undefined, `job=RIDE&id=${ride.id}`)).status).toBe(401);
-    expect((await see(admin, `job=RIDE&id=${ride.id}`)).status).toBe(403);
-    expect(await prisma.auditLog.findMany({ where: { actorUserId: stranger.userId } })).toEqual([
-      expect.objectContaining({ action: "profile.photo.read.refused", detail: expect.objectContaining({ job: "RIDE", id: ride.id }) }),
-    ]);
+    for (const viewer of [stranger, outsider]) {
+      expect(await prisma.auditLog.findMany({ where: { actorUserId: viewer.userId } })).toEqual([
+        expect.objectContaining({ action: "profile.photo.read.refused", detail: expect.objectContaining({ job: "RIDE", id: ride.id }) }),
+      ]);
+    }
+  });
+
+  it.each(["MERCHANT", "ADMIN"] as const)("a %s who rides as a customer is one side of it like anybody else", async (role) => {
+    const customer = await shown(await createUser(role), 1);
+    const driver = await shown(await createDriver(), 2);
+    const ride = await createRide(customer.userId, { status: "ACCEPTED", driverId: driver.driverId });
+    expect(await markIn(await see(customer, `job=RIDE&id=${ride.id}`))).toBe(2);
+    expect(await markIn(await see(driver, `job=RIDE&id=${ride.id}`))).toBe(1);
   });
 
   it("a block either way, or a suspended account, ends it", async () => {
@@ -192,6 +203,20 @@ describe("the check comes first", () => {
     expect(await status()).toBe(204);
   });
 
+  it("after a roll-back, a photo changed by the version before this one has no consent", async () => {
+    const { driver, status } = await pair();
+    await shown(driver, 1);
+    // That version knows nothing of avatarForJobsAt and writes the key alone.
+    await prisma.user.update({ where: { id: driver.userId }, data: { avatar: newProfilePhotoKey(driver.userId, "image/jpeg") } });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: driver.userId } })).avatarForJobsAt).toBeNull();
+    expect(await standing(driver)).toEqual({ state: "PRIVATE" });
+    expect(await decide(driver, true)).toBe(false);
+    expect(await status()).toBe(204);
+    // Added again by an app that says who will see it, it waits like any other.
+    await add(driver, 2);
+    expect(await standing(driver)).toEqual({ state: "WAITING" });
+  });
+
   it("only an active admin decides, never on their own photo, and a refusal needs a reason", async () => {
     const { driver } = await pair();
     await add(driver, 1);
@@ -200,6 +225,23 @@ describe("the check comes first", () => {
     for (const by of [other, gone, driver]) expect(await decide(driver, true, { by })).toBe(false);
     expect(await decide(driver, false, { reason: null })).toBe(false);
     expect(await prisma.profilePhotoCheck.count({ where: { userId: driver.userId } })).toBe(0);
+  });
+
+  it("an admin's own photo is not counted as work for them, but is for another admin", async () => {
+    const [owner, second] = [await createUser("ADMIN"), await createUser("ADMIN")];
+    const { driver } = await pair();
+    await add(owner, 1);
+    await add(driver, 2);
+    const waitingFor = async (viewer: TestUser) => (await portal.user.findMany({ where: photosWaitingFor(viewer.userId), select: { id: true } })).map((u) => u.id);
+    expect(await waitingFor(owner)).toContain(driver.userId);
+    expect(await waitingFor(owner)).not.toContain(owner.userId);
+    expect(await waitingFor(second)).toEqual(expect.arrayContaining([owner.userId, driver.userId]));
+    expect(await portal.user.findFirst({ where: ownPhotoWaiting(owner.userId), select: { id: true } })).toEqual({ id: owner.userId });
+    expect(await portal.user.count({ where: ownPhotoWaiting(second.userId) })).toBe(0);
+    // The other admin settles it.
+    expect(await decide(owner, true, { by: owner })).toBe(false);
+    expect(await decide(owner, true, { by: second })).toBe(true);
+    expect(await portal.user.count({ where: ownPhotoWaiting(owner.userId) })).toBe(0);
   });
 
   it("two admins at once: one decision stands", async () => {

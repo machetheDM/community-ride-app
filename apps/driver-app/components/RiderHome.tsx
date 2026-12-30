@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
+import { OnGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/request";
 import { useEarnings } from "@/hooks/useEarnings";
@@ -164,6 +165,7 @@ export function RiderHome() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
+      <OnGround scene="road">
       <ScrollView
         style={styles.scroll}
         showsVerticalScrollIndicator={false}
@@ -270,11 +272,12 @@ export function RiderHome() {
           </>
         )}
       </ScrollView>
+      </OnGround>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: color.deep },
-  scroll: { flex: 1, backgroundColor: color.surface },
+  scroll: { flex: 1 },
 });

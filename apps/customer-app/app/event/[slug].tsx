@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { OnGround, PageGround } from "@/components/brand/PageGround";
 import { useAuth } from "@/context/AuthContext";
 import { API_URL } from "@/constants/api";
 import { api, sastDateTime } from "@/lib/request";
@@ -100,6 +101,7 @@ export default function EventScreen() {
   if (loadError) {
     return (
       <View style={styles.container}>
+        <PageGround scene="gather" />
         <EmptyState
           icon="calendar-clear-outline"
           title="This event is not available"
@@ -112,6 +114,7 @@ export default function EventScreen() {
   if (!event) {
     return (
       <View style={[styles.container, styles.pad]} accessibilityLabel="Loading the event" accessibilityRole="progressbar">
+        <PageGround scene="gather" />
         <Skeleton height={220} rounded={radius.lg} />
         <Skeleton width="70%" height={26} />
         <Skeleton width="40%" height={16} />
@@ -124,6 +127,7 @@ export default function EventScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: color.surface }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <OnGround scene="gather">
       <ScrollView style={styles.container} contentContainerStyle={[styles.pad, { paddingBottom: 160 }]} keyboardShouldPersistTaps="handled">
         {event.hasPoster ? (
           <Image
@@ -256,6 +260,7 @@ export default function EventScreen() {
           )}
         </View>
       </ScrollView>
+      </OnGround>
 
       {event.pickupPoints.length > 0 ? (
         <BottomBar note="Nothing is charged now. When an operator takes the trip you see their vehicle, and get a code to show when you board.">
@@ -273,7 +278,7 @@ export default function EventScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: color.surface },
+  container: { flex: 1 },
   pad: { padding: space.xl, gap: space.lg },
   poster: { width: "100%", height: 300, borderRadius: radius.xl, backgroundColor: color.sunken },
   when: { ...type.label, color: color.brand, fontSize: 14 },
