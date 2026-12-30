@@ -1,6 +1,9 @@
-import { DollarSign, MapPin } from "lucide-react";
+import { DollarSign, MapPin, ToggleRight } from "lucide-react";
+import { servicesOn, type Service } from "@ride/db/services";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
+import { switchServiceAction } from "@/lib/service-actions";
+import { ActionForm } from "@/components/ActionForm";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -9,11 +12,17 @@ import { EmptyState } from "@/components/ui/EmptyState";
 export const metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
+const SERVICE_ROWS: { service: Service; title: string; body: string }[] = [
+  { service: "RIDES", title: "Rides", body: "Lets customers book a ride. Open it once you have approved drivers." },
+  { service: "EVENT_TRIPS", title: "Event trips", body: "Lets customers see your events and ask for a seat. Trips already booked carry on when you close it, but the Events tab goes, so close it when none are waiting." },
+];
+
 export default async function SettingsPage() {
   // Platform pricing: ADMIN only.
   await requireAdmin();
 
-  const [pricingConfigs, deliveryZones] = await Promise.all([
+  const [services, pricingConfigs, deliveryZones] = await Promise.all([
+    servicesOn(prisma),
     prisma.pricingConfig.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.deliveryZone.findMany({ orderBy: { name: "asc" } }),
   ]);
@@ -22,8 +31,39 @@ export default async function SettingsPage() {
     <div className="px-4 py-6 sm:px-6 lg:p-8">
       <PageHeader
         title="Settings"
-        subtitle="Platform pricing and delivery zone configuration"
+        subtitle="What customers can use, platform pricing and delivery zones"
       />
+
+      <Card className="mb-6">
+        <div className="flex items-center gap-2 mb-2">
+          <div className="p-2 rounded-lg bg-brand-soft">
+            <ToggleRight size={18} className="text-brand" />
+          </div>
+          <h2 className="text-sm font-semibold text-ink">What customers can use</h2>
+        </div>
+        <p className="text-sm text-muted mb-4">Store orders and deliveries are always on. A phone sees a change the next time the app is opened.</p>
+        <div className="divide-y divide-line">
+          {SERVICE_ROWS.map(({ service, title, body }) => (
+            <div key={service} className="py-5 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="min-w-0">
+                <h3 className="text-ink font-semibold flex items-center gap-2">
+                  {title}
+                  <Badge variant={services[service] ? "success" : "neutral"}>{services[service] ? "Open" : "Closed"}</Badge>
+                </h3>
+                <p className="text-muted text-sm mt-1 max-w-prose">{body}</p>
+              </div>
+              <ActionForm
+                key={String(services[service])}
+                action={switchServiceAction}
+                hidden={{ service, to: services[service] ? "off" : "on" }}
+                fields={[]}
+                submitLabel={services[service] ? `Close ${title.toLowerCase()}` : `Open ${title.toLowerCase()}`}
+                submitVariant="quiet"
+              />
+            </div>
+          ))}
+        </div>
+      </Card>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <Card>

@@ -6,6 +6,7 @@ import { useFonts } from "expo-font";
 import { useCallback, useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { BasketProvider } from "@/context/BasketContext";
+import { ServicesProvider } from "@/context/ServicesContext";
 import { SplashGoneProvider } from "@/context/SplashContext";
 import { useNotifications } from "@/hooks/useNotifications";
 import { TermsGate } from "@/components/TermsGate";
@@ -142,6 +143,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ErrorBoundary>
+        <ServicesProvider>
         <AuthProvider>
           <BasketProvider>
             <Start>
@@ -152,6 +154,7 @@ export default function RootLayout() {
             </Start>
           </BasketProvider>
         </AuthProvider>
+        </ServicesProvider>
       </ErrorBoundary>
     </GestureHandlerRootView>
   );

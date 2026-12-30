@@ -32,4 +32,16 @@ export default async function globalSetup(): Promise<void> {
     env: { ...process.env, DATABASE_URL: url, PRISMA_HIDE_UPDATE_MESSAGE: "1" },
     stdio: ["ignore", "pipe", "inherit"],
   });
+
+  // The migration leaves rides and event trips off (ADR 0024). The suite tests both, so they start on;
+  // services.int.test.ts turns them off for its own tests.
+  const after = new Client({ connectionString: url });
+  await after.connect();
+  try {
+    const { rows } = await after.query('SELECT "service" FROM "ride"."ServiceSwitch" WHERE "isOn" = false');
+    if (rows.length !== 2) throw new Error("Rides and event trips must both start off in a new database.");
+    await after.query('UPDATE "ride"."ServiceSwitch" SET "isOn" = true');
+  } finally {
+    await after.end();
+  }
 }

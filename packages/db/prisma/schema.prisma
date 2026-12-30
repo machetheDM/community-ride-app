@@ -662,6 +662,17 @@ model Notification {
 // Config & Admin
 // ─────────────────────────────────────────────
 
+/// Whether customers can ask for rides or event trips (ADR 0024). Two rows, made by the migration.
+model ServiceSwitch {
+  /// RIDES or EVENT_TRIPS (a CHECK in the migration).
+  service     String   @id
+  isOn        Boolean  @default(false)
+  updatedById String?
+  updatedAt   DateTime @default(now())
+
+  @@schema("ride")
+}
+
 model PricingConfig {
   id                 String   @id @default(cuid())
   name               String   @unique

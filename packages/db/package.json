@@ -55,7 +55,8 @@
     "./blocks": "./src/blocks.ts",
     "./report-ops": "./src/report-ops.ts",
     "./review": "./src/review.ts",
-    "./review-accounts": "./src/review-accounts.ts"
+    "./review-accounts": "./src/review-accounts.ts",
+    "./services": "./src/services.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

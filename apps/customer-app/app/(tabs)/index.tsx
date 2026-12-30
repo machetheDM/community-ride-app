@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
+import { useServices } from "@/context/ServicesContext";
 import { useSplashGone } from "@/context/SplashContext";
 import { useLightStatusBar } from "@/hooks/useStatusBar";
 import { API_URL } from "@/constants/api";
@@ -55,6 +56,7 @@ export default function HomeScreen() {
   const { width } = useWindowDimensions();
   const bottom = useTabBarSpace();
   const { user, token } = useAuth();
+  const { rides, eventTrips } = useServices();
   const shown = String(useSplashGone());
   const [activeRide, setActiveRide] = useState<ActiveRide | null>(null);
   const [stores, setStores] = useState<StoreCardData[]>([]);
@@ -141,14 +143,14 @@ export default function HomeScreen() {
           <PressScale
             containerStyle={{ flex: 1 }}
             style={styles.whereTo}
-            onPress={() => router.push("/ride/book" as never)}
+            onPress={() => (rides ? router.push("/ride/book" as never) : openStores())}
             accessibilityRole="button"
-            accessibilityLabel="Where to? Book a ride"
+            accessibilityLabel={rides ? "Where to? Book a ride" : "What can we bring you? See the stores"}
           >
             <Ionicons name="search" size={20} color={color.ink} />
-            <Text style={styles.whereToText}>Where to?</Text>
+            <Text style={styles.whereToText}>{rides ? "Where to?" : "What can we bring you?"}</Text>
           </PressScale>
-          <PressScale
+          {rides ? <PressScale
             style={styles.here}
             onPress={() => router.push({ pathname: "/ride/book", params: { here: "1" } } as never)}
             accessibilityRole="button"
@@ -156,7 +158,7 @@ export default function HomeScreen() {
           >
             <View style={styles.hereHalo} />
             <View style={styles.hereDot}><Ionicons name="locate" size={24} color={color.ink} /></View>
-          </PressScale>
+          </PressScale> : null}
         </Rise>
 
         <View style={styles.belowCurve}>
@@ -202,7 +204,7 @@ export default function HomeScreen() {
                 onPress={() => openStores("Food")}
                 art={<Picture name="bannerFood" width={164} height={214}><VehicleArt type="SCOOTER" size={196} style={{ transform: [{ rotate: "38deg" }] }} /></Picture>}
               />
-              <Promo
+              {eventTrips ? <Promo
                 width={bannerWidth}
                 tone="deep"
                 kicker="Group trips"
@@ -210,7 +212,15 @@ export default function HomeScreen() {
                 button="See events"
                 onPress={() => router.push("/(tabs)/events" as never)}
                 art={<Picture name="bannerMinibus" width={180} height={206}><VehicleArt type="MINIBUS" size={196} style={{ transform: [{ rotate: "38deg" }] }} /></Picture>}
-              />
+              /> : <Promo
+                width={bannerWidth}
+                tone="deep"
+                kicker="Out of milk?"
+                title={"Groceries,\nbrought\nto you"}
+                button="Shop groceries"
+                onPress={() => openStores("Grocery")}
+                art={<Picture name="basket" width={158} height={178}><Ionicons name="basket-outline" size={96} color={color.live} /></Picture>}
+              />}
             </ScrollView>
             <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               {[0, 1].map((i) => <View key={i} style={[styles.dot, i === banner && styles.dotOn]} />)}
@@ -219,7 +229,7 @@ export default function HomeScreen() {
 
           <Rise key={`tiles-${shown}`} index={2}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tiles}>
-              {TILES.map((t) => (
+              {TILES.filter((t) => t.category || rides).map((t) => (
                 <PressScale
                   key={t.label}
                   style={styles.tile}

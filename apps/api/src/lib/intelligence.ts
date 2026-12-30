@@ -2,6 +2,7 @@ import { z } from "zod";
 import { recordAuditStrict, type Prisma } from "@ride/db";
 import { RIDE_HABIT_RULE, clockText, findRideHabit } from "@ride/db/habits";
 import { SUGGEST_RULE, popularNow, youMightLike } from "@ride/db/suggest";
+import { servicesOn } from "@ride/db/services";
 import { prisma } from "@/lib/prisma";
 import { haversineKm } from "@/lib/geo";
 
@@ -232,7 +233,8 @@ export async function forYou(userId: string, now = new Date()) {
       } satisfies Basis,
       ...(await mightLike(userId, now)),
     },
-    rideToWork: {
+    // Not offered, and the rides not read, while rides are off (ADR 0024).
+    rideToWork: !(await servicesOn(prisma)).RIDES ? null : {
       basis: {
         kind: "rule",
         rule: RIDE_HABIT_RULE.version,

@@ -45,7 +45,7 @@ const shared = [
   // Reporting, blocking and the terms (ADR 0021): one behaviour, so one wording, in both apps.
   // The new look's own pieces (the owner's choice for the driver app, 28 December 2026).
   ...["Awning.tsx", "DeepGround.tsx", "KMark.tsx", "NameTag.tsx", "PageGround.tsx", "scenes.ts", "Splash.tsx", "Wordmark.tsx", "k-route.ts", "wordmark-path.ts"].map((f) => `components/brand/${f}`),
-  "components/Picture.tsx", "components/TabBar.tsx", "constants/fonts.ts", "constants/pictures.ts", "context/SplashContext.tsx", "hooks/useStatusBar.ts",
+  "components/Picture.tsx", "components/TabBar.tsx", "constants/fonts.ts", "constants/pictures.ts", "context/SplashContext.tsx", "context/ServicesContext.tsx", "hooks/useStatusBar.ts",
   "components/ProfilePhoto.tsx", "lib/profile-photo.ts",
   "components/TermsGate.tsx", "components/PersonActions.tsx", "lib/reports.ts", "app/report.tsx", "app/blocked.tsx",
 ];

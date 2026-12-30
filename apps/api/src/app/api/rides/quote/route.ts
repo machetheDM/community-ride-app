@@ -5,6 +5,7 @@ import { ok } from "@/lib/response";
 import { withErrorHandler } from "@/lib/handler";
 import { getMapsConfig, maps, withMaps } from "@/lib/maps";
 import { chargeMaps } from "@/lib/shared-limit";
+import { requireService } from "@/lib/services";
 import {
   amountDue,
   calculateFare,
@@ -35,6 +36,7 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   // An active account, not just a signature: every quote is a billable Routes
   // call, and a suspended account's 30-day token must not keep spending them.
   const { userId } = await requireActiveUser(req);
+  await requireService("RIDES");
   await chargeMaps(userId);
 
   const { origin, destination, passengers } = await parseBody(req, fareQuoteSchema);

@@ -5,6 +5,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
 import { useCallback, useEffect, useState } from "react";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { ServicesProvider } from "@/context/ServicesContext";
 import { SplashGoneProvider } from "@/context/SplashContext";
 import { useNotifications } from "@/hooks/useNotifications";
 import { TermsGate } from "@/components/TermsGate";
@@ -87,6 +88,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ErrorBoundary>
+        <ServicesProvider>
         <AuthProvider>
           <Start>
             <NavigationGuard />
@@ -95,6 +97,7 @@ export default function RootLayout() {
             <TermsGate app="driver" />
           </Start>
         </AuthProvider>
+        </ServicesProvider>
       </ErrorBoundary>
     </GestureHandlerRootView>
   );
