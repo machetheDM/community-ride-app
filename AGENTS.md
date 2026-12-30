@@ -664,11 +664,14 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
 - Tests: unit (`npx turbo test`) and integration against Postgres
   (`npm run test:integration -w @ride/api`, needs `TEST_DATABASE_URL` on localhost).
 - Online since 23 December 2026: the API and the portal, with an empty database and sign-in SMS held to 20
-  a day (`sms_daily_ceiling`) until launch. Live since 29 December 2026: commit `85b3ca2` (build run 52374943717, go-live run
+  a day (`sms_daily_ceiling`) until launch. Live since 30 December 2026: commit `6d25815` (build run 52789394164, go-live run
+  52792546425), with migration `9v`: the admin's authenticator app, which the owner set up that day, and a profile photo for
+  every role. Checked after it: `/api/health`, `/api/health/ready` and the portal's sign-in page answer 200, and the photo
+  route refuses someone who is not signed in. Before it: `85b3ca2` (29 December, build run 52374943717, go-live run
   52561086140), with migrations `9t` and `9u`: store improvements, the owner's analytics, online times and profile photos.
   Checked after it: `/api/health/ready`, `/privacy` (names the photo and the online times), `/terms`, `/delete-account` and the
   portal's sign-in page answer 200, the photo route refuses someone who is not signed in, and no error was logged. Not tried
-  on the live system: the analytics page signed in, and saving a photo. Before it: `98528ec` (27 December, run 52144226920).
+  on the live system: the analytics page signed in, and saving a photo. Before that: `98528ec` (27 December, run 52144226920).
   No store was shown to customers yet on 28 December. Its Google APIs have daily limits, set by hand to stay inside the free allowances
   (`docs/maps-platform-cost-estimate.md`). No real users or data.
 - Fee (15 December 2026, the owner's decision): 30% of every ride, event trip and delivery fee,
@@ -824,19 +827,19 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   earnings, event trips, documents and the Errand Agent's screens, the K with a steering wheel as its icon, and moving
   vehicles. The rider types the customer's code on the app's own keys after "I am at the door", a step on screen only.
   Three faults found on the way and fixed: the "ready for pickup" push opened the wrong page, a rider's errand or
-  pharmacy job was missing from their list, and a refusal to go online was shown as online. Seen in the browser preview
-  only: no app build carries it yet. The API that Earnings needs is live since 29 December 2026.
+  pharmacy job was missing from their list, and a refusal to go online was shown as online. In the app builds
+  since 29 December 2026; no whole job has been done on a phone with it yet. The API that Earnings needs is live since 29 December 2026.
 
 - The opening and the pages' ground (29 December 2026, the owner's request after trying the builds): in both apps the K
   folds away, the view follows a light through the streets, the pin bursts open and the logo travels to the top left; and
-  every page stands on faded streets and a township. Seen in the browser previews only: how smooth it is on a phone is
-  not judged yet, and no app build carries it.
+  every page stands on faded streets and a township. In the preview builds of 30 December 2026
+  (from `6d25815`): how smooth it is on a phone is not judged yet.
 - Profile photos (28 December 2026, the owner's request): both apps, seen only by the person. Until 29 December 2026 the
-  API refused MERCHANT and ADMIN, who sign in to the apps too: the owner, an admin, could not save one. Fixed in code,
-  not live yet. Tests against
-  Postgres; seen in the browser previews only, so the phone's camera and cropping are not tried. The API's part is
-  live since 29 December 2026, and `terraform apply` gave it its right on `people/` in the photo bucket that day. No app
-  build has the button yet.
+  API refused MERCHANT and ADMIN, who sign in to the apps too: the owner, an admin, could not save one. Live
+  without that fault since 30 December 2026. Tests against
+  Postgres; no photo has been saved from a phone yet, so its camera and cropping are not tried. The API's part is
+  live since 29 December 2026, and `terraform apply` gave it its right on `people/` in the photo bucket that day. The app
+  builds since then have the button.
 
 ## Open
 
@@ -844,8 +847,8 @@ Terraform: `terraform -chdir=infra/gcp fmt -check; terraform -chdir=infra/gcp va
   decision. The proposal: drivers, riders and Errand Agents after an admin's approval; customers' stay private.
 - An admin's number can still sign in to the apps' API with an SMS code alone, where ADMIN reads every ride, order and
   driver (threat model OC-13). The owner's decision: the API treats an admin as a customer. Before the first real customer.
-- The admin's authenticator app (ADR 0023): the owner sets it up at the first sign-in after it goes live, at once. Not
-  tried yet with a real app on a real phone.
+- The admin's authenticator app (ADR 0023): live and set up by the owner on 30 December 2026. Not tried yet: a recovery
+  code, and the job for a lost phone.
 - Reports, blocks and terms (ADR 0021), the owner's: who reads reports and how fast (proposed: threats the same
   day, the rest within two days; the apps promise no time); the words of `/terms`, with an attorney,
   "18 or older" among them.

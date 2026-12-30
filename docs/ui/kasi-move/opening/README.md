@@ -9,5 +9,5 @@ app opens, before it moves to the top left, and no page should stand on a plain 
 - `pages.webp`: customer app above, driver app below, with empty pages among them. Code:
   `apps/*/components/brand/{PageGround.tsx,scenes.ts}`.
 
-Pictures are of the browser previews (390 by 844), with made-up people, stores and prices. Neither has been seen on
-a phone yet, and how smoothly the opening plays on one is not judged.
+Pictures are of the browser previews (390 by 844), with made-up people, stores and prices. Both are in the
+preview builds of 30 December 2026; how smoothly the opening plays on a phone is not judged yet.
