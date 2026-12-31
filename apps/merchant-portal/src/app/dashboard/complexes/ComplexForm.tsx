@@ -68,9 +68,9 @@ export function ComplexForm() {
       <Field name="lng" label="Longitude" inputMode="decimal" placeholder="29.9" required error={errors.lng} />
       <Field
         name="deliveryRadiusKm"
-        label="Delivery radius (km)"
+        label="Delivery radius (km), up to the limit in Settings"
         inputMode="decimal"
-        defaultValue="8"
+        defaultValue="6"
         required
         error={errors.deliveryRadiusKm}
         hint="Orders further than this from the complex are refused at checkout."

@@ -176,7 +176,7 @@ await step("customer: open the store and order", async () => {
   const quantity = Math.min(9, Math.max(1, Math.ceil((minimum + 1) / Number(product.price))));
   // The fee grows with the items (backlog R4): checkout asks the server for it first.
   const feeQuote = expectOk(
-    await call("GET", `/api/stores/${store.id}/delivery-fee?items=${quantity}`, tokens.customer),
+    await call("POST", `/api/stores/${store.id}/delivery-fee`, tokens.customer, { items: quantity, lat: at.lat, lng: at.lng }),
     "delivery fee quote"
   );
   order = expectOk(
@@ -184,6 +184,7 @@ await step("customer: open the store and order", async () => {
       storeId: store.id,
       items: [{ productId: product.id, quantity }],
       deliveryAddress: "TEST Home A (rehearsal)",
+      shownDeliveryFee: feeQuote.fee,
       deliveryLat: at.lat,
       deliveryLng: at.lng,
       paymentMethod: "CASH",
@@ -191,10 +192,10 @@ await step("customer: open the store and order", async () => {
     "place the order"
   );
   // The order charges what checkout quoted, and the quote is the store's fee × items × (1 − discount),
-  // with the approved steps (40% for two items, 5% more each, up to 60%) unless the setting was changed.
+  // plus the distance, with the approved steps (40% for two items, 5% more each, up to 60%) unless the setting was changed.
   const base = Number(page.deliveryFee);
   const discount = quantity <= 1 ? 0 : Math.min(60, 40 + 5 * (quantity - 2));
-  const expected = (Math.round(base * 100 * quantity * (100 - discount) / 100) / 100).toFixed(2);
+  const expected = (Math.round(base * 100 * quantity * (100 - discount) / 100) / 100 + Number(feeQuote.distanceFee)).toFixed(2);
   if (Number(order.deliveryFee).toFixed(2) !== feeQuote.fee) {
     throw new Error(`the order charged R${order.deliveryFee} for delivery; checkout quoted R${feeQuote.fee}`);
   }
@@ -484,11 +485,11 @@ await step("customer: send a shopping list across two shops", async () => {
     { storeId: shops[0].id, name: "TEST bread (rehearsal)", quantity: 2 },
     { storeId: shops[1].id, name: "TEST socks (rehearsal)", quantity: 1 },
   ];
-  const quote = expectOk(await call("POST", "/api/errands/quote", tokens.customer, { complexId, items }), "quote");
-  if (!quote.notice?.startsWith("An estimate from our last records")) throw new Error("the estimate's notice is missing");
   const at = { lat: shops[0].lat + 0.004, lng: shops[0].lng + 0.004 };
+  const quote = expectOk(await call("POST", "/api/errands/quote", tokens.customer, { complexId, items, ...at }), "quote");
+  if (!quote.notice?.startsWith("An estimate from our last records")) throw new Error("the estimate's notice is missing");
   errand = expectOk(
-    await call("POST", "/api/errands", tokens.customer, { kind: "SHOPPER", complexId, items, deliveryAddress: "TEST Home A (rehearsal)", deliveryLat: at.lat, deliveryLng: at.lng }),
+    await call("POST", "/api/errands", tokens.customer, { kind: "SHOPPER", complexId, items, shownDeliveryFee: quote.deliveryFee, deliveryAddress: "TEST Home A (rehearsal)", deliveryLat: at.lat, deliveryLng: at.lng }),
     "send the list"
   );
   return `errand ${errand.id}, estimate R${quote.goodsEstimate}, ${quote.unpricedLines.length} without a price, shopper fee R${quote.shopperFee}`;

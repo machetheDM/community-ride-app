@@ -25,6 +25,7 @@ interface CustomerOrder {
   deliveryBaseFee?: string | null;
   deliveryItemCount?: number | null;
   deliveryDiscountPercent?: number | null;
+  deliveryDistanceFee?: string | number | null;
   total: string;
   deliveryAddress: string;
   deliveryLat: number;

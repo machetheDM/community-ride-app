@@ -1,8 +1,9 @@
-import { DollarSign, MapPin, ToggleRight } from "lucide-react";
+import { Bike, DollarSign, MapPin, ToggleRight } from "lucide-react";
+import { loadDistanceSteps } from "@ride/db/delivery-distance";
 import { servicesOn, type Service } from "@ride/db/services";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/session";
-import { switchServiceAction } from "@/lib/service-actions";
+import { saveDistanceAction, switchServiceAction } from "@/lib/service-actions";
 import { ActionForm } from "@/components/ActionForm";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
@@ -21,8 +22,9 @@ export default async function SettingsPage() {
   // Platform pricing: ADMIN only.
   await requireAdmin();
 
-  const [services, pricingConfigs, deliveryZones] = await Promise.all([
+  const [services, distance, pricingConfigs, deliveryZones] = await Promise.all([
     servicesOn(prisma),
+    loadDistanceSteps(prisma),
     prisma.pricingConfig.findMany({ orderBy: { createdAt: "desc" } }),
     prisma.deliveryZone.findMany({ orderBy: { name: "asc" } }),
   ]);
@@ -65,6 +67,29 @@ export default async function SettingsPage() {
         </div>
       </Card>
 
+      <Card className="mb-6">
+        <div className="flex items-center gap-2 mb-2">
+          <div className="p-2 rounded-lg bg-brand-soft">
+            <Bike size={18} className="text-brand" />
+          </div>
+          <h2 className="text-sm font-semibold text-ink">Delivery distance</h2>
+        </div>
+        <p className="text-sm text-muted mb-4 max-w-prose">
+          Added once to the delivery fee, not for each item. Measured in a straight line from the store, or from its complex. A
+          complex with a shorter radius keeps it. Orders already placed keep their fee.
+        </p>
+        <ActionForm
+          action={saveDistanceAction}
+          submitLabel="Save distance"
+          submitVariant="quiet"
+          fields={[
+            { name: "freeKm", label: "No extra up to (km)", required: true, defaultValue: String(distance.freeKm) },
+            { name: "feePerKm", label: "Extra for each further km, or part of one (R)", required: true, defaultValue: distance.feePerKm },
+            { name: "maxKm", label: "No delivery past (km)", required: true, defaultValue: String(distance.maxKm) },
+          ]}
+        />
+      </Card>
+
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <Card>
           <div className="flex items-center gap-2 mb-6">
@@ -85,22 +110,27 @@ export default async function SettingsPage() {
                     <Badge variant={config.isActive ? "success" : "neutral"}>{config.isActive ? "Active" : "Inactive"}</Badge>
                   </div>
                   <div className="grid grid-cols-3 gap-3 text-sm">
-                    <div>
-                      <p className="text-muted text-xs mb-1">Base Fare</p>
-                      <p className="text-ink font-medium">R {Number(config.baseFare).toFixed(2)}</p>
-                    </div>
-                    <div>
-                      <p className="text-muted text-xs mb-1">Per Km</p>
-                      <p className="text-ink font-medium">R {Number(config.perKmRate).toFixed(2)}</p>
-                    </div>
-                    <div>
-                      <p className="text-muted text-xs mb-1">Per Min</p>
-                      <p className="text-ink font-medium">R {Number(config.perMinuteRate).toFixed(2)}</p>
-                    </div>
-                    <div>
-                      <p className="text-muted text-xs mb-1">Minimum</p>
-                      <p className="text-ink font-medium">R {Number(config.minimumFare).toFixed(2)}</p>
-                    </div>
+                    {config.name !== "Delivery" && (
+                      // A delivery is priced by its store or complex, the items and the distance above, never by these.
+                      <>
+                        <div>
+                          <p className="text-muted text-xs mb-1">Base Fare</p>
+                          <p className="text-ink font-medium">R {Number(config.baseFare).toFixed(2)}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted text-xs mb-1">Per Km</p>
+                          <p className="text-ink font-medium">R {Number(config.perKmRate).toFixed(2)}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted text-xs mb-1">Per Min</p>
+                          <p className="text-ink font-medium">R {Number(config.perMinuteRate).toFixed(2)}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted text-xs mb-1">Minimum</p>
+                          <p className="text-ink font-medium">R {Number(config.minimumFare).toFixed(2)}</p>
+                        </div>
+                      </>
+                    )}
                     <div className="col-span-2">
                       <p className="text-muted text-xs mb-1">Platform Fee</p>
                       <p className="text-ink font-medium">{config.platformFeePercent}%</p>

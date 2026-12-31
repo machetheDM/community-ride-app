@@ -183,6 +183,9 @@ const orderItemSchema = z.object({
   notes: z.string().max(200).optional(),
 });
 
+/** The delivery fee on the customer's screen, only ever compared with the server's (`unseenFeeRefusal`). */
+export const shownFeeSchema = z.string().regex(/^\d{1,6}\.\d{2}$/).optional();
+
 export const orderCreateSchema = z.object({
   storeId: z.string().min(1, "Store ID is required"),
   items: z
@@ -199,6 +202,7 @@ export const orderCreateSchema = z.object({
   deliveryLng: z.number().min(-180).max(180).optional(),
   notes: z.string().max(500).optional(),
   paymentMethod: z.enum(["CASH", "CARD", "YOCO", "OZOW", "WALLET"]).default("CASH"),
+  shownDeliveryFee: shownFeeSchema,
 });
 
 /**
@@ -217,6 +221,12 @@ export const orderStatusSchema = z.object({
  */
 export const deliveryQuoteQuerySchema = z.object({
   items: z.coerce.number().int().min(1, "At least one item").max(50 * 99, "Too many items"),
+});
+
+/** The same, with where it goes. */
+export const deliveryQuoteSchema = deliveryQuoteQuerySchema.extend({
+  lat: latLngSchema.shape.lat.optional(),
+  lng: latLngSchema.shape.lng.optional(),
 });
 
 export const orderListQuerySchema = z.object({

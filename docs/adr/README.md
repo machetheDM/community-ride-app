@@ -34,6 +34,7 @@ decision gets a new record at the time it is made.
 | [0022](0022-a-way-in-for-googles-reviewers.md) | Google's app reviewers sign in with a fixed code, on numbers nobody can own, in a world of their own | Proposed; built, off | — |
 | [0023](0023-an-authenticator-app-for-admins.md) | An admin also shows a code from an authenticator app | Accepted | 28 Dec 2026 |
 | [0024](0024-deliveries-first-rides-behind-a-switch.md) | Deliveries launch first; rides and event trips each have a switch, off until there are drivers | Accepted | 30 Dec 2026 |
+| [0025](0025-a-delivery-costs-more-past-three-kilometres.md) | A delivery costs R5 more for each km past 3 km, and none goes past 6 km | Accepted | 30 Dec 2026 |
 
 ## Template
 

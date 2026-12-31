@@ -479,6 +479,8 @@ model Order {
   deliveryBaseFee         Decimal? @db.Decimal(10, 2)
   deliveryItemCount       Int?
   deliveryDiscountPercent Float?
+  /// The part of `deliveryFee` that is for distance (`DeliveryDistance`); null before it was charged.
+  deliveryDistanceFee     Decimal? @db.Decimal(10, 2)
   total           Decimal       @db.Decimal(10, 2)
   deliveryAddress String
   deliveryLat     Float
@@ -667,6 +669,18 @@ model ServiceSwitch {
   /// RIDES or EVENT_TRIPS (a CHECK in the migration).
   service     String   @id
   isOn        Boolean  @default(false)
+  updatedById String?
+  updatedAt   DateTime @default(now())
+
+  @@schema("ride")
+}
+
+/// What a delivery costs past the first kilometres, and how far one goes. One row, made by the migration.
+model DeliveryDistance {
+  id          String   @id @default("default")
+  freeKm      Float    @default(3)
+  feePerKm    Decimal  @default(5) @db.Decimal(10, 2)
+  maxKm       Float    @default(6)
   updatedById String?
   updatedAt   DateTime @default(now())
 

@@ -15,7 +15,8 @@ import {
 } from "@ride/db/errands";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/errors";
 import { PHARMACY_BLOCKED } from "@/lib/blocks";
-import { deliveryFeeFor, outsideZoneRefusal } from "@/lib/delivery";
+import { loadDistanceSteps } from "@ride/db/delivery-distance";
+import { deliveryFeeFor, priceDistance, unseenFeeRefusal, type StoreForPricing } from "@/lib/delivery";
 import { estimateFor, loadErrandSettings } from "@/lib/errands";
 
 type Tx = Prisma.TransactionClient;
@@ -41,7 +42,7 @@ export async function checkListStores(db: Pick<Tx, "complex" | "store">, complex
 }
 
 export type ErrandCreate =
-  | { kind: "SHOPPER"; complexId: string; items: ListLine[]; deliveryAddress: string; deliveryLat: number; deliveryLng: number; addressNote?: string }
+  | { kind: "SHOPPER"; complexId: string; items: ListLine[]; deliveryAddress: string; deliveryLat: number; deliveryLng: number; addressNote?: string; shownDeliveryFee?: string }
   | {
       kind: "PHARMACY";
       request: string;
@@ -52,8 +53,19 @@ export type ErrandCreate =
       addressNote?: string;
     };
 
+/** An errand's delivery fee: the complex's or the pharmacy's for one item, and the extra for distance. */
+export async function errandDeliveryFee(db: Pick<Tx, "deliveryDistance">, from: StoreForPricing, point: { lat: number; lng: number } | null) {
+  const steps = await loadDistanceSteps(db);
+  const distance = point ? priceDistance(from, point, steps) : null;
+  return { fee: rands(toCents(deliveryFeeFor(from)) + toCents(distance?.fee ?? 0)), distance, rule: steps };
+}
+
 const OPEN = ["REQUESTED", "ACCEPTED", "DEPOSIT_CONFIRMED", "PACKED"] as const;
 const ONE_AT_A_TIME = "You already have an errand on the go; finish or cancel it first";
+
+function refuseTooFar(distance: { refusal: string | null } | null): void {
+  if (distance?.refusal) throw new ValidationError(distance.refusal, { deliveryAddress: [distance.refusal] });
+}
 
 /**
  * Writes the errand. The count in `createErrand` answers the usual case; two sent at the same
@@ -97,8 +109,10 @@ export async function createErrand(tx: Tx, customerId: string, body: ErrandCreat
     if (unknown) throw new ConflictError(unknown);
 
     const complex = await checkListStores(tx, body.complexId, body.items);
-    const zone = outsideZoneRefusal({ deliveryFee: complex.deliveryFee, lat: complex.lat, lng: complex.lng, complex }, point);
-    if (zone) throw new ValidationError(zone, { deliveryAddress: [zone] });
+    const delivery = await errandDeliveryFee(tx, { ...complex, complex }, point);
+    refuseTooFar(delivery.distance);
+    const unseen = unseenFeeRefusal(delivery.fee, delivery.distance?.fee ?? "0", body.shownDeliveryFee);
+    if (unseen) throw new ConflictError(unseen);
 
     const estimate = await estimateFor(tx, body.items);
     const over = limitRefusal(estimate.goodsCents, settings);
@@ -116,7 +130,7 @@ export async function createErrand(tx: Tx, customerId: string, body: ErrandCreat
       goodsEstimate: rands(estimate.goodsCents),
       depositDue: deposit === null ? null : rands(deposit),
       shopperFee: rands(shopperFeeCents(settings, stores.length)),
-      deliveryFee: rands(toCents(complex.deliveryFee)),
+      deliveryFee: delivery.fee,
       items: {
         create: estimate.lines.map((line, position) => ({
           storeId: line.storeId,
@@ -148,8 +162,9 @@ export async function createErrand(tx: Tx, customerId: string, body: ErrandCreat
   if (!pharmacy) throw new NotFoundError("Pharmacy");
   if (await isBlockedPair(tx, customerId, pharmacy.merchant.userId)) throw new ConflictError(PHARMACY_BLOCKED);
   if (!pharmacy.isOpen) throw new ConflictError("The pharmacy is closed right now");
-  const zone = outsideZoneRefusal(pharmacy, point);
-  if (zone) throw new ValidationError(zone, { deliveryAddress: [zone] });
+  // Shown on the errand before the customer pays the deposit.
+  const delivery = await errandDeliveryFee(tx, pharmacy, point);
+  refuseTooFar(delivery.distance);
 
   return insertErrand(tx, {
     ...common,
@@ -161,6 +176,6 @@ export async function createErrand(tx: Tx, customerId: string, body: ErrandCreat
     requestEnc: encryptField(body.request),
     needsPrescription: body.needsPrescription,
     serviceFee: rands(settings.pharmacyServiceFeeCents),
-    deliveryFee: rands(toCents(deliveryFeeFor(pharmacy))),
+    deliveryFee: delivery.fee,
   });
 }

@@ -25,6 +25,7 @@ interface RiderOrder {
   deliveryBaseFee?: string | number | null;
   deliveryItemCount?: number | null;
   deliveryDiscountPercent?: number | null;
+  deliveryDistanceFee?: string | number | null;
   total: string | number;
   paymentMethod: string;
   notes: string | null;

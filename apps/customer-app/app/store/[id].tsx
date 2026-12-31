@@ -57,13 +57,15 @@ export default function StoreDetailScreen() {
     if (store) sync(store.categories.flatMap((c) => c.products));
   }, [store, sync]);
 
+  const [asked, setAsked] = useState(0);
   // The fee grows with the items (backlog R4); the server quotes it, never this screen.
-  const deliveryQuote = useDeliveryQuote(store?.id, basket.count);
-  const orderTotal = deliveryQuote ? basket.subtotal + Number(deliveryQuote.fee) : null;
+  const deliveryQuote = useDeliveryQuote(store?.id, basket.count, place.point, asked);
+  const tooFar = deliveryQuote?.distance?.refusal ?? null;
+  const orderTotal = deliveryQuote && !tooFar ? basket.subtotal + Number(deliveryQuote.fee) : null;
 
   const placeOrder = async () => {
     if (!token) { Alert.alert("Please sign in first"); return; }
-    if (!store || !place.point || !place.text.trim()) return;
+    if (!store || !place.point || !place.text.trim() || !deliveryQuote) return;
     setPlacing(true);
     try {
       const res = await authFetch(`${API_URL}/api/orders`, {
@@ -77,9 +79,12 @@ export default function StoreDetailScreen() {
           deliveryLng: place.point.lng,
           ...(place.note.trim() ? { notes: place.note.trim() } : {}),
           paymentMethod: "CASH",
+          // The server refuses, and we ask again, if this is not what it would charge.
+          shownDeliveryFee: deliveryQuote.fee,
         }),
       });
       const json = await res.json();
+      if (res.status === 409) setAsked((n) => n + 1);
       if (!res.ok || !json.success) throw new Error(json.error ?? "Failed");
       setOrderSuccess(true);
       basket.clear();
@@ -250,7 +255,7 @@ export default function StoreDetailScreen() {
             <Text style={styles.basketSub} numberOfLines={2} maxFontSizeMultiplier={1.2}>
               {shortOfMinimum > 0
                 ? `Add ${rands(shortOfMinimum)} more to reach the ${shortRands(minimum)} minimum`
-                : deliveryQuote ? `Includes ${rands(deliveryQuote.fee)} delivery` : "Working out the delivery fee"}
+                : tooFar ? "Too far to deliver" : deliveryQuote ? `Includes ${rands(deliveryQuote.fee)} delivery` : "Working out the delivery fee"}
             </Text>
           </View>
           <Text style={styles.basketTotal} maxFontSizeMultiplier={1.2}>{rands(orderTotal ?? basket.subtotal)}</Text>
@@ -303,8 +308,10 @@ export default function StoreDetailScreen() {
             </View>
 
             <Text style={styles.sheetLabel}>Deliver to</Text>
-            {store.complex ? (
-              <Text style={[type.caption, { marginBottom: space.sm }]}>{store.complex.name} delivers within {store.complex.deliveryRadiusKm} km.</Text>
+            {tooFar ? <Banner tone="danger" title={tooFar} style={{ marginBottom: space.md }} /> : deliveryQuote ? (
+              <Text style={[type.caption, { marginBottom: space.sm }]}>
+                We deliver up to {Math.min(store.complex?.deliveryRadiusKm ?? Infinity, deliveryQuote.rule.maxKm)} km from {store.complex?.name ?? store.name}.
+              </Text>
             ) : null}
             <View style={{ zIndex: 30 }}>
               <DeliveryPlace place={place} near={store} noteHint="The store and the rider read this." />
